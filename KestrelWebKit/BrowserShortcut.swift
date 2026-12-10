@@ -175,7 +175,9 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
 
     final class ShortcutView: NSView {
         #if canImport(CefSwiftUI)
-        private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress, .assistant]
+        private static let commands: [BrowserCommand] = [
+            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage
+        ]
         #else
         private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
         #endif
@@ -227,6 +229,10 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                     // picker closes over the Assistant sidebar.
                     withAnimation(.snappy(duration: 0.22)) {
                         AssistantChatLauncher.toggle(tabs: self.tabs, chat: self.chat)
+                    }
+                case .assistantPage:
+                    withAnimation(.snappy(duration: 0.22)) {
+                        AssistantChatLauncher.showCurrent(tabs: self.tabs, chat: self.chat)
                     }
                 default: return event
                 }

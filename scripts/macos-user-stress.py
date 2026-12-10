@@ -417,6 +417,7 @@ try:
         invoke("Assistant", "Show Assistant")
         wait(lambda: message_value() == draft, "draft survives sidebar replacement")
         invoke("Assistant", "Open Assistant Page")
+        wait(lambda: count("Start a new chat") == 1, "full Assistant page opened")
         wait(lambda: message_value() == draft, "draft survives opening full chat page")
         if cycle == 0:
             wait(lambda: count("Remove stress-notes.txt") == 1, "attachment survives switching Assistant surfaces")
