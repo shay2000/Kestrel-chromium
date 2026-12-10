@@ -14,6 +14,7 @@ final class ChromiumInstalledExtensions: ObservableObject {
     var nativePinnedActions: @MainActor ([ChromiumExtensionDescriptor]) -> [String] = { _ in [] }
     var actions: [ChromiumExtensionDescriptor] { installed.filter(\.hasAction) }
     private var polling: Task<Void, Never>?
+    private var lastRead: (version: [ChromiumExtensionCatalog.PreferenceFileVersion?], at: ContinuousClock.Instant)?
 
     private init() {
         polling = Task { [weak self] in
@@ -30,19 +31,33 @@ final class ChromiumInstalledExtensions: ObservableObject {
         let profile = support.appendingPathComponent(Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName)
             .appendingPathComponent("CefSwift/Default", isDirectory: true)
         let approved = BrowserExtensionHost.approvedExtensionPaths().map { URL(fileURLWithPath: $0) }
-        let result = await Task.detached(priority: .utility) {
-            Result { try ChromiumExtensionCatalog.read(profile: profile, approvedDirectories: approved) }
+        let now = ContinuousClock.now
+        // Re-read periodically even if preferences are unchanged. Installed
+        // manifests, locales and icons can change independently of Chromium.
+        let cachedVersion = approved.isEmpty && lastRead.map { now - $0.at < .seconds(30) } == true
+            ? lastRead?.version : nil
+        let update = await Task.detached(priority: .utility) { () -> (
+            Result<[ChromiumExtensionDescriptor], Error>, [ChromiumExtensionCatalog.PreferenceFileVersion?]?
+        )? in
+            let version = approved.isEmpty ? ChromiumExtensionCatalog.preferenceVersion(in: profile) : nil
+            guard version == nil || version != cachedVersion else { return nil }
+            return (Result { try ChromiumExtensionCatalog.read(profile: profile, approvedDirectories: approved) }, version)
         }.value
-        switch result {
-        case .success(let values):
-            if installed != values { installed = values }
-            if readFailed { readFailed = false }
-        case .failure:
-            // A partially written preference file must not leave stale actions live.
-            if !installed.isEmpty { installed = [] }
-            if !readFailed { readFailed = true }
+        if let (result, version) = update {
+            switch result {
+            case .success(let values):
+                lastRead = version.map { ($0, now) }
+                if installed != values { installed = values }
+                if readFailed { readFailed = false }
+            case .failure:
+                // A partially written preference file must not leave stale actions live.
+                lastRead = nil
+                if !installed.isEmpty { installed = [] }
+                if !readFailed { readFailed = true }
+            }
         }
-        let pinned = nativePinnedActions(actions)
+        let visibleActions = actions
+        let pinned = visibleActions.isEmpty ? [] : nativePinnedActions(visibleActions)
         if pinnedActionIDs != pinned { pinnedActionIDs = pinned }
     }
 }

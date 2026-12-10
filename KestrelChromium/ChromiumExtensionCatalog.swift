@@ -14,8 +14,40 @@ struct ChromiumExtensionDescriptor: Identifiable, Equatable, Sendable {
 enum ChromiumExtensionCatalog {
     enum ReadError: Error { case unreadablePreferences }
 
+    struct PreferenceFileVersion: Equatable, Sendable {
+        let inode: UInt64
+        let size: UInt64
+        let modified: Date
+    }
+
+    private static func preferenceFiles(in profile: URL) -> [URL] {
+        ["Preferences", "Secure Preferences"].map { profile.appendingPathComponent($0) }
+    }
+
+    /// Missing files are part of the version. An unreadable or unexpected
+    /// filesystem entry disables caching and goes through the normal reader.
+    static func preferenceVersion(in profile: URL) -> [PreferenceFileVersion?]? {
+        var versions = [PreferenceFileVersion?]()
+        for file in preferenceFiles(in: profile) {
+            do {
+                let info = try FileManager.default.attributesOfItem(atPath: file.path)
+                guard info[.type] as? FileAttributeType == .typeRegular,
+                      let inode = info[.systemFileNumber] as? NSNumber,
+                      let size = info[.size] as? NSNumber,
+                      let modified = info[.modificationDate] as? Date else { return nil }
+                versions.append(PreferenceFileVersion(inode: inode.uint64Value, size: size.uint64Value, modified: modified))
+            } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+                [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code) {
+                versions.append(nil)
+            } catch {
+                return nil
+            }
+        }
+        return versions
+    }
+
     static func read(profile: URL, approvedDirectories: [URL] = [], languages: [String] = Locale.preferredLanguages) throws -> [ChromiumExtensionDescriptor] {
-        let files = ["Preferences", "Secure Preferences"].map { profile.appendingPathComponent($0) }
+        let files = preferenceFiles(in: profile)
         var settings: [String: Any] = [:]
         var found = false
         for file in files where FileManager.default.fileExists(atPath: file.path) {

@@ -56,6 +56,23 @@ final class ChromiumExtensionCatalogTests: XCTestCase {
         XCTAssertEqual(try ChromiumExtensionCatalog.read(profile: root, languages: ["en-GB"]).first?.name, "Nom du moteur")
     }
 
+    func testPreferenceVersionChangesOnCreationReplacementAndRemoval() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let missing = try XCTUnwrap(ChromiumExtensionCatalog.preferenceVersion(in: root))
+        let file = root.appendingPathComponent("Secure Preferences")
+        try Data("aa".utf8).write(to: file)
+        let original = try XCTUnwrap(ChromiumExtensionCatalog.preferenceVersion(in: root))
+        XCTAssertNotEqual(original, missing)
+        XCTAssertEqual(original, ChromiumExtensionCatalog.preferenceVersion(in: root))
+        try Data("bb".utf8).write(to: file, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: try XCTUnwrap(original[1]?.modified)], ofItemAtPath: file.path)
+        XCTAssertNotEqual(original, ChromiumExtensionCatalog.preferenceVersion(in: root))
+        try FileManager.default.removeItem(at: file)
+        XCTAssertEqual(missing, ChromiumExtensionCatalog.preferenceVersion(in: root))
+    }
+
     private func write(_ value: [String:Any], to file: URL) throws {
         try JSONSerialization.data(withJSONObject: value).write(to: file)
     }
