@@ -244,23 +244,7 @@ struct ContentView: View {
                                 .transition(.opacity)
                         }
 
-                        if showsNewTabSearch {
-                            // Clicking anywhere on the page behind the new tab
-                            // page puts it away, the way clicking outside a
-                            // panel is expected to. Only when there is a page to
-                            // go back to: on a tab with no page there is nothing
-                            // underneath, so dismissing would show an empty pane.
-                            if !isNewTabPageShowing {
-                                Color.clear
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        withAnimation(.snappy(duration: 0.20)) { tabs.dismissNewTabSearch() }
-                                    }
-                                    .transition(.opacity)
-                            }
-                        }
-
-                        if showsNewTabSearch {
+                        if showsNewTabSearch && !showsSearchOverChromiumPage {
                             // Sits in the upper part of the page rather than the
                             // middle: the suggestion dropdown opens downwards and
                             // needs the room below it.
@@ -270,60 +254,7 @@ struct ContentView: View {
                                 let leftWidth = split?.leadingWidth(availableWidth: available) ?? proxy.size.width
                                 let isRight = split?.rightTabID == tabs.selectedID
                                 let composerWidth = split == nil ? proxy.size.width : (isRight ? available - leftWidth : leftWidth)
-                                FloatingNewTabSearch(
-                                    query: $tabs.newTabSearchQuery,
-                                    composerNamespace: tabs.split == nil ? assistantComposerHandoff : nil,
-                                    settings: settings,
-                                    searchEngine: settings.searchEngine,
-                                    bookmarks: settings.bookmarks,
-                                    recentSearches: settings.recentSearches,
-                                    openTabs: tabs.tabs,
-                                    activeAddressField: $activeAddressField,
-                                    onEscape: {
-                                        withAnimation(.snappy(duration: 0.20)) { tabs.dismissNewTabSearch() }
-                                    },
-                                    onSubmit: { query, attachments, capacity in
-                                        guard attachments.isEmpty else {
-                                            // Attached material only means something
-                                            // to a model, so a question carrying it
-                                            // goes to the assistant instead of
-                                            // opening a results page.
-                                            beginAssistantSearch(
-                                                NewTabAttachmentBuilder.question(query, attachments: attachments),
-                                                attachments: attachments,
-                                                maximumAttachmentCharacters: capacity.maximumTextCharacters
-                                            )
-                                            return
-                                        }
-                                        withAnimation(.snappy(duration: 0.24)) {
-                                            settings.recordSearch(query)
-                                            _ = tabs.openNewTabSearch(query)
-                                        }
-                                    },
-                                    onAssistantSearch: { prompt, attachments, maximumCharacters in
-                                        beginAssistantSearch(
-                                            prompt,
-                                            attachments: attachments,
-                                            maximumAttachmentCharacters: maximumCharacters
-                                        )
-                                    },
-                                    onOpenBookmark: { bookmark in
-                                        _ = tabs.openNewTabSearch(bookmark.urlString)
-                                    },
-                                    onSelectTab: { tab in
-                                        tabs.dismissNewTabSearch()
-                                        tabs.select(id: tab.id)
-                                    },
-                                    onRemoveBookmark: settings.removeBookmark,
-                                    tabSnapshot: { tab in
-                                        await tabs.captureTabSnapshot(for: tab.id)
-                                    },
-                                    // The "Search everything" caption belongs to
-                                    // the new tab page itself. Over a real page
-                                    // the field is a floating overlay, and a
-                                    // heading there just adds noise.
-                                    showsLabel: isNewTabPageShowing
-                                )
+                                newTabSearchComposer(showsLabel: isNewTabPageShowing)
                                 .padding(.horizontal, 20)
                                 .frame(width: composerWidth)
                                 .padding(.top, NewTabPageLayout.topInset(for: proxy.size.height))
@@ -542,6 +473,53 @@ struct ContentView: View {
         withAnimation(.snappy(duration: 0.20)) { tabs.newTabCommand() }
     }
 
+    // CEF owns a child window above this SwiftUI document. Its page
+    // surface needs to carry the floating search when a live page is open.
+    private var showsSearchOverChromiumPage: Bool {
+        showsNewTabSearch && !isNewTabPageShowing
+    }
+
+    private func newTabSearchComposer(showsLabel: Bool) -> some View {
+        FloatingNewTabSearch(
+            query: $tabs.newTabSearchQuery,
+            composerNamespace: tabs.split == nil ? assistantComposerHandoff : nil,
+            settings: settings,
+            searchEngine: settings.searchEngine,
+            bookmarks: settings.bookmarks,
+            recentSearches: settings.recentSearches,
+            openTabs: tabs.tabs,
+            activeAddressField: $activeAddressField,
+            onEscape: {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.20)) { tabs.dismissNewTabSearch() }
+            },
+            onSubmit: { query, attachments, capacity in
+                guard attachments.isEmpty else {
+                    beginAssistantSearch(
+                        NewTabAttachmentBuilder.question(query, attachments: attachments),
+                        attachments: attachments,
+                        maximumAttachmentCharacters: capacity.maximumTextCharacters
+                    )
+                    return
+                }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) {
+                    settings.recordSearch(query)
+                    _ = tabs.openNewTabSearch(query)
+                }
+            },
+            onAssistantSearch: { prompt, attachments, maximumCharacters in
+                beginAssistantSearch(prompt, attachments: attachments, maximumAttachmentCharacters: maximumCharacters)
+            },
+            onOpenBookmark: { bookmark in _ = tabs.openNewTabSearch(bookmark.urlString) },
+            onSelectTab: { tab in
+                tabs.dismissNewTabSearch()
+                tabs.select(id: tab.id)
+            },
+            onRemoveBookmark: settings.removeBookmark,
+            tabSnapshot: { tab in await tabs.captureTabSnapshot(for: tab.id) },
+            showsLabel: showsLabel
+        )
+    }
+
     /// Whether the assistant page's own header replaces the browser toolbar.
     ///
     /// Split panes carry their own controls instead of a shared window header.
@@ -745,7 +723,9 @@ struct ContentView: View {
         let isAgentCursorVisible = chat.agentTaskTabID == tabID
             && chat.isPageControlArmed
             && (chat.isBusy || chat.pendingProposal != nil)
+        let showsFloatingSearch = isActive && showsSearchOverChromiumPage
         let showsPageOverlay = browser.isLoading || hasInteractivePageBanner || isSearching || isAgentCursorVisible
+            || showsFloatingSearch
         // A blank page has no content to show. The persistent CEF browser is
         // parked until the tab gets an address.
         let hasNoPage = browser.addressText
@@ -785,6 +765,19 @@ struct ContentView: View {
                 .strokeBorder(isSearching ? Color.purple.opacity(0.32) : Color.clear,
                               lineWidth: isSearching ? 1.35 : 0)
                 .allowsHitTesting(false)
+
+            if showsFloatingSearch {
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { tabs.dismissNewTabSearch() }
+                    .accessibilityHidden(true)
+                GeometryReader { proxy in
+                    newTabSearchComposer(showsLabel: false)
+                        .padding(.horizontal, 20)
+                        .frame(width: proxy.size.width)
+                        .padding(.top, NewTabPageLayout.topInset(for: proxy.size.height))
+                        .modifier(FloatingSearchAppearance(reduceMotion: reduceMotion))
+                }
+            }
         })
 
         ZStack {
@@ -798,6 +791,7 @@ struct ContentView: View {
                         isSelectedPane: side == nil ? nil : isActive,
                         isOverlayVisible: showsPageOverlay,
                         interactiveOverlayHeight: hasInteractivePageBanner ? 176 : 0,
+                        overlayCoversPage: showsFloatingSearch,
                         onFocus: focusAction,
                         isHidden: hasNoPage, isVisible: isDisplayed)
                 .clipShape(pageShape)
@@ -1883,6 +1877,21 @@ private struct TabRowView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(tab.displayTitle)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+}
+
+private struct FloatingSearchAppearance: ViewModifier {
+    let reduceMotion: Bool
+    @State private var appeared = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(appeared || reduceMotion ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                    appeared = true
+                }
+            }
     }
 }
 

@@ -47,6 +47,10 @@ struct ChromeWebStoreAcceptance {
                 let store = "https://chromewebstore.google.com/category/extensions"
                 try command(driver, [String(testedPID), "menu_select", "Extensions|Open Chrome Web Store…"])
                 let page = try await target(matching: store)
+                for _ in 0..<20 {
+                    if let painted = try await evaluate(page, "!!document.body?.innerText.includes('Discover')") as? Bool, painted { break }
+                    await pause(0.5)
+                }
                 let state = try await evaluate(page, storeState)
                 try save("store-entry.json", state)
                 try capture("store-entry")
@@ -309,6 +313,8 @@ struct ChromeWebStoreAcceptance {
         var state = baseline as? [String: Any] ?? [:]
         await clearRunnerDialogues()
         if try await clickPageButton(page, label: "No thanks") { await pause(2) }
+        if try await clickPageButton(page, label: "Don't use Chrome") { await pause(2) }
+        if try await clickPageButton(page, label: "Don’t use Chrome") { await pause(2) }
         if try await buttonLocation(page, label: "Add to Chrome") == nil,
            (state["text"] as? String)?.localizedCaseInsensitiveContains("Switch to Chrome") == true,
            (state["userAgent"] as? String)?.contains("KestrelChromium/1.0") == true {

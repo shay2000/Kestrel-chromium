@@ -6,15 +6,14 @@ import AppKit
 @MainActor
 enum ChromiumWindowAccessibility {
     @discardableResult
-    static func update(window: NSWindow, header: NSView?) -> Bool {
-        // CEF's native root supplies the engine tree; NSWindow's stored
-        // children attribute can otherwise hide that tree, even when nil.
-        let children = window.contentView?.accessibilityChildren() ?? []
-        guard let header, header.window === window else {
-            window.setAccessibilityChildren(children)
-            return true
+    static func update(window: NSWindow, header: NSView?, pageOverlay: NSView? = nil) -> Bool {
+        // CEF's native root supplies the engine tree; refresh it alongside
+        // AppKit-hosted controls that are outside the renderer's tree.
+        let overlays = [header, pageOverlay].compactMap { $0 }.filter { $0.window === window }
+        let children = (window.contentView?.accessibilityChildren() ?? []).filter { child in
+            !overlays.contains { $0 === (child as AnyObject) }
         }
-        window.setAccessibilityChildren(children.filter { ($0 as AnyObject) !== header } + [header])
+        window.setAccessibilityChildren(children + overlays)
         return true
     }
 }

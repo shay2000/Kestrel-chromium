@@ -48,6 +48,7 @@ struct BrowserView: View {
     var isSelectedPane: Bool? = nil
     var isOverlayVisible = true
     var interactiveOverlayHeight: CGFloat = 0
+    var overlayCoversPage = false
     var onFocus: (() -> Void)? = nil
     var isHidden = false
     var isVisible = true
@@ -66,6 +67,7 @@ struct BrowserView: View {
                                      isOverlayVisible: isOverlayVisible,
                                      isVisible: isVisible,
                                      interactiveOverlayHeight: interactiveOverlayHeight,
+                                     overlayCoversPage: overlayCoversPage,
                                      onFocus: onFocus)
             } else {
                 Color.clear
@@ -100,6 +102,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
     let isOverlayVisible: Bool
     let isVisible: Bool
     let interactiveOverlayHeight: CGFloat
+    let overlayCoversPage: Bool
     let onFocus: (() -> Void)?
 
     func makeNSView(context: Context) -> PersistentChromeHostView {
@@ -113,6 +116,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
         view.isOverlayVisible = isOverlayVisible
         view.isVisible = isVisible
         view.interactiveOverlayHeight = interactiveOverlayHeight
+        view.overlayCoversPage = overlayCoversPage
         view.onFocus = onFocus
         return view
     }
@@ -127,6 +131,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
         nsView.isOverlayVisible = isOverlayVisible
         nsView.isVisible = isVisible
         nsView.interactiveOverlayHeight = interactiveOverlayHeight
+        nsView.overlayCoversPage = overlayCoversPage
         nsView.onFocus = onFocus
         nsView.updateOverlay()
     }
@@ -167,6 +172,7 @@ private final class PersistentChromeHostView: NSView {
     var interactiveOverlayHeight: CGFloat = 0 {
         didSet { updateNativeOverlay() }
     }
+    var overlayCoversPage = false
     var onFocus: (() -> Void)?
     var header: AnyView?
     var headerHeight: CGFloat = 0
@@ -226,7 +232,9 @@ private final class PersistentChromeHostView: NSView {
             attachment.attach(owner: window, page: overlay)
             attachment.headerHeight = headerHeight
             attachment.isNativeControlPoint = { [weak self] point in
-                self?.nativeHeader?.containsNativeControl(pointInWindow: point) ?? false
+                guard let self else { return false }
+                return (self.nativeHeader?.containsNativeControl(pointInWindow: point) ?? false)
+                    || (self.overlayCoversPage && self.nativeOverlay?.containsInteractivePoint(inWindow: point) == true)
             }
             // The native CEF window contains the toolbar and page together.
             // Its system corner clip now surrounds the complete card rather
@@ -306,12 +314,20 @@ private final class PersistentChromeHostView: NSView {
         let interactionY = root.isFlipped
             ? page.minY
             : page.maxY - interactionHeight
-        host.interactiveRegion = CGRect(
+        host.interactiveRegion = overlayCoversPage ? page : CGRect(
             x: root.bounds.midX - interactionWidth / 2,
             y: interactionY,
             width: interactionWidth,
             height: interactionHeight
         )
+        host.setAccessibilityElement(overlayCoversPage)
+        if overlayCoversPage {
+            host.setAccessibilityRole(.group)
+            host.setAccessibilityLabel("Floating New Tab Search")
+            host.setAccessibilityParent(root.window)
+        } else {
+            host.setAccessibilityParent(nil)
+        }
         host.autoresizingMask = [.width, .height]
         host.wantsLayer = true
         host.layer?.backgroundColor = NSColor.clear.cgColor
@@ -384,13 +400,17 @@ private final class PersistentChromeHostView: NSView {
             host.setAccessibilityLabel("Kestrel browser controls")
             host.setAccessibilityParent(page)
             for delay in [0.15, 0.5, 1.5] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak page, weak host] in
-                    guard let page, let host, host.window === page else { return }
-                    ChromiumWindowAccessibility.update(window: page, header: host)
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak page, weak host] in
+                    guard let self, let page, let host, host.window === page, self.nativeHeader === host else { return }
+                    ChromiumWindowAccessibility.update(window: page, header: host,
+                                                        pageOverlay: self.overlayCoversPage ? self.nativeOverlay : nil)
                 }
             }
         }
-        if let page = root.window { ChromiumWindowAccessibility.update(window: page, header: host) }
+        if let page = root.window {
+            ChromiumWindowAccessibility.update(window: page, header: host,
+                                                pageOverlay: overlayCoversPage ? nativeOverlay : nil)
+        }
     }
 
     private func detachNativeHeader(updatingPage: Bool = true) {
@@ -426,6 +446,11 @@ private final class PersistentChromeHostView: NSView {
     /// centered banner area remains interactive when a banner is visible.
     private final class ClickThroughHostingView: NSHostingView<AnyView> {
         var interactiveRegion = CGRect.zero
+
+        func containsInteractivePoint(inWindow point: NSPoint) -> Bool {
+            guard let superview else { return false }
+            return interactiveRegion.contains(superview.convert(point, from: nil))
+        }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
             guard interactiveRegion.contains(point) else { return nil }

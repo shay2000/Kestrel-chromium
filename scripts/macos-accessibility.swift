@@ -258,7 +258,9 @@ func visit(_ node: AXUIElement, depth: Int) {
 }
 let label = arguments.count > 3 ? arguments[3] : ""
 func labels(_ node: AXUIElement) -> [String] {
-    [text(node, "AXDescription"), text(node, "AXTitle")]
+    var values = [text(node, "AXDescription"), text(node, "AXTitle")]
+    if text(node, "AXRole") == "AXStaticText" { values.append(text(node, "AXValue")) }
+    return values
 }
 func frame(_ node: AXUIElement) -> CGRect? {
     guard let rawPoint = attribute(node, "AXPosition"), let rawSize = attribute(node, "AXSize"),
@@ -344,11 +346,13 @@ case "enabled":
     output = ["enabled": matches.count == 1 && text(matches[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
-case "pointer", "context-pointer":
-    guard matches.count == 1, let node = matches.first, text(node, "AXEnabled") == "1",
+case "pointer", "context-pointer", "pointer-static":
+    let targets = arguments[2] == "pointer-static" ? matches.filter { text($0, "AXRole") == "AXStaticText" } : matches
+    guard targets.count == 1, let node = targets.first, arguments[2] == "pointer-static" || text(node, "AXEnabled") == "1",
           let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
     let point = CGPoint(x: rect.midX, y: rect.midY)
-    guard point.x.isFinite, point.y.isFinite, windowRect.contains(point) else { fail("Pointer target outside window") }
+    guard point.x.isFinite, point.y.isFinite,
+          windowRect.contains(point) || onscreen.contains(where: { $0.contains(point) }) else { fail("Pointer target outside window") }
     let context = arguments[2] == "context-pointer"
     let click: [CGEventType] = context ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp]
     for kind in [.mouseMoved] + click {

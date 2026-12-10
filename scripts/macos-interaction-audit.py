@@ -151,6 +151,11 @@ class Audit:
                     lambda: self.count("New tab") == 1)
         self.motion("new-tab-search-show", lambda: self.key(17, "command"),
                     lambda: self.count("Attach a file or tab") == 1)
+        self.snapshot("floating-search-visible", "Search or ask anything")
+        self.probe("native-key", "Kestrel overlay input")
+        self.snapshot("floating-search-typed", "Kestrel overlay input")
+        self.key(0, "command")
+        self.key(51)
         self.motion("new-tab-search-dismiss", lambda: self.key(53),
                     lambda: self.count("Attach a file or tab") == 0)
         self.motion("assistant-sidebar-show", lambda: self.key(14, "command"),
@@ -192,8 +197,8 @@ chrome.storage.local.set({importAudit:true}, () => {
     def test_import(self):
         path = self.package()
         self.key(43, "command")
-        self.wait(lambda: self.count("Extensions") == 1, "Settings Extensions category visible")
-        self.click("Extensions")
+        self.wait(lambda: self.count("Extensions") >= 1, "Settings Extensions category visible")
+        self.probe("pointer-static", "Extensions")
         self.wait(lambda: self.count("Allow WebExtension imports") == 1, "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
         if self.enabled("Import WebExtension…"):
