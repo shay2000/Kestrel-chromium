@@ -13,6 +13,7 @@ final class CefScriptRunner {
     private struct PendingEvaluation {
         let tabID: String
         let continuation: CheckedContinuation<Any?, Never>
+        let timeout: Task<Void, Never>
     }
 
     private struct EvaluationReply: Decodable, Sendable {
@@ -71,13 +72,14 @@ final class CefScriptRunner {
                     continuation.resume(returning: nil)
                     return
                 }
-                pending[requestID] = PendingEvaluation(tabID: tabID.uuidString, continuation: continuation)
-                model.kestrelExecuteJavaScript(Self.wrapper(source, requestID: requestID, tabID: tabID.uuidString))
-                Task { @MainActor [weak self] in
+                let timeout = Task { @MainActor [weak self] in
                     do { try await Task.sleep(nanoseconds: timeoutNanoseconds) }
                     catch { return }
                     self?.finish(requestID, value: nil)
                 }
+                pending[requestID] = PendingEvaluation(tabID: tabID.uuidString, continuation: continuation,
+                                                       timeout: timeout)
+                model.kestrelExecuteJavaScript(Self.wrapper(source, requestID: requestID, tabID: tabID.uuidString))
             }
         } onCancel: { [weak self] in
             Task { @MainActor in self?.finish(requestID, value: nil) }
@@ -100,6 +102,7 @@ final class CefScriptRunner {
 
     private func finish(_ requestID: String, value: Any?) {
         guard let evaluation = pending.removeValue(forKey: requestID) else { return }
+        evaluation.timeout.cancel()
         evaluation.continuation.resume(returning: value)
     }
 

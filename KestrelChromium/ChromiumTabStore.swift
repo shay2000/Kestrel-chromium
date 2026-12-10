@@ -50,9 +50,12 @@ final class TabStore: ObservableObject {
     }
 
     func resizeSplit(to fraction: Double) {
-        guard var split else { return }
-        split.resize(to: fraction)
-        saveSplit(split)
+        let id = selectedID
+        guard let index = splits.firstIndex(where: { $0.side(containing: id) != nil }) else { return }
+        var resized = splits[index]
+        resized.resize(to: fraction)
+        guard resized.leadingFraction != splits[index].leadingFraction else { return }
+        splits[index] = resized
     }
 
     func pairTabs(left leftID: UUID, right rightID: UUID) {
@@ -570,9 +573,9 @@ final class TabStore: ObservableObject {
     }
 
     func setPinned(_ pinned: Bool, for id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }), tab.isPinned != pinned else { return }
         if pinned {
-            guard let tab = tabs.first(where: { $0.id == id }), tab.canPin,
-                  collection.pinnedTabs.count < PinnedTabArchive.maximumCount else { return }
+            guard tab.canPin, collection.pinnedTabs.count < PinnedTabArchive.maximumCount else { return }
         }
         collection.setPinned(pinned, for: id)
         savePins()
@@ -593,14 +596,16 @@ final class TabStore: ObservableObject {
     }
 
     func renameTab(id: UUID, to title: String) {
+        guard let tab = tabs.first(where: { $0.id == id }) else { return }
         collection.rename(id: id, to: title)
-        savePins()
+        if tab.isPinned { savePins() }
     }
 
     @discardableResult
     func moveTab(id: UUID, to targetID: UUID) -> Bool {
         let moved = collection.move(id: id, to: targetID)
-        if moved { savePins() }
+        // A successful move stays within its group.
+        if moved, tabs.contains(where: { $0.id == targetID && $0.isPinned }) { savePins() }
         return moved
     }
 
@@ -637,17 +642,14 @@ final class TabStore: ObservableObject {
     }
 
     private func savePins() {
-        guard let data = PinnedTabArchive.encode(tabs) else { return }
-        pinnedTabsDefaults?.set(data, forKey: PinnedTabArchive.key)
+        guard let pinnedTabsDefaults, let data = PinnedTabArchive.encode(tabs) else { return }
+        pinnedTabsDefaults.set(data, forKey: PinnedTabArchive.key)
     }
 
     // MARK: - Lazily built pages
 
     func browser(for id: UUID) -> BrowserStore {
-        if let existing = browserStores[id] {
-            existing.searchEngine = searchEngine
-            return existing
-        }
+        if let existing = browserStores[id] { return existing }
         let store = BrowserStore()
         store.searchEngine = searchEngine
         let tab = collection.tabs.first { $0.id == id }
