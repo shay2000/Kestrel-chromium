@@ -313,8 +313,7 @@ struct ChromeWebStoreAcceptance {
         var state = baseline as? [String: Any] ?? [:]
         await clearRunnerDialogues()
         if try await clickPageButton(page, label: "No thanks") { await pause(2) }
-        if try await clickPageButton(page, label: "Don't use Chrome") { await pause(2) }
-        if try await clickPageButton(page, label: "Don’t use Chrome") { await pause(2) }
+        try await dismissStorePromotion(slug: slug)
         if try await buttonLocation(page, label: "Add to Chrome") == nil,
            (state["text"] as? String)?.localizedCaseInsensitiveContains("Switch to Chrome") == true,
            (state["userAgent"] as? String)?.contains("KestrelChromium/1.0") == true {
@@ -546,6 +545,29 @@ struct ChromeWebStoreAcceptance {
     }
     static func dumpAX(_ name: String) throws {
         try save(name, axNodes().map { node in Dictionary(uniqueKeysWithValues: ["AXRole", "AXTitle", "AXDescription", "AXValue"].map { ($0, String(describing: ax(node, $0) ?? "" as CFString).prefix(400).description) }) })
+    }
+
+    static func dismissStorePromotion(slug: String) async throws {
+        let screenshot = try capture("\(slug)-store-discovery")
+        let text = screenshot.map(\.text).joined(separator: " ").lowercased()
+        guard text.contains("assistance in chrome"), text.contains("get chrome") else { return }
+        let matches = screenshot.filter {
+            $0.text.lowercased().replacingOccurrences(of: "’", with: "'") == "don't use chrome"
+        }
+        guard matches.count == 1, let match = matches.first,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == testedPID else {
+            throw StoreProbeError(message: "The visible Chrome promotion has no unambiguous dismissal button")
+        }
+        let display = CGDisplayBounds(CGMainDisplayID())
+        let point = CGPoint(x: display.minX + match.box.midX * display.width,
+                            y: display.minY + (1 - match.box.midY) * display.height)
+        for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+            await pause(0.05)
+        }
+        record("dismissed_chrome_promotion", ["slug": slug])
+        await pause(1)
     }
 
     static func confirmNativeInstall(name: String, slug: String) async throws {

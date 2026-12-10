@@ -347,8 +347,10 @@ case "enabled":
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
 case "pointer", "context-pointer", "pointer-static":
-    let targets = arguments[2] == "pointer-static" ? matches.filter { text($0, "AXRole") == "AXStaticText" } : matches
-    guard targets.count == 1, let node = targets.first, arguments[2] == "pointer-static" || text(node, "AXEnabled") == "1",
+    let targets = matches.filter {
+        arguments[2] == "pointer-static" ? text($0, "AXRole") == "AXStaticText" : text($0, "AXEnabled") == "1"
+    }
+    guard targets.count == 1, let node = targets.first,
           let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
     let point = CGPoint(x: rect.midX, y: rect.midY)
     guard point.x.isFinite, point.y.isFinite,
