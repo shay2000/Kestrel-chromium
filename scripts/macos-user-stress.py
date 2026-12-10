@@ -93,7 +93,12 @@ def resize_window(width, height):
     def resized():
         frame = json.loads(command([str(AX_CLIENT), PID, "window_frame"]))
         return all(abs(frame[dimension] - target[dimension]) < 2 for dimension in ("x", "y", "width", "height"))
-    wait(resized, "main document resized")
+    try:
+        wait(resized, "main document resized")
+    except AssertionError:
+        actual = json.loads(command([str(AX_CLIENT), PID, "window_frame"]))
+        record("document_resize_mismatch", expected=target, actual=actual)
+        raise
     record("document_resized", requested_width=width, requested_height=height, **target)
 
 

@@ -303,15 +303,20 @@ case "resize":
     guard dimensions.count == 2, dimensions.allSatisfy(\.isFinite),
           (700...1600).contains(dimensions[0]), (520...1000).contains(dimensions[1]) else { fail("Invalid document size") }
     let screen = CGDisplayBounds(CGMainDisplayID())
-    var size = CGSize(width: min(CGFloat(dimensions[0]), screen.width - 80), height: min(CGFloat(dimensions[1]), screen.height - 100))
-    guard let value = AXValueCreate(.cgSize, &size),
-          AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success else { fail("Cannot resize the main document") }
-    // The default CEF document can begin wider than the runner's display.
-    // Resizing preserves its negative origin, clipping the sidebar/traffic
-    // lights from the screenshot. Position the actual document on screen too.
-    var position = CGPoint(x: screen.minX + 20, y: screen.minY + 40)
+    let visible = NSScreen.screens.first?.visibleFrame ?? screen
+    // AppKit uses bottom-left coordinates for screens, unlike AX. Keep
+    // the desired frame inside the work area even when the Dock is visible.
+    let visibleTop = screen.maxY - visible.maxY
+    let visibleBottom = screen.maxY - visible.minY
+    var position = CGPoint(x: max(screen.minX + 20, visible.minX + 10),
+                           y: max(screen.minY + 40, visibleTop + 10))
+    var size = CGSize(width: min(CGFloat(dimensions[0]), screen.width - 80, visible.maxX - position.x - 20),
+                      height: min(CGFloat(dimensions[1]), screen.height - 100, visibleBottom - position.y - 20))
     guard let origin = AXValueCreate(.cgPoint, &position),
           AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, origin) == .success else { fail("Cannot position the main document") }
+    guard let value = AXValueCreate(.cgSize, &size),
+          AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success else { fail("Cannot resize the main document") }
+
     output = ["x": position.x, "y": position.y, "width": size.width, "height": size.height]
 case "window_frame":
     guard let rect = frame(window) else { fail("No main document frame") }
