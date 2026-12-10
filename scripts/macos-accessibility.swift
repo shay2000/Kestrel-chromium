@@ -343,9 +343,34 @@ case "focused":
 case "selected":
     output = ["selected": matches.contains { text($0, "AXSelected") == "1" }]
 case "enabled":
-    output = ["enabled": matches.count == 1 && text(matches[0], "AXEnabled") == "1"]
+    let controls = matches.filter { !text($0, "AXEnabled").isEmpty }
+    output = ["enabled": controls.count == 1 && text(controls[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
+case "pointer-visible-text":
+    guard arguments.count == 5,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          let focused = attribute(app, "AXFocusedWindow"),
+          let focusedFrame = frame(unsafeBitCast(focused, to: AXUIElement.self)) else { fail("No foreground window for visible text selection") }
+    let capture = URL(fileURLWithPath: arguments[4])
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    try VNImageRequestHandler(url: capture).perform([request])
+    let screen = CGDisplayBounds(CGMainDisplayID())
+    let points = (request.results ?? []).compactMap { observation -> CGPoint? in
+        guard observation.topCandidates(1).first?.string == label else { return nil }
+        let box = observation.boundingBox
+        let point = CGPoint(x: screen.minX + screen.width * box.midX,
+                            y: screen.minY + screen.height * (1 - box.midY))
+        return focusedFrame.contains(point) ? point : nil
+    }
+    guard points.count == 1, let point = points.first else { fail("Expected one visible label in the focused window: \(label)") }
+    for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)?
+            .post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.04)
+    }
+    output = ["control": label, "x": point.x, "y": point.y]
 case "pointer", "context-pointer", "pointer-static":
     let targets = matches.filter {
         arguments[2] == "pointer-static" ? text($0, "AXRole") == "AXStaticText" : text($0, "AXEnabled") == "1"

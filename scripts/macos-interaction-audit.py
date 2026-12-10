@@ -197,9 +197,10 @@ chrome.storage.local.set({importAudit:true}, () => {
     def test_import(self):
         path = self.package()
         self.key(43, "command")
-        self.wait(lambda: self.count("Extensions") >= 1, "Settings Extensions category visible")
-        self.probe("pointer-static", "Extensions")
-        self.wait(lambda: self.count("Allow WebExtension imports") == 1, "Extensions settings opened")
+        self.wait(lambda: self.has_text("Kestrel Settings", "Extensions"), "Settings Extensions category visible")
+        settings = self.snapshot("settings-before-extension-category")
+        self.probe("pointer-visible-text", "Extensions", str(settings))
+        self.wait(lambda: self.has_text("Allow WebExtension imports"), "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
         if self.enabled("Import WebExtension…"):
             raise RuntimeError("Import was enabled before the user opted in")

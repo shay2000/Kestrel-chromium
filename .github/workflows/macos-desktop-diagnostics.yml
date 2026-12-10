@@ -75,6 +75,15 @@ jobs:
             "$RUNNER_TEMP/kestrel-interactions/motion-import" "$RUNNER_TEMP/macos-accessibility" \
             "$RUNNER_TEMP/capture-macos-motion" "$RUNNER_TEMP/macos-ocr"
 
+      - name: Upload motion and local import evidence
+        if: always() && inputs.audit_interactions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-motion-and-local-import
+          path: ${{ runner.temp }}/kestrel-interactions/motion-import
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Install and use real Chrome Web Store extensions
         id: store-interactions
         if: inputs.audit_interactions
@@ -86,19 +95,25 @@ jobs:
         run: |
           set -euo pipefail
           swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/kestrel-store"
-          "$RUNNER_TEMP/kestrel-store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store" \
-            > "$RUNNER_TEMP/kestrel-interactions/store.log" 2>&1
+          if ! "$RUNNER_TEMP/kestrel-store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store" \
+            > "$RUNNER_TEMP/kestrel-interactions/store.log" 2>&1; then
+            grep -E '^Chrome Web Store acceptance failed:' "$RUNNER_TEMP/kestrel-interactions/store.log" || true
+            exit 1
+          fi
           swiftc -swift-version 5 -D KESTREL_LIFECYCLE_HARNESS -parse-as-library \
             scripts/test-chrome-web-store-macos.swift scripts/test-extension-actions-macos.swift -o "$RUNNER_TEMP/kestrel-actions"
-          "$RUNNER_TEMP/kestrel-actions" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store-actions" \
-            > "$RUNNER_TEMP/kestrel-interactions/store-actions.log" 2>&1
+          if ! "$RUNNER_TEMP/kestrel-actions" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store-actions" \
+            > "$RUNNER_TEMP/kestrel-interactions/store-actions.log" 2>&1; then
+            grep -E '^Native extension action acceptance failed:' "$RUNNER_TEMP/kestrel-interactions/store-actions.log" || true
+            exit 1
+          fi
 
-      - name: Upload motion and extension usability evidence
+      - name: Upload Chrome Web Store evidence
         if: always() && inputs.audit_interactions
         uses: actions/upload-artifact@v4
         with:
-          name: Kestrel-motion-and-extension-install
-          path: ${{ runner.temp }}/kestrel-interactions
+          name: Kestrel-native-store-install
+          path: ${{ runner.temp }}/kestrel-interactions/store*
           if-no-files-found: ignore
           retention-days: 30
 
