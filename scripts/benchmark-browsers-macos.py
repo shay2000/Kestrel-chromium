@@ -45,7 +45,7 @@ def idle(pid, probe, seconds):
     def snapshot():
         return json.loads(probe("benchmark-rusage", *map(str, sorted(process_tree(pid)))))
 
-    time.sleep(3)
+    time.sleep(8)
     first = snapshot()
     start = time.monotonic()
     time.sleep(seconds)
@@ -304,7 +304,7 @@ def main():
     run("swiftc", str(Path(__file__).with_name("macos-accessibility.swift")), "-o", str(helper))
     apps = [("baseline", args.baseline), ("candidate", args.candidate), ("ardia", args.ardia)]
     results = []
-    with tempfile.TemporaryDirectory(prefix="kestrel-browser-benchmark-") as profiles, \
+    with tempfile.TemporaryDirectory(prefix="kestrel-browser-bench-", dir="/tmp") as profiles, \
             LoopbackServer(("127.0.0.1", 0), Fixture) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for index in range(args.rounds):
