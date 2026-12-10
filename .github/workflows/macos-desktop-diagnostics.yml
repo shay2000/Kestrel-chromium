@@ -10,6 +10,7 @@ on:
         default: false
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -54,6 +55,8 @@ jobs:
           swift test --filter LegacyAssistantArchiveMigrationTests 2>&1 | tee "$RUNNER_TEMP/kestrel-migration-tests.log"
 
       - name: Download the previous Kestrel build from the verified runner
+        id: benchmark-baseline
+        continue-on-error: true
         if: inputs.compare_ardia
         uses: actions/download-artifact@v4
         with:
@@ -65,7 +68,7 @@ jobs:
       - name: Compare launch, tab switching and idle cost with Ardia
         id: benchmark
         continue-on-error: true
-        if: inputs.compare_ardia
+        if: inputs.compare_ardia && steps.benchmark-baseline.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -140,5 +143,5 @@ jobs:
           retention-days: 30
 
       - name: Report an incomplete browser benchmark
-        if: always() && steps.benchmark.outcome == 'failure'
+        if: always() && (steps.benchmark-baseline.outcome == 'failure' || steps.benchmark.outcome == 'failure')
         run: exit 1
