@@ -47,12 +47,17 @@ struct ChromeWebStoreAcceptance {
                 let store = "https://chromewebstore.google.com/category/extensions"
                 try command(driver, [String(testedPID), "menu_select", "Extensions|Open Chrome Web Store…"])
                 let page = try await target(matching: store)
+                var renderedStore: [String: Any]?
                 for _ in 0..<20 {
-                    if let painted = try await evaluate(page, "!!document.body?.innerText.includes('Discover')") as? Bool, painted { break }
+                    if let state = (try? await evaluate(page, storeState)) as? [String: Any],
+                       let text = state["text"] as? String, text.localizedCaseInsensitiveContains("chrome web store") {
+                        renderedStore = state
+                        break
+                    }
                     await pause(0.5)
                 }
-                let state = try await evaluate(page, storeState)
-                try save("store-entry.json", state)
+                guard let renderedStore else { throw StoreProbeError(message: "The Chrome Web Store did not render after opening its menu entry") }
+                try save("store-entry.json", renderedStore)
                 try capture("store-entry")
                 record("entered_store_from_native_menu", ["url": store])
             }

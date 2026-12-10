@@ -347,34 +347,33 @@ case "enabled":
     output = ["enabled": controls.count == 1 && text(controls[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
-case "pointer-visible-text":
+case "pointer-settings-category":
     guard arguments.count == 5,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let focused = attribute(app, "AXFocusedWindow"),
-          let focusedFrame = frame(unsafeBitCast(focused, to: AXUIElement.self)) else { fail("No foreground window for visible text selection") }
+          let settings = windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
+          let settingsFrame = frame(settings) else { fail("No foreground Kestrel Settings window") }
     let capture = URL(fileURLWithPath: arguments[4])
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     try VNImageRequestHandler(url: capture).perform([request])
     let screen = CGDisplayBounds(CGMainDisplayID())
     let points = (request.results ?? []).compactMap { observation -> CGPoint? in
-        guard observation.topCandidates(1).first?.string == label else { return nil }
+        guard let title = observation.topCandidates(1).first?.string,
+              title == label || title.hasSuffix(" " + label) else { return nil }
         let box = observation.boundingBox
         let point = CGPoint(x: screen.minX + screen.width * box.midX,
                             y: screen.minY + screen.height * (1 - box.midY))
-        return focusedFrame.contains(point) ? point : nil
+        return settingsFrame.contains(point) && point.x < settingsFrame.minX + 190 ? point : nil
     }
-    guard points.count == 1, let point = points.first else { fail("Expected one visible label in the focused window: \(label)") }
+    guard points.count == 1, let point = points.first else { fail("Expected one visible category in the Settings sidebar: \(label)") }
     for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)?
             .post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.04)
     }
     output = ["control": label, "x": point.x, "y": point.y]
-case "pointer", "context-pointer", "pointer-static":
-    let targets = matches.filter {
-        arguments[2] == "pointer-static" ? text($0, "AXRole") == "AXStaticText" : text($0, "AXEnabled") == "1"
-    }
+case "pointer", "context-pointer":
+    let targets = matches.filter { text($0, "AXEnabled") == "1" }
     guard targets.count == 1, let node = targets.first,
           let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
     let point = CGPoint(x: rect.midX, y: rect.midY)

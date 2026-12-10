@@ -199,7 +199,7 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.key(43, "command")
         self.wait(lambda: self.has_text("Kestrel Settings", "Extensions"), "Settings Extensions category visible")
         settings = self.snapshot("settings-before-extension-category")
-        self.probe("pointer-visible-text", "Extensions", str(settings))
+        self.record("clicked Extensions settings category", **self.probe("pointer-settings-category", "Extensions", str(settings)))
         self.wait(lambda: self.has_text("Allow WebExtension imports"), "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
         if self.enabled("Import WebExtension…"):
