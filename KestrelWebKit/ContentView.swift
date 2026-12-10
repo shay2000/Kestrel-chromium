@@ -445,7 +445,7 @@ struct ContentView: View {
         // Activity belongs to this document and its hosted page, rather than
         // making every Kestrel window look active whenever the app is frontmost.
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
-        .background(BrowserCloseShortcut(tabs: tabs, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
+        .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0 }).frame(width: 0, height: 0).allowsHitTesting(false))
         .onChange(of: tabs.selectedID) { _, id in
             chat.browserTabChanged(to: id)

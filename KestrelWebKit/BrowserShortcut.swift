@@ -156,30 +156,38 @@ extension View {
     }
 }
 
-/// Native Close Window also owns Command-W. Route the configured Close Tab
-/// binding before that responder action, only while this browser window owns
-/// keyboard input. Settings, sheets and the shortcut recorder keep their keys.
-struct BrowserCloseShortcut: NSViewRepresentable {
+/// Route browser bindings that AppKit or Chromium can consume ahead of
+/// SwiftUI's menu shortcuts. Scope them to the owning browser document.
+struct BrowserWindowShortcuts: NSViewRepresentable {
     let tabs: TabStore
+    let chat: AIChatStore
     let settings: AppSettings
 
-    func makeNSView(context: Context) -> CloseKeyView {
-        CloseKeyView(tabs: tabs, settings: settings)
+    func makeNSView(context: Context) -> ShortcutView {
+        ShortcutView(tabs: tabs, chat: chat, settings: settings)
     }
 
-    func updateNSView(_ view: CloseKeyView, context: Context) {}
+    func updateNSView(_ view: ShortcutView, context: Context) {}
 
-    static func dismantleNSView(_ view: CloseKeyView, coordinator: ()) {
+    static func dismantleNSView(_ view: ShortcutView, coordinator: ()) {
         view.removeMonitor()
     }
 
-    final class CloseKeyView: NSView {
+    final class ShortcutView: NSView {
+        #if canImport(CefSwiftUI)
+        private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress, .assistant]
+        #else
+        private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
+        #endif
+
         private let tabs: TabStore
+        private let chat: AIChatStore
         private let settings: AppSettings
         private var monitor: Any?
 
-        init(tabs: TabStore, settings: AppSettings) {
+        init(tabs: TabStore, chat: AIChatStore, settings: AppSettings) {
             self.tabs = tabs
+            self.chat = chat
             self.settings = settings
             super.init(frame: .zero)
         }
@@ -205,11 +213,7 @@ struct BrowserCloseShortcut: NSViewRepresentable {
                     return nil
                 }
                 guard BrowserWindowFocus.keyboardOwner === window, window.attachedSheet == nil else { return event }
-                // CEF's Chrome runtime consumes Command-arrow as history
-                // navigation before SwiftUI's menu equivalent can see it.
-                // Route these Kestrel commands at the same boundary as Close.
-                let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
-                guard let command = commands.first(where: { command in
+                guard let command = Self.commands.first(where: { command in
                     guard let shortcut = self.settings.shortcut(for: command) else { return false }
                     return shortcut.matches(event: event)
                 }) else { return event }
@@ -218,6 +222,12 @@ struct BrowserCloseShortcut: NSViewRepresentable {
                 case .splitLeft: self.tabs.performSplitCommand(on: .left, settings: self.settings)
                 case .splitRight: self.tabs.performSplitCommand(on: .right, settings: self.settings)
                 case .focusAddress: self.tabs.requestAddressFieldFocus()
+                case .assistant:
+                    // The renderer can keep keyboard focus when a file
+                    // picker closes over the Assistant sidebar.
+                    withAnimation(.snappy(duration: 0.22)) {
+                        AssistantChatLauncher.toggle(tabs: self.tabs, chat: self.chat)
+                    }
                 default: return event
                 }
                 return nil
