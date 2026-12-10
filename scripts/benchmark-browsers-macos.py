@@ -120,11 +120,11 @@ document.addEventListener('visibilitychange', report);
 def menu_census(pid, out):
     process = f'tell application "System Events" to tell (first application process whose unix id is {pid})'
     headings = run("osascript", "-e", process + """
-set names to ""
-repeat with row in menu bar items of menu bar 1
-    set names to names & (name of row as text) & ASCII character 30
+set encodedRows to ""
+repeat with oneItem in menu bar items of menu bar 1
+    set encodedRows to encodedRows & (name of oneItem as text) & (ASCII character 30)
 end repeat
-return names
+return encodedRows
 end tell
 """).split("\x1e")
     results = {}
@@ -134,11 +134,11 @@ end tell
             rows = run("osascript", "-e", process + f'''
 click {menu}
 delay 0.20
-set names to ""
-repeat with row in menu items of menu 1 of {menu}
-    set names to names & (name of row as text) & ASCII character 30
+set encodedRows to ""
+repeat with oneItem in menu items of menu 1 of {menu}
+    set encodedRows to encodedRows & (name of oneItem as text) & (ASCII character 30)
 end repeat
-return names
+return encodedRows
 end tell
 ''')
             results[name] = [row for row in rows.split("\x1e") if row]
@@ -207,7 +207,11 @@ def trial(name, app, index, port, helper, output, profiles, idle_seconds):
             run("launchctl", "setenv", "ARDIA_DATA_DIR", str(profile))
         start = time.monotonic()
         try:
-            run("open", "-na", str(app))
+            # Both ad-hoc signed Kestrel bundles share this runner's profile.
+            # Chromium's test-only keychain flag prevents ACL prompts when
+            # switching signatures. These runs never use personal profiles.
+            flags = ("--args", "--use-mock-keychain") if name != "ardia" else ()
+            run("open", "-na", str(app), *flags)
             pid = wait_for(probe_pid, "browser process")
         finally:
             if name == "ardia":
@@ -229,7 +233,9 @@ def trial(name, app, index, port, helper, output, profiles, idle_seconds):
         for tab in range(1, 6):
             token = f"{name}-{index}-tab{tab}"
             key(17, "command")
-            probe("native-key", f"http://127.0.0.1:{port}/page?id={token}")
+            subprocess.run(["pbcopy"], input=f"http://127.0.0.1:{port}/page?id={token}",
+                           text=True, check=True, timeout=5)
+            key(9, "command")
             key(36)
             page_visible(token, 0)
         result["six_pages_idle"] = idle(pid, probe, idle_seconds)
@@ -323,7 +329,7 @@ def main():
     (args.out / "summary.json").write_text(json.dumps({"medians": medians, "trials": results}, indent=2))
     helper.unlink()
     print(json.dumps(medians, indent=2))
-    return any("error" in row or "quit_error" in row for row in results)
+    return any("error" in row or "quit_error" in row or "menu_error" in row for row in results)
 
 
 if __name__ == "__main__":
