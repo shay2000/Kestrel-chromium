@@ -247,7 +247,7 @@ def trial(name, app, index, port, helper, output, profiles, idle_seconds):
         previous = f"{name}-{index}-tab4"
         start = time.monotonic()
         if name == "ardia":
-            key(48, "control,shift")
+            key(33, "command,shift")
         else:
             key(123, "command,control,option")
         result["switch_to_visible_ms"] = round(1000 * (page_visible(previous, start) - start), 1)
