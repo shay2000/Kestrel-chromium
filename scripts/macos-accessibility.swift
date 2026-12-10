@@ -258,9 +258,7 @@ func visit(_ node: AXUIElement, depth: Int) {
 }
 let label = arguments.count > 3 ? arguments[3] : ""
 func labels(_ node: AXUIElement) -> [String] {
-    var values = [text(node, "AXDescription"), text(node, "AXTitle")]
-    if text(node, "AXRole") == "AXStaticText" { values.append(text(node, "AXValue")) }
-    return values
+    [text(node, "AXDescription"), text(node, "AXTitle")]
 }
 func frame(_ node: AXUIElement) -> CGRect? {
     guard let rawPoint = attribute(node, "AXPosition"), let rawSize = attribute(node, "AXSize"),
@@ -373,7 +371,7 @@ case "pointer-settings-category":
     }
     output = ["control": label, "x": point.x, "y": point.y]
 case "pointer", "context-pointer":
-    let targets = matches.filter { text($0, "AXEnabled") == "1" }
+    let targets = matches.filter { text($0, "AXRole") != "AXStaticText" && text($0, "AXEnabled") == "1" }
     guard targets.count == 1, let node = targets.first,
           let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
     let point = CGPoint(x: rect.midX, y: rect.midY)
