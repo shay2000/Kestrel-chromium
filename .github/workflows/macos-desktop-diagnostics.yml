@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      audit_interactions:
+        description: Capture animations and test both extension install routes
+        type: boolean
+        default: false
       compare_ardia:
         description: Benchmark Kestrel and the released Ardia app on the same Mac
         type: boolean
@@ -52,7 +56,58 @@ jobs:
           ./build.sh release 2>&1 | tee "$RUNNER_TEMP/kestrel-desktop-build.log"
           codesign --display --entitlements - build/Kestrel.app
 
+      - name: Prepare native interaction tools
+        if: inputs.audit_interactions
+        shell: bash
+        run: |
+          swiftc scripts/macos-accessibility.swift -o "$RUNNER_TEMP/macos-accessibility"
+          swiftc scripts/verify-macos-screenshot.swift -o "$RUNNER_TEMP/macos-ocr"
+          swiftc -parse-as-library scripts/capture-macos-motion.swift -o "$RUNNER_TEMP/capture-macos-motion"
+          mkdir -p "$RUNNER_TEMP/kestrel-interactions"
+
+      - name: Capture browser motion and import a local extension
+        id: local-interactions
+        if: inputs.audit_interactions
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 scripts/macos-interaction-audit.py "$GITHUB_WORKSPACE/build/Kestrel.app" \
+            "$RUNNER_TEMP/kestrel-interactions/motion-import" "$RUNNER_TEMP/macos-accessibility" \
+            "$RUNNER_TEMP/capture-macos-motion" "$RUNNER_TEMP/macos-ocr"
+
+      - name: Install and use real Chrome Web Store extensions
+        id: store-interactions
+        if: inputs.audit_interactions
+        continue-on-error: true
+        env:
+          KESTREL_NATIVE_MOUSE_INPUT: '1'
+          KESTREL_STORE_MENU_DRIVER: ${{ runner.temp }}/macos-accessibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/kestrel-store"
+          "$RUNNER_TEMP/kestrel-store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store" \
+            > "$RUNNER_TEMP/kestrel-interactions/store.log" 2>&1
+          swiftc -swift-version 5 -D KESTREL_LIFECYCLE_HARNESS -parse-as-library \
+            scripts/test-chrome-web-store-macos.swift scripts/test-extension-actions-macos.swift -o "$RUNNER_TEMP/kestrel-actions"
+          "$RUNNER_TEMP/kestrel-actions" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-interactions/store-actions" \
+            > "$RUNNER_TEMP/kestrel-interactions/store-actions.log" 2>&1
+
+      - name: Upload motion and extension usability evidence
+        if: always() && inputs.audit_interactions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-motion-and-extension-install
+          path: ${{ runner.temp }}/kestrel-interactions
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Report interaction audit failures
+        if: always() && inputs.audit_interactions && (steps.local-interactions.outcome == 'failure' || steps.store-interactions.outcome == 'failure')
+        run: exit 1
+
       - name: Verify saved-chat migration regressions
+        if: ${{ !inputs.audit_interactions }}
         shell: bash
         run: |
           set -o pipefail
@@ -97,6 +152,7 @@ jobs:
           retention-days: 30
 
       - name: Download the shipped WebKit comparison app
+        if: ${{ !inputs.audit_interactions }}
         shell: bash
         run: |
           curl -fL --retry 3 \
@@ -108,6 +164,7 @@ jobs:
           codesign --display --entitlements - "$RUNNER_TEMP/kestrel-webkit-release/Kestrel.app"
 
       - name: Operate menus and advanced workflows in both apps
+        if: ${{ !inputs.audit_interactions }}
         shell: bash
         run: |
           set +e
@@ -137,7 +194,7 @@ jobs:
           exit "$KESTREL_DIAGNOSTIC_STATUS"
 
       - name: Retain desktop evidence and build log
-        if: always()
+        if: always() && !inputs.audit_interactions
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-desktop-diagnostics

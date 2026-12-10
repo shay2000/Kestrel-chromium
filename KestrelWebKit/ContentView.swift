@@ -444,6 +444,12 @@ struct ContentView: View {
         .focusedSceneValue(\.isBrowserWindow, true)
         // Activity belongs to this document and its hosted page, rather than
         // making every Kestrel window look active whenever the app is frontmost.
+        .transaction { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0 }).frame(width: 0, height: 0).allowsHitTesting(false))

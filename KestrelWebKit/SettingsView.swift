@@ -978,6 +978,10 @@ struct SettingsView: View {
         SettingsCard("WebExtensions") {
             Label(ExtensionSupport.statusDescription, systemImage: "puzzlepiece.extension")
                 .font(KestrelTypography.chromeDetail)
+            #if canImport(CefKit)
+            Text("For Store installs, choose Extensions → Open Chrome Web Store. Use Import WebExtension below for a package on your Mac.")
+                .settingsSupportingCopy()
+            #endif
             Divider()
             SettingsToggle("Show the Extensions command menu", isOn: $settings.extensions.menuBarVisible)
                 .help("Show or hide the Extensions menu in Kestrel's menu bar")
@@ -1436,6 +1440,8 @@ private struct ExtensionApprovalSheet: View {
                 Spacer()
                 Button("Approve Import", action: onApprove)
                     .buttonStyle(.borderedProminent)
+                    .disabled(!Set(preview.requested.permissions).isSubset(of: selectedPermissions)
+                        || !Set(preview.requested.hostPatterns).isSubset(of: selectedHostPatterns))
                     .help("Approve all required permissions and load the extension on the next start")
                     .keyboardShortcut(.defaultAction)
             }

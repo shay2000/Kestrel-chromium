@@ -43,6 +43,15 @@ struct ChromeWebStoreAcceptance {
             try await launch(reuse: true)
             await widenRunnerWindow()
             try await inspectWindowSurfaces(stage: "before-install")
+            if let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"], let testedPID {
+                let store = "https://chromewebstore.google.com/category/extensions"
+                try command(driver, [String(testedPID), "menu_select", "Extensions|Open Chrome Web Store…"])
+                let page = try await target(matching: store)
+                let state = try await evaluate(page, storeState)
+                try save("store-entry.json", state)
+                try capture("store-entry")
+                record("entered_store_from_native_menu", ["url": store])
+            }
             var installed = Set<String>()
             var failures: [String] = []
             for item in items {

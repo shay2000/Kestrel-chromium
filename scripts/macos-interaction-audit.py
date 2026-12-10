@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Check motion and the local extension install journey on a disposable Mac."""
+import argparse
+import http.server
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import threading
+import time
+import zipfile
+
+
+def run(*args):
+    return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
+
+
+class Fixture(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        page = b"""<!doctype html><meta charset="utf-8"><title>Kestrel Motion Fixture</title>
+<style>body{margin:0;background:#e8f2f8;color:#173447;font:22px system-ui}
+header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</style>
+<header>Kestrel Motion Fixture</header>
+<main><h1>Local browser check</h1><label>Editable note <input></label></main>"""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+    def log_message(self, *_args):
+        pass
+
+
+class Audit:
+    def __init__(self, app, out, helper, recorder, ocr, url):
+        self.app, self.out, self.helper, self.recorder = app, out, helper, recorder
+        self.ocr, self.url = ocr, url
+        self.pid = None
+        self.events = []
+
+    def record(self, label, **event):
+        row = {"check": label, **event}
+        self.events.append(row)
+        (self.out / "events.json").write_text(json.dumps(self.events, indent=2))
+        print(json.dumps(row), flush=True)
+
+    def wait(self, predicate, label, timeout=12):
+        start = time.monotonic()
+        last_error = None
+        while time.monotonic() - start < timeout:
+            try:
+                if predicate():
+                    self.record(label, observed_ms=round(1000 * (time.monotonic() - start)))
+                    return
+            except subprocess.CalledProcessError as error:
+                last_error = error.stderr
+            time.sleep(0.12)
+        raise RuntimeError(f"{label} was not observed. {last_error or ''}")
+
+    def process_id(self):
+        processes = subprocess.run(["pgrep", "-x", "Kestrel"], text=True, capture_output=True)
+        return processes.stdout.splitlines()[0] if processes.returncode == 0 else None
+
+    def launch(self):
+        if self.process_id():
+            raise RuntimeError("The disposable Kestrel process was already running")
+        run("open", "-na", str(self.app), "--args", "--use-mock-keychain")
+        self.wait(self.process_id, "application started")
+        self.pid = self.process_id()
+        self.wait(lambda: Path(run(str(self.helper), self.pid, "benchmark-identity")) == self.app.resolve(),
+                  "expected application bundle launched")
+        self.wait(lambda: self.probe("benchmark-window"), "document window appeared")
+
+    def probe(self, action, *args):
+        return json.loads(run(str(self.helper), self.pid, action, *args))
+
+    def key(self, code, modifiers=None):
+        self.probe("native-keycode", str(code), *([modifiers] if modifiers else []))
+
+    def count(self, label):
+        return self.probe("count", label)["count"]
+
+    def enabled(self, label):
+        return self.probe("enabled", label)["enabled"]
+
+    def click(self, label):
+        self.probe("pointer", label)
+
+    def snapshot(self, name, *words):
+        path = self.out / (name + ".png")
+        run("screencapture", "-x", str(path))
+        if words:
+            run(str(self.ocr), str(path), *words)
+        return path
+
+    def quit(self):
+        self.key(12, "command")
+        self.wait(lambda: not self.process_id(), "application quit normally")
+
+    def open_fixture(self):
+        run("open", "-a", str(self.app), self.url)
+        self.wait(lambda: any(self.url in value for value in self.probe("fields", "Address bar")),
+                  "local fixture address visible", timeout=20)
+        self.wait(lambda: self.has_text("Local browser check"), "fixture rendered", timeout=20)
+
+    def has_text(self, *words):
+        try:
+            self.snapshot("readback", *words)
+        except subprocess.CalledProcessError:
+            return False
+        return True
+
+    def motion(self, name, action, visible):
+        path = self.out / name
+        path.mkdir()
+        self.snapshot(name + "-before")
+        with (path / "capture.log").open("w") as log:
+            capture = subprocess.Popen([str(self.recorder), str(path)], stdout=log, stderr=log)
+            try:
+                self.wait(lambda: (path / "ready").exists() or capture.poll() is not None, "capture initialised")
+                if capture.poll() is not None:
+                    raise RuntimeError(f"ScreenCaptureKit did not start. See {name}/capture.log")
+                time.sleep(0.5)
+                began = time.monotonic()
+                action()
+                self.wait(visible, name + " reached its expected state")
+                self.record(name, input_to_readback_ms=round((time.monotonic() - began) * 1000))
+            finally:
+                try:
+                    result = capture.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    capture.terminate()
+                    capture.wait(timeout=5)
+                    raise
+            if result != 0:
+                raise RuntimeError(f"Screen capture failed for {name}")
+        times = json.loads((path / "timestamps.json").read_text())
+        if len(times) < 2:
+            raise RuntimeError(f"ScreenCaptureKit captured fewer than two frames for {name}")
+        self.record(name + " capture", frames=len(times), span_ms=round((times[-1] - times[0]) * 1000))
+        self.snapshot(name + "-settled")
+
+    def test_motion(self):
+        self.open_fixture()
+        self.wait(lambda: self.count("New tab") == 1, "tab sidebar visible before test")
+        self.motion("tab-sidebar-hide", lambda: self.key(1, "command,control"),
+                    lambda: self.count("New tab") == 0)
+        self.motion("tab-sidebar-show", lambda: self.key(1, "command,control"),
+                    lambda: self.count("New tab") == 1)
+        self.motion("new-tab-search-show", lambda: self.key(17, "command"),
+                    lambda: self.count("Attach a file or tab") == 1)
+        self.motion("new-tab-search-dismiss", lambda: self.key(53),
+                    lambda: self.count("Attach a file or tab") == 0)
+        self.motion("assistant-sidebar-show", lambda: self.key(14, "command"),
+                    lambda: self.count("Assistant message") == 1)
+        self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
+                    lambda: self.count("Assistant message") == 0)
+        self.snapshot("motion-final", "Local browser check")
+
+    def package(self):
+        path = self.out.parent / "kestrel-audit-extension.zip"
+        manifest = {
+            "manifest_version": 3, "name": "Kestrel Local Import Audit", "version": "1.0.0",
+            "permissions": ["storage"],
+            "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
+        }
+        with zipfile.ZipFile(path, "w") as package:
+            package.writestr("manifest.json", json.dumps(manifest))
+            package.writestr("content.js", """
+chrome.storage.local.set({importAudit:true}, () => {
+    if (chrome.runtime.lastError) return;
+    const marker = document.createElement('h2');
+    marker.textContent = 'Local extension is active';
+    document.querySelector('main')?.append(marker);
+});
+""")
+        return path
+
+    def choose_package(self, path):
+        self.click("Import WebExtension…")
+        self.wait(lambda: self.count("Open") == 1, "native package picker opened")
+        self.key(5, "command,shift")
+        self.wait(lambda: self.probe("focused_text")["count"] > 0, "Go to Folder field focused")
+        self.probe("native-key", str(path))
+        self.key(36)
+        self.wait(lambda: self.enabled("Open"), "fixture ZIP selected")
+        self.click("Open")
+        self.wait(lambda: self.count("Approve Import") == 1, "permission review opened")
+
+    def test_import(self):
+        path = self.package()
+        self.key(43, "command")
+        self.wait(lambda: self.count("Extensions") == 1, "Settings Extensions category visible")
+        self.click("Extensions")
+        self.wait(lambda: self.count("Allow WebExtension imports") == 1, "Extensions settings opened")
+        self.snapshot("import-entry", "Import WebExtension")
+        if self.enabled("Import WebExtension…"):
+            raise RuntimeError("Import was enabled before the user opted in")
+        self.click("Allow WebExtension imports")
+        self.wait(lambda: self.enabled("Import WebExtension…"), "user enabled local imports")
+        self.choose_package(path)
+        self.snapshot("import-review", "Kestrel Local Import Audit", "storage", "127.0.0.1")
+        if self.enabled("Approve Import"):
+            raise RuntimeError("Import approval was enabled without required permissions")
+        self.click("Cancel")
+        self.wait(lambda: self.count("Approve Import") == 0, "cancelling closes the permission review")
+        self.snapshot("import-cancel", "Discarded Kestrel Local Import Audit")
+        self.choose_package(path)
+        self.click("storage")
+        if self.enabled("Approve Import"):
+            raise RuntimeError("Import approval became enabled without the required site access")
+        self.click("http://127.0.0.1/*")
+        self.wait(lambda: self.enabled("Approve Import"), "individual permission and site selection enabled approval")
+        self.snapshot("import-ready", "Approve Import")
+        self.click("Approve Import")
+        self.wait(lambda: self.has_text("Approved Kestrel Local Import Audit", "Restart Kestrel"), "approval and restart requirement visible")
+        self.snapshot("import-approved", "Approved Kestrel Local Import Audit", "Restart Kestrel")
+        self.quit()
+        self.launch()
+        self.open_fixture()
+        self.wait(lambda: self.has_text("Local extension is active"), "imported extension used its storage permission and ran after restart")
+        self.snapshot("import-active", "Local extension is active")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("helper", type=Path)
+    parser.add_argument("recorder", type=Path)
+    parser.add_argument("ocr", type=Path)
+    args = parser.parse_args()
+    if os.environ.get("CI") != "true":
+        parser.error("Run this on a disposable CI desktop")
+    args.out.mkdir(parents=True, exist_ok=True)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        audit = Audit(args.app, args.out, args.helper, args.recorder, args.ocr,
+                      f"http://127.0.0.1:{server.server_port}/")
+        failures = []
+        audit.launch()
+        for name, operation in [("motion", audit.test_motion), ("local-import", audit.test_import)]:
+            try:
+                operation()
+            except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
+                detail = getattr(error, "stderr", "") or str(error)
+                failures.append({"phase": name, "error": detail})
+                audit.record(name + " failed", error=detail)
+                audit.snapshot(name + "-failure")
+                (args.out / (name + "-ax.json")).write_text(json.dumps(audit.probe("dump"), indent=2))
+        if audit.process_id() == audit.pid:
+            audit.quit()
+        (args.out / "result.json").write_text(json.dumps({"passed": not failures, "failures": failures}, indent=2))
+        return bool(failures)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

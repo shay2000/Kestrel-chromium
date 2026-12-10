@@ -181,8 +181,8 @@ struct KestrelCommands: Commands {
                 Button("Show Extensions") { tabs.showExtensionMenu(for: tabs.selectedID) }
                     .disabled(!tabs.canShowExtensionActions(for: tabs.selectedID))
                 Button("Manage Extensions…") { tabs.openChromiumExtensions() }
-                Button("Get Extensions…") { _ = tabs.newTab(urlString: "https://chromewebstore.google.com/category/extensions") }
-                    .help("Open Chromium's extension manager")
+                Button("Open Chrome Web Store…") { _ = tabs.newTab(urlString: "https://chromewebstore.google.com/category/extensions") }
+                    .help("Browse and install extensions from the Chrome Web Store")
                 Text("Import packages in Kestrel Settings → Extensions")
             }
         }
