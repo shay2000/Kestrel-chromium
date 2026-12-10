@@ -998,11 +998,6 @@ struct SettingsView: View {
                 Text("Imports are staged first. Every requested API permission and site pattern starts unselected. Approval stores the extension locally; restart Kestrel to load it into Chromium.")
                     .settingsSupportingCopy()
             }
-            if let extensionStatusMessage {
-                Text(extensionStatusMessage)
-                    .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(Color.primary.opacity(0.66))
-            }
         }
     }
 
@@ -1020,6 +1015,11 @@ struct SettingsView: View {
                 ProgressView().controlSize(.small)
             }
             Spacer()
+        }
+        if let extensionStatusMessage {
+            Text(extensionStatusMessage)
+                .font(KestrelTypography.chromeDetail)
+                .foregroundStyle(.secondary)
         }
         Text("Choose a Manifest V3 extension folder, .zip or .crx file. Kestrel copies approved packages to this Mac and loads them after the next restart.")
             .font(KestrelTypography.chromeDetail)
@@ -1116,7 +1116,7 @@ struct SettingsView: View {
                 hostPatterns: selectedHostPatterns
             )
             let version = approved.version.map { " \($0)" } ?? ""
-            extensionStatusMessage = "Approved \(approved.displayName)\(version). Granted \(selectedPermissions.count) permission(s) and \(selectedHostPatterns.count) site pattern(s). Restart Kestrel to load it into Chromium."
+            extensionStatusMessage = "Approved \(approved.displayName)\(version). Restart Kestrel to activate it."
         } catch {
             BrowserExtensionHost.shared.discard(id: preview.id)
             extensionStatusMessage = "Could not load \(preview.displayName): \(error.localizedDescription)"

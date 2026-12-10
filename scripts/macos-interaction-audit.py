@@ -153,6 +153,7 @@ class Audit:
                     lambda: self.count("Attach a file or tab") == 1)
         self.snapshot("floating-search-visible", "Search or ask anything")
         self.probe("native-key", "Kestrel overlay input")
+        self.wait(lambda: self.has_text("Kestrel overlay input"), "typed text reached the visible native search field")
         self.snapshot("floating-search-typed", "Kestrel overlay input")
         self.key(0, "command")
         self.key(51)
