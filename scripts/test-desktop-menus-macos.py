@@ -244,9 +244,10 @@ def main():
         check(label in top, f"{label} menu exists", menu_bar=top)
 
     menus = {}
-    for label in common:
+    for label in top:
         try:
             menus[label] = menu_rows(label)
+            check(bool(menus[label]), f"{label} menu opened with native rows")
             record("menu_opened", menu=label, items=menus[label])
         except Exception as error:
             errors.append(f"Could not open {label} menu")
@@ -285,7 +286,7 @@ def main():
             record("engine_menu", menu=label, present=False)
             continue
         try:
-            rows = menu_rows(label)
+            rows = menus.get(label, [])
             record("engine_menu", menu=label, present=True, items=rows)
             if label == "Chromium":
                 wanted = ["Site Permissions & Browser Settings…", "Browsing History…", "Downloads…"]
