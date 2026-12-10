@@ -209,7 +209,7 @@ def check_in_window_menus():
     command(["swiftc", str(ROOT / "verify-macos-screenshot.swift"), "-o", str(ocr)], timeout=120)
     cases = [
         ("new-tab-context", "New tab", "context-pointer", ("Add Pinned Website",)),
-        ("tab-context", "New Tab", "context-pointer", ("Rename Tab", "Duplicate Tab")),
+        ("pinned-tab-context", "Pinned tab: YouTube", "context-pointer", ("Rename Tab", "Unpin Tab")),
         ("chats", "Chats", "pointer", ("New Chat", "Recent Chats")),
         ("extensions", "More extensions", "pointer", ("Manage Extensions",)),
         ("attachments", "Attach a file or tab", "pointer", ("Choose a file",)),
@@ -271,13 +271,20 @@ def main():
 
     menus = {}
     for label in top:
-        try:
-            menus[label] = menu_rows(label)
-            check(bool(menus[label]), f"{label} menu opened with native rows")
-            record("menu_opened", menu=label, items=menus[label])
-        except Exception as error:
-            errors.append(f"Could not open {label} menu")
-            record("menu_open_failed", menu=label, error=str(error))
+        for attempt in range(2):
+            try:
+                menus[label] = menu_rows(label)
+                check(bool(menus[label]), f"{label} menu opened with native rows")
+                record("menu_opened", menu=label, items=menus[label])
+                break
+            except subprocess.SubprocessError as error:
+                detail = getattr(error, "stderr", "") or str(error)
+                if attempt == 0:
+                    record("menu_capture_retry", menu=label, error=detail)
+                    command([str(OUT / "macos-accessibility"), str(PID), "menu_cancel"])
+                else:
+                    errors.append(f"Could not open {label} menu")
+                    record("menu_open_failed", menu=label, error=detail)
 
     expected = {
         "Tabs": ["Next Tab", "Previous Tab", "Separate Split View", "Equal Split Widths"],
