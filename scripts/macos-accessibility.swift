@@ -2,6 +2,7 @@
 // Avoids System Events' unstable object specifiers for SwiftUI virtual controls.
 import ApplicationServices
 import AppKit
+import Darwin
 import Foundation
 import Vision
 
@@ -68,6 +69,33 @@ if ["native-key", "native-keycode"].contains(arguments[2]) {
     }
     Thread.sleep(forTimeInterval: 0.15) // Drain posted events before this helper exits.
     FileHandle.standardOutput.write(Data("{\"native\":true}".utf8))
+    exit(0)
+}
+if arguments[2] == "benchmark-rusage" {
+    var timebase = mach_timebase_info_data_t()
+    mach_timebase_info(&timebase)
+    var rows: [String: [String: UInt64]] = [:]
+    for sampledPID in [pid] + arguments.dropFirst(3).compactMap(Int32.init) {
+        var usage = rusage_info_v0()
+        let status = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(sampledPID, RUSAGE_INFO_V0, $0)
+            }
+        }
+        guard status == 0 else { continue }
+        rows[String(sampledPID)] = [
+            "cpu_ns": (usage.ri_user_time + usage.ri_system_time) * UInt64(timebase.numer) / UInt64(timebase.denom),
+            "wakeups": usage.ri_pkg_idle_wkups + usage.ri_interrupt_wkups,
+            "footprint": usage.ri_phys_footprint,
+            "start": usage.ri_proc_start_abstime
+        ]
+    }
+    FileHandle.standardOutput.write(try JSONEncoder().encode(rows))
+    exit(0)
+}
+if arguments[2] == "benchmark-identity" {
+    guard let url = NSRunningApplication(processIdentifier: pid)?.bundleURL else { fail("No browser bundle") }
+    print(url.resolvingSymlinksInPath().path)
     exit(0)
 }
 if arguments[2] == "benchmark-window" {
@@ -311,13 +339,16 @@ case "enabled":
     output = ["enabled": matches.count == 1 && text(matches[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
-case "pointer":
+case "pointer", "context-pointer":
     guard matches.count == 1, let node = matches.first, text(node, "AXEnabled") == "1",
           let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
     let point = CGPoint(x: rect.midX, y: rect.midY)
     guard point.x.isFinite, point.y.isFinite, windowRect.contains(point) else { fail("Pointer target outside window") }
-    for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
-        guard let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left) else { fail("Cannot create pointer event") }
+    let context = arguments[2] == "context-pointer"
+    let click: [CGEventType] = context ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp]
+    for kind in [.mouseMoved] + click {
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point,
+                                  mouseButton: context ? .right : .left) else { fail("Cannot create pointer event") }
         event.flags = []
         event.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.04)

@@ -8,6 +8,10 @@ on:
         description: Benchmark Kestrel and the released Ardia app on the same Mac
         type: boolean
         default: false
+      baseline_run:
+        description: Successful macOS build run containing the Kestrel-Chromium-macOS artifact
+        type: string
+        default: '48529953190'
 
 permissions:
   actions: read
@@ -63,7 +67,7 @@ jobs:
           name: Kestrel-Chromium-macOS
           path: ${{ runner.temp }}/kestrel-baseline
           github-token: ${{ github.token }}
-          run-id: 48529953190
+          run-id: ${{ inputs.baseline_run }}
 
       - name: Compare launch, tab switching and idle cost with Ardia
         id: benchmark
@@ -116,7 +120,8 @@ jobs:
               KESTREL_DIAGNOSTIC_APP="$RUNNER_TEMP/kestrel-webkit-release/Kestrel.app"
               KESTREL_DIAGNOSTIC_SKIP_CLOSE=1
             fi
-            KESTREL_MENU_TEST_APP="$KESTREL_DIAGNOSTIC_APP" \
+            KESTREL_MENU_TEST_CONTEXT=1 \
+              KESTREL_MENU_TEST_APP="$KESTREL_DIAGNOSTIC_APP" \
               KESTREL_MENU_TEST_OUT="$RUNNER_TEMP/kestrel-desktop/$KESTREL_DIAGNOSTIC_ENGINE-menu" \
               KESTREL_MENU_TEST_ENGINE="$KESTREL_DIAGNOSTIC_ENGINE" \
               python3 scripts/test-desktop-menus-macos.py

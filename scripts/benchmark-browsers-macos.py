@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import socketserver
 import statistics
+import tempfile
 import subprocess
 import threading
 import time
@@ -28,43 +30,48 @@ def wait_for(probe, description, timeout=20):
     raise RuntimeError(f"Timed out waiting for {description}")
 
 
-def processes():
-    result = {}
-    for row in run("ps", "-axo", "pid=,ppid=,time=,rss=").splitlines():
-        pid, parent, cpu_time, rss = row.split()
-        cpu = 0
-        for component in cpu_time.split(":"):
-            cpu = cpu * 60 + float(component)
-        result[int(pid)] = (int(parent), cpu, int(rss))
-    return result
-
-
-def process_tree(root, snapshot):
+def process_tree(root):
+    parents = {int(pid): int(parent) for pid, parent in
+               (row.split() for row in run("ps", "-axo", "pid=,ppid=").splitlines())}
     tree = {root}
     while True:
-        children = {pid for pid, (parent, _, _) in snapshot.items() if parent in tree}
+        children = {pid for pid, parent in parents.items() if parent in tree}
         if children <= tree:
-            return {pid: snapshot[pid] for pid in tree if pid in snapshot}
+            return tree - {root}
         tree.update(children)
 
 
-def idle(pid, seconds):
+def idle(pid, probe, seconds):
+    def snapshot():
+        return json.loads(probe("benchmark-rusage", *map(str, sorted(process_tree(pid)))))
+
     time.sleep(3)
-    first = process_tree(pid, processes())
+    first = snapshot()
     start = time.monotonic()
     time.sleep(seconds)
-    last = process_tree(pid, processes())
+    last = snapshot()
     elapsed = time.monotonic() - start
-    if pid not in first or pid not in last:
-        raise RuntimeError("Browser exited during idle sample")
-    cpu = sum(last[p][1] - first[p][1] for p in first.keys() & last.keys())
+    main = str(pid)
+    if main not in first or main not in last:
+        raise RuntimeError("Browser exited or its process counters were unavailable")
+    matched = [p for p in first.keys() & last.keys() if first[p]["start"] == last[p]["start"]]
     return {
-        "main_cpu_pct": round(100 * (last[pid][1] - first[pid][1]) / elapsed, 3),
-        "tree_cpu_pct": round(100 * cpu / elapsed, 3),
-        "tree_rss_mib": round(sum(row[2] for row in last.values()) / 1024, 1),
+        "main_cpu_pct": round(100 * (last[main]["cpu_ns"] - first[main]["cpu_ns"]) / elapsed / 1e9, 3),
+        "tree_cpu_pct": round(100 * sum(last[p]["cpu_ns"] - first[p]["cpu_ns"] for p in matched) / elapsed / 1e9, 3),
+        "main_wakeups_per_sec": round((last[main]["wakeups"] - first[main]["wakeups"]) / elapsed, 2),
+        "tree_wakeups_per_sec": round(sum(last[p]["wakeups"] - first[p]["wakeups"] for p in matched) / elapsed, 2),
+        "tree_footprint_mib": round(sum(row["footprint"] for row in last.values()) / 1024 ** 2, 1),
         "tree_processes_before": len(first),
         "tree_processes_after": len(last),
     }
+
+
+class LoopbackServer(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # Skip HTTPServer's reverse DNS; the fixture only uses loopback.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name = "localhost"
+        self.server_port = self.server_address[1]
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
@@ -98,6 +105,7 @@ function report() {{
   }}
 }}
 addEventListener('pageshow', report);
+addEventListener('focus', report);
 document.addEventListener('visibilitychange', report);
 </script>""".encode()
             self.send_response(200)
@@ -146,7 +154,24 @@ def capture(path):
     run("screencapture", "-x", str(path))
 
 
-def trial(name, app, index, port, helper, output, idle_seconds):
+def appearance_screenshots(out, probe):
+    # Capture both appearances after measurement so switching system theme
+    # never affects the sampled launch or idle cost.
+    prefix = 'tell application "System Events" to tell appearance preferences to '
+    original = run("osascript", "-e", prefix + "get dark mode")
+    try:
+        for dark in ("false", "true"):
+            run("osascript", "-e", prefix + "set dark mode to " + dark)
+            time.sleep(0.8)
+            capture(out / ("page-dark.png" if dark == "true" else "page-light.png"))
+    finally:
+        run("osascript", "-e", prefix + "set dark mode to " + original)
+    probe("resize", "780,620")
+    time.sleep(0.5)
+    capture(out / "page-narrow.png")
+
+
+def trial(name, app, index, port, helper, output, profiles, idle_seconds):
     out = output / f"{index}-{name}"
     out.mkdir()
     metadata = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -174,30 +199,40 @@ def trial(name, app, index, port, helper, output, idle_seconds):
     try:
         if probe_pid():
             raise RuntimeError(f"{executable} was already running")
+        if name == "ardia":
+            # Match the release benchmark's throwaway, onboarding-completed data.
+            profile = profiles / f"ardia-{index}"
+            profile.mkdir()
+            (profile / "onboarding.json").write_text('{"version":1,"completedAt":1}')
+            run("launchctl", "setenv", "ARDIA_DATA_DIR", str(profile))
         start = time.monotonic()
-        run("open", "-na", str(app))
-        pid = wait_for(probe_pid, "browser process")
+        try:
+            run("open", "-na", str(app))
+            pid = wait_for(probe_pid, "browser process")
+        finally:
+            if name == "ardia":
+                run("launchctl", "unsetenv", "ARDIA_DATA_DIR")
         wait_for(window_ids, "first visible window")
         result["launch_to_window_ms"] = round(1000 * (time.monotonic() - start), 1)
+        if Path(probe("benchmark-identity")) != app.resolve():
+            raise RuntimeError(f"LaunchServices chose a different copy of {executable}")
         if index == 1:
             capture(out / "launch.png")
         first = f"{name}-{index}-first"
         start = time.monotonic()
-        run("open", "-a", str(app), f"http://localhost:{port}/page?id={first}")
+        run("open", "-a", str(app), f"http://127.0.0.1:{port}/page?id={first}")
         result["open_url_to_visible_ms"] = round(1000 * (page_visible(first, start) - start), 1)
-        result["one_page_idle"] = idle(pid, idle_seconds)
+        result["one_page_idle"] = idle(pid, probe, idle_seconds)
         if index == 1:
             capture(out / "page.png")
 
         for tab in range(1, 6):
             token = f"{name}-{index}-tab{tab}"
             key(17, "command")
-            if name != "ardia":
-                key(37, "command,control")
-            probe("native-key", f"http://localhost:{port}/page?id={token}")
+            probe("native-key", f"http://127.0.0.1:{port}/page?id={token}")
             key(36)
             page_visible(token, 0)
-        result["six_pages_idle"] = idle(pid, idle_seconds)
+        result["six_pages_idle"] = idle(pid, probe, idle_seconds)
         if index == 1:
             capture(out / "six-pages.png")
 
@@ -218,6 +253,11 @@ def trial(name, app, index, port, helper, output, idle_seconds):
         result["new_window_ms"] = round(1000 * (time.monotonic() - start), 1)
         if index == 1:
             capture(out / "new-window.png")
+            key(13, "command")
+            try:
+                appearance_screenshots(out, probe)
+            except subprocess.SubprocessError as error:
+                result["appearance_error"] = getattr(error, "stderr", "") or str(error)
     except (RuntimeError, subprocess.SubprocessError, ValueError) as error:
         result["error"] = getattr(error, "stderr", "") or str(error)
         capture(out / "failure.png")
@@ -233,6 +273,8 @@ def trial(name, app, index, port, helper, output, idle_seconds):
                 wait_for(lambda: probe_pid() != pid, "normal application quit", timeout=10)
             except (RuntimeError, subprocess.SubprocessError) as error:
                 result["quit_error"] = str(error)
+                subprocess.run(["sample", str(pid), "1", "1", "-file", str(out / "quit-sample.txt")],
+                               capture_output=True, timeout=10, check=False)
                 subprocess.run(["kill", "-TERM", str(pid)], check=False)
                 wait_for(lambda: probe_pid() != pid, "application exit")
         (out / "result.json").write_text(json.dumps(result, indent=2))
@@ -256,11 +298,12 @@ def main():
     run("swiftc", str(Path(__file__).with_name("macos-accessibility.swift")), "-o", str(helper))
     apps = [("baseline", args.baseline), ("candidate", args.candidate), ("ardia", args.ardia)]
     results = []
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+    with tempfile.TemporaryDirectory(prefix="kestrel-browser-benchmark-") as profiles, \
+            LoopbackServer(("127.0.0.1", 0), Fixture) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for index in range(args.rounds):
             for name, app in apps[index % len(apps):] + apps[:index % len(apps)]:
-                results.append(trial(name, app, index + 1, server.server_port, helper, args.out, args.idle_seconds))
+                results.append(trial(name, app, index + 1, server.server_port, helper, args.out, Path(profiles), args.idle_seconds))
         server.shutdown()
     medians = {}
     for name, _ in apps:

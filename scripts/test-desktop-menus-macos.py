@@ -203,6 +203,32 @@ def close_app(executable):
         time.sleep(0.2)
 
 
+def check_in_window_menus():
+    helper = str(OUT / "macos-accessibility")
+    ocr = OUT / "verify-macos-screenshot"
+    command(["swiftc", str(ROOT / "verify-macos-screenshot.swift"), "-o", str(ocr)], timeout=120)
+    cases = [
+        ("new-tab-context", "New tab", "context-pointer", ("Add Pinned Website",)),
+        ("tab-context", "New Tab", "context-pointer", ("Rename Tab", "Duplicate Tab")),
+        ("chats", "Chats", "pointer", ("New Chat", "Recent Chats")),
+        ("extensions", "More extensions", "pointer", ("Manage Extensions",)),
+        ("attachments", "Attach a file or tab", "pointer", ("Choose a file",)),
+    ]
+    for name, label, operation, expected in cases:
+        image = OUT / ("in-window-" + name + ".png")
+        try:
+            command([helper, str(PID), operation, label])
+            time.sleep(0.25)
+            command(["screencapture", "-x", str(image)])
+            command([str(ocr), str(image), *expected])
+            check(True, f"{name} menu opened from its window control")
+        except subprocess.SubprocessError as error:
+            check(False, f"{name} menu opened from its window control", error=getattr(error, "stderr", "") or str(error))
+        finally:
+            command([helper, str(PID), "native-keycode", "53"])
+            command([helper, str(PID), "menu_cancel"])
+
+
 def main():
     global PID
     executable = command(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleExecutable", str(APP / "Contents/Info.plist")])
@@ -295,6 +321,9 @@ def main():
         except Exception as error:
             errors.append(f"Could not open {label} menu")
             record("engine_menu_open_failed", menu=label, error=str(error))
+
+    if ENGINE == "chromium" and os.environ.get("KESTREL_MENU_TEST_CONTEXT") == "1":
+        check_in_window_menus()
 
     if ENGINE == "chromium" and "Chromium" in top:
         failed_internal_pages = 0
