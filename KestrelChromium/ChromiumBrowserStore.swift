@@ -34,10 +34,6 @@ final class BrowserStore: ObservableObject {
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
     @Published private(set) var pageBackgroundColor: NSColor?
-    @Published private(set) var themeColor: NSColor?
-    @Published private(set) var reflectionColor: NSColor?
-    @Published private(set) var leftPageEdgeSample: NSImage?
-    @Published private(set) var rightPageEdgeSample: NSImage?
     @Published private(set) var faviconURL: String?
     @Published private(set) var agentCursorPresentation: AgentCursorPresentation?
     @Published private(set) var passkeyHandoffNeeded = false
@@ -276,7 +272,6 @@ final class BrowserStore: ObservableObject {
             _ = engine.isLoading
             _ = engine.canGoBack
             _ = engine.canGoForward
-            _ = engine.estimatedProgress
             _ = engine.faviconURL
         } onChange: { [weak self, weak engine] in
             Task { @MainActor in
@@ -296,69 +291,80 @@ final class BrowserStore: ObservableObject {
             }
             retryURL = url
         }
-        canGoBack = engine.canGoBack
-        canGoForward = engine.canGoForward
-        if !engine.title.isEmpty { pageTitle = engine.title }
+        if canGoBack != engine.canGoBack { canGoBack = engine.canGoBack }
+        if canGoForward != engine.canGoForward { canGoForward = engine.canGoForward }
+        if !engine.title.isEmpty, pageTitle != engine.title { pageTitle = engine.title }
+        if isLoading != engine.isLoading { isLoading = engine.isLoading }
 
         if engine.isLoading {
             navigationDidStart = true
-            isLoading = true
-            navigationFailure = nil
+            if navigationFailure != nil { navigationFailure = nil }
         } else {
-            isLoading = false
             if navigationDidStart {
                 navigationDidStart = false
                 let succeeded = navigationFailure == nil
                 if succeeded {
-                    pageTitle = engine.title.isEmpty ? "Kestrel" : engine.title
+                    if engine.title.isEmpty, pageTitle != "Kestrel" { pageTitle = "Kestrel" }
                     updatePageDecorations()
                     schedulePasskeyWatcher()
                 }
                 finishNavigationWait(success: succeeded)
             }
         }
-        if let icon = engine.faviconURL, Self.validFaviconURL(icon) != nil {
-            faviconURL = icon.absoluteString
+        if let icon = engine.faviconURL, faviconURL != icon.absoluteString,
+           let url = Self.validFaviconURL(icon) {
+            faviconURL = url.absoluteString
         }
     }
 
     private func updatePageDecorations() {
         guard let engine, let tabID else {
-            updatePageDecorationsWithoutIdentity()
+            if pageBackgroundColor != nil { pageBackgroundColor = nil }
             return
         }
         let decoratedURL = engine.url
         Task { @MainActor [weak self, weak engine] in
             guard let self, let engine else { return }
-            let value = await CefScriptRunner.shared.evaluate(
-                "(() => { const icon = [...document.querySelectorAll('link[rel][href]')].find(e => e.rel.toLowerCase().split(/\\s+/).includes('icon')); return icon ? icon.href : (location.origin === 'null' ? '' : new URL('/favicon.ico', location.origin).href); })()",
-                in: engine, tabID: tabID
-            ) as? String
-            guard self.engine === engine, engine.url == decoratedURL, !engine.isLoading else { return }
-            if let value, let candidate = URL(string: value), let url = Self.validFaviconURL(candidate) {
-                self.faviconURL = url.absoluteString
-            }
-            let colors = await CefScriptRunner.shared.evaluate(
-                "(() => ({background: getComputedStyle(document.body || document.documentElement).backgroundColor, canvas: getComputedStyle(document.documentElement).backgroundColor, theme: document.querySelector('meta[name=theme-color]')?.content || ''}))()",
+            let decorations = await CefScriptRunner.shared.evaluate(
+                #"""
+                (() => {
+                    const root = document.documentElement;
+                    if (!root) return null;
+                    let favicon = '';
+                    for (const link of document.querySelectorAll('link[rel][href]')) {
+                        if (link.rel.toLowerCase().split(/\s+/).includes('icon')) {
+                            favicon = link.href;
+                            break;
+                        }
+                    }
+                    if (!favicon && location.origin !== 'null') {
+                        favicon = new URL('/favicon.ico', location.origin).href;
+                    }
+                    const canvas = getComputedStyle(root).backgroundColor;
+                    const body = document.body;
+                    return { favicon, canvas, background: body ? getComputedStyle(body).backgroundColor : canvas };
+                })()
+                """#,
                 in: engine, tabID: tabID
             ) as? [String: String]
-            guard self.engine === engine, engine.url == decoratedURL, !engine.isLoading else { return }
-            if let colors {
-                // HTML paints the canvas when it has an opaque background.
-                // A transparent body must not hide that colour from chrome.
-                self.pageBackgroundColor = ["canvas", "background"]
-                    .compactMap { NSColor(cssColor: colors[$0] ?? "") }
-                    .first { $0.alphaComponent >= 0.98 }
-                self.themeColor = NSColor(cssColor: colors["theme"] ?? "")
+            guard self.engine === engine, engine.url == decoratedURL, !engine.isLoading,
+                  let decorations else { return }
+            if let value = decorations["favicon"], let candidate = URL(string: value),
+               let url = Self.validFaviconURL(candidate), self.faviconURL != url.absoluteString {
+                self.faviconURL = url.absoluteString
             }
+            // Prefer the HTML canvas when it has an opaque background.
+            let canvas = NSColor(cssColor: decorations["canvas"] ?? "")
+            let background: NSColor?
+            if let canvas, canvas.alphaComponent >= 0.98 {
+                background = canvas
+            } else {
+                background = NSColor(cssColor: decorations["background"] ?? "").flatMap {
+                    $0.alphaComponent >= 0.98 ? $0 : nil
+                }
+            }
+            if self.pageBackgroundColor != background { self.pageBackgroundColor = background }
         }
-    }
-
-    private func updatePageDecorationsWithoutIdentity() {
-        // The tab store supplies the authoritative tab ID to page evaluation.
-        // Until then, keep engine-reported favicon and colour state neutral.
-        pageBackgroundColor = nil
-        themeColor = nil
     }
 
     private func schedulePasskeyWatcher() {
