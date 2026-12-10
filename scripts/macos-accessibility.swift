@@ -70,6 +70,22 @@ if ["native-key", "native-keycode"].contains(arguments[2]) {
     FileHandle.standardOutput.write(Data("{\"native\":true}".utf8))
     exit(0)
 }
+if arguments[2] == "benchmark-window" {
+    // CGWindow proves that a document-sized surface is on screen without
+    // requesting renderer accessibility or walking the document tree.
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        as? [[String: Any]] ?? []
+    let ids = windows.compactMap { window -> Int? in
+        guard window[kCGWindowOwnerPID as String] as? Int == Int(pid),
+              window[kCGWindowLayer as String] as? Int == 0,
+              let bounds = window[kCGWindowBounds as String] as? [String: Any],
+              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+              rect.width >= 400, rect.height >= 300 else { return nil }
+        return window[kCGWindowNumber as String] as? Int
+    }
+    FileHandle.standardOutput.write(try JSONEncoder().encode(ids))
+    exit(0)
+}
 func cancelTrackedMenus() {
     guard let rawBar = attribute(app, "AXMenuBar") else { return }
     let bar = unsafeBitCast(rawBar, to: AXUIElement.self)

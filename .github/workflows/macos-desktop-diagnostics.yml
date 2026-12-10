@@ -3,6 +3,11 @@ name: macOS desktop diagnostics
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      compare_ardia:
+        description: Benchmark Kestrel and the released Ardia app on the same Mac
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ concurrency:
 jobs:
   desktop:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +52,42 @@ jobs:
         run: |
           set -o pipefail
           swift test --filter LegacyAssistantArchiveMigrationTests 2>&1 | tee "$RUNNER_TEMP/kestrel-migration-tests.log"
+
+      - name: Download the previous Kestrel build from the verified runner
+        if: inputs.compare_ardia
+        uses: actions/download-artifact@v4
+        with:
+          name: Kestrel-Chromium-macOS
+          path: ${{ runner.temp }}/kestrel-baseline
+          github-token: ${{ github.token }}
+          run-id: 48529953190
+
+      - name: Compare launch, tab switching and idle cost with Ardia
+        id: benchmark
+        continue-on-error: true
+        if: inputs.compare_ardia
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASELINE="$RUNNER_TEMP/kestrel-baseline"
+          ditto -x -k "$BASELINE/Kestrel-Chromium-macOS.zip" "$BASELINE"
+          curl -fL --retry 3 https://github.com/ardia-browser/ardia/releases/download/v0.2.50/Ardia-0.2.50.dmg -o "$RUNNER_TEMP/Ardia.dmg"
+          MOUNT="$(mktemp -d "$RUNNER_TEMP/ardia-mount.XXXXXX")"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$RUNNER_TEMP/Ardia.dmg"
+          trap 'hdiutil detach "$MOUNT"' EXIT
+          codesign --verify --deep --strict "$MOUNT/Ardia.app"
+          ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
+          python3 scripts/benchmark-browsers-macos.py "$RUNNER_TEMP/kestrel-benchmark" \
+            "$BASELINE/Kestrel.app" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/Ardia.app"
+
+      - name: Retain browser benchmark and screenshots
+        if: always() && inputs.compare_ardia
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-Ardia-benchmark
+          path: ${{ runner.temp }}/kestrel-benchmark
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Download the shipped WebKit comparison app
         shell: bash
@@ -97,3 +138,7 @@ jobs:
             ${{ runner.temp }}/kestrel-desktop-build.log
             ${{ runner.temp }}/kestrel-migration-tests.log
           retention-days: 30
+
+      - name: Report an incomplete browser benchmark
+        if: always() && steps.benchmark.outcome == 'failure'
+        run: exit 1
