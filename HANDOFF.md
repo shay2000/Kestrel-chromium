@@ -1,5 +1,11 @@
 # Current implementation handoff
 
+## Ardia comparison and native optimisation audit — 10 December 2026
+
+The `optimise/ardia-desktop-audit` review branch reduces repeated extension metadata reads and empty native toolbar scans. It also routes both Assistant bindings when the Chromium document owns keyboard focus after a native file picker closes. The final focused macOS workflow passed 56 Kestrel menu checks and both desktop stress workflows. The same-runner comparison with released Ardia 0.2.50 completed three trials per app. Kestrel improved local navigation and six-page idle cost compared with its baseline. Ardia still recorded substantially fewer idle wakeups. The CEF timer experiment was reverted after it increased wakeups in the earlier comparison. [Optimisation record](OPTIMISATION_LOG.md) · [Native desktop audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/48571919578) · [Benchmark results and screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/48571087700/artifacts/16419695634).
+
+The full runner passed at `225a2a1` with 591 SwiftPM tests, five skips and zero failures, plus native extension, lifecycle, desktop and packaging checks. [Full macOS workflow](https://github.com/shay2000/Kestrel-chromium/actions/runs/48571870034) · [Review DMG and checksum](https://github.com/shay2000/Kestrel-chromium/actions/runs/48571870034/artifacts/16418882924).
+
 ## Desktop parity follow-up — 6 November 2026
 
 The active review branch fixes blank split pages during CEF host transfer, Command-arrow history conflicts, native address refocus and renderer-consumed Command-Q. The native editor stays mounted beneath the existing formatted URL, preserving the toolbar appearance. Root SwiftPM resource discovery and native test discovery are repaired. The signed WebKit release's App Sandbox also explains a real upgrade boundary: a bounded startup migration now copies saved chats from that legacy container only when the current archive is absent, preserving current/deleted chats and the old file.
