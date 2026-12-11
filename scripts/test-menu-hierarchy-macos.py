@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import subprocess
+import tempfile
 import time
 import uuid
 
@@ -178,6 +180,7 @@ class MenuAudit:
         self.submenu_results = []
         self.skipped_actions = []
         self.omitted_menu_rows = []
+        self.disposable_profile = None
 
     def wait(self, predicate, description, timeout=20):
         deadline = time.monotonic() + timeout
@@ -224,8 +227,8 @@ class MenuAudit:
             subprocess.run(["pkill", "-TERM", "-x", self.executable], capture_output=True)
             time.sleep(0.4)
         if self.engine == "ardia":
-            profile = self.out / "ardia-disposable-profile"
-            profile.mkdir(exist_ok=True)
+            profile = Path(tempfile.mkdtemp(prefix="kestrel-ardia-menu-audit-"))
+            self.disposable_profile = profile
             (profile / "onboarding.json").write_text('{"version":1,"completedAt":1}')
             run(["launchctl", "setenv", "ARDIA_DATA_DIR", str(profile)])
             try:
@@ -246,6 +249,9 @@ class MenuAudit:
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline and process_id(self.executable):
                 time.sleep(0.1)
+        if self.disposable_profile:
+            shutil.rmtree(self.disposable_profile, ignore_errors=True)
+            self.disposable_profile = None
 
     def capture_layouts(self):
         screenshots = self.out / "screens"
@@ -396,7 +402,34 @@ class MenuAudit:
     def click_path(self, menu, row):
         return "|".join([*menu["tokenPath"], path_token(row)])
 
+    def click_dynamic_chat(self, row):
+        """Re-find seeded chats after earlier selections move them between groups."""
+        target = row["title"]
+        root = helper_call(self.helper, self.pid, "menu_open_path", "Chats")
+        groups, _ = displayed_rows(row_occurrences(root.get("rows", [])))
+        for group in groups:
+            if not group.get("hasSubmenu") or not group.get("enabled"):
+                continue
+            group_path = ["Chats", path_token(group)]
+            try:
+                payload = helper_call(
+                    self.helper, self.pid, "menu_open_path", "|".join(group_path)
+                )
+            except Exception:
+                continue
+            candidates, _ = displayed_rows(row_occurrences(payload.get("rows", [])))
+            match = next((candidate for candidate in candidates if candidate.get("title") == target), None)
+            if not match:
+                continue
+            encoded = "|".join([*group_path, path_token(match)])
+            result = helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
+            result["resolvedPath"] = ["Chats", group["title"], match["title"]]
+            return result
+        raise RuntimeError(f"Dynamic chat item became unavailable after earlier menu actions: {target}")
+
     def click_leaf(self, menu, row, final=False):
+        if self.engine == "kestrel" and menu["path"][0] == "Chats" and len(menu["path"]) > 1:
+            return self.click_dynamic_chat(row)
         encoded = self.click_path(menu, row)
         return helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
 
@@ -509,6 +542,7 @@ class MenuAudit:
                     self.cancel_menus()
                     self.ensure_window()
                     continue
+                clicked_path = result.get("resolvedPath", [*menu["path"], title])
                 if is_quit:
                     stopped = self.wait(lambda: process_id(self.executable) is None, "application quit from its menu", timeout=8)
                     outcome = {"clicked": True, "expectedQuit": True, "processStopped": bool(stopped), "pointer": result}
@@ -516,9 +550,6 @@ class MenuAudit:
                     time.sleep(0.25)
                     if not process_id(self.executable):
                         raise RuntimeError("application quit unexpectedly")
-                    action_screenshot = self.out / "actions" / f"{self.engine}-action-{action_index:03d}.jpg"
-                    action_screenshot.parent.mkdir(exist_ok=True)
-                    action_screenshot = capture_screenshot(action_screenshot, quality=60)
                     try:
                         state_after_click = helper_call(self.helper, self.pid, "benchmark-window")
                     except Exception as state_error:
@@ -532,12 +563,13 @@ class MenuAudit:
                         time.sleep(0.35)
                     self.ensure_window()
                     outcome = {"clicked": True, "expectedQuit": False, "processAlive": True,
-                               "visibleWindowsAfterClick": state_after_click,
-                               "screenshotAfterClick": str(action_screenshot), "pointer": result}
-                self.action_results.append({"path": [*menu["path"], title], **outcome})
-                record(self.out, self.events, "menu_leaf_clicked", path=[*menu["path"], title], **outcome)
+                               "visibleWindowsAfterClick": state_after_click, "pointer": result}
+                self.action_results.append({"path": clicked_path, **outcome})
+                record(self.out, self.events, "menu_leaf_clicked", path=clicked_path, **outcome)
             except Exception as error:
-                if "Expected occurrence 0 of item " in str(error) and "found 0" in str(error):
+                if (
+                    "Expected occurrence 0 of item " in str(error) and "found 0" in str(error)
+                ) or "Dynamic chat item became unavailable" in str(error):
                     self.skipped_actions.append({
                         "path": [*menu["path"], title],
                         "reason": "menu item disappeared after an earlier action changed the disposable tab or window list",
@@ -562,8 +594,8 @@ class MenuAudit:
     def run_audit(self):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
-        self.start()
         try:
+            self.start()
             self.capture_layouts()
             if self.engine == "kestrel":
                 self.capture_settings()
