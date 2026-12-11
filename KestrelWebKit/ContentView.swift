@@ -159,6 +159,7 @@ struct ContentView: View {
                 ? CGFloat(tabSidebarWidthPreference)
                 : tabDefaultWidth
             let tabRailWidth = min(max(tabPreferredWidth, minimumTabRailWidth), tabMaximumWidth)
+            let useRailAddress = tabs.isSidebarVisible && tabRailWidth >= 150
             let slide: Animation? = reduceMotion ? nil : .easeOut(duration: 0.19)
 
             HStack(spacing: 0) {
@@ -216,7 +217,7 @@ struct ContentView: View {
                         if needsNativeHeader(tabs.selectedID) {
                             Color.clear.frame(height: BrowserChromeLayout.toolbarHeight)
                         } else {
-                            pageToolbar(tabID: tabs.selectedID, side: nil, compact: isCompact,
+                            pageToolbar(tabID: tabs.selectedID, side: nil, compact: isCompact, useRailAddress: useRailAddress,
                                         trafficLightsInset: tabs.isSidebarVisible ? max(8, 90 - tabRailWidth) : 90)
                                 .zIndex(3)
                         }
@@ -240,7 +241,7 @@ struct ContentView: View {
                             }
                             .transition(.opacity)
                         } else {
-                            browserPage(tabID: tabs.selectedID, side: nil, compact: isCompact,
+                            browserPage(tabID: tabs.selectedID, side: nil, compact: isCompact, useRailAddress: useRailAddress,
                                         trafficLightsInset: tabs.isSidebarVisible ? max(8, 90 - tabRailWidth) : 90)
                                 .transition(.opacity)
                         }
@@ -619,11 +620,11 @@ struct ContentView: View {
 
     @ViewBuilder
     private func browserPage(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat = 1000,
-                             compact: Bool = true, trafficLightsInset: CGFloat = 8) -> some View {
+                             compact: Bool = true, useRailAddress: Bool = false, trafficLightsInset: CGFloat = 8) -> some View {
         if tabs.isAssistantTab(tabID) {
             assistantPage(composerNamespace: side == nil ? assistantComposerHandoff : nil)
         } else {
-            webPage(tabID: tabID, side: side, paneWidth: paneWidth, compact: compact, trafficLightsInset: trafficLightsInset)
+            webPage(tabID: tabID, side: side, paneWidth: paneWidth, compact: compact, useRailAddress: useRailAddress, trafficLightsInset: trafficLightsInset)
         }
     }
 
@@ -633,12 +634,12 @@ struct ContentView: View {
 
     @ViewBuilder
     private func pageToolbar(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat = 1000,
-                             compact: Bool = true, trafficLightsInset: CGFloat = 8, railOnly: Bool = false) -> some View {
+                             compact: Bool = true, useRailAddress: Bool = false, trafficLightsInset: CGFloat = 8, railOnly: Bool = false) -> some View {
         if let side {
             BrowserToolbar(tabs: tabs, browser: tabs.browser(for: tabID), chat: chat,
                 settings: settings, searchEngine: settings.searchEngine,
                 activeAddressField: $activeAddressField, assistantShortcut: settings.assistantSidebarShortcut,
-                tabStripIsVisible: tabs.isSidebarVisible, isCompact: true,
+                isCompact: true,
                 trafficLightsInset: side == .left && !tabs.isSidebarVisible ? 84 : 6,
                 paneID: tabID, showsTabStripToggle: side == .left, isNarrowPane: paneWidth < 380,
                 toggleTabStrip: { withAnimation(.snappy(duration: 0.22)) { tabs.isSidebarVisible.toggle() } },
@@ -647,8 +648,8 @@ struct ContentView: View {
             BrowserToolbar(tabs: tabs, browser: tabs.browser(for: tabID), chat: chat,
                 settings: settings, searchEngine: settings.searchEngine,
                 activeAddressField: $activeAddressField, assistantShortcut: settings.assistantSidebarShortcut,
-                tabStripIsVisible: tabs.isSidebarVisible, isCompact: compact,
-                trafficLightsInset: trafficLightsInset, railOnly: railOnly,
+                isCompact: compact,
+                trafficLightsInset: trafficLightsInset, railOnly: railOnly, useRailAddress: useRailAddress,
                 toggleTabStrip: { withAnimation(.snappy(duration: 0.22)) { tabs.isSidebarVisible.toggle() } },
                 presentNewTabSearch: { spawnNewTabSearchBar(); DispatchQueue.main.async { activeAddressField = .newTab } })
         }
@@ -705,7 +706,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func webPage(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat, compact: Bool, trafficLightsInset: CGFloat) -> some View {
+    private func webPage(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat, compact: Bool, useRailAddress: Bool, trafficLightsInset: CGFloat) -> some View {
         ObservedBrowserPage(browser: tabs.browser(for: tabID)) { browser in
             observedWebPage(tabID: tabID, side: side, browser: browser, paneWidth: paneWidth,
                             compact: compact, trafficLightsInset: trafficLightsInset)
@@ -788,7 +789,7 @@ struct ContentView: View {
                         makeChromeBrowser: { tabs.chromeBrowser(for: tabID) },
                         pageOverlay: pageOverlay,
                         header: hasNoPage ? nil : AnyView(pageToolbar(tabID: tabID, side: side, paneWidth: paneWidth,
-                            compact: compact, trafficLightsInset: trafficLightsInset)),
+                            compact: compact, useRailAddress: useRailAddress, trafficLightsInset: trafficLightsInset)),
                         headerHeight: hasNoPage ? 0 : BrowserChromeLayout.toolbarHeight,
                         showsWindowControls: !tabs.isSidebarVisible && (side == nil || side == .left),
                         isSelectedPane: side == nil ? nil : isActive,
@@ -819,11 +820,8 @@ struct ContentView: View {
     }
 }
 
-/// A narrow, accessible drag target at a sidebar seam. Positive horizontal
-/// movement expands the sidebar on the left; negative movement expands one on
-/// the right.
-/// Recompute the space reserved for a panel on each animation frame.
-/// The windowed Chromium host needs actual layout changes, not a visual transform.
+/// Recompute the space reserved for a panel on each animation frame so
+/// the native Chromium window follows the SwiftUI layout.
 private struct SlidingChrome<Panel: View>: View, Animatable {
     var progress: CGFloat
     let width: CGFloat
@@ -846,6 +844,7 @@ private struct SlidingChrome<Panel: View>: View, Animatable {
     }
 }
 
+/// A drag target at the seam. Positive movement expands the left sidebar.
 private struct SidebarResizeHandle: View {
     /// The width of the draggable strip itself.
     static let layoutWidth: CGFloat = 6
@@ -1313,7 +1312,7 @@ struct TabStripView: View {
                 .frame(height: BrowserChromeLayout.headerHeight)
                 .accessibilityHidden(true)
 
-            if tabs.split == nil && !tabs.isAssistantTab(tabs.selectedID) {
+            if !isCompact && tabs.split == nil && !tabs.isAssistantTab(tabs.selectedID) {
                 address
                     .frame(height: 33)
                     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
@@ -1974,10 +1973,10 @@ private struct BrowserToolbar: View {
     let searchEngine: SearchEngine
     @Binding var activeAddressField: BrowserAddressFocus?
     let assistantShortcut: AssistantSidebarShortcut
-    let tabStripIsVisible: Bool
     let isCompact: Bool
     let trafficLightsInset: CGFloat
     var railOnly = false
+    var useRailAddress = false
     var paneID: UUID? = nil
     var showsTabStripToggle = true
     var isNarrowPane = false
@@ -2146,7 +2145,7 @@ private struct BrowserToolbar: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 0)
 
-            if paneID == nil && tabStripIsVisible {
+            if useRailAddress {
                 Spacer(minLength: 0)
             } else {
                 addressControl

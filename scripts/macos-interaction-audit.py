@@ -215,6 +215,7 @@ class Audit:
         self.wait(lambda: self.count("Attach a file or tab") == 0 and self.has_text("Popup destination"),
                   "popup submitted to a new page")
         self.snapshot("search-popup-result")
+        self.test_regular_drag()
         self.key(13, "command")
         self.wait(lambda: self.has_text("Rail destination"), "closing popup tab restores previous page")
         self.key(37, "command")
@@ -232,6 +233,25 @@ class Audit:
             return False
         self.wait(routed, "plain text routed to default search engine with exact query")
         self.snapshot("search-engine-navigation")
+
+    def test_regular_drag(self):
+        def rail_rows():
+            seam = self.center("Resize tab sidebar")[0]
+            return {label: (f["x"] + f["width"] / 2, f["y"] + f["height"] / 2)
+                    for node in self.probe("layout") if (f := node.get("frame"))
+                    and f["x"] + f["width"] <= seam and f["height"] >= 24
+                    for label in (node["AXDescription"], node["AXTitle"])
+                    if label in ("Rail destination", "Popup destination")}
+
+        self.wait(lambda: len(rail_rows()) == 2, "both web tabs visible in the rail")
+        a, b = "Rail destination", "Popup destination"
+        initial = rail_rows()
+        def reversed_order():
+            rows = rail_rows()
+            return len(rows) == 2 and abs(rows[a][1] - initial[b][1]) <= 2 and abs(rows[b][1] - initial[a][1]) <= 2
+        self.motion("tabs-drag-reorder", lambda: self.drag(initial[a], initial[b]), reversed_order)
+        self.record("regular tab swap", before=initial, after=rail_rows())
+        self.snapshot("selected-page-after-drag", "Popup destination")
 
     def test_resize(self):
         label = "Resize tab sidebar"

@@ -484,12 +484,13 @@ case "drag":
     Thread.sleep(forTimeInterval: 0.12)
     sendDragEvent(.leftMouseDown, start)
     for step in 1...32 {
-        Thread.sleep(forTimeInterval: 0.025)
+        Thread.sleep(forTimeInterval: 0.018)
         let t = CGFloat(step) / 32
         sendDragEvent(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * t,
                                                 y: start.y + (end.y - start.y) * t))
     }
-    Thread.sleep(forTimeInterval: 0.1)
+    // Hold the destination so the capture includes any pre-drop rearrangement.
+    Thread.sleep(forTimeInterval: 0.35)
     sendDragEvent(.leftMouseUp, end)
     output = ["dragged": true]
 case "window_frame":
