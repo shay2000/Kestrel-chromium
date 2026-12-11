@@ -218,8 +218,8 @@ class Audit:
         self.test_regular_drag()
         self.key(13, "command")
         self.wait(lambda: self.has_text("Rail destination"), "closing popup tab restores previous page")
-        self.key(37, "command")
-        self.wait(lambda: self.probe("focused", "Address bar")["focused"], "command L refocused address")
+        self.key(37, "command,control")
+        self.wait(lambda: self.probe("focused", "Address bar")["focused"], "control command L refocused address")
         self.key(0, "command")
         query = "kestrel bird habitat"
         self.probe("native-key", query)

@@ -160,10 +160,9 @@ struct ContentView: View {
                 : tabDefaultWidth
             let tabRailWidth = min(max(tabPreferredWidth, minimumTabRailWidth), tabMaximumWidth)
             let useRailAddress = tabs.isSidebarVisible && tabRailWidth >= 150
-            let slide: Animation? = reduceMotion ? nil : .easeOut(duration: 0.19)
 
             HStack(spacing: 0) {
-                SlidingChrome(progress: tabs.isSidebarVisible ? 1 : 0, width: tabRailWidth, alignment: .trailing) {
+                SlidingChrome(visible: tabs.isSidebarVisible, width: tabRailWidth, alignment: .trailing) {
                     TabStripView(
                         tabs: tabs,
                         chat: chat,
@@ -180,7 +179,6 @@ struct ContentView: View {
                     )
                         .frame(width: tabRailWidth)
                 }
-                .animation(slide, value: tabs.isSidebarVisible)
 
                 if tabs.isSidebarVisible {
 
@@ -357,7 +355,7 @@ struct ContentView: View {
                     .transition(.opacity)
 
                 }
-                SlidingChrome(progress: showsAssistantSidecar ? 1 : 0, width: assistantWidth, alignment: .leading) {
+                SlidingChrome(visible: showsAssistantSidecar, width: assistantWidth, alignment: .leading) {
                     AISidebar(
                         chat: chat,
                         settings: settings,
@@ -365,7 +363,6 @@ struct ContentView: View {
                         width: assistantWidth
                     )
                 }
-                .animation(slide, value: showsAssistantSidecar)
             }
             // One continuous backing plate joins the rail, page surround and
             // Assistant. Separate glass views round and refract their own edges,
@@ -822,25 +819,46 @@ struct ContentView: View {
 
 /// Recompute the space reserved for a panel on each animation frame so
 /// the native Chromium window follows the SwiftUI layout.
-private struct SlidingChrome<Panel: View>: View, Animatable {
-    var progress: CGFloat
+private struct SlidingChrome<Panel: View>: View {
+    let visible: Bool
     let width: CGFloat
     let alignment: Alignment
     let panel: () -> Panel
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var fraction: CGFloat? = nil
 
     var body: some View {
+        let target: CGFloat = visible ? 1 : 0
+        let progress = reduceMotion ? target : (fraction ?? target)
         ZStack {
             if progress > 0 {
                 panel().frame(width: width).transition(.identity)
             }
         }
-        .frame(width: width * min(1, max(0, progress)), alignment: alignment)
+        .frame(width: width * progress, alignment: alignment)
         .clipped()
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
+        .task(id: reduceMotion ? target + 2 : target) {
+            guard let start = fraction, start != target, !reduceMotion else {
+                fraction = target
+                return
+            }
+            // Each update must reach the AppKit child window. A SwiftUI-only
+            // transition interpolates presentation but commits one final frame.
+            // SwiftUI cancels this task on reversal. Resume from the last width.
+            let clock = ContinuousClock()
+            let began = clock.now
+            let duration = 0.20 * Double(abs(start - target))
+            while !Task.isCancelled {
+                let elapsed = began.duration(to: clock.now).components
+                let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+                let t = min(1, seconds / duration)
+                fraction = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
+                if t == 1 { break }
+                try? await Task.sleep(for: .milliseconds(12))
+            }
+        }
     }
 }
 
@@ -3389,36 +3407,38 @@ private struct AddressEntry: View {
                 }
             }
 
-            Rectangle()
-                .fill(Color.primary.opacity(0.075))
-                .frame(height: 1)
-                .padding(.horizontal, 9)
-                .padding(.top, 6)
+            if style.isFloating {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.075))
+                    .frame(height: 1)
+                    .padding(.horizontal, 9)
+                    .padding(.top, 6)
 
-            HStack(spacing: 10) {
-                Label("Search the web", systemImage: "magnifyingglass")
-                    .font(KestrelTypography.chromeLabel.weight(.medium))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Button(action: submitAddress) {
-                    HStack(spacing: 8) {
-                        Text(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)
-                        Image(systemName: "return")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color(nsColor: .windowBackgroundColor).opacity(0.72))
+                HStack(spacing: 10) {
+                    Label("Search the web", systemImage: "magnifyingglass")
+                        .font(KestrelTypography.chromeLabel.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button(action: submitAddress) {
+                        HStack(spacing: 8) {
+                            Text(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)
+                            Image(systemName: "return")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color(nsColor: .windowBackgroundColor).opacity(0.72))
+                        }
+                        .font(KestrelTypography.chromeLabel.weight(.semibold))
+                        .padding(.horizontal, 18)
+                        .frame(height: 42)
+                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                        .background(Color.primary.opacity(0.88), in: Capsule())
+                        .contentShape(Capsule())
                     }
-                    .font(KestrelTypography.chromeLabel.weight(.semibold))
-                    .padding(.horizontal, 18)
-                    .frame(height: 42)
-                    .foregroundStyle(Color(nsColor: .windowBackgroundColor))
-                    .background(Color.primary.opacity(0.88), in: Capsule())
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Search with \(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Search with \(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)")
+                .padding(.horizontal, 7)
+                .padding(.top, 7)
             }
-            .padding(.horizontal, 7)
-            .padding(.top, 7)
             }
         }
         .padding(9)
@@ -3432,15 +3452,15 @@ private struct AddressEntry: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: style.isFloating ? 14 : 6) {
                 Image(systemName: symbol)
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(index == highlightedSuggestion ? Color.primary : Color.secondary)
                     .frame(width: 22)
 
-                (Text(completionQuery).foregroundColor(.primary)
-                    + Text(" \(suffix)").foregroundColor(.secondary))
-                    .font(KestrelTypography.searchSuggestion)
+                (Text(style.isFloating ? completionQuery : "").foregroundColor(.primary)
+                    + Text(style.isFloating ? " \(suffix)" : String(suffix.dropFirst(2))).foregroundColor(.secondary))
+                    .font(style.isFloating ? KestrelTypography.searchSuggestion : KestrelTypography.chromeLabel)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -3484,7 +3504,7 @@ private struct AddressEntry: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: style.isFloating ? 14 : 6) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(index == highlightedSuggestion ? Color.primary : Color.secondary)
