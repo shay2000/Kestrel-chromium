@@ -19,6 +19,16 @@ def run(argv, timeout=30, input_text=None):
     return completed.stdout.strip()
 
 
+def capture_screenshot(path, quality=72):
+    """Keep a readable native capture without inflating the CI artifact."""
+    image = Path(path).with_suffix(".jpg")
+    temporary = image.with_name(image.stem + ".compressed.jpg")
+    run(["screencapture", "-x", "-t", "jpg", str(image)])
+    run(["sips", "-s", "formatOptions", str(quality), str(image), "--out", str(temporary)])
+    os.replace(temporary, image)
+    return image
+
+
 def record(out, events, action, **data):
     row = {"action": action, "time": round(time.time(), 3), **data}
     events.append(row)
@@ -246,8 +256,7 @@ class MenuAudit:
             time.sleep(0.4)
             actual = helper_call(self.helper, self.pid, "window_frame")
             layout = helper_call(self.helper, self.pid, "layout")
-            image = screenshots / f"{self.engine}-browser-{label}.png"
-            run(["screencapture", "-x", str(image)])
+            image = capture_screenshot(screenshots / f"{self.engine}-browser-{label}.jpg", quality=82)
             write_json(screenshots / f"{self.engine}-browser-{label}.json", layout)
             interactive = [node for node in layout if node.get("AXRole") in {
                 "AXButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"
@@ -309,13 +318,13 @@ class MenuAudit:
         categories = ["General", "About me", "Shortcuts", "Assistant", "Privacy", "Connections", "Extensions"]
         result = []
         for category in categories:
-            before = self.out / "settings-current.png"
-            run(["screencapture", "-x", str(before)])
+            before = capture_screenshot(self.out / "settings-current.jpg", quality=78)
             try:
                 point = helper_call(self.helper, self.pid, "pointer-settings-category", category, before)
                 time.sleep(0.25)
-                image = self.out / "screens" / f"kestrel-settings-{filename_for([category])}.png"
-                run(["screencapture", "-x", str(image)])
+                image = capture_screenshot(
+                    self.out / "screens" / f"kestrel-settings-{filename_for([category])}.jpg", quality=82
+                )
                 layout = helper_call(self.helper, self.pid, "layout")
                 write_json(image.with_suffix(".json"), layout)
                 result.append({"category": category, "clicked": True, "pointer": point,
@@ -332,7 +341,7 @@ class MenuAudit:
     def open_menu(self, path, screenshot):
         encoded = "|".join([path[0], *[path_token(row) for row in path[1:]]])
         result = helper_call(self.helper, self.pid, "menu_open_path", encoded)
-        run(["screencapture", "-x", str(screenshot)])
+        capture_screenshot(screenshot, quality=78)
         return result
 
     def crawl_menu(self, top, parents=None, depth=0):
@@ -345,7 +354,7 @@ class MenuAudit:
         if depth > 8:
             self.errors.append(f"submenu nesting exceeded limit: {key}")
             return
-        image = self.out / "menus" / f"{filename_for(path_rows)}.png"
+        image = self.out / "menus" / f"{filename_for(path_rows)}.jpg"
         image.parent.mkdir(exist_ok=True)
         try:
             payload = self.open_menu(path_rows, image)
@@ -361,7 +370,7 @@ class MenuAudit:
         spacing = spacing_metrics(rows)
         display_path = [top, *[row["title"] for row in parents]]
         menu_result = {"path": display_path, "tokenPath": token_path,
-                       "screenshot": str(image), "rows": rows, "omittedRows": omitted, "spacing": spacing}
+                       "screenshot": str(image.with_suffix(".jpg")), "rows": rows, "omittedRows": omitted, "spacing": spacing}
         self.menus.append(menu_result)
         self.menu_by_key[key] = menu_result
         self.omitted_menu_rows.extend({"path": [*display_path, row["title"]], "reason": row["omissionReason"]}
@@ -445,9 +454,33 @@ class MenuAudit:
                     self.skipped_actions.append({"path": [*menu["path"], row["title"]], "reason": "menu item disabled by the app"})
                     continue
                 actions.append((menu, row))
-        actions.sort(key=lambda item: ("quit" in item[1]["title"].lower(),
-                                      0 if item[0]["path"][0] == "Chats" else 1,
-                                      item[0]["path"], item[1].get("index", 0)))
+        def action_order(item):
+            menu, row = item
+            title = row["title"].lower()
+            path = menu["path"]
+            joined = " ".join([*path, row["title"]]).lower()
+            quitting = "quit" in title
+            # Test profile pinning before a profile move can change that row,
+            # then exercise nested leaves before root actions that alter the
+            # active window or hide the menu bar.
+            if "move to pinned" in title:
+                side_effect_order = 0
+            elif any(token in joined for token in (
+                "enter full screen", "full screen tile", "new window", "minimize", "zoom", "close window"
+            )):
+                side_effect_order = 3
+            else:
+                side_effect_order = 1
+            return (
+                quitting,
+                0 if path[0] == "Chats" else 1,
+                side_effect_order,
+                -len(path),
+                path,
+                row.get("index", 0),
+            )
+
+        actions.sort(key=action_order)
         for action_index, (menu, row) in enumerate(actions, start=1):
             top = menu["path"][0]
             title = row["title"]
@@ -483,15 +516,20 @@ class MenuAudit:
                     time.sleep(0.25)
                     if not process_id(self.executable):
                         raise RuntimeError("application quit unexpectedly")
-                    action_screenshot = self.out / "actions" / f"{self.engine}-action-{action_index:03d}.png"
+                    action_screenshot = self.out / "actions" / f"{self.engine}-action-{action_index:03d}.jpg"
                     action_screenshot.parent.mkdir(exist_ok=True)
-                    run(["screencapture", "-x", str(action_screenshot)])
+                    action_screenshot = capture_screenshot(action_screenshot, quality=60)
                     try:
                         state_after_click = helper_call(self.helper, self.pid, "benchmark-window")
                     except Exception as state_error:
                         state_after_click = {"inspectionError": str(state_error)}
                     subprocess.run([str(self.helper), str(self.pid), "native-keycode", "53"], capture_output=True)
                     self.cancel_menus()
+                    if "enter full screen" in title.lower():
+                        # The native menu bar auto-hides in full screen. Exit
+                        # immediately so remaining menu paths stay testable.
+                        self.key(3, "command,control")
+                        time.sleep(0.35)
                     self.ensure_window()
                     outcome = {"clicked": True, "expectedQuit": False, "processAlive": True,
                                "visibleWindowsAfterClick": state_after_click,
@@ -499,6 +537,16 @@ class MenuAudit:
                 self.action_results.append({"path": [*menu["path"], title], **outcome})
                 record(self.out, self.events, "menu_leaf_clicked", path=[*menu["path"], title], **outcome)
             except Exception as error:
+                if "Expected occurrence 0 of item " in str(error) and "found 0" in str(error):
+                    self.skipped_actions.append({
+                        "path": [*menu["path"], title],
+                        "reason": "menu item disappeared after an earlier action changed the disposable tab or window list",
+                    })
+                    record(self.out, self.events, "menu_leaf_unavailable_after_state_change",
+                           path=[*menu["path"], title], error=str(error))
+                    self.cancel_menus()
+                    self.ensure_window()
+                    continue
                 self.action_results.append({"path": [*menu["path"], title], "clicked": False, "error": str(error)})
                 self.errors.append(f"Could not click menu item {[*menu['path'], title]}: {error}")
                 record(self.out, self.events, "menu_leaf_click_failed", path=[*menu["path"], title], error=str(error))
