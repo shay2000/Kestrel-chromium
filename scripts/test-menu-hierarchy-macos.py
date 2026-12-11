@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -498,18 +499,25 @@ class MenuAudit:
             # active window or hide the menu bar.
             if "move to pinned" in title:
                 side_effect_order = 0
+            elif path[0] == "Window" and ("new tab" in title or " — " in title or " – " in title):
+                # Select the existing disposable window before commands such
+                # as Close Window or New Window replace its menu entry.
+                side_effect_order = -1
             elif any(token in joined for token in (
                 "enter full screen", "full screen tile", "new window", "minimize", "zoom", "close window"
             )):
                 side_effect_order = 3
             else:
                 side_effect_order = 1
+            chat_number = re.search(r"conversation\s+(\d+)", title)
+            chat_order = -int(chat_number.group(1)) if chat_number and path[0] == "Chats" else 0
             return (
                 quitting,
                 0 if path[0] == "Chats" else 1,
                 side_effect_order,
                 -len(path),
                 path,
+                chat_order,
                 row.get("index", 0),
             )
 
