@@ -179,8 +179,13 @@ class Audit:
         first, second = "Pinned tab: YouTube", "Pinned tab: Gmail"
         for name, a, b in [("pin-reorder", first, second), ("pin-restore", second, first)]:
             start, end = self.center(a), self.center(b)
-            self.motion(name, lambda: self.drag(start, end),
-                        lambda: self.center(a)[1] > self.center(b)[1])
+            self.record(name + " targets", start=start, end=end)
+            if start == end:
+                raise RuntimeError("Pinned tiles share a target")
+            def swapped():
+                return all(abs(value - expected) <= 2
+                           for value, expected in zip((*self.center(a), *self.center(b)), (*end, *start)))
+            self.motion(name, lambda: self.drag(start, end), swapped)
             self.record(name + " placement", before=[start, end], after=[self.center(a), self.center(b)])
         self.snapshot("pins-page-retained", "Local browser check")
 
