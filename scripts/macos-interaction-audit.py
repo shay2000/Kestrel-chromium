@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 import zipfile
+from urllib.parse import parse_qs, urlsplit
 
 
 def run(*args):
@@ -23,6 +24,9 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</style>
 <header>Kestrel Motion Fixture</header>
 <main><h1>Local browser check</h1><label>Editable note <input></label></main>"""
+        if self.path in ("/rail", "/popup"):
+            title = b"Rail destination" if self.path == "/rail" else b"Popup destination"
+            page = page.replace(b"Kestrel Motion Fixture", title).replace(b"Local browser check", title)
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
@@ -189,6 +193,46 @@ class Audit:
             self.record(name + " placement", before=[start, end], after=[self.center(a), self.center(b)])
         self.snapshot("pins-page-retained", "Local browser check")
 
+    def test_search(self):
+        # Read the actual button position before interacting, including when
+        # the active page lives in a separate Chromium window.
+        address = self.probe("pointer", "Address bar")
+        pin = self.center("Pinned tab: YouTube")
+        if address["y"] >= pin[1] or address["x"] >= self.center("Resize tab sidebar")[0]:
+            raise RuntimeError("Address button is not above the pinned grid")
+        self.record("rail address clicked", address=address, pin=pin)
+        self.wait(lambda: self.probe("focused", "Address bar")["focused"], "rail editor focused")
+        self.key(0, "command")
+        self.probe("native-key", self.url + "rail")
+        self.snapshot("search-rail-editing")
+        self.key(36)
+        self.wait(lambda: self.has_text("Rail destination"), "rail address loaded local page")
+        self.key(17, "command")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "popup reopened")
+        self.probe("native-key", self.url + "popup")
+        self.snapshot("search-popup-editing")
+        self.key(36)
+        self.wait(lambda: self.count("Attach a file or tab") == 0 and self.has_text("Popup destination"),
+                  "popup submitted to a new page")
+        self.snapshot("search-popup-result")
+        self.key(13, "command")
+        self.wait(lambda: self.has_text("Rail destination"), "closing popup tab restores previous page")
+        self.key(37, "command")
+        self.wait(lambda: self.probe("focused", "Address bar")["focused"], "command L refocused address")
+        self.key(0, "command")
+        query = "kestrel bird habitat"
+        self.probe("native-key", query)
+        self.snapshot("search-plain-query")
+        self.key(36)
+        def routed():
+            for value in self.probe("fields", "Address bar"):
+                url = urlsplit(value)
+                if url.hostname == "www.google.com" and parse_qs(url.query).get("q") == [query]:
+                    return True
+            return False
+        self.wait(routed, "plain text routed to default search engine with exact query")
+        self.snapshot("search-engine-navigation")
+
     def test_resize(self):
         label = "Resize tab sidebar"
         origin = self.center(label)
@@ -310,7 +354,7 @@ def main():
         audit.launch()
         for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
-                                ("local-import", audit.test_import)]:
+                                ("search", audit.test_search), ("local-import", audit.test_import)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
