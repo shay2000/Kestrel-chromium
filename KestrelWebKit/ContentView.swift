@@ -847,16 +847,12 @@ private struct SlidingChrome<Panel: View>: View {
             // Each update must reach the AppKit child window. A SwiftUI-only
             // transition interpolates presentation but commits one final frame.
             // SwiftUI cancels this task on reversal. Resume from the last width.
-            let clock = ContinuousClock()
-            let began = clock.now
-            let duration = 0.20 * Double(abs(start - target))
-            while !Task.isCancelled {
-                let elapsed = began.duration(to: clock.now).components
-                let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
-                let t = min(1, seconds / duration)
-                fraction = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
-                if t == 1 { break }
-                try? await Task.sleep(for: .milliseconds(12))
+            let steps = max(1, Int(12 * abs(start - target)))
+            for step in 1...steps {
+                guard !Task.isCancelled else { return }
+                let t = CGFloat(step) / CGFloat(steps)
+                fraction = step == steps ? target : start + (target - start) * t * (2 - t)
+                if step < steps { try? await Task.sleep(for: .milliseconds(15)) }
             }
         }
     }

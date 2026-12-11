@@ -196,7 +196,11 @@ class Audit:
     def test_search(self):
         # Read the actual button position before interacting, including when
         # the active page lives in a separate Chromium window.
-        address = self.probe("pointer", "Address bar")
+        def address_button():
+            return next((node["AXDescription"] for node in self.probe("layout")
+                         if node["AXRole"] == "AXButton" and node["AXDescription"].startswith("Address bar, ")), None)
+        self.wait(address_button, "formatted address button visible")
+        address = self.probe("pointer", address_button())
         pin = self.center("Pinned tab: YouTube")
         if address["y"] >= pin[1] or address["x"] >= self.center("Resize tab sidebar")[0]:
             raise RuntimeError("Address button is not above the pinned grid")
@@ -215,7 +219,14 @@ class Audit:
         self.wait(lambda: self.count("Attach a file or tab") == 0 and self.has_text("Popup destination"),
                   "popup submitted to a new page")
         self.snapshot("search-popup-result")
-        self.test_regular_drag()
+        # Keep the remaining search checks independent of drag failures.
+        try:
+            self.test_regular_drag()
+            drag_failure = None
+        except (RuntimeError, subprocess.SubprocessError) as error:
+            drag_failure = str(error)
+            self.snapshot("tab-drag-failure")
+            (self.out / "tab-layout.json").write_text(json.dumps(self.probe("layout"), indent=2))
         self.key(13, "command")
         self.wait(lambda: self.has_text("Rail destination"), "closing popup tab restores previous page")
         self.key(37, "command,control")
@@ -233,6 +244,8 @@ class Audit:
             return False
         self.wait(routed, "plain text routed to default search engine with exact query")
         self.snapshot("search-engine-navigation")
+        if drag_failure:
+            raise RuntimeError(drag_failure)
 
     def test_regular_drag(self):
         def rail_rows():
