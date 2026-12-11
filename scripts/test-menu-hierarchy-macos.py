@@ -433,7 +433,17 @@ class MenuAudit:
         if self.engine == "kestrel" and menu["path"][0] == "Chats" and len(menu["path"]) > 1:
             return self.click_dynamic_chat(row)
         encoded = self.click_path(menu, row)
-        return helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
+        for attempt in range(3):
+            try:
+                return helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
+            except Exception as error:
+                if "Menu element has no visible frame:" not in str(error) or attempt == 2:
+                    raise
+                # AppKit can briefly omit an AX frame while a submenu is
+                # tracking. Reopen the path after cancellation and retry.
+                self.cancel_menus()
+                self.ensure_window()
+                time.sleep(0.25)
 
     def click_submenus(self):
         for menu in self.menus:
@@ -527,7 +537,11 @@ class MenuAudit:
             else:
                 side_effect_order = 1
             chat_number = re.search(r"conversation\s+(\d+)", title)
-            chat_order = -int(chat_number.group(1)) if chat_number and path[0] == "Chats" else 0
+            # Visit recent synthetic chats in their displayed order so early
+            # items are activated before later selections move them between
+            # the Recent and Earlier groups. click_dynamic_chat re-resolves
+            # each remaining title across those groups after every action.
+            chat_order = int(chat_number.group(1)) if chat_number and path[0] == "Chats" else 0
             return (
                 quitting,
                 0 if path[0] == "Chats" else 1,
