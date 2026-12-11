@@ -521,9 +521,9 @@ class MenuAudit:
             # then exercise nested leaves before root actions that alter the
             # active window or hide the menu bar.
             if path == ["Chats"] and row["title"] == "New Chat":
-                # Open this stable root command before chat actions mutate the
-                # active conversation and rebuild the dynamic menu entries.
-                side_effect_order = -1
+                # Leave all stored chat rows available for the dynamic-menu
+                # checks before creating one more conversation.
+                side_effect_order = 3
             elif "move to pinned" in title:
                 side_effect_order = 0
             elif path[0] == "Window" and ("new tab" in title or " — " in title or " – " in title):
