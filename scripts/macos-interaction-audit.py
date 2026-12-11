@@ -165,6 +165,43 @@ class Audit:
                     lambda: self.count("Assistant message") == 0)
         self.snapshot("motion-final", "Local browser check")
 
+    def center(self, label):
+        for node in self.probe("layout"):
+            if label in (node["AXDescription"], node["AXTitle"]) and node.get("frame"):
+                f = node["frame"]
+                return (f["x"] + f["width"] / 2, f["y"] + f["height"] / 2)
+        raise RuntimeError("Missing drag target " + label)
+
+    def drag(self, start, end):
+        self.probe("drag", ",".join(map(str, (*start, *end))))
+
+    def test_pins(self):
+        first, second = "Pinned tab: YouTube", "Pinned tab: Gmail"
+        for name, a, b in [("pin-reorder", first, second), ("pin-restore", second, first)]:
+            start, end = self.center(a), self.center(b)
+            self.motion(name, lambda: self.drag(start, end),
+                        lambda: self.center(a)[1] > self.center(b)[1])
+            self.record(name + " placement", before=[start, end], after=[self.center(a), self.center(b)])
+        self.snapshot("pins-page-retained", "Local browser check")
+
+    def test_resize(self):
+        label = "Resize tab sidebar"
+        origin = self.center(label)
+        for name, offset in [("expand", 100), ("shrink", 0)]:
+            start = self.center(label)
+            end = (origin[0] + offset, origin[1])
+            self.motion("rail-" + name, lambda: self.drag(start, end),
+                        lambda: abs(self.center(label)[0] - end[0]) <= 2)
+            self.record(name + " placement", start=start, expected=end, actual=self.center(label))
+        window = self.probe("window_frame")
+        start = self.center(label)
+        limit = window["x"] + 360
+        self.motion("rail-limit", lambda: self.drag(start, (limit + 70, start[1])),
+                    lambda: abs(self.center(label)[0] - limit) <= 2)
+        self.drag(self.center(label), origin)
+        self.wait(lambda: abs(self.center(label)[0] - origin[0]) <= 2, "rail restored")
+        self.snapshot("resize-page-retained", "Local browser check")
+
     def package(self):
         path = self.out.parent / "kestrel-audit-extension.zip"
         manifest = {
@@ -248,7 +285,8 @@ def main():
                       f"http://127.0.0.1:{server.server_port}/")
         failures = []
         audit.launch()
-        for name, operation in [("motion", audit.test_motion), ("local-import", audit.test_import)]:
+        for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
+                                ("resize", audit.test_resize), ("local-import", audit.test_import)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:

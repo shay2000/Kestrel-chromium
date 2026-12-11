@@ -467,6 +467,31 @@ case "resize":
           AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success else { fail("Cannot resize the main document") }
 
     output = ["x": position.x, "y": position.y, "width": size.width, "height": size.height]
+case "drag":
+    let values = label.split(separator: ",").compactMap { Double($0) }
+    guard values.count == 4, values.allSatisfy({ $0.isFinite }),
+          let bounds = frame(window) else { fail("Invalid drag") }
+    let start = CGPoint(x: values[0], y: values[1])
+    let end = CGPoint(x: values[2], y: values[3])
+    guard bounds.contains(start), bounds.contains(end) else { fail("Drag outside document") }
+    func sendDragEvent(_ type: CGEventType, _ point: CGPoint) {
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: point, mouseButton: .left)
+        else { fail("Cannot create drag event") }
+        event.post(tap: .cghidEventTap)
+    }
+    sendDragEvent(.mouseMoved, start)
+    Thread.sleep(forTimeInterval: 0.12)
+    sendDragEvent(.leftMouseDown, start)
+    for step in 1...32 {
+        Thread.sleep(forTimeInterval: 0.025)
+        let t = CGFloat(step) / 32
+        sendDragEvent(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * t,
+                                                y: start.y + (end.y - start.y) * t))
+    }
+    Thread.sleep(forTimeInterval: 0.1)
+    sendDragEvent(.leftMouseUp, end)
+    output = ["dragged": true]
 case "window_frame":
     guard let rect = frame(window) else { fail("No main document frame") }
     output = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]

@@ -857,7 +857,8 @@ private struct SidebarResizeHandle: View {
                 }
             }
             .gesture(
-                DragGesture(minimumDistance: 1)
+                // The handle moves during a resize. Measure the pointer in a stable space.
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in
                         if dragStartWidth == nil { dragStartWidth = currentWidth }
                         let start = dragStartWidth ?? currentWidth
