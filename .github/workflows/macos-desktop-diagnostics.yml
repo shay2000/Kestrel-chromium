@@ -246,6 +246,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc scripts/macos-accessibility.swift -o "$RUNNER_TEMP/macos-accessibility"
+          swiftc scripts/verify-macos-screenshot.swift -o "$RUNNER_TEMP/macos-ocr"
           mkdir -p "$RUNNER_TEMP/kestrel-full-menu-audit"
 
       - name: Capture layouts and click every safe menu item in Kestrel and Ardia
@@ -260,10 +261,12 @@ jobs:
           ARDIA_STATUS=0
           python3 scripts/test-menu-hierarchy-macos.py kestrel \
             "$GITHUB_WORKSPACE/build/Kestrel.app" \
-            "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility" || KESTREL_STATUS=$?
+            "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility" \
+            --ocr-helper "$RUNNER_TEMP/macos-ocr" || KESTREL_STATUS=$?
           python3 scripts/test-menu-hierarchy-macos.py ardia \
             "$RUNNER_TEMP/Ardia.app" \
-            "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility" || ARDIA_STATUS=$?
+            "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility" \
+            --ocr-helper "$RUNNER_TEMP/macos-ocr" || ARDIA_STATUS=$?
           if [[ "$KESTREL_STATUS" -ne 0 || "$ARDIA_STATUS" -ne 0 ]]; then
             echo "Kestrel menu audit: $KESTREL_STATUS; Ardia menu audit: $ARDIA_STATUS"
             exit 1

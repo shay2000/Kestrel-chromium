@@ -166,10 +166,11 @@ def spacing_metrics(rows):
 
 
 class MenuAudit:
-    def __init__(self, app, out, helper, engine):
+    def __init__(self, app, out, helper, engine, ocr_helper=None):
         self.app = app
         self.out = out
         self.helper = helper
+        self.ocr_helper = ocr_helper
         self.engine = engine
         self.executable = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleExecutable"]
         self.events = []
@@ -324,19 +325,43 @@ class MenuAudit:
             return []
         time.sleep(0.8)
         categories = ["General", "About me", "Shortcuts", "Assistant", "Privacy", "Connections", "Extensions"]
+        page_text = {
+            "General": "Appearance, search and bookmarks",
+            "About me": "Personalisation and delivery details, saved on this Mac",
+            "Shortcuts": "Choose your keys for browser actions",
+            "Assistant": "Choose and configure your assistant",
+            "Privacy": "Page context and passkey access",
+            "Connections": "Web search and coding agents",
+            "Extensions": "Manage WebExtension support",
+        }
         result = []
         for category in categories:
             before = capture_screenshot(self.out / "settings-current.jpg", quality=78)
             try:
                 point = helper_call(self.helper, self.pid, "pointer-settings-category", category, before)
-                time.sleep(0.25)
-                image = capture_screenshot(
-                    self.out / "screens" / f"kestrel-settings-{filename_for([category])}.jpg", quality=82
-                )
+                image_path = self.out / "screens" / f"kestrel-settings-{filename_for([category])}.jpg"
+                screenshot_verification = None
+                for screenshot_attempt in range(4):
+                    time.sleep(0.4)
+                    image = capture_screenshot(image_path, quality=82)
+                    if self.ocr_helper is None:
+                        break
+                    try:
+                        screenshot_verification = run(
+                            [str(self.ocr_helper), str(image), page_text[category]], timeout=30
+                        )
+                        break
+                    except Exception as error:
+                        if screenshot_attempt == 3:
+                            raise RuntimeError(
+                                f"Settings screenshot did not show {category} after four captures: {error}"
+                            ) from error
                 layout = helper_call(self.helper, self.pid, "layout")
                 write_json(image.with_suffix(".json"), layout)
                 result.append({"category": category, "clicked": True, "pointer": point,
-                               "screenshot": str(image), "accessibleNodeCount": len(layout)})
+                               "screenshot": str(image), "expectedScreenshotText": page_text[category],
+                               "screenshotVerification": screenshot_verification,
+                               "accessibleNodeCount": len(layout)})
                 record(self.out, self.events, "settings_category_clicked", **result[-1])
             except Exception as error:
                 result.append({"category": category, "clicked": False, "error": str(error)})
@@ -671,13 +696,14 @@ def main():
     parser.add_argument("app", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("helper", type=Path)
+    parser.add_argument("--ocr-helper", type=Path)
     args = parser.parse_args()
     if os.environ.get("CI") != "true":
         parser.error("Run this on a disposable CI desktop")
     if not args.app.is_dir():
         parser.error(f"App bundle does not exist: {args.app}")
     args.out.mkdir(parents=True, exist_ok=True)
-    audit = MenuAudit(args.app, args.out, args.helper, args.engine)
+    audit = MenuAudit(args.app, args.out, args.helper, args.engine, args.ocr_helper)
     result = audit.run_audit()
     if not result["passed"]:
         raise SystemExit(1)
