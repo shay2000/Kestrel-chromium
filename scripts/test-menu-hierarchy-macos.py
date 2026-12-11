@@ -451,9 +451,6 @@ class MenuAudit:
                 if not row.get("hasSubmenu"):
                     continue
                 path = [*menu["path"], row["title"]]
-                if menu["path"][0] == "Apple":
-                    self.skipped_actions.append({"path": path, "reason": "macOS system submenu; not a browser flow"})
-                    continue
                 if not row.get("enabled"):
                     self.skipped_actions.append({"path": path, "reason": "submenu disabled by the app"})
                     continue
