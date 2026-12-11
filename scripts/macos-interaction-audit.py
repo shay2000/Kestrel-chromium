@@ -202,6 +202,24 @@ class Audit:
         self.wait(lambda: abs(self.center(label)[0] - origin[0]) <= 2, "rail restored")
         self.snapshot("resize-page-retained", "Local browser check")
 
+    def test_assistant_drag(self):
+        label = "Resize assistant sidebar"
+        self.key(14, "command")
+        self.wait(lambda: self.count(label) == 1, "assistant handle visible")
+        try:
+            time.sleep(0.6)
+            origin = self.center(label)
+            for name, offset in [("expand", -50), ("restore", 0)]:
+                start = self.center(label)
+                end = (origin[0] + offset, origin[1])
+                self.motion("assistant-drag-" + name, lambda: self.drag(start, end),
+                            lambda: abs(self.center(label)[0] - end[0]) <= 2)
+                self.record("assistant " + name, start=start, expected=end, actual=self.center(label))
+        finally:
+            self.key(14, "command")
+        self.wait(lambda: self.count(label) == 0, "assistant closed after resize")
+        self.snapshot("assistant-drag-page-retained", "Local browser check")
+
     def package(self):
         path = self.out.parent / "kestrel-audit-extension.zip"
         manifest = {
@@ -286,7 +304,8 @@ def main():
         failures = []
         audit.launch()
         for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
-                                ("resize", audit.test_resize), ("local-import", audit.test_import)]:
+                                ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
+                                ("local-import", audit.test_import)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:

@@ -84,7 +84,23 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-motion-and-local-import
-          path: ${{ runner.temp }}/kestrel-interactions/motion-import
+          path: |
+            ${{ runner.temp }}/kestrel-interactions/motion-import
+            !${{ runner.temp }}/kestrel-interactions/motion-import/*drag-*/**
+            !${{ runner.temp }}/kestrel-interactions/motion-import/rail-*/**
+            !${{ runner.temp }}/kestrel-interactions/motion-import/pin-*/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload native drag recordings
+        if: always() && inputs.audit_interactions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-drag-recordings
+          path: |
+            ${{ runner.temp }}/kestrel-interactions/motion-import/*drag-*/**
+            ${{ runner.temp }}/kestrel-interactions/motion-import/rail-*/**
+            ${{ runner.temp }}/kestrel-interactions/motion-import/pin-*/**
           if-no-files-found: ignore
           retention-days: 30
 
