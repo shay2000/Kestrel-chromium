@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[Chromium drag and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md) — 11 December 2026. The baseline Mac build passed 591 tests with five skips and zero failures. The review branch now uses global coordinates for sidebar resizing. Native pin swaps, both sidebar drags and the local ZIP import passed on a93ff8d. The page still jumps when toggling the sidebars.
+
 Kestrel Chromium is the Chromium-engine build of the Kestrel macOS browser. It embeds the Chrome-style Chromium runtime through [CEF](https://bitbucket.org/chromiumembedded/cef/) and [CefSwift](https://github.com/Rajaniraiyn/CefSwift); web pages are rendered by Chromium, not `WKWebView`.
 
 The app carries over Kestrel's SwiftUI browser, tabs and split view, assistant and provider integrations, bounded page operator, local profile fill, MCP server, bookmarks, settings, updater, and optional Codex host. Chromium backs each tab and the extension manager. The built-in `chrome://extensions` page uses Chromium's own runtime. Kestrel Settings stages Manifest V3 extension folders, ZIP archives, and signature-verified CRX3 packages for permission review; approved extensions load when Kestrel starts. Compatibility varies by extension and has not been established for the Chrome Web Store catalogue as a whole.

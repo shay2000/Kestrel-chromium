@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+[Chromium drag and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md) — 11 December 2026. The baseline Mac build passed 591 tests with five skips and zero failures. The review branch now uses global coordinates for sidebar resizing. Native pin swaps, both sidebar drags and the local ZIP import passed on a93ff8d. The page still jumps when toggling the sidebars.
+
 ## Repair plan following Luna’s visual review
 
 Start with the [step-by-step repair guide](docs/LUNA_REPAIR_GUIDE.md) and [menu retest list](docs/MENU_RETEST_2026-12-11.csv). Run 48801289114 reported 30 Kestrel and 19 Ardia commands unavailable at click time. The guide maps the September findings to the current Chromium implementation and separates proposed fixes from retests. The 40-point exception in each inventory belongs to Help. These are documentation corrections and planned checks. No new runtime results.
