@@ -126,7 +126,7 @@ jobs:
         run: exit 1
 
       - name: Verify saved-chat migration regressions
-        if: ${{ !inputs.audit_interactions }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
         shell: bash
         run: |
           set -o pipefail
@@ -171,7 +171,7 @@ jobs:
           retention-days: 30
 
       - name: Download the shipped WebKit comparison app
-        if: ${{ !inputs.audit_interactions }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
         shell: bash
         run: |
           curl -fL --retry 3 \
@@ -183,7 +183,7 @@ jobs:
           codesign --display --entitlements - "$RUNNER_TEMP/kestrel-webkit-release/Kestrel.app"
 
       - name: Operate menus and advanced workflows in both apps
-        if: ${{ !inputs.audit_interactions }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
         shell: bash
         run: |
           set +e
@@ -213,7 +213,7 @@ jobs:
           exit "$KESTREL_DIAGNOSTIC_STATUS"
 
       - name: Retain desktop evidence and build log
-        if: always() && !inputs.audit_interactions
+        if: always() && !inputs.audit_interactions && !inputs.audit_full_menus
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-desktop-diagnostics
@@ -226,6 +226,19 @@ jobs:
       - name: Report an incomplete browser benchmark
         if: always() && (steps.benchmark-baseline.outcome == 'failure' || steps.benchmark.outcome == 'failure')
         run: exit 1
+
+      - name: Download the released Ardia app for menu audit
+        if: ${{ inputs.audit_full_menus && !inputs.compare_ardia }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/ardia-browser/ardia/releases/download/v0.2.50/Ardia-0.2.50.dmg \
+            -o "$RUNNER_TEMP/Ardia.dmg"
+          MOUNT="$(mktemp -d "$RUNNER_TEMP/ardia-menu-mount.XXXXXX")"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$RUNNER_TEMP/Ardia.dmg"
+          trap 'hdiutil detach "$MOUNT"' EXIT
+          codesign --verify --deep --strict "$MOUNT/Ardia.app"
+          ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Prepare recursive native menu audit
         if: inputs.audit_full_menus
@@ -241,14 +254,20 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           test -d "$RUNNER_TEMP/Ardia.app" || { echo 'The Ardia app is available when compare_ardia is enabled.'; exit 1; }
+          KESTREL_STATUS=0
+          ARDIA_STATUS=0
           python3 scripts/test-menu-hierarchy-macos.py kestrel \
             "$GITHUB_WORKSPACE/build/Kestrel.app" \
-            "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility"
+            "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility" || KESTREL_STATUS=$?
           python3 scripts/test-menu-hierarchy-macos.py ardia \
             "$RUNNER_TEMP/Ardia.app" \
-            "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility"
+            "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility" || ARDIA_STATUS=$?
+          if [[ "$KESTREL_STATUS" -ne 0 || "$ARDIA_STATUS" -ne 0 ]]; then
+            echo "Kestrel menu audit: $KESTREL_STATUS; Ardia menu audit: $ARDIA_STATUS"
+            exit 1
+          fi
 
       - name: Retain full menu and visual audit evidence
         if: always() && inputs.audit_full_menus

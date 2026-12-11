@@ -313,7 +313,13 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
     let finalTitle = path.last!
     if arguments[2] == "menu_click_path" {
         let item = matchingItem(finalTitle, in: menu)
-        guard text(item, "AXEnabled") == "1" else { fail("Menu item is disabled: \(finalTitle)") }
+        guard text(item, "AXEnabled") == "1" else {
+            FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: [
+                "path": path, "item": finalTitle, "enabled": false, "clicked": false,
+                "reason": "menu item became disabled before activation"
+            ]))
+            exit(0)
+        }
         let point = pointer(item, click: true)
         var openedSubmenu: AXUIElement?
         for _ in 0..<10 {
@@ -324,6 +330,7 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
         let submenuRows = openedSubmenu.map { menuItems(in: $0).map { title($0) } } ?? []
         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: [
             "path": path, "item": finalTitle, "method": "nativePointer", "x": point.x, "y": point.y,
+            "enabled": true, "clicked": true,
             "submenuOpened": openedSubmenu != nil, "submenuRows": submenuRows
         ]))
         exit(0)
@@ -331,6 +338,12 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
 
     let rows = menuItems(in: menu).map { item -> [String: Any] in
         var row: [String: Any] = ["title": title(item), "enabled": text(item, "AXEnabled") == "1"]
+        let hiddenValue = text(item, "AXHidden").lowercased()
+        row["hidden"] = hiddenValue == "1" || hiddenValue == "true"
+        let visibleValue = text(item, "AXVisible")
+        if !visibleValue.isEmpty {
+            row["visible"] = visibleValue == "1" || visibleValue.lowercased() == "true"
+        }
         if let rect = menuFrame(item) {
             row["frame"] = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
         }

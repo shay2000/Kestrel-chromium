@@ -11,8 +11,12 @@ import uuid
 
 
 def run(argv, timeout=30, input_text=None):
-    return subprocess.run(argv, check=True, capture_output=True, text=True,
-                          timeout=timeout, input=input_text).stdout.strip()
+    completed = subprocess.run(argv, check=False, capture_output=True, text=True,
+                               timeout=timeout, input=input_text)
+    if completed.returncode:
+        detail = completed.stderr.strip() or completed.stdout.strip() or "no command output"
+        raise RuntimeError(f"command exited {completed.returncode}: {detail}")
+    return completed.stdout.strip()
 
 
 def record(out, events, action, **data):
@@ -103,6 +107,29 @@ def row_occurrences(rows):
     return result
 
 
+def displayed_rows(rows):
+    # AppKit may return alternate NSMenuItems in AXChildren even though they
+    # share the same frame and are hidden from the visible menu. Keep hidden
+    # accessibility nodes in the raw helper output, but never click or measure
+    # them as if they were on screen.
+    visible = []
+    omitted = []
+    occupied_frames = set()
+    for row in rows:
+        if row.get("hidden") or row.get("visible") is False:
+            omitted.append({**row, "omissionReason": "AX marks this menu row hidden"})
+            continue
+        frame = row.get("frame")
+        if frame:
+            key = tuple(round(float(frame[part]), 2) for part in ("x", "y", "width", "height"))
+            if key in occupied_frames:
+                omitted.append({**row, "omissionReason": "a visible alternate occupies the same menu-row frame"})
+                continue
+            occupied_frames.add(key)
+        visible.append(row)
+    return visible, omitted
+
+
 def spacing_metrics(rows):
     positioned = [row for row in rows if row.get("frame") and row.get("title") not in ("", "missing value")]
     heights = [float(row["frame"]["height"]) for row in positioned]
@@ -140,6 +167,7 @@ class MenuAudit:
         self.action_results = []
         self.submenu_results = []
         self.skipped_actions = []
+        self.omitted_menu_rows = []
 
     def wait(self, predicate, description, timeout=20):
         deadline = time.monotonic() + timeout
@@ -292,7 +320,7 @@ class MenuAudit:
                 write_json(image.with_suffix(".json"), layout)
                 result.append({"category": category, "clicked": True, "pointer": point,
                                "screenshot": str(image), "accessibleNodeCount": len(layout)})
-                record(self.out, self.events, "settings_category_clicked", category=category, **result[-1])
+                record(self.out, self.events, "settings_category_clicked", **result[-1])
             except Exception as error:
                 result.append({"category": category, "clicked": False, "error": str(error)})
                 self.errors.append(f"Settings category did not open: {category}")
@@ -321,7 +349,8 @@ class MenuAudit:
         image.parent.mkdir(exist_ok=True)
         try:
             payload = self.open_menu(path_rows, image)
-            rows = row_occurrences(payload.get("rows", []))
+            raw_rows = row_occurrences(payload.get("rows", []))
+            rows, omitted = displayed_rows(raw_rows)
             if not rows:
                 raise RuntimeError("menu opened with no AXMenuItem rows")
         except Exception as error:
@@ -332,9 +361,11 @@ class MenuAudit:
         spacing = spacing_metrics(rows)
         display_path = [top, *[row["title"] for row in parents]]
         menu_result = {"path": display_path, "tokenPath": token_path,
-                       "screenshot": str(image), "rows": rows, "spacing": spacing}
+                       "screenshot": str(image), "rows": rows, "omittedRows": omitted, "spacing": spacing}
         self.menus.append(menu_result)
         self.menu_by_key[key] = menu_result
+        self.omitted_menu_rows.extend({"path": [*display_path, row["title"]], "reason": row["omissionReason"]}
+                                      for row in omitted)
         record(self.out, self.events, "menu_opened", path=key, rowCount=len(rows), spacing=spacing,
                screenshot=str(image), rows=rows)
         self.cancel_menus()
@@ -437,6 +468,14 @@ class MenuAudit:
             is_quit = "quit" in title.lower() and top in {"Kestrel", "Ardia"}
             try:
                 result = self.click_leaf(menu, row, final=is_quit)
+                if result.get("enabled") is False or result.get("clicked") is False:
+                    reason = result.get("reason", "menu item became disabled before activation")
+                    self.skipped_actions.append({"path": [*menu["path"], title], "reason": reason})
+                    record(self.out, self.events, "menu_leaf_not_enabled_at_click", path=[*menu["path"], title],
+                           reason=reason, pointer=result)
+                    self.cancel_menus()
+                    self.ensure_window()
+                    continue
                 if is_quit:
                     stopped = self.wait(lambda: process_id(self.executable) is None, "application quit from its menu", timeout=8)
                     outcome = {"clicked": True, "expectedQuit": True, "processStopped": bool(stopped), "pointer": result}
@@ -484,6 +523,7 @@ class MenuAudit:
             self.activate_all()
         finally:
             self.close()
+        self.skipped_actions.extend(self.omitted_menu_rows)
         write_json(self.out / "actions.json", {"clicked": self.action_results, "skipped": self.skipped_actions})
         result = {
             "engine": self.engine,
@@ -494,6 +534,7 @@ class MenuAudit:
             "menusOpened": len(self.menus),
             "submenusOpened": sum(1 for menu in self.menus if len(menu["path"]) > 1),
             "rowsEnumerated": sum(len(menu["rows"]) for menu in self.menus),
+            "omittedHiddenOrOverlappedRows": sum(len(menu.get("omittedRows", [])) for menu in self.menus),
             "enabledSubmenusClicked": sum(1 for action in self.submenu_results if action.get("clicked")),
             "submenusFailed": sum(1 for action in self.submenu_results if not action.get("clicked")),
             "enabledLeavesClicked": sum(1 for action in self.action_results if action.get("clicked")),
