@@ -182,6 +182,7 @@ class MenuAudit:
         self.skipped_actions = []
         self.omitted_menu_rows = []
         self.disposable_profile = None
+        self.preopened_chat_title = None
 
     def wait(self, predicate, description, timeout=20):
         deadline = time.monotonic() + timeout
@@ -470,7 +471,14 @@ class MenuAudit:
                 sample = next((row for row in recent["rows"] if row.get("enabled")), None)
                 if sample:
                     try:
-                        self.click_leaf(recent, sample)
+                        pointer = self.click_leaf(recent, sample)
+                        self.preopened_chat_title = sample["title"]
+                        seeded_path = pointer.get("resolvedPath", ["Chats", "Recent Chats", sample["title"]])
+                        self.action_results.append({"path": seeded_path, "clicked": True,
+                                                    "seededForTest": True, "expectedQuit": False,
+                                                    "pointer": pointer})
+                        record(self.out, self.events, "menu_leaf_clicked", path=seeded_path,
+                               clicked=True, seededForTest=True, pointer=pointer)
                         self.cancel_menus()
                         time.sleep(0.2)
                         record(self.out, self.events, "seeded_chat_opened_for_menu_actions", title=sample["title"])
@@ -483,6 +491,11 @@ class MenuAudit:
         for menu in self.menus:
             for row in menu["rows"]:
                 if row.get("hasSubmenu") or row.get("title") in ("", "missing value"):
+                    continue
+                if (self.preopened_chat_title and menu["path"][0] == "Chats"
+                        and len(menu["path"]) > 1 and row["title"] == self.preopened_chat_title):
+                    # This exact dynamic row was already clicked to seed a
+                    # safe target for Clear Conversation above.
                     continue
                 if not row.get("enabled"):
                     self.skipped_actions.append({"path": [*menu["path"], row["title"]], "reason": "menu item disabled by the app"})
@@ -497,7 +510,11 @@ class MenuAudit:
             # Test profile pinning before a profile move can change that row,
             # then exercise nested leaves before root actions that alter the
             # active window or hide the menu bar.
-            if "move to pinned" in title:
+            if path == ["Chats"] and row["title"] == "New Chat":
+                # Open this stable root command before chat actions mutate the
+                # active conversation and rebuild the dynamic menu entries.
+                side_effect_order = -1
+            elif "move to pinned" in title:
                 side_effect_order = 0
             elif path[0] == "Window" and ("new tab" in title or " — " in title or " – " in title):
                 # Select the existing disposable window before commands such
