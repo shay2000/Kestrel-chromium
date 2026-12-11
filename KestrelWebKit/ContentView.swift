@@ -706,13 +706,13 @@ struct ContentView: View {
     private func webPage(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat, compact: Bool, useRailAddress: Bool, trafficLightsInset: CGFloat) -> some View {
         ObservedBrowserPage(browser: tabs.browser(for: tabID)) { browser in
             observedWebPage(tabID: tabID, side: side, browser: browser, paneWidth: paneWidth,
-                            compact: compact, trafficLightsInset: trafficLightsInset)
+                            compact: compact, useRailAddress: useRailAddress, trafficLightsInset: trafficLightsInset)
         }
     }
 
     @ViewBuilder
     private func observedWebPage(tabID: UUID, side: BrowserSplitSide?, browser: BrowserStore, paneWidth: CGFloat,
-                                 compact: Bool, trafficLightsInset: CGFloat) -> some View {
+                                 compact: Bool, useRailAddress: Bool, trafficLightsInset: CGFloat) -> some View {
         let isActive = tabs.selectedID == tabID
         let isDisplayed = tabs.split.map { $0.side(containing: tabID) != nil } ?? isActive
         let isSearching = chat.isSearchingWeb && isActive
