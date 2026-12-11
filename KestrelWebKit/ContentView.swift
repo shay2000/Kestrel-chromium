@@ -145,27 +145,24 @@ struct ContentView: View {
             let assistantPreferredWidth = assistantSidebarWidthPreference > 0
                 ? CGFloat(assistantSidebarWidthPreference)
                 : assistantDefaultWidth
-            let assistantWidth = showsAssistantSidecar
-                ? min(max(assistantPreferredWidth, minimumAssistantWidth), assistantMaximumWidth)
-                : 0
+            let assistantWidth = min(max(assistantPreferredWidth, minimumAssistantWidth), assistantMaximumWidth)
 
             let tabMaximumWidth = min(
                 360,
                 max(
                     minimumTabRailWidth,
-                    geometry.size.width - minimumPageWidth - assistantWidth - visibleHandleWidth
+                    geometry.size.width - minimumPageWidth - (showsAssistantSidecar ? assistantWidth : 0) - visibleHandleWidth
                 )
             )
-            let tabDefaultWidth: CGFloat = isCompact ? 90 : 190
+            let tabDefaultWidth: CGFloat = 190
             let tabPreferredWidth = tabSidebarWidthPreference > 0
                 ? CGFloat(tabSidebarWidthPreference)
                 : tabDefaultWidth
-            let tabRailWidth = tabs.isSidebarVisible
-                ? min(max(tabPreferredWidth, minimumTabRailWidth), tabMaximumWidth)
-                : 0
+            let tabRailWidth = min(max(tabPreferredWidth, minimumTabRailWidth), tabMaximumWidth)
+            let slide: Animation? = reduceMotion ? nil : .easeOut(duration: 0.19)
 
             HStack(spacing: 0) {
-                if tabs.isSidebarVisible {
+                SlidingChrome(progress: tabs.isSidebarVisible ? 1 : 0, width: tabRailWidth, alignment: .trailing) {
                     TabStripView(
                         tabs: tabs,
                         chat: chat,
@@ -177,10 +174,14 @@ struct ContentView: View {
                                 AssistantChatLauncher.open(conversationID, tabs: tabs, chat: chat)
                             }
                         },
-                        openNewTab: { openNewTabDashboard() }
+                        openNewTab: { openNewTabDashboard() },
+                        address: AnyView(pageToolbar(tabID: tabs.selectedID, side: nil, railOnly: true))
                     )
                         .frame(width: tabRailWidth)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+                .animation(slide, value: tabs.isSidebarVisible)
+
+                if tabs.isSidebarVisible {
 
                     SidebarResizeHandle(
                         label: "Resize tab sidebar",
@@ -216,7 +217,7 @@ struct ContentView: View {
                             Color.clear.frame(height: BrowserChromeLayout.toolbarHeight)
                         } else {
                             pageToolbar(tabID: tabs.selectedID, side: nil, compact: isCompact,
-                                        trafficLightsInset: max(8, 90 - tabRailWidth))
+                                        trafficLightsInset: tabs.isSidebarVisible ? max(8, 90 - tabRailWidth) : 90)
                                 .zIndex(3)
                         }
                     }
@@ -240,7 +241,7 @@ struct ContentView: View {
                             .transition(.opacity)
                         } else {
                             browserPage(tabID: tabs.selectedID, side: nil, compact: isCompact,
-                                        trafficLightsInset: max(8, 90 - tabRailWidth))
+                                        trafficLightsInset: tabs.isSidebarVisible ? max(8, 90 - tabRailWidth) : 90)
                                 .transition(.opacity)
                         }
 
@@ -354,14 +355,16 @@ struct ContentView: View {
                     .zIndex(4)
                     .transition(.opacity)
 
+                }
+                SlidingChrome(progress: showsAssistantSidecar ? 1 : 0, width: assistantWidth, alignment: .leading) {
                     AISidebar(
                         chat: chat,
                         settings: settings,
                         browser: tabs.selectedBrowser,
                         width: assistantWidth
                     )
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
+                .animation(slide, value: showsAssistantSidecar)
             }
             // One continuous backing plate joins the rail, page surround and
             // Assistant. Separate glass views round and refract their own edges,
@@ -630,7 +633,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func pageToolbar(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat = 1000,
-                             compact: Bool = true, trafficLightsInset: CGFloat = 8) -> some View {
+                             compact: Bool = true, trafficLightsInset: CGFloat = 8, railOnly: Bool = false) -> some View {
         if let side {
             BrowserToolbar(tabs: tabs, browser: tabs.browser(for: tabID), chat: chat,
                 settings: settings, searchEngine: settings.searchEngine,
@@ -645,7 +648,7 @@ struct ContentView: View {
                 settings: settings, searchEngine: settings.searchEngine,
                 activeAddressField: $activeAddressField, assistantShortcut: settings.assistantSidebarShortcut,
                 tabStripIsVisible: tabs.isSidebarVisible, isCompact: compact,
-                trafficLightsInset: trafficLightsInset,
+                trafficLightsInset: trafficLightsInset, railOnly: railOnly,
                 toggleTabStrip: { withAnimation(.snappy(duration: 0.22)) { tabs.isSidebarVisible.toggle() } },
                 presentNewTabSearch: { spawnNewTabSearchBar(); DispatchQueue.main.async { activeAddressField = .newTab } })
         }
@@ -819,6 +822,30 @@ struct ContentView: View {
 /// A narrow, accessible drag target at a sidebar seam. Positive horizontal
 /// movement expands the sidebar on the left; negative movement expands one on
 /// the right.
+/// Recompute the space reserved for a panel on each animation frame.
+/// The windowed Chromium host needs actual layout changes, not a visual transform.
+private struct SlidingChrome<Panel: View>: View, Animatable {
+    var progress: CGFloat
+    let width: CGFloat
+    let alignment: Alignment
+    let panel: () -> Panel
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        ZStack {
+            if progress > 0 {
+                panel().frame(width: width).transition(.identity)
+            }
+        }
+        .frame(width: width * min(1, max(0, progress)), alignment: alignment)
+        .clipped()
+    }
+}
+
 private struct SidebarResizeHandle: View {
     /// The width of the draggable strip itself.
     static let layoutWidth: CGFloat = 6
@@ -1267,6 +1294,7 @@ struct TabStripView: View {
     let openAssistantChat: (UUID?) -> Void
     /// Opens the New Tab dashboard.
     let openNewTab: () -> Void
+    let address: AnyView
     @Environment(\.colorScheme) private var colorScheme
 
     private var pinnedTabs: [BrowserTab] { tabs.tabs.filter(\.isPinned) }
@@ -1285,6 +1313,14 @@ struct TabStripView: View {
                 .frame(height: BrowserChromeLayout.headerHeight)
                 .accessibilityHidden(true)
 
+            if tabs.split == nil && !tabs.isAssistantTab(tabs.selectedID) {
+                address
+                    .frame(height: 33)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 6)
+                    .zIndex(5)
+            }
             railBody
         }
         .coordinateSpace(name: "tab-rail")
@@ -1735,18 +1771,35 @@ private struct TabDragTarget: ViewModifier {
     @Binding var targetID: UUID?
     @GestureState private var translation = CGSize.zero
 
+    // Shift the artwork only. The original slot frames stay fixed while the
+    // pointer crosses a row or wraps from one grid column to the next.
+    private var previewOffset: CGSize {
+        guard let draggedID, let targetID, draggedID != tab.id,
+              let here = frames[tab.id] else { return .zero }
+        let group = tabs.tabs.filter { $0.isPinned == tab.isPinned && frames[$0.id] != nil }
+        guard let from = group.firstIndex(where: { $0.id == draggedID }),
+              let to = group.firstIndex(where: { $0.id == targetID }),
+              let index = group.firstIndex(where: { $0.id == tab.id }),
+              (min(from, to)...max(from, to)).contains(index),
+              let slot = frames[group[index + (from < to ? -1 : 1)].id] else { return .zero }
+        return CGSize(width: slot.midX - here.midX, height: slot.midY - here.midY)
+    }
+
     func body(content: Content) -> some View {
         content
+            .offset(previewOffset)
+            .animation(reduceMotion || draggedID == nil ? nil : .snappy(duration: 0.16), value: previewOffset)
             .background {
                 GeometryReader { geometry in
                     Color.clear.preference(key: TabFramePreference.self,
                         value: [tab.id: geometry.frame(in: .named("tab-rail"))])
                 }
             }
-            .opacity(draggedID == tab.id ? 0.35 : 1)
+            .opacity(draggedID == tab.id ? 0 : 1)
             .overlay {
                 if draggedID == tab.id {
                     content
+                        .scaleEffect(reduceMotion ? 1 : 1.035)
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
                         .offset(translation)
                         .allowsHitTesting(false)
@@ -1763,17 +1816,32 @@ private struct TabDragTarget: ViewModifier {
                 .updating($translation) { value, state, _ in state = value.translation }
                 .onChanged { value in
                     draggedID = tab.id
-                    targetID = destination(at: value.location)
+                    if let destination = destination(at: value.location) {
+                        targetID = destination
+                    }
                 }
                 .onEnded { value in
                     if let destination = destination(at: value.location) {
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.20)) {
+                        // Neighbours already occupy their new slots. Commit without
+                        // animating the underlying grid a second time.
+                        var transaction = Transaction(animation: nil)
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
                             _ = tabs.moveTab(id: tab.id, to: destination)
+                            draggedID = nil
+                            targetID = nil
                         }
+                    } else {
+                        draggedID = nil
+                        targetID = nil
                     }
+                })
+            .onChange(of: translation) { _, current in
+                if current == .zero && draggedID == tab.id {
                     draggedID = nil
                     targetID = nil
-                })
+                }
+            }
             .accessibilityAction(named: "Move earlier") { tabs.moveTab(id: tab.id, by: -1) }
             .accessibilityAction(named: "Move later") { tabs.moveTab(id: tab.id, by: 1) }
     }
@@ -1909,6 +1977,7 @@ private struct BrowserToolbar: View {
     let tabStripIsVisible: Bool
     let isCompact: Bool
     let trafficLightsInset: CGFloat
+    var railOnly = false
     var paneID: UUID? = nil
     var showsTabStripToggle = true
     var isNarrowPane = false
@@ -1927,6 +1996,102 @@ private struct BrowserToolbar: View {
     }
 
     var body: some View {
+        Group {
+            if railOnly {
+                addressControl
+            } else {
+                navigationControls
+            }
+        }
+        .onAppear { addressDraft = browser.addressText }
+        .onChange(of: browser.addressText) { _, address in
+            // Navigation updates the committed address; typing stays local to
+            // this toolbar and cannot rewrite the tab's URL or hide its page.
+            if activeAddressField != (paneID.map(BrowserAddressFocus.pane) ?? .toolbar) {
+                addressDraft = address
+            }
+        }
+        .onChange(of: ObjectIdentifier(browser)) { _, _ in addressDraft = browser.addressText }
+        .onChange(of: activeAddressField) { _, target in
+            if let paneID, target == .pane(paneID) { focusPane() }
+            if target != (paneID.map(BrowserAddressFocus.pane) ?? .toolbar) {
+                addressDraft = browser.addressText
+            }
+        }
+    }
+
+    private var addressControl: some View {
+        Group {
+            if browser.addressText.isEmpty, paneID == nil {
+                Button {
+                    presentNewTabSearch()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Text(searchEngine.displayName)
+                            .font(KestrelTypography.chromeLabel)
+                            .foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 12)
+                    .padding(.trailing, 8)
+                    .frame(maxWidth: .infinity, minHeight: 33)
+                    .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help("Search the web or ask Kestrel a question")
+                .accessibilityLabel("Focus the new-tab search field")
+            } else {
+                HStack(spacing: 0) {
+                    if let paneID {
+                        PageFaviconView(
+                            tab: BrowserTab(id: paneID, title: browser.pageTitle,
+                                            urlString: browser.addressText, faviconURL: browser.faviconURL),
+                            isSelected: false, size: 14, drawsTile: false
+                        )
+                            .padding(.leading, 6)
+                    }
+                    AddressEntry(
+                        text: $addressDraft,
+                        onSubmit: {
+                            focusPane()
+                            settings.recordSearch($0)
+                            browser.addressText = $0
+                            browser.submitAddress()
+                        },
+                        onAssistantSearch: assistantSearch,
+                        onEscape: { activeAddressField = nil },
+                        style: .toolbar,
+                        searchEngine: searchEngine,
+                        bookmarks: settings.bookmarks,
+                        recentSearches: settings.recentSearches,
+                        openTabs: tabs.tabs,
+                        onOpenBookmark: { bookmark in
+                            focusPane()
+                            browser.addressText = bookmark.urlString
+                            browser.submitAddress()
+                            activeAddressField = nil
+                        },
+                        onSelectTab: { tab in
+                            activeAddressField = nil
+                            tabs.select(id: tab.id)
+                        },
+                        focusOnAppear: false,
+                        activeAddressField: $activeAddressField,
+                        focusTarget: paneID.map(BrowserAddressFocus.pane) ?? .toolbar,
+                        focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil
+                    )
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 33)
+        .zIndex(2)
+
+    }
+
+    private var navigationControls: some View {
         HStack(spacing: 4) {
             if showsTabStripToggle && !isNarrowPane {
                 Button(action: toggleTabStrip) {
@@ -1981,74 +2146,11 @@ private struct BrowserToolbar: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 0)
 
-            Group {
-                if browser.pageTitle == "New Tab", paneID == nil {
-                    Button {
-                        presentNewTabSearch()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.secondary)
-                            Text(searchEngine.displayName)
-                                .font(KestrelTypography.chromeLabel)
-                                .foregroundStyle(.tertiary)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.leading, 12)
-                        .padding(.trailing, 8)
-                        .frame(maxWidth: .infinity, minHeight: 33)
-                        
-                        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Search the web or ask Kestrel a question")
-                    .accessibilityLabel("Focus the new-tab search field")
-                } else {
-                    HStack(spacing: 0) {
-                        if let paneID {
-                            PageFaviconView(
-                                tab: BrowserTab(id: paneID, title: browser.pageTitle,
-                                                urlString: browser.addressText, faviconURL: browser.faviconURL),
-                                isSelected: false, size: 14, drawsTile: false
-                            )
-                                .padding(.leading, 6)
-                        }
-                        AddressEntry(
-                            text: $addressDraft,
-                            onSubmit: {
-                                focusPane()
-                                settings.recordSearch($0)
-                                browser.addressText = $0
-                                browser.submitAddress()
-                            },
-                            onAssistantSearch: assistantSearch,
-                            onEscape: { activeAddressField = nil },
-                            style: .toolbar,
-                            searchEngine: searchEngine,
-                            bookmarks: settings.bookmarks,
-                            recentSearches: settings.recentSearches,
-                            openTabs: tabs.tabs,
-                            onOpenBookmark: { bookmark in
-                                focusPane()
-                                browser.addressText = bookmark.urlString
-                                browser.submitAddress()
-                                activeAddressField = nil
-                            },
-                            onSelectTab: { tab in
-                                activeAddressField = nil
-                                tabs.select(id: tab.id)
-                            },
-                            focusOnAppear: false,
-                            activeAddressField: $activeAddressField,
-                            focusTarget: paneID.map(BrowserAddressFocus.pane) ?? .toolbar,
-                            focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil
-                        )
-                    }
-                }
+            if paneID == nil && tabStripIsVisible {
+                Spacer(minLength: 0)
+            } else {
+                addressControl
             }
-            .frame(maxWidth: .infinity, minHeight: 33)
-            .zIndex(2)
 
             if !isNarrowPane, browser.pageTitle != "New Tab", !browser.isLoading,
                URLNormalisation.explicitHTTPURL(from: browser.addressText) != nil {
@@ -2169,21 +2271,6 @@ private struct BrowserToolbar: View {
             }
         }
         .environment(\.colorScheme, toolbarScheme)
-        .onAppear { addressDraft = browser.addressText }
-        .onChange(of: browser.addressText) { _, address in
-            // Navigation updates the committed address; typing stays local to
-            // this toolbar and cannot rewrite the tab's URL or hide its page.
-            if activeAddressField != (paneID.map(BrowserAddressFocus.pane) ?? .toolbar) {
-                addressDraft = address
-            }
-        }
-        .onChange(of: ObjectIdentifier(browser)) { _, _ in addressDraft = browser.addressText }
-        .onChange(of: activeAddressField) { _, target in
-            if let paneID, target == .pane(paneID) { focusPane() }
-            if target != (paneID.map(BrowserAddressFocus.pane) ?? .toolbar) {
-                addressDraft = browser.addressText
-            }
-        }
     }
 
     private func focusPane() {
