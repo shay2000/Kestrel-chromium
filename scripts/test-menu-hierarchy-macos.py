@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""Recursively inspect and activate native browser menus on a disposable Mac."""
+import argparse
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import time
+import uuid
+
+
+def run(argv, timeout=30, input_text=None):
+    return subprocess.run(argv, check=True, capture_output=True, text=True,
+                          timeout=timeout, input=input_text).stdout.strip()
+
+
+def record(out, events, action, **data):
+    row = {"action": action, "time": round(time.time(), 3), **data}
+    events.append(row)
+    (out / "events.json").write_text(json.dumps(events, indent=2, ensure_ascii=False))
+    print(json.dumps(row, ensure_ascii=False), flush=True)
+
+
+def seed_kestrel(app, out):
+    bundle_id = run(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIdentifier",
+                     str(app / "Contents/Info.plist")])
+    reference_offset = 978307200
+    now = time.time() - reference_offset
+    conversations = []
+    for index in range(12):
+        conversations.append({
+            "id": str(uuid.uuid4()),
+            "title": f"Synthetic menu conversation {index + 1:02d}",
+            "messages": [{"id": str(uuid.uuid4()), "role": "user", "text": f"Disposable menu entry {index + 1}."}],
+            "sourceGroups": [],
+            "updatedAt": now - index,
+        })
+    conversations[0]["title"] = "Recent synthetic conversation title intentionally long enough to verify menu ellipsis and clipping"
+    settings = {
+        "menuBarVisible": True,
+        "allowsUnpackedImports": False,
+        "toolbarActionsVisible": True,
+        "sidebarActionsVisible": True,
+        "sidebarActionIDs": None,
+    }
+    fixture = out / "synthetic-menu-preferences.plist"
+    fixture.write_bytes(plistlib.dumps({
+        "kestrel.assistant.conversations.v1": json.dumps(conversations, ensure_ascii=False).encode(),
+        "kestrel.extensions.settings.v1": json.dumps(settings).encode(),
+    }))
+    run(["swift", str(Path(__file__).resolve().parent / "seed-macos-preferences.swift"),
+         bundle_id, str(fixture)], timeout=120)
+    return bundle_id
+
+
+def menu_titles(pid):
+    body = f'''tell application "System Events" to tell (first application process whose unix id is {pid})
+set encodedRows to ""
+repeat with oneItem in menu bar items of menu bar 1
+    try
+        set encodedRows to encodedRows & (name of oneItem as text) & (ASCII character 30)
+    end try
+end repeat
+return encodedRows
+end tell'''
+    raw = run(["osascript", "-e", body])
+    return [name for name in raw.split("\x1e") if name]
+
+
+def process_id(executable):
+    found = subprocess.run(["pgrep", "-x", executable], text=True, capture_output=True)
+    return int(found.stdout.splitlines()[0]) if found.returncode == 0 and found.stdout.strip() else None
+
+
+def helper_call(helper, pid, operation, *args, timeout=20):
+    output = run([str(helper), str(pid), operation, *map(str, args)], timeout=timeout)
+    return json.loads(output) if output else {}
+
+
+def path_token(row):
+    # The helper suffix disambiguates repeated item names such as AutoFill.
+    return row["title"] if row["occurrence"] == 0 else f'{row["title"]}@@{row["occurrence"]}'
+
+
+def filename_for(path):
+    raw = "-".join(f'{index:02d}-{label["title"] if isinstance(label, dict) else label}'
+                   for index, label in enumerate(path))
+    safe = "".join(ch.lower() if ch.isalnum() else "-" for ch in raw)
+    while "--" in safe:
+        safe = safe.replace("--", "-")
+    return safe.strip("-")[:160] or "root"
+
+
+def row_occurrences(rows):
+    seen = {}
+    result = []
+    for row in rows:
+        title = row.get("title", "")
+        occurrence = seen.get(title, 0)
+        seen[title] = occurrence + 1
+        result.append({**row, "occurrence": occurrence})
+    return result
+
+
+def spacing_metrics(rows):
+    positioned = [row for row in rows if row.get("frame") and row.get("title") not in ("", "missing value")]
+    heights = [float(row["frame"]["height"]) for row in positioned]
+    sorted_rows = sorted(positioned, key=lambda row: row["frame"]["y"])
+    gaps = []
+    for previous, current in zip(sorted_rows, sorted_rows[1:]):
+        previous_bottom = previous["frame"]["y"] + previous["frame"]["height"]
+        gaps.append(round(current["frame"]["y"] - previous_bottom, 2))
+    if not heights:
+        return {"positionedRows": 0, "heightMedian": None, "heightMin": None,
+                "heightMax": None, "gapMedian": None, "gapMin": None, "gapMax": None}
+    return {
+        "positionedRows": len(heights),
+        "heightMedian": round(sorted(heights)[len(heights) // 2], 2),
+        "heightMin": round(min(heights), 2),
+        "heightMax": round(max(heights), 2),
+        "gapMedian": round(sorted(gaps)[len(gaps) // 2], 2) if gaps else None,
+        "gapMin": round(min(gaps), 2) if gaps else None,
+        "gapMax": round(max(gaps), 2) if gaps else None,
+    }
+
+
+class MenuAudit:
+    def __init__(self, app, out, helper, engine):
+        self.app = app
+        self.out = out
+        self.helper = helper
+        self.engine = engine
+        self.executable = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleExecutable"]
+        self.events = []
+        self.menus = []
+        self.menu_by_key = {}
+        self.errors = []
+        self.pid = None
+        self.action_results = []
+        self.submenu_results = []
+        self.skipped_actions = []
+
+    def wait(self, predicate, description, timeout=20):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            try:
+                last = predicate()
+                if last:
+                    return last
+            except Exception:
+                pass
+            time.sleep(0.1)
+        raise RuntimeError(f"Timed out waiting for {description}; last value: {last}")
+
+    def key(self, keycode, modifiers=None):
+        args = ["native-keycode", str(keycode)]
+        if modifiers:
+            args.append(modifiers)
+        return helper_call(self.helper, self.pid, *args)
+
+    def activate(self):
+        body = f'tell application "System Events" to tell (first application process whose unix id is {self.pid}) to set frontmost to true'
+        run(["osascript", "-e", body])
+
+    def cancel_menus(self):
+        if self.pid and process_id(self.executable):
+            subprocess.run([str(self.helper), str(self.pid), "menu_cancel"], capture_output=True, text=True)
+
+    def ensure_window(self):
+        if not process_id(self.executable):
+            raise RuntimeError("application process exited during a menu action")
+        self.activate()
+        try:
+            windows = helper_call(self.helper, self.pid, "benchmark-window")
+            if windows:
+                return
+        except Exception:
+            pass
+        self.key(45, "command")  # A fresh browser window after window/close commands.
+        self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "browser window after menu action")
+
+    def start(self):
+        if process_id(self.executable):
+            subprocess.run(["pkill", "-TERM", "-x", self.executable], capture_output=True)
+            time.sleep(0.4)
+        if self.engine == "ardia":
+            profile = self.out / "ardia-disposable-profile"
+            profile.mkdir(exist_ok=True)
+            (profile / "onboarding.json").write_text('{"version":1,"completedAt":1}')
+            run(["launchctl", "setenv", "ARDIA_DATA_DIR", str(profile)])
+            try:
+                run(["open", "-n", "-a", str(self.app)])
+                self.pid = self.wait(lambda: process_id(self.executable), "Ardia process")
+            finally:
+                subprocess.run(["launchctl", "unsetenv", "ARDIA_DATA_DIR"], capture_output=True)
+        else:
+            run(["open", "-n", "-a", str(self.app), "--args", "--kestrel-desktop-audit", "--use-mock-keychain"])
+            self.pid = self.wait(lambda: process_id(self.executable), "Kestrel process")
+        self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "first browser window", timeout=45)
+        self.activate()
+        record(self.out, self.events, "application_started", engine=self.engine, pid=self.pid, executable=self.executable)
+
+    def close(self):
+        if process_id(self.executable):
+            subprocess.run(["pkill", "-TERM", "-x", self.executable], capture_output=True)
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and process_id(self.executable):
+                time.sleep(0.1)
+
+    def capture_layouts(self):
+        screenshots = self.out / "screens"
+        screenshots.mkdir(exist_ok=True)
+        rows = []
+        for label, dimensions in [("narrow-780x620", "780,620"), ("medium-900x700", "900,700"), ("wide-max", "1200,800")]:
+            frame = helper_call(self.helper, self.pid, "resize", dimensions)
+            time.sleep(0.4)
+            actual = helper_call(self.helper, self.pid, "window_frame")
+            layout = helper_call(self.helper, self.pid, "layout")
+            image = screenshots / f"{self.engine}-browser-{label}.png"
+            run(["screencapture", "-x", str(image)])
+            write_json(screenshots / f"{self.engine}-browser-{label}.json", layout)
+            interactive = [node for node in layout if node.get("AXRole") in {
+                "AXButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"
+            } and node.get("AXEnabled") == "1"]
+            no_frame = [node for node in interactive if not node.get("frame")]
+            zero_size = [node for node in interactive if node.get("frame") and (
+                node["frame"]["width"] <= 0 or node["frame"]["height"] <= 0
+            )]
+            outside = [node for node in interactive if node.get("insideMainWindow") is False]
+            offscreen = [node for node in interactive if node.get("onscreen") is False]
+            role_sizes = {}
+            for node in interactive:
+                if not node.get("frame"):
+                    continue
+                role_sizes.setdefault(node.get("AXRole", "unknown"), []).append(
+                    [node["frame"]["width"], node["frame"]["height"]]
+                )
+            size_consistency = {}
+            for role, sizes in role_sizes.items():
+                widths = [value[0] for value in sizes]
+                heights = [value[1] for value in sizes]
+                size_consistency[role] = {
+                    "count": len(sizes), "minWidth": round(min(widths), 2),
+                    "maxWidth": round(max(widths), 2), "minHeight": round(min(heights), 2),
+                    "maxHeight": round(max(heights), 2),
+                }
+            summary = {
+                "label": label, "requested": dimensions, "setFrame": frame, "actualFrame": actual,
+                "screenshot": str(image), "accessibleNodeCount": len(layout),
+                "enabledInteractiveCount": len(interactive), "interactiveWithoutFrame": len(no_frame),
+                "interactiveWithZeroSize": len(zero_size),
+                "interactiveOutsideMainWindow": len(outside), "interactiveOffscreen": len(offscreen),
+                "sizeConsistencyByRole": size_consistency,
+                "browserControls": [node for node in layout if node.get("AXRole") in {
+                    "AXToolbar", "AXTextField", "AXPopUpButton", "AXMenuButton"
+                }],
+            }
+            rows.append(summary)
+            record(self.out, self.events, "layout_capture", engine=self.engine, **summary)
+        write_json(self.out / "layout-summary.json", rows)
+        return rows
+
+    def capture_settings(self):
+        if self.engine != "kestrel":
+            return []
+        opened = False
+        errors = []
+        for title in ["Settings…", "Settings...", "Settings"]:
+            try:
+                helper_call(self.helper, self.pid, "menu_click_path", "|".join(["Kestrel", title]))
+                opened = True
+                break
+            except Exception as error:
+                errors.append(f"{title}: {error}")
+        if not opened:
+            self.errors.append("Settings did not open from the Kestrel menu: " + "; ".join(errors))
+            return []
+        time.sleep(0.8)
+        categories = ["General", "About me", "Shortcuts", "Assistant", "Privacy", "Connections", "Extensions"]
+        result = []
+        for category in categories:
+            before = self.out / "settings-current.png"
+            run(["screencapture", "-x", str(before)])
+            try:
+                point = helper_call(self.helper, self.pid, "pointer-settings-category", category, before)
+                time.sleep(0.25)
+                image = self.out / "screens" / f"kestrel-settings-{filename_for([category])}.png"
+                run(["screencapture", "-x", str(image)])
+                layout = helper_call(self.helper, self.pid, "layout")
+                write_json(image.with_suffix(".json"), layout)
+                result.append({"category": category, "clicked": True, "pointer": point,
+                               "screenshot": str(image), "accessibleNodeCount": len(layout)})
+                record(self.out, self.events, "settings_category_clicked", category=category, **result[-1])
+            except Exception as error:
+                result.append({"category": category, "clicked": False, "error": str(error)})
+                self.errors.append(f"Settings category did not open: {category}")
+                record(self.out, self.events, "settings_category_failed", category=category, error=str(error))
+        self.key(13, "command")  # Close the Settings window only.
+        time.sleep(0.2)
+        return result
+
+    def open_menu(self, path, screenshot):
+        encoded = "|".join([path[0], *[path_token(row) for row in path[1:]]])
+        result = helper_call(self.helper, self.pid, "menu_open_path", encoded)
+        run(["screencapture", "-x", str(screenshot)])
+        return result
+
+    def crawl_menu(self, top, parents=None, depth=0):
+        parents = parents or []
+        path_rows = [top, *parents]
+        token_path = [top, *[path_token(row) for row in parents]]
+        key = tuple(token_path)
+        if key in self.menu_by_key:
+            return
+        if depth > 8:
+            self.errors.append(f"submenu nesting exceeded limit: {key}")
+            return
+        image = self.out / "menus" / f"{filename_for(path_rows)}.png"
+        image.parent.mkdir(exist_ok=True)
+        try:
+            payload = self.open_menu(path_rows, image)
+            rows = row_occurrences(payload.get("rows", []))
+            if not rows:
+                raise RuntimeError("menu opened with no AXMenuItem rows")
+        except Exception as error:
+            self.errors.append(f"Menu could not be opened: {key}: {error}")
+            self.cancel_menus()
+            record(self.out, self.events, "menu_open_failed", path=key, error=str(error))
+            return
+        spacing = spacing_metrics(rows)
+        display_path = [top, *[row["title"] for row in parents]]
+        menu_result = {"path": display_path, "tokenPath": token_path,
+                       "screenshot": str(image), "rows": rows, "spacing": spacing}
+        self.menus.append(menu_result)
+        self.menu_by_key[key] = menu_result
+        record(self.out, self.events, "menu_opened", path=key, rowCount=len(rows), spacing=spacing,
+               screenshot=str(image), rows=rows)
+        self.cancel_menus()
+        for row in rows:
+            if row.get("hasSubmenu"):
+                self.crawl_menu(top, [*parents, row], depth + 1)
+
+    def inventory(self):
+        headings = menu_titles(self.pid)
+        record(self.out, self.events, "menu_headings", engine=self.engine, headings=headings)
+        for heading in headings:
+            self.crawl_menu(heading)
+        total_rows = sum(len(menu["rows"]) for menu in self.menus)
+        submenu_count = sum(1 for menu in self.menus if len(menu["path"]) > 1)
+        write_json(self.out / "menu-inventory.json", self.menus)
+        record(self.out, self.events, "menu_inventory_complete", headings=len(headings),
+               menusOpened=len(self.menus), submenusOpened=submenu_count, rowsEnumerated=total_rows)
+
+    def click_path(self, menu, row):
+        return "|".join([*menu["tokenPath"], path_token(row)])
+
+    def click_leaf(self, menu, row, final=False):
+        encoded = self.click_path(menu, row)
+        return helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
+
+    def click_submenus(self):
+        for menu in self.menus:
+            for row in menu["rows"]:
+                if not row.get("hasSubmenu"):
+                    continue
+                path = [*menu["path"], row["title"]]
+                if menu["path"][0] == "Apple":
+                    self.skipped_actions.append({"path": path, "reason": "macOS system submenu; not a browser flow"})
+                    continue
+                if not row.get("enabled"):
+                    self.skipped_actions.append({"path": path, "reason": "submenu disabled by the app"})
+                    continue
+                try:
+                    result = helper_call(self.helper, self.pid, "menu_click_path", self.click_path(menu, row), timeout=25)
+                    self.cancel_menus()
+                    if not result.get("submenuOpened"):
+                        raise RuntimeError("click did not expose the submenu")
+                    self.submenu_results.append({"path": path, "clicked": True,
+                                                 "submenuRowCount": len(result.get("submenuRows", []))})
+                    record(self.out, self.events, "submenu_clicked", path=path,
+                           submenuRowCount=len(result.get("submenuRows", [])), pointer=result)
+                except Exception as error:
+                    self.submenu_results.append({"path": path, "clicked": False, "error": str(error)})
+                    self.errors.append(f"Could not open submenu by clicking {path}: {error}")
+                    record(self.out, self.events, "submenu_click_failed", path=path, error=str(error))
+                    self.cancel_menus()
+
+    def activate_all(self):
+        # Open a saved synthetic chat first so Clear Conversation has a real,
+        # disposable target in the Kestrel command menu.
+        if self.engine == "kestrel":
+            recent = self.menu_by_key.get(("Chats", "Recent Chats"))
+            if recent:
+                sample = next((row for row in recent["rows"] if row.get("enabled")), None)
+                if sample:
+                    try:
+                        self.click_leaf(recent, sample)
+                        self.cancel_menus()
+                        time.sleep(0.2)
+                        record(self.out, self.events, "seeded_chat_opened_for_menu_actions", title=sample["title"])
+                    except Exception as error:
+                        self.errors.append(f"Could not open a synthetic chat before menu clicks: {error}")
+
+        self.click_submenus()
+
+        actions = []
+        for menu in self.menus:
+            for row in menu["rows"]:
+                if row.get("hasSubmenu") or row.get("title") in ("", "missing value"):
+                    continue
+                if not row.get("enabled"):
+                    self.skipped_actions.append({"path": [*menu["path"], row["title"]], "reason": "menu item disabled by the app"})
+                    continue
+                actions.append((menu, row))
+        actions.sort(key=lambda item: ("quit" in item[1]["title"].lower(),
+                                      0 if item[0]["path"][0] == "Chats" else 1,
+                                      item[0]["path"], item[1].get("index", 0)))
+        for action_index, (menu, row) in enumerate(actions, start=1):
+            top = menu["path"][0]
+            title = row["title"]
+            if any(part in {"Services", "Share"} for part in menu["path"]):
+                self.skipped_actions.append({"path": [*menu["path"], title],
+                                             "reason": "macOS service/share handoff; submenu itself was tested"})
+                continue
+            if top == "Apple":
+                self.skipped_actions.append({"path": [*menu["path"], title], "reason": "macOS system menu; not a browser action"})
+                continue
+            lowered = title.lower()
+            external_handoff = title == "Open Page in WebKit" or any(token in lowered for token in (
+                "report a problem", "send feedback", "contact support", "visit website", "online help"
+            ))
+            if external_handoff:
+                self.skipped_actions.append({"path": [*menu["path"], title], "reason": "hands off to another app or external support destination"})
+                continue
+            is_quit = "quit" in title.lower() and top in {"Kestrel", "Ardia"}
+            try:
+                result = self.click_leaf(menu, row, final=is_quit)
+                if is_quit:
+                    stopped = self.wait(lambda: process_id(self.executable) is None, "application quit from its menu", timeout=8)
+                    outcome = {"clicked": True, "expectedQuit": True, "processStopped": bool(stopped), "pointer": result}
+                else:
+                    time.sleep(0.25)
+                    if not process_id(self.executable):
+                        raise RuntimeError("application quit unexpectedly")
+                    action_screenshot = self.out / "actions" / f"{self.engine}-action-{action_index:03d}.png"
+                    action_screenshot.parent.mkdir(exist_ok=True)
+                    run(["screencapture", "-x", str(action_screenshot)])
+                    try:
+                        state_after_click = helper_call(self.helper, self.pid, "benchmark-window")
+                    except Exception as state_error:
+                        state_after_click = {"inspectionError": str(state_error)}
+                    subprocess.run([str(self.helper), str(self.pid), "native-keycode", "53"], capture_output=True)
+                    self.cancel_menus()
+                    self.ensure_window()
+                    outcome = {"clicked": True, "expectedQuit": False, "processAlive": True,
+                               "visibleWindowsAfterClick": state_after_click,
+                               "screenshotAfterClick": str(action_screenshot), "pointer": result}
+                self.action_results.append({"path": [*menu["path"], title], **outcome})
+                record(self.out, self.events, "menu_leaf_clicked", path=[*menu["path"], title], **outcome)
+            except Exception as error:
+                self.action_results.append({"path": [*menu["path"], title], "clicked": False, "error": str(error)})
+                self.errors.append(f"Could not click menu item {[*menu['path'], title]}: {error}")
+                record(self.out, self.events, "menu_leaf_click_failed", path=[*menu["path"], title], error=str(error))
+                self.cancel_menus()
+                if process_id(self.executable):
+                    try:
+                        self.ensure_window()
+                    except Exception:
+                        pass
+            if is_quit:
+                break
+
+    def run_audit(self):
+        if self.engine == "kestrel":
+            seed_kestrel(self.app, self.out)
+        self.start()
+        try:
+            self.capture_layouts()
+            if self.engine == "kestrel":
+                self.capture_settings()
+            self.inventory()
+            self.activate_all()
+        finally:
+            self.close()
+        write_json(self.out / "actions.json", {"clicked": self.action_results, "skipped": self.skipped_actions})
+        result = {
+            "engine": self.engine,
+            "app": str(self.app),
+            "passed": not self.errors,
+            "errors": self.errors,
+            "topLevelMenus": menu_titles(self.pid) if process_id(self.executable) else [],
+            "menusOpened": len(self.menus),
+            "submenusOpened": sum(1 for menu in self.menus if len(menu["path"]) > 1),
+            "rowsEnumerated": sum(len(menu["rows"]) for menu in self.menus),
+            "enabledSubmenusClicked": sum(1 for action in self.submenu_results if action.get("clicked")),
+            "submenusFailed": sum(1 for action in self.submenu_results if not action.get("clicked")),
+            "enabledLeavesClicked": sum(1 for action in self.action_results if action.get("clicked")),
+            "enabledLeavesFailed": sum(1 for action in self.action_results if not action.get("clicked")),
+            "skipped": self.skipped_actions,
+        }
+        write_json(self.out / "result.json", result)
+        return result
+
+
+def write_json(path, value):
+    Path(path).write_text(json.dumps(value, indent=2, ensure_ascii=False))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine", choices=["kestrel", "ardia"])
+    parser.add_argument("app", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("helper", type=Path)
+    args = parser.parse_args()
+    if os.environ.get("CI") != "true":
+        parser.error("Run this on a disposable CI desktop")
+    if not args.app.is_dir():
+        parser.error(f"App bundle does not exist: {args.app}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    audit = MenuAudit(args.app, args.out, args.helper, args.engine)
+    result = audit.run_audit()
+    if not result["passed"]:
+        raise SystemExit(1)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

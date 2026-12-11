@@ -207,6 +207,142 @@ if arguments[2] == "menu_select" {
     ]))
     exit(0)
 }
+if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
+    guard arguments.count == 4 else { fail("A visible menu path is required") }
+    let path = arguments[3].split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+    guard path.count >= 1, path.allSatisfy({ !$0.isEmpty && $0.utf16.count <= 256 }) else { fail("Invalid menu path") }
+    NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    Thread.sleep(forTimeInterval: 0.12)
+    cancelTrackedMenus()
+    guard let rawBar = attribute(app, "AXMenuBar") else { fail("No menu bar") }
+    let bar = unsafeBitCast(rawBar, to: AXUIElement.self)
+
+    func role(_ node: AXUIElement) -> String { text(node, "AXRole") }
+    func title(_ node: AXUIElement) -> String {
+        let value = text(node, "AXTitle")
+        return value.isEmpty ? text(node, "AXDescription") : value
+    }
+    func children(_ node: AXUIElement) -> [AXUIElement] {
+        attribute(node, "AXChildren") as? [AXUIElement] ?? []
+    }
+    func menuFrame(_ node: AXUIElement) -> CGRect? {
+        guard let rawPoint = attribute(node, "AXPosition"), let rawSize = attribute(node, "AXSize"),
+              CFGetTypeID(rawPoint) == AXValueGetTypeID(), CFGetTypeID(rawSize) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(unsafeBitCast(rawPoint, to: AXValue.self), .cgPoint, &point),
+              AXValueGetValue(unsafeBitCast(rawSize, to: AXValue.self), .cgSize, &size),
+              size.width > 0, size.height > 0 else { return nil }
+        return CGRect(origin: point, size: size)
+    }
+    func firstMenu(in root: AXUIElement, depth: Int = 0) -> AXUIElement? {
+        guard depth < 12 else { return nil }
+        if role(root) == "AXMenu" { return root }
+        for child in children(root) {
+            if let menu = firstMenu(in: child, depth: depth + 1) { return menu }
+        }
+        return nil
+    }
+    func submenu(in item: AXUIElement) -> AXUIElement? {
+        if let raw = attribute(item, "AXSubmenu") { return unsafeBitCast(raw, to: AXUIElement.self) }
+        return firstMenu(in: item)
+    }
+    func visibleSubmenu(in item: AXUIElement) -> AXUIElement? {
+        guard let candidate = submenu(in: item), let rect = menuFrame(candidate),
+              rect.minY >= CGDisplayBounds(CGMainDisplayID()).minY,
+              rect.maxY < CGDisplayBounds(CGMainDisplayID()).maxY - 40,
+              rect.width > 0, rect.height > 0 else { return nil }
+        return candidate
+    }
+    func menuItems(in menu: AXUIElement) -> [AXUIElement] {
+        children(menu).filter { role($0) == "AXMenuItem" }
+    }
+    func pointer(_ node: AXUIElement, click: Bool) -> CGPoint {
+        guard let rect = menuFrame(node) else { fail("Menu element has no visible frame: \(title(node))") }
+        let point = CGPoint(x: rect.midX, y: rect.midY)
+        let kinds: [CGEventType] = click ? [.mouseMoved, .leftMouseDown, .leftMouseUp] : [.mouseMoved]
+        for kind in kinds {
+            guard let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point,
+                                      mouseButton: .left) else { fail("Cannot create native menu pointer event") }
+            event.flags = []
+            event.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: click ? 0.045 : 0.04)
+        }
+        Thread.sleep(forTimeInterval: click ? 0.16 : 0.28)
+        return point
+    }
+    func matchingItem(_ encodedLabel: String, in menu: AXUIElement) -> AXUIElement {
+        let parts = encodedLabel.components(separatedBy: "@@")
+        let label = parts.count == 2 ? parts[0] : encodedLabel
+        let occurrence = parts.count == 2 ? (Int(parts[1]) ?? -1) : 0
+        let matches = menuItems(in: menu).filter { title($0) == label }
+        guard occurrence >= 0, occurrence < matches.count else {
+            fail("Expected occurrence \(occurrence) of item \(label) in the current menu; found \(matches.count)")
+        }
+        return matches[occurrence]
+    }
+
+    let headings = children(bar).filter { role($0) == "AXMenuBarItem" && title($0) == path[0] }
+    guard headings.count == 1, let heading = headings.first else { fail("Cannot find menu heading: \(path[0])") }
+    _ = pointer(heading, click: true)
+    var currentMenu: AXUIElement?
+    for _ in 0..<20 {
+        currentMenu = firstMenu(in: heading)
+        if currentMenu != nil { break }
+        Thread.sleep(forTimeInterval: 0.05)
+    }
+    guard var menu = currentMenu else { fail("Menu did not open under \(path[0])") }
+
+    let parentPath = arguments[2] == "menu_open_path" ? Array(path.dropFirst()) : Array(path.dropFirst().dropLast())
+    if !parentPath.isEmpty {
+        for parentTitle in parentPath {
+            let parent = matchingItem(parentTitle, in: menu)
+            guard text(parent, "AXEnabled") == "1" else { fail("Submenu is disabled: \(parentTitle)") }
+            _ = pointer(parent, click: false)
+            var nested: AXUIElement?
+            for _ in 0..<20 {
+                nested = visibleSubmenu(in: parent)
+                if nested != nil { break }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            guard let nested else { fail("Hover did not open submenu: \(parentTitle)") }
+            menu = nested
+        }
+    }
+
+    let finalTitle = path.last!
+    if arguments[2] == "menu_click_path" {
+        let item = matchingItem(finalTitle, in: menu)
+        guard text(item, "AXEnabled") == "1" else { fail("Menu item is disabled: \(finalTitle)") }
+        let point = pointer(item, click: true)
+        var openedSubmenu: AXUIElement?
+        for _ in 0..<10 {
+            openedSubmenu = visibleSubmenu(in: item)
+            if openedSubmenu != nil { break }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        let submenuRows = openedSubmenu.map { menuItems(in: $0).map { title($0) } } ?? []
+        FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: [
+            "path": path, "item": finalTitle, "method": "nativePointer", "x": point.x, "y": point.y,
+            "submenuOpened": openedSubmenu != nil, "submenuRows": submenuRows
+        ]))
+        exit(0)
+    }
+
+    let rows = menuItems(in: menu).map { item -> [String: Any] in
+        var row: [String: Any] = ["title": title(item), "enabled": text(item, "AXEnabled") == "1"]
+        if let rect = menuFrame(item) {
+            row["frame"] = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+        }
+        // NSMenu exposes the submenu directly on some macOS versions and as
+        // a child on others. Check both so the recursive menu audit does not
+        // silently stop at headings whose submenus have not been opened yet.
+        row["hasSubmenu"] = submenu(in: item) != nil
+        return row
+    }
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: ["path": path, "rows": rows]))
+    exit(0)
+}
 // Handle only this known runner prompt, by a real pointer click. Denying LAN
 // discovery keeps ordinary web/loopback testing independent of that permission.
 if arguments[2] == "dismiss-local-network" {
@@ -326,6 +462,18 @@ case "dump":
         Dictionary(uniqueKeysWithValues: ["AXRole", "AXTitle", "AXDescription", "AXValue", "AXIdentifier", "AXFocused", "AXSelected"].map {
             ($0, text(node, $0))
         })
+    }
+case "layout":
+    output = nodes.map { node -> [String: Any] in
+        var row: [String: Any] = Dictionary(uniqueKeysWithValues: ["AXRole", "AXTitle", "AXDescription", "AXValue", "AXIdentifier", "AXFocused", "AXSelected", "AXEnabled"].map {
+            ($0, text(node, $0))
+        })
+        if let rect = frame(node) {
+            row["frame"] = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+            row["insideMainWindow"] = frame(window)?.contains(rect) ?? false
+            row["onscreen"] = onscreen.contains(where: { $0.intersects(rect) })
+        }
+        return row
     }
 case "fields":
     output = matches.map { node in

@@ -12,6 +12,10 @@ on:
         description: Benchmark Kestrel and the released Ardia app on the same Mac
         type: boolean
         default: false
+      audit_full_menus:
+        description: Capture layouts at three window sizes and click every safe native menu item in Kestrel and Ardia
+        type: boolean
+        default: false
       baseline_run:
         description: Successful macOS build run containing the Kestrel-Chromium-macOS artifact
         type: string
@@ -221,4 +225,40 @@ jobs:
 
       - name: Report an incomplete browser benchmark
         if: always() && (steps.benchmark-baseline.outcome == 'failure' || steps.benchmark.outcome == 'failure')
+        run: exit 1
+
+      - name: Prepare recursive native menu audit
+        if: inputs.audit_full_menus
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc scripts/macos-accessibility.swift -o "$RUNNER_TEMP/macos-accessibility"
+          mkdir -p "$RUNNER_TEMP/kestrel-full-menu-audit"
+
+      - name: Capture layouts and click every safe menu item in Kestrel and Ardia
+        id: full-menu-audit
+        if: inputs.audit_full_menus
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/Ardia.app" || { echo 'The Ardia app is available when compare_ardia is enabled.'; exit 1; }
+          python3 scripts/test-menu-hierarchy-macos.py kestrel \
+            "$GITHUB_WORKSPACE/build/Kestrel.app" \
+            "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility"
+          python3 scripts/test-menu-hierarchy-macos.py ardia \
+            "$RUNNER_TEMP/Ardia.app" \
+            "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility"
+
+      - name: Retain full menu and visual audit evidence
+        if: always() && inputs.audit_full_menus
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-full-menu-visual-audit
+          path: ${{ runner.temp }}/kestrel-full-menu-audit
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Report full menu audit failures
+        if: always() && inputs.audit_full_menus && steps.full-menu-audit.outcome == 'failure'
         run: exit 1
