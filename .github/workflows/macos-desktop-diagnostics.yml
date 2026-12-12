@@ -261,6 +261,24 @@ jobs:
           codesign --verify --deep --strict "$MOUNT/Ardia.app"
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
+      - name: Verify the published 1.0.4 preview for the upgrade and rollback test
+        if: inputs.audit_settings
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          DMG=Kestrel-Chromium-1.0.4-arm64.dmg
+          gh release download v1.0.4-chromium-preview.1 -R "$GITHUB_REPOSITORY" -p "$DMG"
+          echo "3111b765f96de897f1f6bcd150a40b580a900d369d18fdd1200c5d12f35d5f64  $DMG" | shasum -a 256 -c -
+          mkdir previous-preview previous-mount
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/previous-mount" "$DMG"
+          trap 'hdiutil detach "$RUNNER_TEMP/previous-mount"' EXIT
+          codesign --verify --deep --strict previous-mount/Kestrel.app
+          ditto previous-mount/Kestrel.app previous-preview/Kestrel.app
+          echo "KESTREL_UPGRADE_FROM=$RUNNER_TEMP/previous-preview/Kestrel.app" >> "$GITHUB_ENV"
+
       - name: Prepare recursive native menu audit
         if: inputs.audit_full_menus || inputs.audit_settings
         shell: bash

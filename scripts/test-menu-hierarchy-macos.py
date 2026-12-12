@@ -1001,6 +1001,53 @@ class MenuAudit:
                 write_json(self.out / "video-events.json", report)
                 server.shutdown()
 
+    def upgrade_checks(self):
+        """Use only the checksum-verified copy in the disposable runner directory."""
+        previous = os.environ.get("KESTREL_UPGRADE_FROM")
+        if not previous:
+            return
+        self.close()
+        current = self.app
+        prefs = str(Path(__file__).with_name("seed-macos-preferences.swift"))
+        bundle = plistlib.loads((current / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        fixture = self.out / "upgrade.plist"
+        page = {"id": str(uuid.uuid4()).upper(), "address": "https://example.org/"}
+        session = {"pages": [page], "selected": page["id"], "sidebar": True, "pairs": []}
+        pins = [{"page": {"id": str(uuid.uuid4()), "title": "Upgrade", "urlString": "https://example.com/"}}]
+        fixture.write_bytes(plistlib.dumps({"Kestrel.tabs.pinned.v1": json.dumps(pins).encode(),
+                                           "kestrel.tabs.restoreOnLaunch": False}))
+        run(["swift", prefs, bundle, str(fixture)])
+        try:
+            for stage, path in [("baseline", Path(previous)), ("upgrade", current),
+                                ("rollback", Path(previous)), ("return", current)]:
+                self.app = path
+                info = plistlib.loads((path / "Contents/Info.plist").read_bytes())
+                if info["CFBundleIdentifier"] != bundle or info["CFBundleExecutable"] != self.executable:
+                    raise RuntimeError("Incompatible preview identity")
+                if stage == "upgrade":
+                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                        "kestrel.tabs.session.v1": json.dumps(session).encode(), "kestrel.video.window": True}))
+                    run(["swift", prefs, bundle, str(fixture)])
+                self.start()
+                time.sleep(2)
+                process = run(["ps", "-p", str(self.pid), "-o", "command="])
+                if str(path.resolve()) not in process:
+                    raise RuntimeError(f"{stage} started a different bundle")
+                capture_screenshot(self.out / f"screens/kestrel-settings-upgrade-{stage}.jpg", quality=88)
+                self.key(12, "command")
+                self.wait(lambda: process_id(self.executable) is None, f"{stage} quit")
+                exported = self.out / "upgrade-export.plist"
+                run(["swift", prefs, bundle, "--export", str(exported)])
+                values = plistlib.loads(exported.read_bytes())
+                if json.loads(values["Kestrel.tabs.pinned.v1"])[0]["page"]["title"] != "Upgrade":
+                    raise RuntimeError(f"{stage} lost the original shortcut")
+                if stage != "baseline":
+                    saved = json.loads(values["kestrel.tabs.session.v1"])
+                    if saved["pages"] != [page] or not values.get("kestrel.video.window"):
+                        raise RuntimeError(f"{stage} lost saved tab or media preference")
+        finally:
+            self.app = current
+
     def audio_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -1213,7 +1260,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks]:
                     try:
                         check()
                     except Exception as error:

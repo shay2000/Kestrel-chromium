@@ -11,7 +11,7 @@ if CommandLine.arguments.count == 4 {
         exit(0)
     }
     guard CommandLine.arguments[2] == "--export" else { exit(2) }
-    let values = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("kestrel.") }
+    let values = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("kestrel.") || $0.key == "Kestrel.tabs.pinned.v1" }
     let data = try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
     try data.write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
     exit(0)
