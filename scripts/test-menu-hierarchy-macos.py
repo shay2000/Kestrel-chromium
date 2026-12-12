@@ -797,18 +797,26 @@ class MenuAudit:
         import http.server
         import threading
 
+        allow_retry = threading.Event()
         class Fixture(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 name = "kestrel-cancel.txt" if self.path == "/cancel.txt" else "kestrel-shelf.txt"
+                if self.path == "/retry.txt":
+                    name = "kestrel-retry.txt"
+                if self.path == "/parallel.txt":
+                    name = "kestrel-parallel.txt"
                 self.send_header("Content-Disposition", f'attachment; filename="{name}"')
                 self.send_header("Content-Length", str(8192 * 128))
                 self.end_headers()
                 try:
+                    if self.path == "/retry.txt" and not allow_retry.is_set():
+                        self.wfile.write(b"k" * 8192)
+                        return
                     for _ in range(128):
                         self.wfile.write(b"k" * 8192)
-                        time.sleep(0.09)
+                        time.sleep(0.01 if self.path in ("/parallel.txt", "/retry.txt") else 0.09)
                 except OSError:
                     pass
 
@@ -830,6 +838,10 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Resume")
                 time.sleep(12)
                 capture("completed", "Reveal")
+                helper_call(self.helper, self.pid, "pointer", "Reveal")
+                time.sleep(1.5)
+                capture_screenshot(self.out / "screens/kestrel-settings-transfer-finder.jpg", quality=88)
+                self.activate()
                 self.key(53)
                 run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/cancel.txt"])
                 time.sleep(2)
@@ -839,6 +851,22 @@ class MenuAudit:
                 capture("cancelled", "Cancelled")
                 helper_call(self.helper, self.pid, "pointer", "Clear finished")
                 capture("cleared", "No downloads this session")
+                self.key(53)
+                base = f"http://127.0.0.1:{server.server_port}"
+                for path in ["/parallel.txt", "/retry.txt"]:
+                    run(["open", "-a", str(self.app), base + path])
+                    time.sleep(0.5)
+                time.sleep(4)
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                capture("parallel", "Reveal")
+                capture("interruption", "Retry")
+                allow_retry.set()
+                helper_call(self.helper, self.pid, "pointer", "Retry")
+                time.sleep(4)
+                capture("retried", "Reveal")
+                if helper_call(self.helper, self.pid, "count", "Reveal")["count"] < 2:
+                    raise RuntimeError("Expected two completed downloads after retry")
+                self.key(53)
             finally:
                 server.shutdown()
 

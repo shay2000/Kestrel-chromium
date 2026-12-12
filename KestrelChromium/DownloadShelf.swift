@@ -12,6 +12,10 @@ final class DownloadShelf: ObservableObject {
         let transfer: CefDownload
         var id: UInt32 { transfer.id }
         var active: Bool { !transfer.isComplete && !transfer.isCanceled }
+        var action: String {
+            if transfer.isInterrupted { return "Retry" }
+            return transfer.isPaused ? "Resume" : "Pause"
+        }
         var file: URL? {
             guard transfer.isComplete, let file = transfer.fullPath, file.isFileURL,
                   FileManager.default.fileExists(atPath: file.path) else { return nil }
@@ -103,14 +107,16 @@ struct DownloadShelfButton: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if entry.active {
-                Button(entry.transfer.isPaused ? "Resume" : "Pause") {
-                    control(entry, entry.transfer.isPaused ? .resume : .pause)
+                Button(entry.action) {
+                    control(entry, entry.transfer.isInterrupted || entry.transfer.isPaused ? .resume : .pause)
                 }
                 Button("Cancel") { control(entry, .cancel) }
+            } else if entry.transfer.isInterrupted {
+                Button("Retry…") { open = false; showAll() }
             } else if let url = entry.file {
                 Image(systemName: "doc.fill")
                     .frame(width: 24, height: 28).onDrag { NSItemProvider(object: url as NSURL) }
-                    .help("Drag this file")
+                    .help("Drag this file").accessibilityLabel("Drag this file")
                 Button("Reveal") {
                     if let file = entry.file { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                 }.help("Reveal in Finder")

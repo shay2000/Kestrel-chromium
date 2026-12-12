@@ -5,6 +5,28 @@ import XCTest
 
 final class DownloadShelfTests: XCTestCase {
     @MainActor
+    func testInterruptionAndDeletedFile() throws {
+        let shelf = DownloadShelf()
+        let tab = UUID()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var transfer = CefDownload(id: 1, url: nil, receivedBytes: 10, totalBytes: 100,
+                                   isComplete: false, isCanceled: false, fullPath: file)
+        transfer.isInterrupted = true
+        shelf.update(transfer, tab: tab)
+        XCTAssertEqual(shelf.entries.first?.action, "Retry")
+        XCTAssertEqual(shelf.protectedTabs, [tab])
+        transfer.isInterrupted = false
+        transfer.isComplete = true
+        try Data().write(to: file)
+        shelf.update(transfer, tab: tab)
+        XCTAssertEqual(shelf.entries.first?.file, file)
+        try FileManager.default.removeItem(at: file)
+        XCTAssertNil(shelf.entries.first?.file)
+        XCTAssertEqual(shelf.entries.first?.status, "File unavailable")
+        XCTAssertTrue(shelf.protectedTabs.isEmpty)
+    }
+
+    @MainActor
     func testPauseCompletionAndBoundedHistory() {
         let shelf = DownloadShelf()
         let first = UUID(), second = UUID()
