@@ -1,0 +1,26 @@
+# 1.0.5 development · recovery, cleanup and downloads
+
+The current public download is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1). The [publication workflow](https://github.com/shay2000/Kestrel-chromium/actions/runs/48979265228) verified the 9a62663 DMG and published it with its checksum. The changes below are on the development branch. [Roadmap](../ROADMAP.md)
+
+## Where to start
+
+1. Open Settings → General → Browser data → Restore web tabs on launch. This defaults to off. The local preferences snapshot includes up to 200 eligible HTTP(S) addresses, selection, split pairs, divider proportions and sidebar visibility. Pinned shortcuts use their existing archive. The session omits query strings and fragments by skipping those pages entirely. The archive also skips previews, assistant tabs, embedded user credentials, common loopback addresses and MCP paths. Ordinary paths may themselves be sensitive. Turn the switch off to remove the snapshot. It does not save forms, scrolling, browser history stacks or page contents.
+2. Try Tabs → Clean Up Tabs with multiple copies of a page. The sheet offers exact duplicates, inactivity in the current launch, above, below and other tabs. It closes up to 20 explicitly selected pages. The store checks each reviewed address again and waits for Chromium to confirm closure before continuing. A Stay response stops the batch. Keep the active tab, pins, splits, previews and known active transfers out of the batch.
+3. Tabs → Undo Cleanup reopens retained addresses in the background. File → Recently Closed restores a specific tab. The list is limited to 20 for this launch. It does not preserve original document state or window geometry.
+4. Right-click a tab to mute it or copy its link. Use the downloads button beside Chats on the expanded rail. Chromium handles actual transfer controls. The shelf keeps at most 20 completed or cancelled rows plus active transfers. Retry options and full history stay in Chromium.
+
+## Verification
+
+- [Packaged build ff9a15a](https://github.com/shay2000/Kestrel-chromium/actions/runs/48980024053) passed on Apple silicon with Xcode 26.6. The 603 Swift tests included 598 passes, five opt-in skips and zero failures. BrowserSessionTests covers archive validation, exclusions, opt-out, incoming URLs and splits. TabCleanupTests covers exact matches, exclusions, activity and undo. DownloadShelfTests covers concurrent state, pause, missing files and bounded history. The new rail copy feedback came after this build.
+- [Focused Mac run at 72b853b](https://github.com/shay2000/Kestrel-chromium/actions/runs/48980425487) passed on macOS 26.7.3, Xcode 26.6. Inspect Kestrel-settings under screens. Three seeded pages became one after cleanup, three after undo and clean relaunch, then two after closing a tab and forcing the process to exit. The test waits for a saved checkpoint before termination. Changes made immediately before a crash can be lost. The runner paused and resumed a local transfer through completion. Reveal appeared in the popover.
+- [Early packaged run at 1abbf41](https://github.com/shay2000/Kestrel-chromium/actions/runs/48979597294) missed the expected toolbar canvas colour on a transparent page. The check passed unchanged at ff9a15a. If it recurs, inspect page-focused.png and the background sampling in ChromiumBrowserStore.updatePageDecorations before changing the pixel check.
+
+- The [expanded native audit at f2dc23d](https://github.com/shay2000/Kestrel-chromium/actions/runs/48981398108) repeated the recovery and transfer sequence. It clicked the restore switch in both directions, cancelled a second download and cleared the shelf successfully. Two external file URLs left blank tabs after their downloads. Reproduce with the local fixture in `download_checks`. Track the identity of newly created external navigation tabs and only retire a disposable tab when the transfer is safe and no document loaded. Protect existing pages and active callbacks.
+- [Motion captures at 72b853b](https://github.com/shay2000/Kestrel-chromium/actions/runs/48981359291) show the neighbouring pin moving while the first pin is over the target, and the second ordinary tab moving up before release. The selected tab and final order survived. The disposable launch requested standard motion.
+
+## Next verification before advancing
+
+- Exercise an unsaved form during batch cleanup. Choose Stay and check that the current and subsequent rows remain. Test a page that navigates after review. Measure memory across 30 inactive pages and protect live edits, downloads and media during any sleep implementation.
+- The application currently shares a TabStore across the window group. Separate per-window ownership and test closing one window while another has an active split before claiming closed-window recovery. Add site icons to recent entries and test eviction.
+- Check audio with two playing pages, including a split and a pinned page. The current badge indicates mute state. Live playback detection remains open.
+- Verify interrupted and simultaneous network transfers, retry, Finder reveal, external dragging and relaunch on a disposable Mac. Check that detaching a page cannot leave an actionable stale callback. Test upgrades and rollback with a disposable profile before releasing.
