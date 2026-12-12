@@ -165,7 +165,9 @@ final class TabStore: ObservableObject {
         guard documentActive != active else { return }
         documentActive = active
         if active {
-            if videoReason == .window { stopAutomaticVideo() }
+            if videoReason == .window || (automaticVideoID ?? attemptingVideo).map(visibleIDs.contains) == true {
+                stopAutomaticVideo()
+            }
         } else if let id = collection.selectedID {
             requestAutomaticVideo(id, reason: .window)
         }
@@ -179,7 +181,8 @@ final class TabStore: ObservableObject {
         if let id = automaticVideoID ?? attemptingVideo, visibleIDs.contains(id), documentActive {
             stopAutomaticVideo()
         }
-        guard let previous, !visibleIDs.contains(previous), documentActive else { return }
+        guard let previous, !visibleIDs.contains(previous), documentActive,
+              tabs.contains(where: { $0.id == previous }) else { return }
         lastUsed[previous] = Date()
         requestAutomaticVideo(previous, reason: .tab)
     }
@@ -376,7 +379,9 @@ final class TabStore: ObservableObject {
     }
 
     func controlDownload(_ entry: DownloadShelf.Entry, _ command: DownloadCommand) {
-        guard entry.active else { return }
+        guard entry.active, downloads.entries.contains(where: {
+            $0.active && $0.id == entry.id && $0.tabID == entry.tabID
+        }) else { return }
         chromeBrowsers[entry.tabID]?.browser.controlDownload(entry.id, command: command)
     }
     @Published private(set) var recentlyClosedTabs: [BrowserTab] = []
@@ -988,8 +993,8 @@ final class TabStore: ObservableObject {
         materialisePage(for: id)
     }
 
-    /// Opens an incoming HTTP(S) URL in the current tab. This is used by
-    /// Launch Services when Kestrel is chosen to handle a web link.
+    /// Reuse the blank dashboard for Launch Services links. Existing
+    /// documents must survive external links and attachment downloads.
     func open(url: URL) {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             return

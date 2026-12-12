@@ -49,5 +49,31 @@ final class TabCleanupTests: XCTestCase {
         XCTAssertTrue(store.recentlyClosedTabs.isEmpty)
         XCTAssertFalse(store.canUndoCleanup)
     }
+    @MainActor
+    func testReviewRevalidationAndBoundedReopen() throws {
+        let name = "Review-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let pages = (0..<24).map { BrowserTab(urlString: "https://example.org/\($0)") }
+        defaults.set(true, forKey: AppSettings.restoreKey)
+        defaults.set(BrowserSession.encode(collection: TabCollection(tabs: pages),
+                                           splits: [], sidebar: true, preview: nil), forKey: BrowserSession.key)
+        let store = TabStore(pinnedTabsDefaults: defaults)
+        var stale = pages[1]
+        stale.urlString += "/changed"
+        store.cleanUp([stale])
+        XCTAssertTrue(store.recentlyClosedTabs.isEmpty)
+        XCTAssertEqual(store.collection.unpinnedTabs.count, 24)
+        for page in pages.dropFirst() { store.closeTab(id: page.id) }
+        XCTAssertEqual(store.recentlyClosedTabs.map(\.id), pages.suffix(20).map(\.id))
+        XCTAssertEqual(store.closedAt.count, 20)
+        store.reopenClosedTab(id: pages[1].id)
+        XCTAssertEqual(store.selectedID, pages[0].id)
+        store.reopenClosedTab(id: pages[5].id)
+        XCTAssertEqual(store.selectedID, pages[5].id)
+        store.reopenClosedTab()
+        XCTAssertEqual(store.selectedID, pages[23].id)
+        XCTAssertNil(store.closedAt[pages[5].id])
+    }
     #endif
 }
