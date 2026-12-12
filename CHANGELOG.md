@@ -3,6 +3,7 @@
 ## 1.0.4 — Unreleased
 
 - Find saved chats under Assistant, and history, downloads and site settings under Navigate. Tabs → Select Tab now groups the nine numbered shortcuts.
+- Added subtle selection fades, pinned-icon hover feedback and a sliding Find bar. These follow Reduce Motion.
 
 ## [1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) — 12 December 2026
 

@@ -289,7 +289,7 @@ struct ContentView: View {
                                     .focused($findFieldFocused)
                                     .onSubmit { tabs.findInSelectedPage(findQuery) }
                                     .onKeyPress(.escape) {
-                                        withAnimation(.easeOut(duration: 0.14)) { isFindBarPresented = false }
+                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { isFindBarPresented = false }
                                         return .handled
                                     }
 
@@ -314,7 +314,7 @@ struct ContentView: View {
                                 .accessibilityLabel("Next match")
 
                                 Button {
-                                    withAnimation(.easeOut(duration: 0.14)) { isFindBarPresented = false }
+                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { isFindBarPresented = false }
                                     findQuery = ""
                                 } label: {
                                     Image(systemName: "xmark")
@@ -332,7 +332,7 @@ struct ContentView: View {
                             .padding(.top, 12)
                             .padding(.trailing, 18)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            .transition(.opacity)
+                            .transition(reduceMotion ? .identity : .move(edge: .top).combined(with: .opacity))
                             .zIndex(5)
                         }
                     }
@@ -442,7 +442,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: tabs.findInPageRequest) { _, _ in
-            isFindBarPresented = true
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { isFindBarPresented = true }
             DispatchQueue.main.async { findFieldFocused = true }
         }
         .onChange(of: findQuery) { _, query in
@@ -1210,6 +1210,7 @@ private final class WindowChromeProbe: NSView {
 private struct TabSelectionSurface: ViewModifier {
     let isSelected: Bool
     let cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var restingFill: Color = .clear
     var restingBorder: Color = .clear
     @Environment(\.colorScheme) private var colorScheme
@@ -1222,6 +1223,7 @@ private struct TabSelectionSurface: ViewModifier {
                     ? (colorScheme == .dark ? Color(white: 0.28) : Color.white.opacity(0.9))
                     : restingFill)
                     .shadow(color: .black.opacity(isSelected ? 0.10 : 0), radius: 2, y: 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isSelected)
             }
             .overlay {
                 shape.strokeBorder(isSelected ? Color.primary.opacity(0.16) : restingBorder, lineWidth: 0.5)
@@ -1231,6 +1233,7 @@ private struct TabSelectionSurface: ViewModifier {
 
 /// A complete tile hit target, independent of the favicon's intrinsic size.
 private struct PinnedTabTile: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tab: BrowserTab
     let isSelected: Bool
     let select: () -> Void
@@ -1243,6 +1246,7 @@ private struct PinnedTabTile: View {
             PageFaviconView(tab: tab, isSelected: isSelected, size: 20,
                             showsPinBadge: false, drawsTile: false,
                             onAccentColour: { accentColour = $0 })
+                .scaleEffect(isHovering && !reduceMotion ? 1.07 : 1)
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
                 .modifier(TabSelectionSurface(
@@ -1268,7 +1272,7 @@ private struct PinnedTabTile: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
         .help(tab.displayTitle + "\n" + (tab.pinnedPage?.urlString ?? tab.urlString))
         .accessibilityLabel("Pinned tab: \(tab.displayTitle)")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
