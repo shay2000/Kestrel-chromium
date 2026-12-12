@@ -220,6 +220,25 @@ struct SettingsView: View {
             newTabAssistantSection
             searchSection
             browserDataSection
+            #if canImport(CefKit)
+            SettingsCard("Automatic Picture in Picture") {
+                Text("Float a playing video when you leave its page. Return to the page to bring it back. Some embedded players don’t support this.")
+                    .settingsSupportingCopy()
+                SettingsToggle("When switching tabs", isOn: $settings.pipOnTab)
+                Divider()
+                SettingsToggle("When switching windows or apps", isOn: $settings.pipOnWindow)
+            }
+            SettingsCard("Inactive tabs") {
+                SettingsRow("Sleep background tabs", detail: "Pause eligible pages in memory without reloading them. Media, forms, pins and downloads stay awake.") {
+                    Picker("Sleep background tabs", selection: $settings.sleepMinutes) {
+                        Text("Never").tag(0)
+                        Text("After 15 minutes").tag(15)
+                        Text("After 30 minutes").tag(30)
+                        Text("After an hour").tag(60)
+                    }.labelsHidden().frame(width: 190)
+                }
+            }
+            #endif
         case .personalisation:
             personalisationSection
         case .shortcuts:

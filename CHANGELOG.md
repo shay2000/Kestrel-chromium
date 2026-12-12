@@ -2,6 +2,7 @@
 
 ## 1.0.5 — Unreleased
 
+- Choose automatic Picture in Picture separately for tab changes and window or app changes in General. Both are off by default. Eligible inactive tabs can also sleep in memory after 15, 30 or 60 minutes.
 - In General, opt in to restore ordinary web tabs, split layouts and the sidebar on launch. URLs with queries or fragments and temporary previews are excluded.
 - Review duplicates, inactive pages and tabs above or below a selection before closing. Use Tabs → Undo Cleanup or File → Recently Closed. Right-click a tab to mute it.
 - A downloads popover in the expanded sidebar shows progress, pause, resume, cancel and Finder actions. Open Chromium’s downloads page for the full history and retry options.

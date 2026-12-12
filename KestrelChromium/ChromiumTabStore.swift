@@ -26,7 +26,7 @@ final class TabStore: ObservableObject {
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
                 // Leaving the source keeps any unfinished preview as a normal tab.
-                if let id = collection.selectedID { lastUsed[id] = Date() }
+                selectionChanged(from: oldValue.selectedID)
                 previewID = nil
                 dismissNewTabSearch()
             }
@@ -47,6 +47,8 @@ final class TabStore: ObservableObject {
                 || $0.side(containing: split.rightTabID) != nil
         }
         splits.insert(split, at: min(index, splits.count))
+        wake(split.leftTabID)
+        wake(split.rightTabID)
     }
 
     func separateSplit(containing tabID: UUID) {
@@ -83,12 +85,186 @@ final class TabStore: ObservableObject {
         }
     }
 
+    // All transitions run on the main actor. A page is visible if either
+    // split pane owns it, irrespective of which address field has focus.
+    @Published private(set) var audibleIDs = Set<UUID>()
+    @Published private(set) var sleepingIDs = Set<UUID>()
+    @Published private(set) var automaticVideoID: UUID?
+    private var videoReason: VideoSwitch?
+    private var videoGeneration = UUID()
+    private var attemptingVideo: UUID?
+    private var documentActive = true
+    private var mediaTask: Task<Void, Never>?
+    private var preferenceObserver: AnyCancellable?
+    private var freezing = Set<UUID>()
+    private var lastSleepSweep = Date.distantPast
+    private weak var preferences: AppSettings?
+
+    var visibleIDs: Set<UUID> {
+        guard let id = collection.selectedID else { return [] }
+        if let split = split(containing: id) { return [split.leftTabID, split.rightTabID] }
+        return [id]
+    }
+
+    private func startMediaObservation(_ settings: AppSettings) {
+        preferences = settings
+        preferenceObserver = settings.$pipOnTab.combineLatest(settings.$pipOnWindow, settings.$sleepMinutes)
+            .sink { [weak self] tab, window, minutes in
+                guard let self else { return }
+                if (self.videoReason == .tab && !tab) || (self.videoReason == .window && !window) {
+                    self.stopAutomaticVideo()
+                }
+                if minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
+            }
+        mediaTask?.cancel()
+        mediaTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard self != nil, !Task.isCancelled else { return }
+                await self?.sampleMedia()
+            }
+        }
+    }
+
+    func documentActivityChanged(_ active: Bool) {
+        guard documentActive != active else { return }
+        documentActive = active
+        if active {
+            if videoReason == .window { stopAutomaticVideo() }
+        } else if let id = collection.selectedID {
+            requestAutomaticVideo(id, reason: .window)
+        }
+    }
+
+    private func selectionChanged(from previous: UUID?) {
+        for id in visibleIDs {
+            lastUsed[id] = Date()
+            wake(id)
+        }
+        if let id = automaticVideoID ?? attemptingVideo, visibleIDs.contains(id), documentActive {
+            stopAutomaticVideo()
+        }
+        guard let previous, !visibleIDs.contains(previous), documentActive else { return }
+        lastUsed[previous] = Date()
+        requestAutomaticVideo(previous, reason: .tab)
+    }
+
+    private func requestAutomaticVideo(_ id: UUID, reason: VideoSwitch) {
+        guard let preferences, reason == .tab ? preferences.pipOnTab : preferences.pipOnWindow,
+              automaticVideoID == nil, attemptingVideo == nil, pendingPageCloses[id] == nil,
+              let browser = chromeBrowsers[id]?.browser, let model = webViews[id],
+              !sleepingIDs.contains(id), !CefRuntime.shared.isTerminationRequested else { return }
+        let generation = UUID()
+        videoGeneration = generation
+        attemptingVideo = id
+        videoReason = reason
+        Task { @MainActor [weak self, weak browser] in
+            // Ignore a temporary loss of focus during window attachment.
+            try? await Task.sleep(nanoseconds: 160_000_000)
+            guard let self, let browser, self.videoGeneration == generation else { return }
+            defer {
+                if self.videoGeneration == generation {
+                    self.attemptingVideo = nil
+                    if self.automaticVideoID == nil { self.videoReason = nil }
+                }
+            }
+            guard self.chromeBrowsers[id]?.browser === browser,
+                  let state = await self.mediaState(id, model), state["video"] == true,
+                  state["pip"] != true, self.videoGeneration == generation,
+                  self.chromeBrowsers[id]?.browser === browser else { return }
+            if await browser.setAutomaticPictureInPicture(true) {
+                guard self.videoGeneration == generation else {
+                    _ = await browser.setAutomaticPictureInPicture(false)
+                    return
+                }
+                self.automaticVideoID = id
+            }
+        }
+    }
+
+    private func stopAutomaticVideo() {
+        videoGeneration = UUID()
+        attemptingVideo = nil
+        videoReason = nil
+        if let id = automaticVideoID, let browser = chromeBrowsers[id]?.browser {
+            Task { _ = await browser.setAutomaticPictureInPicture(false) }
+        }
+        automaticVideoID = nil
+    }
+
+    private func mediaState(_ id: UUID, _ model: CefWebViewModel) async -> [String: Bool]? {
+        guard let scheme = model.url?.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return nil }
+        return await CefScriptRunner.shared.evaluate(TabMediaProbe.script, in: model, tabID: id,
+                                                     timeoutNanoseconds: 900_000_000) as? [String: Bool]
+    }
+
+    private func sampleMedia() async {
+        var targets = visibleIDs.union(audibleIDs)
+        if let id = automaticVideoID { targets.insert(id) }
+        for id in targets {
+            guard let model = webViews[id], !sleepingIDs.contains(id),
+                  let state = await mediaState(id, model), webViews[id] === model else { continue }
+            if state["sound"] == true {
+                if !audibleIDs.contains(id) { audibleIDs.insert(id) }
+            } else if audibleIDs.contains(id) { audibleIDs.remove(id) }
+            if automaticVideoID == id && state["pip"] == false {
+                automaticVideoID = nil
+                videoReason = nil
+            }
+        }
+        guard let minutes = preferences?.sleepMinutes, minutes > 0,
+              Date().timeIntervalSince(lastSleepSweep) > 30 else { return }
+        lastSleepSweep = Date()
+        for tab in tabs where canSleep(tab.id) {
+            guard Date().timeIntervalSince(lastUsed[tab.id] ?? tab.createdAt) >= Double(minutes) * 60 else { continue }
+            await sleepPage(tab.id, automatic: true)
+        }
+    }
+
+    func canSleep(_ id: UUID) -> Bool {
+        !visibleIDs.contains(id) && !sleepingIDs.contains(id) && !audibleIDs.contains(id)
+            && id != backgroundAgentTabID && id != previewID && id != automaticVideoID && id != attemptingVideo
+            && !downloads.protectedTabs.contains(id) && pendingPageCloses[id] == nil
+            && chromeBrowsers[id]?.isWindowAlive == true && browserStores[id]?.isLoading == false
+            && tabs.contains(where: { $0.id == id && !$0.isPinned && !$0.isAssistant })
+    }
+
+    func sleepPage(_ id: UUID, automatic: Bool = false) async {
+        guard canSleep(id), let model = webViews[id], let browser = chromeBrowsers[id]?.browser,
+              freezing.insert(id).inserted else { return }
+        defer { freezing.remove(id) }
+        let url = model.url
+        guard let state = await mediaState(id, model), state["safe"] == true, canSleep(id),
+              chromeBrowsers[id]?.browser === browser, model.url == url,
+              !automatic || (preferences?.sleepMinutes ?? 0) > 0 else { return }
+        if await browser.setPageFrozen(true) {
+            if canSleep(id), chromeBrowsers[id]?.browser === browser,
+               !automatic || (preferences?.sleepMinutes ?? 0) > 0 {
+                sleepingIDs.insert(id)
+            } else {
+                _ = await browser.setPageFrozen(false)
+            }
+        }
+    }
+
+    func wake(_ id: UUID) {
+        guard sleepingIDs.contains(id), let browser = chromeBrowsers[id]?.browser else { return }
+        lastUsed[id] = Date()
+        sleepingIDs.remove(id)
+        Task { @MainActor [weak self] in
+            if !(await browser.setPageFrozen(false)), self?.chromeBrowsers[id]?.browser === browser {
+                self?.sleepingIDs.insert(id)
+            }
+        }
+    }
+
     private var sessionPreference: AnyCancellable?
     private var terminationObserver: AnyCancellable?
     private var pendingSessionSave: Task<Void, Never>?
     private var restoreEnabled = false
 
     func observeSessionPreference(_ settings: AppSettings) {
+        startMediaObservation(settings)
         sessionPreference = settings.$restoreSession.removeDuplicates().sink { [weak self] enabled in
             guard let self else { return }
             self.restoreEnabled = enabled
@@ -507,6 +683,9 @@ final class TabStore: ObservableObject {
 
     private func finishClosingTab(id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        if automaticVideoID == id || attemptingVideo == id { stopAutomaticVideo() }
+        audibleIDs.remove(id)
+        sleepingIDs.remove(id)
         mutedIDs.remove(id)
         lastUsed[id] = nil
         if tab.isPinned {
@@ -569,6 +748,9 @@ final class TabStore: ObservableObject {
 
     func cleanupCandidates(_ mode: TabCleanup, keeping anchor: UUID) -> [BrowserTab] {
         var excluded = downloads.protectedTabs.union(pendingPageCloses.keys)
+        excluded.formUnion(audibleIDs)
+        if let id = backgroundAgentTabID { excluded.insert(id) }
+        if let id = automaticVideoID { excluded.insert(id) }
         excluded.insert(selectedID)
         if let previewID { excluded.insert(previewID) }
         for split in splits { excluded.formUnion([split.leftTabID, split.rightTabID]) }

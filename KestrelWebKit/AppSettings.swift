@@ -89,6 +89,9 @@ struct PersonalProfile: Codable, Equatable, Sendable {
 /// never pass through here: the API key field goes straight to the Keychain.
 @MainActor
 final class AppSettings: ObservableObject {
+    @Published var pipOnTab: Bool { didSet { defaults.set(pipOnTab, forKey: "kestrel.video.tab") } }
+    @Published var pipOnWindow: Bool { didSet { defaults.set(pipOnWindow, forKey: "kestrel.video.window") } }
+    @Published var sleepMinutes: Int { didSet { defaults.set(sleepMinutes, forKey: "kestrel.tabs.sleepMinutes") } }
     static let restoreKey = "kestrel.tabs.restoreOnLaunch"
     @Published var restoreSession: Bool {
         didSet { defaults.set(restoreSession, forKey: Self.restoreKey) }
@@ -215,6 +218,10 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.pipOnTab = defaults.bool(forKey: "kestrel.video.tab")
+        self.pipOnWindow = defaults.bool(forKey: "kestrel.video.window")
+        let minutes = defaults.integer(forKey: "kestrel.tabs.sleepMinutes")
+        self.sleepMinutes = [15, 30, 60].contains(minutes) ? minutes : 0
         self.restoreSession = defaults.bool(forKey: Self.restoreKey)
         self.personalProfile = Self.load(PersonalProfile.self, key: Self.personalProfileKey, from: defaults)?.normalised ?? .init()
         self.searchEngine = Self.load(SearchEngine.self, key: Self.searchEngineKey, from: defaults) ?? .default

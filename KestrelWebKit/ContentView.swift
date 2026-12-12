@@ -396,7 +396,7 @@ struct ContentView: View {
         }
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
-        .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0 }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
         .sheet(isPresented: Binding(get: { tabs.cleanupAnchor != nil }, set: {
             if !$0 { tabs.requestCleanup(for: nil) }
         })) {
@@ -1489,8 +1489,8 @@ struct TabStripView: View {
                             tabs.select(id: tab.id)
                         }
                         .overlay(alignment: .bottomTrailing) {
-                            if tabs.mutedIDs.contains(tab.id) {
-                                Image(systemName: "speaker.slash.fill").font(.caption2)
+                            if tabs.mutedIDs.contains(tab.id) || tabs.audibleIDs.contains(tab.id) {
+                                Image(systemName: tabs.mutedIDs.contains(tab.id) ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.caption2)
                                     .padding(3).background(.regularMaterial, in: Circle()).allowsHitTesting(false)
                             }
                         }
@@ -1617,6 +1617,8 @@ struct TabStripView: View {
 
     private func row(for tab: BrowserTab) -> some View {
         TabRowView(
+            playing: tabs.audibleIDs.contains(tab.id),
+            sleeping: tabs.sleepingIDs.contains(tab.id),
             muted: tabs.mutedIDs.contains(tab.id),
             toggleMute: { tabs.toggleMute(tab.id) },
             tab: tab,
@@ -1668,7 +1670,7 @@ struct TabStripView: View {
                 tabs.select(id: id)
             } label: {
                 HStack(spacing: 5) {
-                    if tabs.mutedIDs.contains(id) { Image(systemName: "speaker.slash.fill") }
+                    if tabs.mutedIDs.contains(id) || tabs.audibleIDs.contains(id) { Image(systemName: tabs.mutedIDs.contains(id) ? "speaker.slash.fill" : "speaker.wave.2.fill") }
                     else { PageFaviconView(tab: tab, isSelected: false, drawsTile: false) }
                     if !isCompact {
                         Text(tab.displayTitle)
@@ -1723,6 +1725,11 @@ struct TabStripView: View {
         .disabled(tabs.pageURL(for: tab.id) == nil || tabs.previewID != nil)
         if !tab.isAssistant {
             Button(tabs.mutedIDs.contains(tab.id) ? "Unmute Tab" : "Mute Tab") { tabs.toggleMute(tab.id) }
+        }
+        if tabs.sleepingIDs.contains(tab.id) {
+            Button("Wake Tab") { tabs.wake(tab.id) }
+        } else if tabs.canSleep(tab.id) {
+            Button("Sleep Tab") { Task { await tabs.sleepPage(tab.id) } }
         }
         Button("Duplicate Tab") { tabs.duplicateTab(id: tab.id) }
             .help("Open another tab at the same address")
@@ -2072,6 +2079,8 @@ private struct TabCleanupReview: View {
 }
 
 private struct TabRowView: View {
+    let playing: Bool
+    let sleeping: Bool
     let muted: Bool
     let toggleMute: () -> Void
     let tab: BrowserTab
@@ -2089,10 +2098,12 @@ private struct TabRowView: View {
     var body: some View {
         HStack(spacing: isCompact ? 0 : 9) {
             if isCompact { Spacer(minLength: 0) }
-            if muted {
+            if sleeping {
+                Image(systemName: "moon.zzz").help("Sleeping — select to wake")
+            } else if muted || playing {
                 Button(action: toggleMute) {
-                    Image(systemName: "speaker.slash.fill").frame(width: 16)
-                }.buttonStyle(.plain).help("Unmute tab").accessibilityLabel("Unmute tab")
+                    Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 16)
+                }.buttonStyle(.plain).help(muted ? "Unmute tab" : "Mute tab").accessibilityLabel(muted ? "Unmute tab" : "Mute tab")
             } else {
                 PageFaviconView(tab: tab, isSelected: isSelected, drawsTile: false)
             }
