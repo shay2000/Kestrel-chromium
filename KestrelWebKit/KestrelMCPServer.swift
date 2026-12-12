@@ -85,7 +85,7 @@ final class KestrelMCPServer: ObservableObject {
         // kSecUseAuthenticationUIFail on every macOS build. Passive startup
         // must not touch the token at all; only an explicit connection may.
         guard allowKeychainInteraction else {
-            statusMessage = "Local MCP is paused. Use Connect Codex in Settings → Connections to unlock its Keychain token. In-app Codex browsing uses the separate helper."
+            statusMessage = "Local MCP is paused. Use Start server in Settings → Connections to unlock its Keychain token. In-app Codex browsing uses the separate helper."
             return
         }
         guard let token = loadOrCreateToken(allowInteraction: allowKeychainInteraction) else { return }
@@ -248,11 +248,11 @@ final class KestrelMCPServer: ObservableObject {
         case .inaccessible:
             // Never rotate a token just because a rebuilt app cannot release
             // it. Passive launch must not show a Keychain password dialogue.
-            statusMessage = "Local MCP is waiting for Keychain access. Use Connect Codex in Settings → Connections when you want to unlock it."
+            statusMessage = "Local MCP is waiting for Keychain access. Use Start server in Settings → Connections when you want to unlock it."
             return nil
         case .notFound:
             guard allowInteraction else {
-                statusMessage = "Use Connect Codex in Settings → Connections to create the local MCP token."
+                statusMessage = "Use Start server in Settings → Connections to create the local MCP token."
                 return nil
             }
             let token = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")

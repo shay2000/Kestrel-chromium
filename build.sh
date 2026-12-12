@@ -118,6 +118,9 @@ fi
 cp "$ROOT/licenses/CEF-LICENSE.txt" "$APP/Contents/Resources/CEF-LICENSE.txt"
 cp "$ROOT/licenses/CefSwift-LICENSE.txt" "$APP/Contents/Resources/CefSwift-LICENSE.txt"
 bash "$ROOT/scripts/package-codex-runtime.sh" "$APP"
+bridge="$APP/Contents/MacOS/KestrelMCPBridge"
+xcrun swiftc -parse-as-library -target arm64-apple-macos14.0 "$ROOT/scripts/KestrelMCPBridge.swift" -o "$bridge"
+codesign --force --sign - "$bridge"
 codesign --force --sign - "$APP" >/dev/null
 codesign --verify --deep --strict "$APP"
 

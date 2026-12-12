@@ -1,0 +1,32 @@
+import Foundation
+import XCTest
+@testable import KestrelWebKit
+
+final class MCPClientSetupTests: XCTestCase {
+    let url = "http://127.0.0.1:52768/mcp/" + String(repeating: "b", count: 64) + "/mcp"
+
+    func testClientShapesAndLoopbackOnly() throws {
+        let bundle = URL(fileURLWithPath: "/Applications/Kestrel Browser.app")
+        for client in MCPClientSetup.allCases {
+            XCTAssertNil(client.configuration(endpoint: "https://example.org"))
+            XCTAssertNil(client.configuration(endpoint: url + "?extra"))
+            XCTAssertFalse(client.instructions.contains(url))
+            if [MCPClientSetup.codex, .claudeCode, .manual].contains(client) {
+                XCTAssertNil(client.configuration(endpoint: url))
+                continue
+            }
+            let json = try XCTUnwrap(client.configuration(endpoint: url, bundle: bundle))
+            let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: [String: [String: Any]]])
+            let key = client == .vscode ? "servers" : ([MCPClientSetup.kilo, .openCode].contains(client) ? "mcp" : "mcpServers")
+            let entry = try XCTUnwrap(root[key]?["kestrel"])
+            if client == .claudeDesktop {
+                XCTAssertEqual(entry["command"] as? String, "/Applications/Kestrel Browser.app/Contents/MacOS/KestrelMCPBridge")
+                XCTAssertEqual((entry["env"] as? [String: String])?["KESTREL_MCP_URL"], url)
+            } else {
+                XCTAssertEqual(entry[client == .gemini ? "httpUrl" : "url"] as? String, url)
+                if key == "mcp" { XCTAssertEqual(entry["type"] as? String, "remote") }
+                if client == .workBuddy || client == .vscode { XCTAssertEqual(entry["type"] as? String, "http") }
+            }
+        }
+    }
+}

@@ -2,6 +2,8 @@
 
 ## 1.0.4 — Unreleased
 
+- Choose a client in Settings → Connections for Codex, WorkBuddy, Kilo, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI, OpenCode or another HTTP client. Claude Desktop uses the bundled local bridge.
+
 - Find saved chats under Assistant, and history, downloads and site settings under Navigate. Tabs → Select Tab now groups the nine numbered shortcuts.
 - Added subtle selection fades, pinned-icon hover feedback and a sliding Find bar. These follow Reduce Motion.
 - Settings → Connections shows searchable MCP activity for this launch. Expand a call to follow approval and execution. The last 16 calls stay in memory without page content or arguments.

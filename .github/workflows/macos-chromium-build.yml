@@ -57,6 +57,9 @@ jobs:
         run: ./build.sh release 2>&1 | tee "$RUNNER_TEMP/kestrel-chromium-build.log"
         shell: bash
 
+      - name: Check packaged MCP stdio bridge
+        run: python3 scripts/test-mcp-bridge.py build/Kestrel.app/Contents/MacOS/KestrelMCPBridge
+
       - name: Run the complete Kestrel SwiftPM regression suite
         id: native-tests
         continue-on-error: true

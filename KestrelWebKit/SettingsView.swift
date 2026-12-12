@@ -79,6 +79,7 @@ struct SettingsView: View {
     @State private var keyStatusMessage: String?
     @State private var exaKeyDraft = ""
     @State private var exaKeyStatus: String?
+    @State private var mcpClient: MCPClientSetup = .codex
     @State private var mcpConnectionMessage: String?
     @State private var isTestingMCP = false
     @State private var isConnectingCodex = false
@@ -235,9 +236,9 @@ struct SettingsView: View {
             operatorSection
             passkeysSection
         case .connections:
-            exaSection
             agentMCPSection
             SettingsCard("MCP activity") { MCPActivityView(activity: mcpServer.activity) }
+            exaSection
         case .extensions:
             extensionsSection
         }
@@ -784,96 +785,114 @@ struct SettingsView: View {
     // MARK: - Agent connection
 
     private var agentMCPSection: some View {
-        SettingsCard("Connect Codex") {
-            Text("Control Kestrel from the Codex app or Terminal. Connect below, restart Codex, then ask it to use Kestrel’s browser tools. For browsing inside Kestrel, choose Codex in Assistant settings and enable its local helper.")
-                .settingsSupportingCopy()
-
-            Text("For example: ‘Use Kestrel to inspect the current page.’ Enable the separate page-text permission below if you want Codex to read it. Requested page changes wait for approval in Kestrel’s Assistant.")
-                .settingsSupportingCopy()
-
-            Label("Codex’s config contains a local access token. Treat the file as sensitive.", systemImage: "lock.shield")
-                .settingsSupportingCopy()
-
-            Button(isConnectingCodex ? "Connecting…" : "Connect Codex") {
-                connectCodex()
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(ComposerAccessoryPalette.lavenderInk)
-            .help("Add Kestrel's local browser tools to Codex's managed configuration")
-            .disabled(isConnectingCodex)
-            .keyboardShortcut(.defaultAction)
-
-            if isCodexRegistered {
-                Button("Disconnect Codex", role: .destructive) {
-                    disconnectCodex()
-                }
-                .help("Remove Kestrel's managed browser-tool entry from Codex")
-                .disabled(isConnectingCodex)
-            }
-
-            Divider()
-            SettingsToggle("Enable local MCP connections", detail: "Connect explicitly each launch to unlock the token. Opening Kestrel never reads this Keychain item.", isOn: mcpEnabledBinding)
-                .help("Start or stop the loopback-only browser-tool server")
-            Label(mcpServer.statusMessage, systemImage: mcpServer.isRunning ? "checkmark.circle" : "network")
-                .font(KestrelTypography.chromeDetail)
-                .foregroundStyle(mcpServer.isRunning ? .green : .secondary)
-
-            if mcpServer.isRunning, mcpServer.endpointURL != nil {
-                LabeledContent("Local endpoint") {
-                    Text(mcpServer.displayEndpoint)
-                        .font(.system(size: 12, design: .monospaced))
-                        .textSelection(.enabled)
-                        .multilineTextAlignment(.trailing)
-                }
-
-                SettingsToggle("Share the active tab title and address", isOn: activeTabMetadataBinding)
-                    .help("Let connected agents read the active tab's title and address")
-                SettingsToggle("Allow agents to read visible page text", isOn: mcpPageReadsBinding)
-                    .help("Allow connected agents to request redacted visible text from the active page")
-
-                Text("The endpoint listens only on this Mac. Its random token is kept in Keychain and embedded in Codex's managed config entry. Tab details and page text stay off until enabled here. Page-changing actions always wait for approval in Kestrel.")
-                    .settingsSupportingCopy()
-            }
-
-            DisclosureGroup("Manual setup and other MCP clients") {
-                Text("Kestrel edits only its exact managed entry in ~/.codex/config.toml; it does not read Codex login data. The entry includes the local access token, so protect the config file. If automatic setup is unavailable, copy the local endpoint or CLI command below.")
-                    .settingsSupportingCopy()
-
-                if mcpServer.isRunning, let endpoint = mcpServer.endpointURL {
-                    HStack {
-                        Button("Copy server URL") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(endpoint, forType: .string)
-                            mcpConnectionMessage = "Copied the local MCP endpoint. Treat it like a password."
-                        }
-                            .help("Copy the local MCP endpoint, which includes its access token")
-
-                        Button("Copy CLI command") {
-                            let command = KestrelMCPServer.codexSetupCommand(endpointURL: endpoint)
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(command, forType: .string)
-                            mcpConnectionMessage = "Copied. Paste into Terminal, then restart Codex."
-                        }
-                            .help("Copy the command for adding the local browser tools to Codex")
-                    }
-
-                    Button(isTestingMCP ? "Testing…" : "Test Kestrel server", action: testMCPConnection)
-                        .help("Check Kestrel's local MCP handshake")
+        SettingsCard("Connect an agent") {
+            HStack {
+                Label(mcpServer.isRunning ? "Local server running" : "Local MCP server",
+                      systemImage: mcpServer.isRunning ? "checkmark.circle.fill" : "network")
+                    .foregroundStyle(mcpServer.isRunning ? Color.green : Color.primary)
+                Spacer()
+                if mcpServer.isRunning {
+                    Button(isTestingMCP ? "Testing…" : "Test server", action: testMCPConnection)
                         .disabled(isTestingMCP)
-                    Text("The test checks Kestrel's local MCP handshake; it does not test Codex itself.")
-                        .settingsSupportingCopy()
-                } else {
-                    Text("Connect Codex or enable the local server first to reveal its endpoint.")
-                        .settingsSupportingCopy()
+                }
+                Button(mcpServer.isRunning ? "Stop server" : "Start server") {
+                    mcpEnabledBinding.wrappedValue = !mcpServer.isRunning
+                }
+                .disabled(isConnectingCodex)
+                .help("Start or stop local MCP connections for all clients on this Mac")
+            }
+            if !mcpServer.isRunning {
+                Text(mcpServer.statusMessage == "Off"
+                     ? "Start the server each time you open Kestrel. Only clients on this Mac can connect."
+                     : mcpServer.statusMessage)
+                    .settingsSupportingCopy()
+            }
+            Divider()
+            Picker("Client", selection: $mcpClient) {
+                ForEach(MCPClientSetup.allCases) { client in
+                    Text(client.rawValue).tag(client)
                 }
             }
+            .pickerStyle(.menu)
+            .accessibilityLabel("MCP client")
+            .disabled(isConnectingCodex)
+            .onChange(of: mcpClient) { _, _ in mcpConnectionMessage = nil }
 
+            Text(mcpClient.instructions)
+                .settingsSupportingCopy()
+                .id(mcpClient)
+                .transition(reduceMotion ? .identity : .opacity)
+            mcpSetupButtons
             if let mcpConnectionMessage {
-                Text(mcpConnectionMessage)
-                    .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(Color.primary.opacity(0.66))
+                Text(mcpConnectionMessage).settingsSupportingCopy()
+            }
+            Label("Keep the URL and configuration private. They contain a token. Never paste them into chat or a shared project.", systemImage: "lock.shield")
+                .settingsSupportingCopy()
+            if mcpServer.isRunning {
+                Divider()
+                SettingsToggle("Share the active tab title and address", isOn: activeTabMetadataBinding)
+                SettingsToggle("Allow agents to read visible page text", isOn: mcpPageReadsBinding)
+                Text("These permissions apply to all connected clients. Page changes require your approval. Test server checks Kestrel only.")
+                    .settingsSupportingCopy()
+                Button("Copy test prompt") {
+                    copyMCP(MCPClientSetup.example, message: "Paste this prompt into your agent after enabling tab details.")
+                }
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: mcpClient)
+    }
+
+    @ViewBuilder
+    private var mcpSetupButtons: some View {
+        HStack(spacing: 8) {
+            if mcpClient == .codex {
+                Button(isConnectingCodex ? "Connecting…" : "Connect Codex", action: connectCodex)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isConnectingCodex)
+                if isCodexRegistered {
+                    Button("Disconnect Codex", role: .destructive, action: disconnectCodex)
+                        .disabled(isConnectingCodex)
+                }
+            }
+            if mcpClient == .claudeCode {
+                Button("Copy setup command") {
+                    copyMCP(MCPClientSetup.claudeCommand, message: "Run this in Terminal first. Then copy the server URL into the hidden prompt.")
+                }.disabled(!mcpServer.isRunning)
+            }
+            if mcpClient != .claudeDesktop {
+                Button("Copy server URL") {
+                    guard let endpoint = mcpServer.endpointURL else { return }
+                    copyMCP(endpoint, message: "Server URL copied. Paste it only into your trusted client.")
+                }.disabled(!mcpServer.isRunning)
+            }
+            if ![MCPClientSetup.codex, .claudeCode, .manual].contains(mcpClient) {
+                Button("Copy JSON") {
+                    guard let endpoint = mcpServer.endpointURL,
+                          let config = mcpClient.configuration(endpoint: endpoint) else {
+                        mcpConnectionMessage = "Restart the server to create a valid local configuration."
+                        return
+                    }
+                    copyMCP(config, message: "Merge the kestrel entry into your client settings. Keep your other servers.")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!mcpServer.isRunning)
+            }
+        }
+        if mcpClient == .codex, let endpoint = mcpServer.endpointURL {
+            DisclosureGroup("Manual Codex setup") {
+                Button("Copy CLI command") {
+                    copyMCP(KestrelMCPServer.codexSetupCommand(endpointURL: endpoint),
+                            message: "The CLI command contains the token. Protect your shell history.")
+                }
+            }
+        }
+    }
+
+    private func copyMCP(_ value: String, message: String) {
+        let board = NSPasteboard.general
+        board.prepareForNewContents(with: .currentHostOnly)
+        board.setData(Data(), forType: .init("org.nspasteboard.ConcealedType"))
+        mcpConnectionMessage = board.setString(value, forType: .string) ? message : "Copy failed. Try again."
     }
 
     private var mcpEnabledBinding: Binding<Bool> {
@@ -934,9 +953,7 @@ struct SettingsView: View {
             let removedEntry = try CodexMCPConfigManager.disconnect()
             isCodexRegistered = false
             if removedEntry {
-                settings.agentMCP.isEnabled = false
-                mcpServer.stop()
-                mcpConnectionMessage = "Removed Kestrel's managed Codex entry and stopped its local server."
+                mcpConnectionMessage = "Removed the Codex entry. Restart Codex. Stop the server separately to disconnect all clients."
             } else {
                 mcpConnectionMessage = "No Kestrel-managed entry was found in Codex's config. The local server was left unchanged."
             }
