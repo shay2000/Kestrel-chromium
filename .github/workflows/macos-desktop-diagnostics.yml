@@ -66,6 +66,7 @@ jobs:
         run: |
           swiftc scripts/macos-accessibility.swift -o "$RUNNER_TEMP/macos-accessibility"
           swiftc scripts/verify-macos-screenshot.swift -o "$RUNNER_TEMP/macos-ocr"
+          swift -e 'import AppKit; print("System Reduce Motion", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)'
           swiftc -parse-as-library scripts/capture-macos-motion.swift -o "$RUNNER_TEMP/capture-macos-motion"
           mkdir -p "$RUNNER_TEMP/kestrel-interactions"
 

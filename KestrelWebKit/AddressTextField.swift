@@ -45,7 +45,7 @@ struct AddressTextField: NSViewRepresentable {
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        field.setAccessibilityLabel("Address bar")
+        field.setAccessibilityLabel(isAccessible ? "Address bar" : "")
         field.delegate = context.coordinator
         field.focusTarget = focusTarget
         field.onFocusRequest = { [weak coordinator = context.coordinator] in
@@ -64,6 +64,9 @@ struct AddressTextField: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         field.focusTarget = focusTarget
+        // The collapsed URL button owns the label until the editor is shown.
+        // AppKit can expose both nodes after moving between pane and rail hosts.
+        field.setAccessibilityLabel(isAccessible ? "Address bar" : "")
         field.setAccessibilityElement(isAccessible)
         field.placeholderString = placeholder
         field.font = .systemFont(ofSize: fontSize)

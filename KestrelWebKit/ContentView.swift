@@ -119,6 +119,8 @@ struct ContentView: View {
     @FocusState private var findFieldFocused: Bool
     @State private var isFindBarPresented = false
     @State private var findQuery = ""
+    @State private var railProgress: CGFloat = 1
+    @State private var assistantProgress: CGFloat = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -162,7 +164,7 @@ struct ContentView: View {
             let useRailAddress = tabs.isSidebarVisible && tabRailWidth >= 150
 
             HStack(spacing: 0) {
-                SlidingChrome(visible: tabs.isSidebarVisible, width: tabRailWidth, alignment: .trailing) {
+                SlidingChrome(progress: railProgress, width: tabRailWidth, alignment: .trailing) {
                     TabStripView(
                         tabs: tabs,
                         chat: chat,
@@ -355,7 +357,7 @@ struct ContentView: View {
                     .transition(.opacity)
 
                 }
-                SlidingChrome(visible: showsAssistantSidecar, width: assistantWidth, alignment: .leading) {
+                SlidingChrome(progress: assistantProgress, width: assistantWidth, alignment: .leading) {
                     AISidebar(
                         chat: chat,
                         settings: settings,
@@ -385,7 +387,14 @@ struct ContentView: View {
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0 }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .task(id: tabs.isSidebarVisible) {
+            await slide($railProgress, open: tabs.isSidebarVisible)
+        }
+        .task(id: showsAssistantSidecar) {
+            await slide($assistantProgress, open: showsAssistantSidecar)
+        }
         .onChange(of: tabs.selectedID) { _, id in
+            if activeAddressField == .toolbar { activeAddressField = nil }
             chat.browserTabChanged(to: id)
         }
         .onChange(of: settings.searchEngine) { _, engine in
@@ -462,7 +471,22 @@ struct ContentView: View {
         }
     }
 
-    /// The rail's New Tab action creates and opens a real New Tab dashboard.
+    /// Change layout itself so the native page follows the panel. The parent
+    /// cancels and restarts from the current width on a quick reversal.
+    @MainActor
+    private func slide(_ progress: Binding<CGFloat>, open: Bool) async {
+        let target: CGFloat = open ? 1 : 0
+        let start = progress.wrappedValue
+        guard start != target else { return }
+        let steps = reduceMotion ? 1 : max(1, Int(12 * abs(start - target)))
+        for step in 1...steps {
+            guard !Task.isCancelled else { return }
+            let t = CGFloat(step) / CGFloat(steps)
+            progress.wrappedValue = step == steps ? target : start + (target - start) * t * (2 - t)
+            if step < steps { try? await Task.sleep(for: .milliseconds(15)) }
+        }
+    }
+
     private func openNewTabDashboard() {
         withAnimation(.snappy(duration: 0.20)) {
             _ = tabs.openNewTabDashboard()
@@ -820,16 +844,12 @@ struct ContentView: View {
 /// Recompute the space reserved for a panel on each animation frame so
 /// the native Chromium window follows the SwiftUI layout.
 private struct SlidingChrome<Panel: View>: View {
-    let visible: Bool
+    let progress: CGFloat
     let width: CGFloat
     let alignment: Alignment
     let panel: () -> Panel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var fraction: CGFloat? = nil
 
     var body: some View {
-        let target: CGFloat = visible ? 1 : 0
-        let progress = reduceMotion ? target : (fraction ?? target)
         ZStack {
             if progress > 0 {
                 panel().frame(width: width).transition(.identity)
@@ -837,24 +857,7 @@ private struct SlidingChrome<Panel: View>: View {
         }
         .frame(width: width * progress, alignment: alignment)
         .clipped()
-        .allowsHitTesting(visible)
-        .accessibilityHidden(!visible)
-        .task(id: reduceMotion ? target + 2 : target) {
-            guard let start = fraction, start != target, !reduceMotion else {
-                fraction = target
-                return
-            }
-            // Each update must reach the AppKit child window. A SwiftUI-only
-            // transition interpolates presentation but commits one final frame.
-            // SwiftUI cancels this task on reversal. Resume from the last width.
-            let steps = max(1, Int(12 * abs(start - target)))
-            for step in 1...steps {
-                guard !Task.isCancelled else { return }
-                let t = CGFloat(step) / CGFloat(steps)
-                fraction = step == steps ? target : start + (target - start) * t * (2 - t)
-                if step < steps { try? await Task.sleep(for: .milliseconds(15)) }
-            }
-        }
+        .allowsHitTesting(progress == 1)
     }
 }
 
@@ -2094,8 +2097,10 @@ private struct BrowserToolbar: View {
                         focusOnAppear: false,
                         activeAddressField: $activeAddressField,
                         focusTarget: paneID.map(BrowserAddressFocus.pane) ?? .toolbar,
-                        focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil
+                        focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil,
+                        committedAddress: browser.addressText
                     )
+                    .id(ObjectIdentifier(browser))
                 }
             }
         }
@@ -2889,6 +2894,7 @@ private struct AddressEntry: View {
     let focusTarget: BrowserAddressFocus
     let focusRequest: UUID?
     var assistantOnly = false
+    var committedAddress: String? = nil
 
     @Environment(\.browserViewportHeight) private var viewportHeight
     @Environment(\.colorScheme) private var colorScheme
@@ -2939,7 +2945,7 @@ private struct AddressEntry: View {
     }
 
     private var isSuggestionPanelVisible: Bool {
-        fieldIsFocused && !completionQuery.isEmpty
+        fieldIsFocused && !completionQuery.isEmpty && completionQuery != committedAddress
     }
 
     private var matchingBookmarks: [BrowserBookmark] {
