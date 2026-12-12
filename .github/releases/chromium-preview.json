@@ -1,11 +1,11 @@
 {
   "repository": "shay2000/Kestrel-chromium",
-  "tag": "v1.0.2-chromium-preview.2",
-  "title": "Kestrel Chromium 1.0.2 Preview 2 \u2014 Sidebar search and tab movement",
-  "source": "7c7ed5e636a0f23140d33f8cbe677d09b0e98324",
-  "run_id": 48914720809,
-  "artifact_id": 16590952628,
-  "artifact_digest": "sha256:7a46321f750bed4129137572977f9e841c8c65f91deb74b79a974c1ffdcd05f6",
-  "dmg": "Kestrel-Chromium-1.0.2-arm64.dmg",
-  "notes": "docs/releases/v1.0.2-chromium-preview.2.md"
+  "tag": "v1.0.3-chromium-preview.1",
+  "title": "Kestrel Chromium 1.0.3 Preview 1 \u2014 Floating webpage previews",
+  "source": "a4565cb065d7aabcd6178ca92c683dc175c0b56e",
+  "run_id": 48928078828,
+  "artifact_id": 16596992286,
+  "artifact_digest": "sha256:70fd1745ac08601fcd42845e52caa02270acc6dddb9756c321b70052da3a582b",
+  "dmg": "Kestrel-Chromium-1.0.3-arm64.dmg",
+  "notes": "docs/releases/v1.0.3-chromium-preview.1.md"
 }
