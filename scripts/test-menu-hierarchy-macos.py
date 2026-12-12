@@ -849,6 +849,23 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Resume")
                 time.sleep(12)
                 capture("completed", "Reveal")
+                receiver = self.out / "file-receiver"
+                run(["swiftc", str(Path(__file__).with_name("macos-file-drop.swift")), "-o", str(receiver)], timeout=60)
+                with subprocess.Popen([str(receiver)], stdout=subprocess.PIPE, text=True) as drop:
+                    time.sleep(1)
+                    try:
+                        helper_call(self.helper, self.pid, "drop-file")
+                        message, _ = drop.communicate(timeout=6)
+                        if "received" not in message:
+                            self.errors.append("No file URL received by the external app")
+                    except Exception as error:
+                        self.errors.append(f"External file drag: {error}")
+                    finally:
+                        if drop.poll() is None:
+                            drop.terminate()
+                if not helper_call(self.helper, self.pid, "count", "Reveal")["count"]:
+                    helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                    time.sleep(0.6)
                 helper_call(self.helper, self.pid, "pointer", "Reveal")
                 time.sleep(1.5)
                 capture_screenshot(self.out / "screens/kestrel-settings-transfer-finder.jpg", quality=88)

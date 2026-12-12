@@ -476,13 +476,21 @@ case "scroll-article":
     event.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.45)
     output = ["scroll": -320]
-case "drag":
-    let values = label.split(separator: ",").compactMap { Double($0) }
-    guard values.count == 4, values.allSatisfy({ $0.isFinite }),
-          let bounds = frame(window) else { fail("Invalid drag") }
-    let start = CGPoint(x: values[0], y: values[1])
-    let end = CGPoint(x: values[2], y: values[3])
-    guard bounds.contains(start), bounds.contains(end) else { fail("Drag outside document") }
+case "drag", "drop-file":
+    let start: CGPoint, end: CGPoint
+    if arguments[2] == "drop-file" {
+        guard let node = nodes.first(where: { labels($0).contains("Drag this file") }),
+              let rect = frame(node), rect.width > 0 else { fail("Expected download drag handle") }
+        start = CGPoint(x: rect.midX, y: rect.midY)
+        end = CGPoint(x: NSScreen.screens[0].frame.width - 90, y: 152)
+    } else {
+        let values = label.split(separator: ",").compactMap { Double($0) }
+        guard values.count == 4, values.allSatisfy({ $0.isFinite }),
+              let bounds = frame(window) else { fail("Invalid drag") }
+        start = CGPoint(x: values[0], y: values[1])
+        end = CGPoint(x: values[2], y: values[3])
+        guard bounds.contains(start), bounds.contains(end) else { fail("Drag outside document") }
+    }
     func sendDragEvent(_ type: CGEventType, _ point: CGPoint) {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: type,
                                   mouseCursorPosition: point, mouseButton: .left)
