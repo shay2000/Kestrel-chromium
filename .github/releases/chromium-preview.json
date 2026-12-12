@@ -1,11 +1,11 @@
 {
   "repository": "shay2000/Kestrel-chromium",
-  "tag": "v1.0.3-chromium-preview.1",
-  "title": "Kestrel Chromium 1.0.3 Preview 1 \u2014 Floating webpage previews",
-  "source": "a4565cb065d7aabcd6178ca92c683dc175c0b56e",
-  "run_id": 48928078828,
-  "artifact_id": 16596992286,
-  "artifact_digest": "sha256:70fd1745ac08601fcd42845e52caa02270acc6dddb9756c321b70052da3a582b",
-  "dmg": "Kestrel-Chromium-1.0.3-arm64.dmg",
-  "notes": "docs/releases/v1.0.3-chromium-preview.1.md"
+  "tag": "v1.0.4-chromium-preview.1",
+  "title": "Kestrel Chromium 1.0.4 Preview 1 \u2014 Settings and agent connections",
+  "source": "9a626633a796e395c936f61e09c2384caa2c530c",
+  "run_id": 48934353883,
+  "artifact_id": 16599104874,
+  "artifact_digest": "sha256:e0c43bfb9a527b06adfb39cb714a48b643e9b73680ddf6aa42f8c986ebfc5e8f",
+  "dmg": "Kestrel-Chromium-1.0.4-arm64.dmg",
+  "notes": "docs/releases/v1.0.4-chromium-preview.1.md"
 }
