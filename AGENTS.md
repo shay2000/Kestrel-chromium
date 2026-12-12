@@ -129,6 +129,7 @@ The CEF app must be compiled on a real Mac or the configured macOS Actions runne
 
 - `KestrelWebKit/` contains the shared Swift implementation and app resources.
 - `KestrelWebKit/CodexAccountProvider.swift`, `CodexHostConnection.swift` and `CodexBridgeProtocol.swift` implement the subscription-backed in-app provider and signed XPC client. `scripts/CodexHostApp.swift`, `CodexBridgeService.swift` and `package-codex-runtime.sh` implement the opt-in native host service and pinned packaging.
+- `KestrelWebKit/MCPClientSetup.swift` generates client configuration. Keep `scripts/KestrelMCPBridge.swift` restricted to the authenticated local endpoint and test it with `scripts/test-mcp-bridge.py`. See `docs/CONNECT_AGENTS.md`.
 - `KestrelWebKit/KestrelMCPServer.swift` implements the opt-in local Streamable HTTP MCP endpoint and its local handshake/tool-list check for coding agents.
 - `KestrelWebKit/Assets.xcassets/` contains the Kestrel macOS app icon.
 - `KestrelWebKit/Kestrel.icns` is the icon used by the local SwiftPM app bundle.

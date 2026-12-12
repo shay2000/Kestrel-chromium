@@ -22,6 +22,10 @@ In **1.0.3 Preview 1**, press ⌘T, type a URL or search and choose **Preview**.
 
 For Apple silicon Macs running macOS 14 or later. The app is **ad-hoc signed and not notarised**, so Gatekeeper may block it.
 
+## Connect an agent
+
+[Setup guide for WorkBuddy, Codex, Kilo, Claude and other MCP clients](docs/CONNECT_AGENTS.md). Preview 1 supports manual HTTP setup. The client picker and bundled Claude Desktop bridge are in the 1.0.4 development build.
+
 ## Earlier port history
 
 The review branch also contains [desktop parity fixes](docs/DESKTOP_PARITY_FIXES_2026-11-06.md) for split-page ownership, reentrant native creation, Command-arrow shortcuts, native address focus and clean Command-Q, plus saved-chat upgrade migration. Native testing passes 590 tests (five skips), the actual migration, both engines' menu/advanced workflows and direct split-document checks. Fully framed narrow captures were inspected against shipped WebKit 1.0.0. [Full Mac acceptance 42242594639](https://github.com/shay2000/Kestrel-chromium/actions/runs/42242594639) passes at `0ab4e61dd99b0d4a557f0b71bde646375cd3001f`, including native Store/actions, fresh popup-open quit and clean app/DMG/signatures. [Review DMG/checksum](https://github.com/shay2000/Kestrel-chromium/actions/runs/42242594639/artifacts/13518745146) (expires 6 December; retains version 1.0.2). These changes are separate from the published 1.0.2 DMG below.
