@@ -396,7 +396,7 @@ struct ContentView: View {
         }
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
-        .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .background(WindowChromeAccessor(onClose: { tabs.onWindowClose?() }, onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
         .sheet(isPresented: Binding(get: { tabs.cleanupAnchor != nil }, set: {
             if !$0 { tabs.requestCleanup(for: nil) }
         })) {
@@ -1093,14 +1093,17 @@ private struct AgentPageGlow: View {
 /// Lets the native traffic lights stay in place while the browser toolbar draws
 /// in the title-bar region, like other modern macOS browsers.
 private struct WindowChromeAccessor: NSViewRepresentable {
+    let onClose: () -> Void
     let onActivityChanged: (Bool) -> Void
     func makeNSView(context: Context) -> WindowChromeProbe {
         let view = WindowChromeProbe()
+        view.onClose = onClose
         view.onActivityChanged = onActivityChanged
         return view
     }
 
     func updateNSView(_ view: WindowChromeProbe, context: Context) {
+        view.onClose = onClose
         view.onActivityChanged = onActivityChanged
         view.configureWindowChrome()
     }
@@ -1109,6 +1112,7 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 @MainActor
 private final class WindowChromeProbe: NSView {
     private var windowObservers: [NSObjectProtocol] = []
+    var onClose: (() -> Void)?
     var onActivityChanged: ((Bool) -> Void)?
 
     deinit { windowObservers.forEach(NotificationCenter.default.removeObserver) }
@@ -1119,6 +1123,11 @@ private final class WindowChromeProbe: NSView {
         windowObservers.removeAll()
         if let window {
             BrowserWindowFocus.register(window)
+            windowObservers.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.onClose?() }
+            })
             for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
                          NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification,
                          NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {

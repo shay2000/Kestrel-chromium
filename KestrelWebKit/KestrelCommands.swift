@@ -6,6 +6,8 @@ import SwiftUI
 /// setting is on: Kestrel never reaches into the global menu bar, it simply
 /// chooses whether to contribute a command menu.
 struct KestrelCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    @ObservedObject var windows: BrowserWindows
     @ObservedObject var tabs: TabStore
     @ObservedObject var chat: AIChatStore
     @ObservedObject var settings: AppSettings
@@ -36,6 +38,8 @@ struct KestrelCommands: Commands {
             .help("Restore the most recently closed tab")
             .kestrelShortcut(.reopenTab, settings: settings)
             .disabled(tabs.recentlyClosedTabs.isEmpty)
+            Button("Reopen Closed Window") { windows.reopen { openWindow(id: "browser") } }
+                .disabled(windows.closed.isEmpty)
             Menu("Recently Closed") {
                 ForEach(Array(tabs.recentlyClosedTabs.reversed())) { page in
                     let time = tabs.closedAt[page.id]?.formatted(date: .omitted, time: .shortened) ?? ""

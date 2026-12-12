@@ -7,7 +7,7 @@ import ObjectiveC
 @main
 struct KestrelChromiumApp: CefSwiftApp {
     @StateObject private var settings: AppSettings
-    @StateObject private var tabs: TabStore
+    @StateObject private var windows: BrowserWindows
     @StateObject private var chat: AIChatStore
     @StateObject private var mcpServer: KestrelMCPServer
     @StateObject private var branding: KestrelBranding
@@ -39,13 +39,13 @@ struct KestrelChromiumApp: CefSwiftApp {
             searchEngine: settings.searchEngine,
             pinnedTabsDefaults: .standard
         )
-        tabs.observeSessionPreference(settings)
-        CefRuntime.shared.onChromeUIBrowserCreated = { [weak tabs] browser in
-            tabs?.routeChromeUIBrowser(browser)
+        let windows = BrowserWindows(first: tabs, settings: settings)
+        CefRuntime.shared.onChromeUIBrowserCreated = { [weak windows] browser in
+            windows?.active.routeChromeUIBrowser(browser)
         }
         let chat = AIChatStore()
-        ChromiumInstalledExtensions.shared.nativePinnedActions = { [weak tabs] installed in
-            tabs?.pinnedExtensionActions(installed) ?? []
+        ChromiumInstalledExtensions.shared.nativePinnedActions = { [weak windows] installed in
+            windows?.active.pinnedExtensionActions(installed) ?? []
         }
         let mcpServer = KestrelMCPServer()
         let updater = KestrelUpdater()
@@ -127,30 +127,29 @@ struct KestrelChromiumApp: CefSwiftApp {
         }
         tabs.personalProfileProvider = { [weak settings] in settings?.personalProfile ?? PersonalProfile() }
         chat.profileFieldAvailabilityProvider = { [weak settings] in Array(settings?.personalProfile.formValues.keys ?? Dictionary<String,String>().keys).sorted() }
-        chat.profileFillPreviewProvider = { [weak tabs] context in await tabs?.prepareProfileFill(context) }
-        chat.backgroundTaskBinding = { [weak tabs] id in
-            tabs?.backgroundAgentTabID = id
-            if id == nil { tabs?.clearProfileFill() }
+        chat.profileFillPreviewProvider = { [weak windows] context in await windows?.agentStore.prepareProfileFill(context) }
+        chat.backgroundTaskBinding = { [weak windows] id in
+            windows?.bindBackground(id)
         }
-        chat.currentBrowserContextProvider = { [weak tabs, weak chat] in
-            if let id = chat?.backgroundTaskTabID { return tabs?.actionContext(for: id) }
-            return tabs?.currentActionContext
+        chat.currentBrowserContextProvider = { [weak windows, weak chat] in
+            if let id = chat?.backgroundTaskTabID { return windows?.agentStore.actionContext(for: id) }
+            return windows?.agentStore.currentActionContext
         }
-        chat.checkoutHandoffProvider = { [weak tabs] context in
-            return await tabs?.requiresCheckoutHandoff(context) ?? true
+        chat.checkoutHandoffProvider = { [weak windows] context in
+            return await windows?.agentStore.requiresCheckoutHandoff(context) ?? true
         }
-        chat.pageContextProvider = { [weak tabs] context, mode, limit, question in
-            guard let tabs else {
+        chat.pageContextProvider = { [weak windows] context, mode, limit, question in
+            guard let tabs = windows?.agentStore else {
                 return nil
             }
             guard let context else { return nil }
             return await tabs.capturePageContext(for: context, limit: limit, includeControls: mode == .operatorMode, query: question)
         }
-        chat.pageImageProvider = { [weak tabs] context in
-            await tabs?.captureAgentPageImage(for: context)
+        chat.pageImageProvider = { [weak windows] context in
+            await windows?.agentStore.captureAgentPageImage(for: context)
         }
-        chat.searchEngineProvider = { [weak tabs] in
-            tabs?.searchEngine ?? .default
+        chat.searchEngineProvider = { [weak windows] in
+            windows?.agentStore.searchEngine ?? .default
         }
         let exaSearch: @MainActor (String, Int) async throws -> WebSearchOutcome? = { [weak settings] query, limit in
             guard let settings, settings.exaSearchEnabled else { return nil }
@@ -158,7 +157,7 @@ struct KestrelChromiumApp: CefSwiftApp {
             return try await ExaSearchProvider(apiKey: key).search(query: query, limit: limit)
         }
         chat.agenticWebSearchContextProvider = exaSearch
-        chat.webSearchContextProvider = { [weak tabs] query, mode, limit in
+        chat.webSearchContextProvider = { [weak windows] query, mode, limit in
             // Exa is opt-in and replaces the browser search only for ordinary
             // web research. Image search is still a browser task. A missing key
             // or a failed request is reported as itself; Kestrel never silently
@@ -166,13 +165,13 @@ struct KestrelChromiumApp: CefSwiftApp {
             if mode == .web, let outcome = try await exaSearch(query, limit) {
                 return outcome
             }
-            guard let tabs else { return .empty }
+            guard let tabs = windows?.agentStore else { return .empty }
             // A browser-scraped results page has no structured result list, so
             // it grounds the answer without producing clickable cards.
             return WebSearchOutcome(context: await tabs.searchAndCapture(query: query, mode: mode, limit: limit))
         }
-        chat.openExternalURL = { [weak tabs] url in
-            guard let tabs else { return }
+        chat.openExternalURL = { [weak windows] url in
+            guard let tabs = windows?.agentStore else { return }
             // A citation loads in a background tab: the page is ready to read
             // from the tab rail, but clicking a source does not switch the
             // window away from the chat or drag the browser chrome over it.
@@ -186,8 +185,8 @@ struct KestrelChromiumApp: CefSwiftApp {
             guard let settings, settings.shareRegionWithAssistant else { return nil }
             return AssistantUserContext.regionName()
         }
-        chat.actionExecutor = { [weak tabs, weak chat] action, context in
-            guard let tabs, let chat else {
+        chat.actionExecutor = { [weak windows, weak chat] action, context in
+            guard let tabs = windows?.agentStore, let chat else {
                 return ActionResult(kind: action.kind, status: .failed, summary: action.summary, detail: "No browser is attached.")
             }
             return await tabs.perform(action, for: context, requiresProductOptionGroup: chat.requiresVerifiedProductOptionGroup)
@@ -198,8 +197,8 @@ struct KestrelChromiumApp: CefSwiftApp {
         }
         mcpServer.configure(
             settingsProvider: { [weak settings] in settings?.agentMCP ?? .default },
-            toolHandler: { [weak settings, weak tabs, weak chat] call in
-                guard let settings, let tabs, let chat else {
+            toolHandler: { [weak settings, weak windows, weak chat] call in
+                guard let settings, let tabs = windows?.active, let chat else {
                     return KestrelMCPToolReply(text: "Kestrel is not ready to handle this request.", isError: true)
                 }
 
@@ -279,7 +278,7 @@ struct KestrelChromiumApp: CefSwiftApp {
         if settings.agentMCP.isEnabled { mcpServer.start(allowKeychainInteraction: false) }
 
         _settings = StateObject(wrappedValue: settings)
-        _tabs = StateObject(wrappedValue: tabs)
+        _windows = StateObject(wrappedValue: windows)
         _chat = StateObject(wrappedValue: chat)
         _mcpServer = StateObject(wrappedValue: mcpServer)
         _branding = StateObject(wrappedValue: KestrelBranding(settings: settings))
@@ -287,20 +286,17 @@ struct KestrelChromiumApp: CefSwiftApp {
     }
 
     var body: some Scene {
-        WindowGroup("Kestrel") {
-            ContentView(tabs: tabs, chat: chat, settings: settings)
-                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        WindowGroup("Kestrel", id: "browser") {
+            BrowserDocument(windows: windows, chat: chat, settings: settings)
                 .frame(minWidth: 700, minHeight: 520)
                 .preferredColorScheme(branding.colorScheme)
                 .animation(.easeInOut(duration: 0.22), value: settings.appearanceMode)
-                .onOpenURL { url in
-                    tabs.open(url: url)
-                }
+
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1_200, height: 800)
         .commands {
-            KestrelCommands(tabs: tabs, chat: chat, settings: settings, updater: updater)
+            KestrelCommands(windows: windows, tabs: windows.active, chat: chat, settings: settings, updater: updater)
         }
 
         Settings {

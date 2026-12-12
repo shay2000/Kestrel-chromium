@@ -106,7 +106,41 @@ final class TabStore: ObservableObject {
         return [id]
     }
 
-    private func startMediaObservation(_ settings: AppSettings) {
+    var onDocumentFocus: (() -> Void)?
+    var onWindowClose: (() -> Void)?
+    private var windowRelease: ((Bool) -> Void)?
+
+    func releaseWindowPages(_ completion: @escaping (Bool) -> Void) {
+        stopAutomaticVideo()
+        documentActive = false
+        mediaTask?.cancel()
+        windowRelease = completion
+        releaseNextPage()
+    }
+
+    private func releaseNextPage() {
+        guard let finish = windowRelease else { return }
+        guard downloads.protectedTabs.isEmpty, pendingPageCloses.isEmpty,
+              backgroundAgentTabID == nil, !cleanupInProgress else {
+            windowRelease = nil
+            finish(false)
+            return
+        }
+        guard let id = chromeBrowsers.keys.first else {
+            windowRelease = nil
+            audibleIDs.removeAll()
+            sleepingIDs.removeAll()
+            finish(true)
+            return
+        }
+        requestPageClose(for: id) { [weak self] in
+            self?.discardPage(for: id)
+            self?.advancePageGeneration(for: id)
+            self?.releaseNextPage()
+        }
+    }
+
+    func startMediaObservation(_ settings: AppSettings) {
         preferences = settings
         preferenceObserver = settings.$pipOnTab.combineLatest(settings.$pipOnWindow, settings.$sleepMinutes)
             .sink { [weak self] tab, window, minutes in
@@ -127,6 +161,7 @@ final class TabStore: ObservableObject {
     }
 
     func documentActivityChanged(_ active: Bool) {
+        if active { onDocumentFocus?() }
         guard documentActive != active else { return }
         documentActive = active
         if active {
@@ -364,6 +399,7 @@ final class TabStore: ObservableObject {
         initialAddress: String = "",
         searchEngine: SearchEngine = .default,
         pinnedTabsDefaults: UserDefaults? = nil,
+        windowPins: [BrowserTab] = [],
         pauseMediaPlayback: @escaping @MainActor (CefWebViewModel) -> Void = { model in
             model.kestrelBrowser?.isAudioMuted = true
         },
@@ -380,6 +416,11 @@ final class TabStore: ObservableObject {
         self.pinnedTabsDefaults = pinnedTabsDefaults
         self.pauseMediaPlayback = pauseMediaPlayback
         self.openExternalURL = openExternalURL
+        for pin in windowPins {
+            guard let page = pin.pinnedPage else { continue }
+            collection.addTab(BrowserTab(title: pin.displayTitle, urlString: page.urlString,
+                faviconURL: page.faviconURL, isPinned: true), select: false)
+        }
         if let savedPins = pinnedTabsDefaults?.data(forKey: PinnedTabArchive.key) {
             for pin in PinnedTabArchive.decode(savedPins) {
                 collection.addTab(pin, select: false)
@@ -495,6 +536,9 @@ final class TabStore: ObservableObject {
             guard let self, let chrome, self.chromeBrowsers[id] === chrome else { return }
             self.pendingPageCloses[id] = nil
             self.retiringDownloads.remove(id)
+            let cancelled = self.windowRelease
+            self.windowRelease = nil
+            cancelled?(false)
             if self.cleanupCurrent == id {
                 self.cleanupQueue.removeAll()
                 self.cleanupCurrent = nil
