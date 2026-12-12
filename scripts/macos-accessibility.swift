@@ -502,6 +502,12 @@ case "drag":
     Thread.sleep(forTimeInterval: 0.35)
     sendDragEvent(.leftMouseUp, end)
     output = ["dragged": true]
+case "close-document":
+    guard let button = nodes.first(where: { text($0, "AXSubrole") == "AXCloseButton" }),
+          AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {
+        fail("No native close button")
+    }
+    output = ["closed": true]
 case "window_frame":
     guard let rect = frame(window) else { fail("No main document frame") }
     output = ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]

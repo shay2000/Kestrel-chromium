@@ -891,6 +891,45 @@ class MenuAudit:
             finally:
                 server.shutdown()
 
+    def window_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+
+        class Document(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                title = "Marigold" if self.path == "/one" else "Bluebird"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(f"<title>{title}</title><h1>{title}</h1>".encode())
+
+        def screen(stage, expected):
+            time.sleep(1.6)
+            image = capture_screenshot(self.out / f"screens/kestrel-settings-windows-{stage}.jpg", quality=88)
+            run([str(self.ocr_helper), str(image), expected], timeout=30)
+
+        self.close()
+        self.start()
+        with LoopbackServer(("127.0.0.1", 0), Document) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                run(["open", "-a", str(self.app), base + "/one"])
+                screen("first", "Marigold")
+                helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Move Tab to Left Split")
+                time.sleep(1)
+                self.key(45, "command")
+                time.sleep(1)
+                run(["open", "-a", str(self.app), base + "/two"])
+                screen("second", "Bluebird")
+                helper_call(self.helper, self.pid, "close-document")
+                screen("remaining", "Marigold")
+                helper_call(self.helper, self.pid, "menu_click_path", "File|Reopen Closed Window")
+                screen("reopened", "Bluebird")
+            finally:
+                server.shutdown()
+
     def sleep_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -952,7 +991,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.sleep_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks]:
                     try:
                         check()
                     except Exception as error:
