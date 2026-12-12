@@ -248,6 +248,48 @@ class Audit:
         if drag_failure:
             raise RuntimeError(drag_failure)
 
+    def test_split(self):
+        self.key(17, "command")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "split search opened")
+        self.probe("native-key", self.url + "popup")
+        self.key(124, "command")
+        divider = "Resize split panes"
+        self.wait(lambda: self.count(divider) == 1 and self.has_text("Origin active", "Popup active"),
+                  "extension rendered in both split pages", timeout=20)
+        self.snapshot("split-open")
+        x, y = self.center(divider)
+        self.drag((x, y), (x + 75, y))
+        self.wait(lambda: self.center(divider)[0] > x + 25, "drag changed split widths")
+        self.snapshot("split-resized", "Origin active", "Popup active")
+        self.probe("menu_select", "Tabs|Equal Split Widths")
+        self.wait(lambda: abs(self.center(divider)[0] - x) < 3, "equal widths restored")
+        self.snapshot("split-equal")
+        self.probe("menu_select", "Tabs|Separate Split View")
+        self.wait(lambda: self.count(divider) == 0 and self.has_text("Popup active"),
+                  "separation kept selected page")
+        self.snapshot("split-separated")
+        self.key(13, "command")
+        self.wait(lambda: self.has_text("Origin active"), "closing separated page restored original")
+
+    def test_live_pages(self):
+        for url, name, words in [
+                ("https://example.org/", "example", ("Example Domain", "documentation")),
+                ("https://en.wikipedia.org/wiki/Kestrel", "wiki", ("falcon", "species"))]:
+            self.key(17, "command")
+            self.wait(lambda: self.count("Attach a file or tab") == 1, "live popup opened")
+            self.probe("native-key", url)
+            self.key(36)
+            self.wait(lambda: self.has_text(*words), name + " rendered body text", timeout=25)
+            self.snapshot("live-" + name, *words)
+
+    def inspect_results(self):
+        # Do not mistake the typed query in browser chrome for a search result.
+        try:
+            self.wait(lambda: self.has_text("kestrel", "falcon") or self.has_text("kestrel", "nesting"),
+                      "live Google results contain relevant body text", timeout=18)
+        finally:
+            self.snapshot("live-google")
+
     def test_regular_drag(self):
         def rail_rows():
             seam = self.center("Resize tab sidebar")[0]
@@ -316,7 +358,7 @@ class Audit:
 chrome.storage.local.set({importAudit:true}, () => {
     if (chrome.runtime.lastError) return;
     const marker = document.createElement('h2');
-    marker.textContent = 'Local extension is active';
+    marker.textContent = location.pathname === '/popup' ? 'Popup active' : 'Origin active';
     document.querySelector('main')?.append(marker);
 });
 """)
@@ -365,8 +407,8 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.quit()
         self.launch()
         self.open_fixture()
-        self.wait(lambda: self.has_text("Local extension is active"), "imported extension used its storage permission and ran after restart")
-        self.snapshot("import-active", "Local extension is active")
+        self.wait(lambda: self.has_text("Origin active"), "imported extension used its storage permission and ran after restart")
+        self.snapshot("import-active", "Origin active")
 
 
 def main():
@@ -388,7 +430,9 @@ def main():
         audit.launch()
         for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
-                                ("search", audit.test_search), ("local-import", audit.test_import)]:
+                                ("search", audit.test_search), ("google", audit.inspect_results),
+                                ("local-import", audit.test_import), ("split", audit.test_split),
+                                ("live-pages", audit.test_live_pages)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
