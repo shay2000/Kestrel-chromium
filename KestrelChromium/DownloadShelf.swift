@@ -10,6 +10,8 @@ final class DownloadShelf: ObservableObject {
     struct Entry: Identifiable {
         let tabID: UUID
         let transfer: CefDownload
+        var direct = false
+        var canRestart: Bool { direct && transfer.isInterrupted && transfer.isCanceled }
         var id: UInt32 { transfer.id }
         var active: Bool { !transfer.isComplete && !transfer.isCanceled }
         var action: String {
@@ -33,8 +35,8 @@ final class DownloadShelf: ObservableObject {
     @Published private(set) var entries: [Entry] = []
     var protectedTabs: Set<UUID> { Set(entries.filter(\.active).map(\.tabID)) }
 
-    func update(_ transfer: CefDownload, tab: UUID) {
-        let row = Entry(tabID: tab, transfer: transfer)
+    func update(_ transfer: CefDownload, tab: UUID, direct: Bool = false) {
+        let row = Entry(tabID: tab, transfer: transfer, direct: direct)
         var next = entries
         if let index = next.firstIndex(where: { $0.id == transfer.id }) {
             next[index] = row
@@ -53,12 +55,15 @@ final class DownloadShelf: ObservableObject {
         entries.removeAll { $0.tabID == tab && $0.active }
     }
 
+    func removeInterrupted(_ id: UInt32) { entries.removeAll { $0.id == id && $0.canRestart } }
+
     func clearFinished() { entries.removeAll { !$0.active } }
 }
 
 struct DownloadShelfButton: View {
     @ObservedObject var shelf: DownloadShelf
     let control: (DownloadShelf.Entry, DownloadCommand) -> Void
+    let retry: (DownloadShelf.Entry) -> Void
     let showAll: () -> Void
     @State private var open = false
 
@@ -111,6 +116,8 @@ struct DownloadShelfButton: View {
                     control(entry, entry.transfer.isInterrupted || entry.transfer.isPaused ? .resume : .pause)
                 }
                 Button("Cancel") { control(entry, .cancel) }
+            } else if entry.canRestart {
+                Button("Retry") { retry(entry) }
             } else if entry.transfer.isInterrupted {
                 Button("Retry…") { open = false; showAll() }
             } else if let url = entry.file {

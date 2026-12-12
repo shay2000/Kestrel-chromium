@@ -1612,7 +1612,7 @@ struct TabStripView: View {
             .help("Open a saved assistant chat or start a new one")
             .accessibilityLabel("Chats")
             if !isCompact {
-                DownloadShelfButton(shelf: tabs.downloads, control: tabs.controlDownload) {
+                DownloadShelfButton(shelf: tabs.downloads, control: tabs.controlDownload, retry: tabs.retryDirectDownload) {
                     tabs.openChromiumPage("chrome://downloads")
                 }.padding(.trailing, 6)
             }

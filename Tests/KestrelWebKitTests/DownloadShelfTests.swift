@@ -15,6 +15,14 @@ final class DownloadShelfTests: XCTestCase {
         shelf.update(transfer, tab: tab)
         XCTAssertEqual(shelf.entries.first?.action, "Retry")
         XCTAssertEqual(shelf.protectedTabs, [tab])
+        transfer.isCanceled = true
+        shelf.update(transfer, tab: tab)
+        XCTAssertFalse(try XCTUnwrap(shelf.entries.first).canRestart)
+        shelf.update(transfer, tab: tab, direct: true)
+        XCTAssertTrue(try XCTUnwrap(shelf.entries.first).canRestart)
+        shelf.removeInterrupted(transfer.id)
+        XCTAssertTrue(shelf.entries.isEmpty)
+        transfer.isCanceled = false
         transfer.isInterrupted = false
         transfer.isComplete = true
         try Data().write(to: file)

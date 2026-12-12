@@ -366,15 +366,31 @@ final class TabStore: ObservableObject {
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
             let blank = "location.href === 'about:blank' && !document.body?.hasChildNodes()"
-            guard await CefScriptRunner.shared.evaluate(blank, in: model, tabID: id,
-                    timeoutNanoseconds: 800_000_000) as? Bool == true,
-                  let self, self.webViews[id] === model, self.split(containing: id) == nil,
+            let empty = await CefScriptRunner.shared.evaluate(blank, in: model, tabID: id,
+                    timeoutNanoseconds: 800_000_000) as? Bool
+            guard let self, self.webViews[id] === model, self.split(containing: id) == nil,
+                  let browser = self.chromeBrowsers[id]?.browser, !browser.isLoading,
+                  empty == true || browser.hasNoCommittedDocument,
                   self.pendingPageCloses[id] == nil, !self.downloads.protectedTabs.contains(id),
                   id != self.backgroundAgentTabID, self.tabs.count > 1,
                   let tab = self.tabs.first(where: { $0.id == id }), !tab.isPinned,
                   ["", "about:blank", target.absoluteString].contains(tab.urlString) else { return }
             self.retiringDownloads.insert(id)
             self.closeTab(id: id)
+        }
+    }
+
+    func retryDirectDownload(_ entry: DownloadShelf.Entry) {
+        guard entry.canRestart, downloads.entries.contains(where: { $0.id == entry.id && $0.canRestart }),
+              let url = entry.transfer.url else { return }
+        // Only an explicit incoming GET can be repeated here. Chromium owns
+        // retry decisions for authenticated forms, redirects and page requests.
+        downloads.removeInterrupted(entry.id)
+        if externalCandidates[entry.tabID] == url, let browser = chromeBrowsers[entry.tabID]?.browser,
+           browser.hasNoCommittedDocument {
+            browser.load(url)
+        } else {
+            _ = newTab(urlString: url.absoluteString, externalTarget: url)
         }
     }
 
@@ -1118,8 +1134,10 @@ final class TabStore: ObservableObject {
         let initialURL = URLNormalisation.destinationURL(from: store.addressText, searchEngine: searchEngine)
         let view = CefWebViewModel(url: initialURL, options: options)
         view.onDownloadProgress = { [weak self] download in
-            self?.downloads.update(download, tab: id)
-            self?.finishExternalDownload(download, in: id)
+            guard let self else { return }
+            let direct = self.externalCandidates[id].map { $0 == download.url } ?? false
+            self.downloads.update(download, tab: id, direct: direct)
+            self.finishExternalDownload(download, in: id)
         }
         view.onWindowOpen = { [weak self] request in
             guard let targetURL = request.targetURL,
