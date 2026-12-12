@@ -32,6 +32,13 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
         if self.path == "/preview":
             Fixture.preview_requests += 1
             page = page.replace(b"Local browser check", b"Preview document")
+        if self.path == "/outside":
+            page = page.replace(b"Local browser check", b"Outside permission scope")
+            page += b"""<script>setTimeout(() => {
+                if (!document.querySelector('main h2')) {
+                    document.querySelector('main').append("Page unchanged");
+                }
+            }, 1800);</script>"""
         self.send_response(200)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -307,6 +314,15 @@ class Audit:
                 self.wait(lambda: self.has_text("Local browser check", "Origin active"),
                           "closing promoted tab returned to source")
 
+    def test_site_scope(self):
+        # Same server, different hostname. The extension only matches 127.0.0.1.
+        self.live_page(self.url.replace("127.0.0.1", "localhost") + "outside",
+                       "scope", "Outside permission scope", "Page unchanged")
+        if self.has_text("Origin active"):
+            raise RuntimeError("The extension modified a page outside its host match")
+        self.key(13, "command")
+        self.wait(lambda: self.has_text("Origin active"), "extension still active on permitted host")
+
     def test_live_pages(self):
         self.live_page("https://en.wikipedia.org/wiki/Kestrel", "wiki", "falcon", "kestrel")
 
@@ -474,7 +490,7 @@ def main():
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
                                 ("search", audit.test_search), ("google", audit.inspect_results),
                                 ("local-import", audit.test_import), ("split", audit.test_split),
-                                ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
+                                ("site-scope", audit.test_site_scope), ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
                                 ("preview", audit.test_preview)]:
             try:
                 operation()
