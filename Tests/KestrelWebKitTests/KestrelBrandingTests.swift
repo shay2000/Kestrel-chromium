@@ -48,15 +48,20 @@ final class KestrelBrandingTests: XCTestCase {
         let branding = KestrelBranding(settings: settings, application: application)
         try withExtendedLifetime(branding) {
             try assertIcon(application.applicationIconImage, matchesDark: false)
+            XCTAssertEqual(branding.colorScheme, .light)
             settings.appearanceMode = .dark
             try assertIcon(application.applicationIconImage, matchesDark: true)
+            XCTAssertEqual(branding.colorScheme, .dark)
             settings.appearanceMode = .system
             application.appearance = NSAppearance(named: .aqua)
             try assertIcon(application.applicationIconImage, matchesDark: false)
+            XCTAssertEqual(branding.colorScheme, .light)
             application.appearance = NSAppearance(named: .darkAqua)
             try assertIcon(application.applicationIconImage, matchesDark: true)
+            XCTAssertEqual(branding.colorScheme, .dark)
             settings.appearanceMode = .light
             try assertIcon(application.applicationIconImage, matchesDark: false)
+            XCTAssertEqual(branding.colorScheme, .light)
         }
     }
 

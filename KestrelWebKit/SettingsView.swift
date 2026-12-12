@@ -1089,7 +1089,7 @@ struct SettingsView: View {
             defer { isTestingMCP = false }
             do {
                 let toolCount = try await mcpServer.testConnection()
-                mcpConnectionMessage = "Kestrel is responding. Available tools with current permissions — \(toolCount)."
+                mcpConnectionMessage = "Kestrel is responding. Your permissions allow \(toolCount) \(toolCount == 1 ? "tool" : "tools")."
             } catch {
                 mcpConnectionMessage = error.localizedDescription
             }
@@ -1267,7 +1267,6 @@ private extension View {
     }
 }
 
-/// A shared text column keeps controls and descriptions aligned across pages.
 private struct SettingsDisclosureStyle: DisclosureGroupStyle {
     let reduceMotion: Bool
 
@@ -1299,6 +1298,7 @@ private struct SettingsDisclosureStyle: DisclosureGroupStyle {
     }
 }
 
+/// A shared text column keeps controls and descriptions aligned across pages.
 private struct SettingsRow<Control: View>: View {
     let title: String
     let detail: String?

@@ -290,7 +290,7 @@ struct KestrelChromiumApp: CefSwiftApp {
             ContentView(tabs: tabs, chat: chat, settings: settings)
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .frame(minWidth: 700, minHeight: 520)
-                .preferredColorScheme(settings.appearanceMode.preferredColorScheme)
+                .preferredColorScheme(branding.colorScheme)
                 .animation(.easeInOut(duration: 0.22), value: settings.appearanceMode)
                 .onOpenURL { url in
                     tabs.open(url: url)
@@ -304,7 +304,7 @@ struct KestrelChromiumApp: CefSwiftApp {
 
         Settings {
             SettingsView(settings: settings, mcpServer: mcpServer)
-                .preferredColorScheme(settings.appearanceMode.preferredColorScheme)
+                .preferredColorScheme(branding.colorScheme)
         }
     }
 }

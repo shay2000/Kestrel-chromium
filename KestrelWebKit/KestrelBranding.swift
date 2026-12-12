@@ -27,6 +27,9 @@ enum KestrelAssets {
 /// follow Kestrel's appearance, including system changes with no window open.
 @MainActor
 final class KestrelBranding: ObservableObject {
+    // Clearing a SwiftUI override can leave hosted content dark after
+    // AppKit has restored the light sidebar. Resolve System for both scenes.
+    @Published private(set) var colorScheme: ColorScheme = .light
     private var appearanceSubscription: AnyCancellable?
 
     init(settings: AppSettings, application: NSApplication = .shared) {
@@ -36,7 +39,8 @@ final class KestrelBranding: ObservableObject {
                 Self.usesDarkIcon(mode: mode, systemAppearance: appearance)
             }
             .removeDuplicates()
-            .sink { [weak application] isDark in
+            .sink { [weak application, weak self] isDark in
+                self?.colorScheme = isDark ? .dark : .light
                 guard let image = Self.image(isDark: isDark) else { return }
                 application?.applicationIconImage = image
             }

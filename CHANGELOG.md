@@ -2,6 +2,7 @@
 
 ## 1.0.4 — Unreleased
 
+- Switching back to System appearance keeps Settings and the browser in sync. Click anywhere on a details row to expand it.
 - Choose a client in Settings → Connections for Codex, WorkBuddy, Kilo, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI, OpenCode or another HTTP client. Claude Desktop uses the bundled local bridge.
 
 - Find saved chats under Assistant, and history, downloads and site settings under Navigate. Tabs → Select Tab now groups the nine numbered shortcuts.

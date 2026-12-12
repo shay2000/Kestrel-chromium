@@ -349,7 +349,7 @@ class MenuAudit:
                 try:
                     self.capture_settings_control("Dark", "Colour scheme")
                 finally:
-                    self.capture_settings_control("System", "Colour scheme")
+                    self.capture_settings_control("System", "Connections")
             elif category == "Assistant":
                 self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
                 self.capture_settings_control("Connection details", "Executable")
@@ -518,14 +518,17 @@ class MenuAudit:
         raise RuntimeError(f"Dynamic chat item became unavailable after earlier menu actions: {target}")
 
     def click_leaf(self, menu, row, final=False):
-        if self.engine == "kestrel" and menu["path"][0] == "Assistant" and len(menu["path"]) > 1:
-            return self.click_dynamic_chat(row)
+        dynamic = self.engine == "kestrel" and menu["path"][0] == "Assistant" and len(menu["path"]) > 1
         encoded = self.click_path(menu, row)
         for attempt in range(3):
             try:
+                if dynamic:
+                    return self.click_dynamic_chat(row)
                 return helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
             except Exception as error:
-                if "Menu element has no visible frame:" not in str(error) or attempt == 2:
+                if attempt == 2 or not any(reason in str(error) for reason in (
+                    "Menu element has no visible frame:", "Hover did not open submenu:"
+                )):
                     raise
                 # AppKit can briefly omit an AX frame while a submenu is
                 # tracking. Reopen the path after cancellation and retry.

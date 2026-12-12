@@ -200,7 +200,7 @@ struct KestrelWebKitApp: App {
         WindowGroup("Kestrel") {
             ContentView(tabs: tabs, chat: chat, settings: settings)
                 .frame(minWidth: 700, minHeight: 520)
-                .preferredColorScheme(settings.appearanceMode.preferredColorScheme)
+                .preferredColorScheme(branding.colorScheme)
                 .animation(.easeInOut(duration: 0.22), value: settings.appearanceMode)
                 .onOpenURL { url in
                     tabs.open(url: url)
@@ -214,7 +214,7 @@ struct KestrelWebKitApp: App {
 
         Settings {
             SettingsView(settings: settings, mcpServer: mcpServer)
-                .preferredColorScheme(settings.appearanceMode.preferredColorScheme)
+                .preferredColorScheme(branding.colorScheme)
         }
     }
 }
