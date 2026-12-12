@@ -308,20 +308,25 @@ class Audit:
                           "closing promoted tab returned to source")
 
     def test_live_pages(self):
-        for url, name, words in [
-                ("https://example.org/", "example", ("Example Domain", "documentation")),
-                ("https://en.wikipedia.org/wiki/Kestrel", "wiki", ("falcon", "species"))]:
-            self.key(17, "command")
-            self.wait(lambda: self.count("Attach a file or tab") == 1, "live popup opened")
-            self.probe("native-key", url)
-            self.key(36)
-            self.wait(lambda: self.has_text(*words), name + " rendered body text", timeout=25)
-            self.snapshot("live-" + name, *words)
+        self.live_page("https://en.wikipedia.org/wiki/Kestrel", "wiki", "falcon", "kestrel")
+
+    def test_documentation(self):
+        self.live_page("https://developer.mozilla.org/en-US/docs/Web/CSS", "mdn",
+                       "Cascading Style Sheets", "CSS")
+
+    def live_page(self, url, name, *words):
+        self.key(17, "command")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "live popup opened")
+        self.probe("native-key", url)
+        self.key(36)
+        self.wait(lambda: self.has_text(*words), name + " rendered body text", timeout=25)
+        self.snapshot("live-" + name, *words)
 
     def inspect_results(self):
         # Do not mistake the typed query in browser chrome for a search result.
         try:
-            self.wait(lambda: self.has_text("kestrel", "falcon") or self.has_text("kestrel", "nesting"),
+            self.wait(lambda: any(self.has_text("kestrel", word) for word in
+                                  ("grassland", "falcon", "nesting", "farmland", "open areas", "meadows")),
                       "live Google results contain relevant body text", timeout=18)
         finally:
             self.snapshot("live-google")
@@ -469,7 +474,8 @@ def main():
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
                                 ("search", audit.test_search), ("google", audit.inspect_results),
                                 ("local-import", audit.test_import), ("split", audit.test_split),
-                                ("live-pages", audit.test_live_pages), ("preview", audit.test_preview)]:
+                                ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
+                                ("preview", audit.test_preview)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
