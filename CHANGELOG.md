@@ -1,0 +1,19 @@
+# Kestrel Chromium changelog
+
+## [1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) — 12 December 2026
+
+- Preview a webpage or search without leaving your current tab. Press ⌘T, type a destination and choose **Preview**. You can also right-click a tab and choose **Preview Webpage**.
+- Press Escape to dismiss a preview. Choose **Open in Tab** or press ⌘Return to keep the live page, including text you entered. Switching to another tab also keeps the preview as a regular tab.
+- Sidebar and Assistant slides now account for elapsed time when Chromium resizes slowly. Reduce Motion still applies.
+- Improved the fit of long address suggestions in the tab rail.
+
+The [native Mac checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/48926577235) covered preview form retention, split views, live search, host restrictions, a local extension and Store installs for Google Translate and Dark Reader.
+
+## [1.0.2 Preview 2](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.2) — 12 December 2026
+
+- Moved the address bar above pinned tabs and added sliding sidebars.
+- Added live movement of neighboring tabs and pins while dragging.
+
+## [1.0.2 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.1) — 5 November 2026
+
+- Added native extension actions in the Extensions menu, toolbar and sidebar.

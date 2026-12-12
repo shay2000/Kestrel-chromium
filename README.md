@@ -1,6 +1,6 @@
 # Kestrel Chromium
 
-[Download 1.0.2 Preview 2](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.2) for Apple silicon. The [split view and extensions report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md) covers native testing and the newer floating webpage preview on the development branch.
+[Download 1.0.3 Preview 1](#download-the-preview) · [Changelog](CHANGELOG.md) · [Native testing report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md)
 
 [Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. The tab rail and Assistant slide in from opposite sides. The address bar sits above the pins and neighboring tabs move during a drag. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
@@ -16,13 +16,13 @@ On first launch, Kestrel seeds YouTube, Gmail, Google Drive, X, Reddit, and OneD
 
 ## Download the preview
 
-[Download the Apple silicon DMG](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.2-chromium-preview.1/Kestrel-Chromium-1.0.2-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.2-chromium-preview.1/Kestrel-Chromium-1.0.2-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.1)
+[Download the Apple silicon DMG](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.3-chromium-preview.1/Kestrel-Chromium-1.0.3-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.3-chromium-preview.1/Kestrel-Chromium-1.0.3-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1)
 
-The **1.0.2 extension preview** adds genuine installed actions to Kestrel's Extensions menu, pinned toolbar shortcuts and optional shortcuts beside Chats. Choose placement and individual sidebar shortcuts in **Settings → Extensions**. Popups stay attached to Kestrel; eligible initial setup/options pages open as Kestrel tabs. Native toolbar attachment now works on new tabs and clean restarts, view ownership survives repeated layout/shutdown, and Settings stays above browser pages.
+In **1.0.3 Preview 1**, press ⌘T, type a URL or search and choose **Preview**. Escape closes the preview. **Open in Tab** or ⌘Return keeps the page and your form entries.
 
-The release retains the unified document focus, first-click/address controls and toolbar/page join, with the observed WebKit canvas presentation. Apple silicon, macOS 14+ deployment target, **ad-hoc signed and not notarised**. [Release provenance](docs/CHROMIUM_1_0_2_RELEASE_2026-11-05.md) records the tested DMG and uploaded-asset hashes.
+For Apple silicon Macs running macOS 14 or later. The app is **ad-hoc signed and not notarised**, so Gatekeeper may block it.
 
-## Port status
+## Earlier port history
 
 The review branch also contains [desktop parity fixes](docs/DESKTOP_PARITY_FIXES_2026-11-06.md) for split-page ownership, reentrant native creation, Command-arrow shortcuts, native address focus and clean Command-Q, plus saved-chat upgrade migration. Native testing passes 590 tests (five skips), the actual migration, both engines' menu/advanced workflows and direct split-document checks. Fully framed narrow captures were inspected against shipped WebKit 1.0.0. [Full Mac acceptance 42242594639](https://github.com/shay2000/Kestrel-chromium/actions/runs/42242594639) passes at `0ab4e61dd99b0d4a557f0b71bde646375cd3001f`, including native Store/actions, fresh popup-open quit and clean app/DMG/signatures. [Review DMG/checksum](https://github.com/shay2000/Kestrel-chromium/actions/runs/42242594639/artifacts/13518745146) (expires 6 December; retains version 1.0.2). These changes are separate from the published 1.0.2 DMG below.
 
