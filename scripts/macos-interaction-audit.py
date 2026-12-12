@@ -318,6 +318,21 @@ class Audit:
                 self.wait(lambda: self.has_text("Local browser check", "Origin active"),
                           "closing promoted tab returned to source")
 
+    def test_dashboard_preview(self):
+        self.click("New tab")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "blank dashboard open")
+        self.probe("native-key", self.url + "popup")
+        self.wait(lambda: self.count("Preview webpage") == 1, "dashboard preview offered")
+        self.click("Preview webpage")
+        self.wait(lambda: self.has_text("Popup active", "Open in Tab"), "dashboard preview rendered")
+        self.snapshot("dashboard-preview")
+        self.key(36, "command")
+        self.wait(lambda: self.count("Open in Tab") == 0 and self.has_text("Popup active")
+                  and any(self.url + "popup" in v for v in self.probe("fields", "Address bar")),
+                  "command Return promoted the preview")
+        self.key(13, "command")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "blank dashboard restored")
+
     def test_site_scope(self):
         # Same server, different hostname. The extension only matches 127.0.0.1.
         self.live_page(self.url.replace("127.0.0.1", "localhost") + "outside",
@@ -495,7 +510,7 @@ def main():
                                 ("search", audit.test_search), ("google", audit.inspect_results),
                                 ("local-import", audit.test_import), ("split", audit.test_split),
                                 ("site-scope", audit.test_site_scope), ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
-                                ("preview", audit.test_preview)]:
+                                ("preview", audit.test_preview), ("dashboard-preview", audit.test_dashboard_preview)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:

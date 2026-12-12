@@ -276,7 +276,8 @@ struct ContentView: View {
                             .transition(.opacity)
                         }
 
-                        if tabs.selectedTabHasNoPage, let id = tabs.previewID {
+                        // Dashboard and Assistant have no CEF overlay to own a preview.
+                        if let id = tabs.previewID, !needsNativeHeader(tabs.selectedID) {
                             WebpagePreview(tabs: tabs, id: id)
                         }
                         if isFindBarPresented {
