@@ -3,6 +3,7 @@
 ## 1.0.5 — Unreleased
 
 - In General, opt in to restore ordinary web tabs, split layouts and the sidebar on launch. URLs with queries or fragments and temporary previews are excluded.
+- Review duplicates, inactive pages and tabs above or below a selection before closing. Use Tabs → Undo Cleanup or File → Recently Closed. Right-click a tab to mute it.
 
 ## [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) — 12 December 2026
 

@@ -36,6 +36,12 @@ struct KestrelCommands: Commands {
             .help("Restore the most recently closed tab")
             .kestrelShortcut(.reopenTab, settings: settings)
             .disabled(tabs.recentlyClosedTabs.isEmpty)
+            Menu("Recently Closed") {
+                ForEach(Array(tabs.recentlyClosedTabs.reversed())) { page in
+                    let time = tabs.closedAt[page.id]?.formatted(date: .omitted, time: .shortened) ?? ""
+                    Button("\(page.displayTitle.prefix(52))   \(time)") { tabs.reopenClosedTab(id: page.id) }
+                }
+            }.disabled(tabs.recentlyClosedTabs.isEmpty)
         }
 
         CommandMenu("Tabs") {
@@ -60,6 +66,11 @@ struct KestrelCommands: Commands {
                 }
             }
             Divider()
+            Button("Clean Up Tabs…") { tabs.requestCleanup(for: tabs.selectedID) }
+                .disabled(tabs.cleanupInProgress)
+            if tabs.canUndoCleanup {
+                Button("Undo Cleanup") { tabs.undoCleanup() }
+            }
             Button(tabs.isSidebarVisible ? "Hide Tab Sidebar" : "Show Tab Sidebar") {
                 withAnimation(.snappy(duration: 0.22)) { tabs.isSidebarVisible.toggle() }
             }

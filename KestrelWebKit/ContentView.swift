@@ -397,6 +397,11 @@ struct ContentView: View {
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onActivityChanged: { isBrowserWindowActive = $0 }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .sheet(isPresented: Binding(get: { tabs.cleanupAnchor != nil }, set: {
+            if !$0 { tabs.requestCleanup(for: nil) }
+        })) {
+            if let anchor = tabs.cleanupAnchor { TabCleanupReview(tabs: tabs, anchor: anchor) }
+        }
         .task(id: tabs.isSidebarVisible) {
             await slide($railProgress, open: tabs.isSidebarVisible)
         }
@@ -1465,6 +1470,12 @@ struct TabStripView: View {
                             tabs.dismissNewTabSearch()
                             tabs.select(id: tab.id)
                         }
+                        .overlay(alignment: .bottomTrailing) {
+                            if tabs.mutedIDs.contains(tab.id) {
+                                Image(systemName: "speaker.slash.fill").font(.caption2)
+                                    .padding(3).background(.regularMaterial, in: Circle()).allowsHitTesting(false)
+                            }
+                        }
                         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
                         .accessibilityValue(chat.tabTaskStates[tab.id] == .running ? "Agent working" : (chat.tabTaskStates[tab.id] == .completed ? "Agent task finished" : (chat.tabTaskStates[tab.id] == .needsAttention ? "Agent needs attention" : "")))
                         .contextMenu { tabMenu(for: tab) }
@@ -1583,12 +1594,14 @@ struct TabStripView: View {
 
     private func row(for tab: BrowserTab) -> some View {
         TabRowView(
+            muted: tabs.mutedIDs.contains(tab.id),
+            toggleMute: { tabs.toggleMute(tab.id) },
             tab: tab,
             isSelected: tab.id == tabs.selectedID,
             isCompact: isCompact,
             select: { tabs.dismissNewTabSearch(); tabs.select(id: tab.id) },
             close: {
-                withAnimation(.snappy(duration: 0.20)) {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.20)) {
                     tabs.closeTab(id: tab.id)
                 }
             }
@@ -1632,7 +1645,8 @@ struct TabStripView: View {
                 tabs.select(id: id)
             } label: {
                 HStack(spacing: 5) {
-                    PageFaviconView(tab: tab, isSelected: false, drawsTile: false)
+                    if tabs.mutedIDs.contains(id) { Image(systemName: "speaker.slash.fill") }
+                    else { PageFaviconView(tab: tab, isSelected: false, drawsTile: false) }
                     if !isCompact {
                         Text(tab.displayTitle)
                             .font(KestrelTypography.chromeLabel.weight(tab.id == tabs.selectedID ? .medium : .regular))
@@ -1677,6 +1691,9 @@ struct TabStripView: View {
             if let url = tabs.pageURL(for: tab.id) { tabs.previewPage(url.absoluteString) }
         }
         .disabled(tabs.pageURL(for: tab.id) == nil || tabs.previewID != nil)
+        if !tab.isAssistant {
+            Button(tabs.mutedIDs.contains(tab.id) ? "Unmute Tab" : "Mute Tab") { tabs.toggleMute(tab.id) }
+        }
         Button("Duplicate Tab") { tabs.duplicateTab(id: tab.id) }
             .help("Open another tab at the same address")
             .disabled(tab.isAssistant)
@@ -1708,6 +1725,7 @@ struct TabStripView: View {
         }
         Divider()
         let group = tab.isPinned ? pinnedTabs : regularTabs
+        Button("Clean Up Tabs…") { tabs.requestCleanup(for: tab.id) }.disabled(tabs.cleanupInProgress)
         Button("Move Earlier") { tabs.moveTab(id: tab.id, by: -1) }
             .help("Move this tab one place earlier in its section")
             .disabled(group.first?.id == tab.id)
@@ -1977,7 +1995,55 @@ private struct AgentTabFeedback: View {
     }
 }
 
+private struct TabCleanupReview: View {
+    @ObservedObject var tabs: TabStore
+    let anchor: UUID
+    @State private var mode = TabCleanup.duplicates
+    @State private var selected: [UUID: String] = [:]
+
+    var body: some View {
+        let rows = tabs.cleanupCandidates(mode, keeping: anchor)
+        let approved = rows.filter { selected[$0.id] == $0.urlString }
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Clean up tabs").font(.title2.bold())
+            Picker("Review", selection: $mode) {
+                ForEach(TabCleanup.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .onChange(of: mode) { _, _ in selected.removeAll() }
+            Text("Select up to 20 pages. Pins, split panes, active downloads and the current tab are kept. Undo Cleanup reopens addresses only.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            List(rows) { tab in
+                Toggle(isOn: Binding(get: { selected[tab.id] == tab.urlString }, set: { checked in
+                    selected[tab.id] = checked ? tab.urlString : nil
+                })) {
+                    HStack {
+                        PageFaviconView(tab: tab, isSelected: false, drawsTile: false)
+                        VStack(alignment: .leading) {
+                            Text(tab.displayTitle).lineLimit(1)
+                            Text(tab.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                }.toggleStyle(.checkbox)
+            }
+            .overlay {
+                if rows.isEmpty { Text("No matching tabs").foregroundStyle(.secondary) }
+            }
+            HStack {
+                Button("Select first 20") {
+                    selected = Dictionary(uniqueKeysWithValues: rows.prefix(20).map { ($0.id, $0.urlString) })
+                }.disabled(rows.isEmpty)
+                Spacer()
+                Button("Cancel") { tabs.requestCleanup(for: nil) }.keyboardShortcut(.cancelAction)
+                Button("Close selected (\(approved.count))") { tabs.cleanUp(approved) }
+                    .disabled(approved.isEmpty || approved.count > 20)
+            }
+        }.padding(22).frame(width: 510, height: 410)
+    }
+}
+
 private struct TabRowView: View {
+    let muted: Bool
+    let toggleMute: () -> Void
     let tab: BrowserTab
     let isSelected: Bool
     let isCompact: Bool
@@ -1993,7 +2059,13 @@ private struct TabRowView: View {
     var body: some View {
         HStack(spacing: isCompact ? 0 : 9) {
             if isCompact { Spacer(minLength: 0) }
-            PageFaviconView(tab: tab, isSelected: isSelected, drawsTile: false)
+            if muted {
+                Button(action: toggleMute) {
+                    Image(systemName: "speaker.slash.fill").frame(width: 16)
+                }.buttonStyle(.plain).help("Unmute tab").accessibilityLabel("Unmute tab")
+            } else {
+                PageFaviconView(tab: tab, isSelected: isSelected, drawsTile: false)
+            }
 
             if !isCompact {
                 Text(tab.displayTitle)

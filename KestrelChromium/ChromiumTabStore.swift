@@ -26,6 +26,7 @@ final class TabStore: ObservableObject {
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
                 // Leaving the source keeps any unfinished preview as a normal tab.
+                if let id = collection.selectedID { lastUsed[id] = Date() }
                 previewID = nil
                 dismissNewTabSearch()
             }
@@ -122,6 +123,15 @@ final class TabStore: ObservableObject {
     }
 
     private let pinnedTabsDefaults: UserDefaults?
+    private var lastUsed: [UUID: Date] = [:]
+    private(set) var closedAt: [UUID: Date] = [:]
+    @Published private(set) var mutedIDs = Set<UUID>()
+    @Published private(set) var cleanupAnchor: UUID?
+    @Published private(set) var cleanupInProgress = false
+    private var cleanupQueue: [BrowserTab] = []
+    private var cleanupClosed = Set<UUID>()
+    private var cleanupCurrent: UUID?
+    private var activeDownloads: [UInt32: UUID] = [:]
     @Published private(set) var recentlyClosedTabs: [BrowserTab] = []
     @Published private var pageGenerations: [UUID: Int] = [:]
 
@@ -271,6 +281,11 @@ final class TabStore: ObservableObject {
         chrome.browser.onCloseCancelled = { [weak self, weak chrome] in
             guard let self, let chrome, self.chromeBrowsers[id] === chrome else { return }
             self.pendingPageCloses[id] = nil
+            if self.cleanupCurrent == id {
+                self.cleanupQueue.removeAll()
+                self.cleanupCurrent = nil
+                self.cleanupInProgress = false
+            }
         }
         chrome.close()
     }
@@ -486,6 +501,8 @@ final class TabStore: ObservableObject {
 
     private func finishClosingTab(id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        mutedIDs.remove(id)
+        lastUsed[id] = nil
         if tab.isPinned {
             // Closing a favourite releases its page; removing it is explicit Unpin.
             let wasSelected = selectedID == id
@@ -507,8 +524,13 @@ final class TabStore: ObservableObject {
         }
         if previewID == id { previewID = nil }
         else if !tab.isAssistant && !tab.urlString.isEmpty {
+            closedAt[id] = Date()
+            if cleanupCurrent == id { cleanupClosed.insert(id) }
             recentlyClosedTabs.append(tab)
             recentlyClosedTabs = Array(recentlyClosedTabs.suffix(20))
+            let retained = Set(recentlyClosedTabs.map(\.id))
+            closedAt = closedAt.filter { retained.contains($0.key) }
+            cleanupClosed.formIntersection(retained)
         }
         let survivingSplitTabID: UUID? = split.flatMap { currentSplit in
             guard let side = currentSplit.side(containing: id) else { return nil }
@@ -527,6 +549,62 @@ final class TabStore: ObservableObject {
             _ = newTab()
             presentNewTabSearch()
         }
+    }
+
+    func toggleMute(_ id: UUID) {
+        guard let tab = tabs.first(where: { $0.id == id }), !tab.isAssistant else { return }
+        if mutedIDs.contains(id) { mutedIDs.remove(id) } else { mutedIDs.insert(id) }
+        chromeBrowsers[id]?.browser.isAudioMuted = mutedIDs.contains(id)
+    }
+
+    func requestCleanup(for id: UUID?) {
+        if !cleanupInProgress { cleanupAnchor = id }
+    }
+
+    func cleanupCandidates(_ mode: TabCleanup, keeping anchor: UUID) -> [BrowserTab] {
+        var excluded = Set(activeDownloads.values).union(pendingPageCloses.keys)
+        excluded.insert(selectedID)
+        if let previewID { excluded.insert(previewID) }
+        for split in splits { excluded.formUnion([split.leftTabID, split.rightTabID]) }
+        return mode.candidates(in: tabs, keeping: anchor, protected: excluded, lastUsed: lastUsed)
+    }
+
+    func cleanUp(_ approved: [BrowserTab]) {
+        guard !cleanupInProgress, !approved.isEmpty, approved.count <= 20 else { return }
+        cleanupAnchor = nil
+        cleanupClosed.removeAll()
+        cleanupQueue = approved
+        cleanupInProgress = true
+        closeNextApprovedTab()
+    }
+
+    private func closeNextApprovedTab() {
+        cleanupCurrent = nil
+        let eligible = cleanupCandidates(.others, keeping: selectedID)
+        while !cleanupQueue.isEmpty {
+            let tab = cleanupQueue.removeFirst()
+            guard eligible.contains(where: { $0.id == tab.id && $0.urlString == tab.urlString }) else { continue }
+            let id = tab.id
+            cleanupCurrent = id
+            requestPageClose(for: id) { [weak self] in
+                self?.finishClosingTab(id: id)
+                self?.closeNextApprovedTab()
+            }
+            return
+        }
+        cleanupInProgress = false
+    }
+
+    var canUndoCleanup: Bool { !cleanupInProgress && !cleanupClosed.isEmpty }
+
+    func undoCleanup() {
+        guard canUndoCleanup else { return }
+        for tab in recentlyClosedTabs where cleanupClosed.contains(tab.id) {
+            collection.addTab(tab, select: false)
+            closedAt[tab.id] = nil
+        }
+        recentlyClosedTabs.removeAll { cleanupClosed.contains($0.id) }
+        cleanupClosed.removeAll()
     }
 
     func closeSelectedTab() {
@@ -722,8 +800,11 @@ final class TabStore: ObservableObject {
         if let name = tab.customTitle { collection.rename(id: duplicateID, to: name) }
     }
 
-    func reopenClosedTab() {
-        guard let tab = recentlyClosedTabs.popLast() else { return }
+    func reopenClosedTab(id: UUID? = nil) {
+        guard let index = recentlyClosedTabs.lastIndex(where: { id == nil || $0.id == id }) else { return }
+        let tab = recentlyClosedTabs.remove(at: index)
+        closedAt[tab.id] = nil
+        cleanupClosed.remove(tab.id)
         collection.addTab(tab)
         select(id: tab.id)
         dismissNewTabSearch()
@@ -763,6 +844,9 @@ final class TabStore: ObservableObject {
         options.profile = .default
         let initialURL = URLNormalisation.destinationURL(from: store.addressText, searchEngine: searchEngine)
         let view = CefWebViewModel(url: initialURL, options: options)
+        view.onDownloadProgress = { [weak self] download in
+            self?.activeDownloads[download.id] = download.isComplete || download.isCanceled ? nil : id
+        }
         view.onWindowOpen = { [weak self] request in
             guard let targetURL = request.targetURL,
                   let scheme = targetURL.scheme?.lowercased(), ["http", "https"].contains(scheme),
@@ -837,6 +921,7 @@ final class TabStore: ObservableObject {
         browserDelegates[id] = delegate
         chrome.hide()
         chromeBrowsers[id] = chrome
+        if mutedIDs.contains(id) { chrome.browser.isAudioMuted = true }
         if CommandLine.arguments.contains("--kestrel-desktop-audit") {
             let trace = "KESTREL_DESKTOP chromeCreate complete tab=\(id) browser=\(chrome.browser.id) window=\(chrome.nsWindow?.windowNumber ?? -1)\n"
             try? FileHandle.standardError.write(contentsOf: Data(trace.utf8))
