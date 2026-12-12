@@ -122,7 +122,8 @@ struct DownloadShelfButton: View {
                 Button("Retry…") { open = false; showAll() }
             } else if let url = entry.file {
                 Image(systemName: "doc.fill")
-                    .frame(width: 24, height: 28).onDrag { NSItemProvider(object: url as NSURL) }
+                    .frame(width: 24, height: 28).contentShape(Rectangle())
+                    .onDrag { NSItemProvider(object: url as NSURL) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Drag this file").accessibilityIdentifier("download-file-drag")
                     .help("Drag this file")

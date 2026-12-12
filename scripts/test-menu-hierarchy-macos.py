@@ -850,11 +850,18 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Resume")
                 time.sleep(12)
                 capture("completed", "Reveal")
+                self.key(53)
                 receiver = self.out / "file-receiver"
                 run(["swiftc", str(Path(__file__).with_name("macos-file-drop.swift")), "-o", str(receiver)], timeout=60)
                 with subprocess.Popen([str(receiver)], stdout=subprocess.PIPE, text=True) as drop:
                     time.sleep(1)
                     try:
+                        # Launching a helper can dismiss a transient SwiftUI popover.
+                        # Establish the destination first, then open the source.
+                        self.activate()
+                        if not helper_call(self.helper, self.pid, "count", "Reveal")["count"]:
+                            helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                        capture("before-drag", "Reveal")
                         helper_call(self.helper, self.pid, "drop-file")
                         message, _ = drop.communicate(timeout=6)
                         if "received" not in message:
