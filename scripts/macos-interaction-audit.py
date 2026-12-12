@@ -354,6 +354,16 @@ class Audit:
         self.wait(lambda: self.count("Attach a file or tab") == 1, "live popup opened")
         self.probe("native-key", url)
         self.key(36)
+        if name == "wiki":
+            self.wait(lambda: self.has_text("Wikipedia") or self.has_text(*words),
+                      "Wikipedia loaded", timeout=25)
+            for step in range(4):
+                if self.has_text(*words):
+                    break
+                # Seasonal fundraising banners can occupy the first viewport.
+                # Scroll the article without interacting with the donation form.
+                self.snapshot(f"wiki-scroll-{step}")
+                self.probe("scroll-article")
         self.wait(lambda: self.has_text(*words), name + " rendered body text", timeout=25)
         self.snapshot("live-" + name, *words)
 

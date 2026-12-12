@@ -467,6 +467,15 @@ case "resize":
           AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success else { fail("Cannot resize the main document") }
 
     output = ["x": position.x, "y": position.y, "width": size.width, "height": size.height]
+case "scroll-article":
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          let bounds = frame(window),
+          let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                              wheel1: -320, wheel2: 0, wheel3: 0) else { fail("No active document") }
+    event.location = CGPoint(x: bounds.midX, y: bounds.midY)
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.45)
+    output = ["scroll": -320]
 case "drag":
     let values = label.split(separator: ",").compactMap { Double($0) }
     guard values.count == 4, values.allSatisfy({ $0.isFinite }),
