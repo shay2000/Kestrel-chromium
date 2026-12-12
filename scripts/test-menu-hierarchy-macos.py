@@ -1080,9 +1080,20 @@ class MenuAudit:
             time.sleep(1)
             capture_screenshot(self.out / f"screens/kestrel-settings-audio-{name}.jpg", quality=88)
 
-        def count_status(value):
-            rows = helper_call(self.helper, self.pid, "layout")
-            return sum(row.get("AXValue") == value for row in rows)
+        def check_status(stage, music):
+            # AX can expose the same SwiftUI value through multiple owners.
+            # Check each named tab in one snapshot, including the selected pin.
+            expected = {"Music": {music}, "Pinned tab: Radio": {"Playing audio"}}
+            for _ in range(8):
+                states = {name: set() for name in expected}
+                for row in helper_call(self.helper, self.pid, "layout"):
+                    for name in expected:
+                        if name in (row["AXDescription"], row["AXTitle"]) and row["AXValue"] in ("Playing audio", "Muted"):
+                            states[name].add(row["AXValue"])
+                if states == expected:
+                    return
+                time.sleep(0.25)
+            self.errors.append(f"Audio {stage} expected {expected}, found {states}")
 
         self.close()
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
@@ -1109,16 +1120,13 @@ class MenuAudit:
                 self.wait(lambda: "Radio" in played, "pinned playback")
                 time.sleep(2.4)
                 screen("two")
-                if count_status("Playing audio") < 2:
-                    raise RuntimeError("Expected both playback indicators")
+                check_status("two", "Playing audio")
                 helper_call(self.helper, self.pid, "toggle-audio", "Music")
                 screen("muted")
-                if count_status("Muted") != 1 or count_status("Playing audio") != 1:
-                    raise RuntimeError("Mute changed the wrong number of playing tabs")
+                check_status("muted", "Muted")
                 helper_call(self.helper, self.pid, "toggle-audio", "Music")
                 screen("restored")
-                if count_status("Playing audio") < 2:
-                    raise RuntimeError("Unmute did not restore both playback indicators")
+                check_status("restored", "Playing audio")
             finally:
                 server.shutdown()
 
