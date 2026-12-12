@@ -48,6 +48,8 @@ final class BrowserStore: ObservableObject {
     private var navigationDidStart = false
     private var navigationStartWaiterID: UUID?
     private var passkeyWatcherGeneration = 0
+    private var decorationURL: URL?
+    private var decorationGeneration = UUID()
     private var zoomLevel = 0.0
 
     deinit {
@@ -297,6 +299,8 @@ final class BrowserStore: ObservableObject {
         if isLoading != engine.isLoading { isLoading = engine.isLoading }
 
         if engine.isLoading {
+            decorationURL = nil
+            decorationGeneration = UUID()
             navigationDidStart = true
             if navigationFailure != nil { navigationFailure = nil }
         } else {
@@ -309,6 +313,12 @@ final class BrowserStore: ObservableObject {
                     schedulePasskeyWatcher()
                 }
                 finishNavigationWait(success: succeeded)
+            } else if navigationFailure == nil, !engine.title.isEmpty, engine.url != nil,
+                      decorationURL != engine.url, engine.kestrelBrowser != nil {
+                // A cached page can finish before Swift Observation sees a
+                // loading=true state. Its title and URL still identify a
+                // committed page. Do not report navigation success from here.
+                updatePageDecorations()
             }
         }
         if let icon = engine.faviconURL, faviconURL != icon.absoluteString,
@@ -323,8 +333,11 @@ final class BrowserStore: ObservableObject {
             return
         }
         let decoratedURL = engine.url
+        let generation = UUID()
+        decorationGeneration = generation
+        decorationURL = decoratedURL
         Task { @MainActor [weak self, weak engine] in
-            guard let self, let engine else { return }
+            guard let self, let engine, self.decorationGeneration == generation else { return }
             let decorations = await CefScriptRunner.shared.evaluate(
                 #"""
                 (() => {
@@ -347,8 +360,12 @@ final class BrowserStore: ObservableObject {
                 """#,
                 in: engine, tabID: tabID
             ) as? [String: String]
-            guard self.engine === engine, engine.url == decoratedURL, !engine.isLoading,
-                  let decorations else { return }
+            guard self.decorationGeneration == generation, self.engine === engine,
+                  engine.url == decoratedURL, !engine.isLoading else { return }
+            guard let decorations else {
+                self.decorationURL = nil
+                return
+            }
             if let value = decorations["favicon"], let candidate = URL(string: value),
                let url = Self.validFaviconURL(candidate), self.faviconURL != url.absoluteString {
                 self.faviconURL = url.absoluteString
