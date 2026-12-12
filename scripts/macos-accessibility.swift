@@ -532,11 +532,12 @@ case "enabled":
     output = ["enabled": controls.count == 1 && text(controls[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
-case "pointer-settings-category":
+case "pointer-settings-category", "pointer-preview-note":
+    let previewNote = arguments[2] == "pointer-preview-note"
     guard arguments.count == 5,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let settings = windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
-          let settingsFrame = frame(settings) else { fail("No foreground Kestrel Settings window") }
+          let target = previewNote ? Optional(window) : windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
+          let bounds = frame(target) else { fail("Missing foreground Kestrel window") }
     let capture = URL(fileURLWithPath: arguments[4])
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
@@ -548,9 +549,12 @@ case "pointer-settings-category":
         let box = observation.boundingBox
         let point = CGPoint(x: screen.minX + screen.width * box.midX,
                             y: screen.minY + screen.height * (1 - box.midY))
-        return settingsFrame.contains(point) && point.x < settingsFrame.minX + 190 ? point : nil
+        // Click the HTML label associated with the local preview input.
+        guard bounds.contains(point) else { return nil }
+        if previewNote { return title == "Editable note" ? point : nil }
+        return point.x < bounds.minX + 190 ? point : nil
     }
-    guard points.count == 1, let point = points.first else { fail("Expected one visible category in the Settings sidebar: \(label)") }
+    guard points.count == 1, let point = points.first else { fail("Expected one visible text target: \(label)") }
     for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
         CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)?
             .post(tap: .cghidEventTap)

@@ -301,10 +301,14 @@ class Audit:
                 self.wait(lambda: self.has_text("Local browser check", "Origin active")
                           and self.count("Open in Tab") == 0, "Escape restored the source")
             else:
+                self.probe("pointer-preview-note", "Editable note", str(self.out / "preview-promote.png"))
+                self.probe("native-key", "Field journal")
+                self.wait(lambda: self.has_text("Field journal"), "preview accepted typing")
+                self.snapshot("preview-typed")
                 self.click("Open in Tab")
                 self.wait(lambda: self.count("Open in Tab") == 0 and
                           any(self.url + "preview" in v for v in self.probe("fields", "Address bar"))
-                          and self.has_text("Preview document", "Preview active"),
+                          and self.has_text("Preview document", "Preview active", "Field journal"),
                           "preview promoted to a full tab")
                 self.snapshot("preview-full")
                 if Fixture.preview_requests != 2:
