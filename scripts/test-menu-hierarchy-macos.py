@@ -308,6 +308,28 @@ class MenuAudit:
         write_json(self.out / "layout-summary.json", rows)
         return rows
 
+    def capture_clients(self):
+        # Exercise the native menu without registering a client or copying credentials.
+        for index, client in enumerate(["Tencent WorkBuddy", "Kilo Code", "Claude Code",
+                                        "Claude Desktop", "Cursor", "VS Code", "Gemini CLI",
+                                        "OpenCode", "Other HTTP client"], 1):
+            try:
+                helper_call(self.helper, self.pid, "pointer", "MCP client")
+                time.sleep(0.35)
+                if index == 1:
+                    capture_screenshot(self.out / "screens/kestrel-settings-picker.jpg", quality=88)
+                self.key(125)
+                self.key(36)
+                time.sleep(0.45)
+                image = capture_screenshot(self.out / f"screens/kestrel-settings-client-{index}.jpg", quality=88)
+                if self.ocr_helper:
+                    run([str(self.ocr_helper), str(image), client], timeout=30)
+                record(self.out, self.events, "client_selected", client=client)
+            except Exception as error:
+                self.key(53)
+                self.errors.append(f"Client selection failed for {client}: {error}")
+                break
+
     def capture_settings(self):
         if self.engine != "kestrel":
             return []
@@ -363,6 +385,8 @@ class MenuAudit:
                                "screenshotVerification": screenshot_verification,
                                "accessibleNodeCount": len(layout)})
                 record(self.out, self.events, "settings_category_clicked", **result[-1])
+                if category == "Connections":
+                    self.capture_clients()
             except Exception as error:
                 result.append({"category": category, "clicked": False, "error": str(error)})
                 self.errors.append(f"Settings category did not open: {category}")

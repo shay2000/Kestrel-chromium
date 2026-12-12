@@ -266,7 +266,7 @@ jobs:
           swiftc scripts/verify-macos-screenshot.swift -o "$RUNNER_TEMP/macos-ocr"
           mkdir -p "$RUNNER_TEMP/kestrel-full-menu-audit"
 
-      - name: Capture layouts and click every safe menu item in Kestrel and Ardia
+      - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
         if: inputs.audit_full_menus
         continue-on-error: true
@@ -275,17 +275,34 @@ jobs:
           set -uo pipefail
           test -d "$RUNNER_TEMP/Ardia.app" || { echo 'The Ardia app is available when compare_ardia is enabled.'; exit 1; }
           KESTREL_STATUS=0
-          ARDIA_STATUS=0
           python3 scripts/test-menu-hierarchy-macos.py kestrel \
             "$GITHUB_WORKSPACE/build/Kestrel.app" \
             "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility" \
             --ocr-helper "$RUNNER_TEMP/macos-ocr" || KESTREL_STATUS=$?
+          exit "$KESTREL_STATUS"
+
+      - name: Retain Kestrel settings screenshots
+        if: always() && inputs.audit_full_menus
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-settings
+          path: |
+            ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/screens/kestrel-settings-*
+            ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/result.json
+          retention-days: 14
+
+      - name: Click every safe menu item in Ardia
+        if: always() && inputs.audit_full_menus
+        shell: bash
+        run: |
+          set -uo pipefail
+          ARDIA_STATUS=0
           python3 scripts/test-menu-hierarchy-macos.py ardia \
             "$RUNNER_TEMP/Ardia.app" \
             "$RUNNER_TEMP/kestrel-full-menu-audit/ardia" "$RUNNER_TEMP/macos-accessibility" \
             --ocr-helper "$RUNNER_TEMP/macos-ocr" || ARDIA_STATUS=$?
-          if [[ "$KESTREL_STATUS" -ne 0 || "$ARDIA_STATUS" -ne 0 ]]; then
-            echo "Kestrel menu audit: $KESTREL_STATUS; Ardia menu audit: $ARDIA_STATUS"
+          if [[ "$ARDIA_STATUS" -ne 0 ]]; then
+            echo "Ardia menu audit: $ARDIA_STATUS"
             exit 1
           fi
 
