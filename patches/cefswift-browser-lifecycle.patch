@@ -1356,10 +1356,10 @@ index b793569..aea14fc 100644
  }
 diff --git a/Sources/CefKit/KestrelPageLifecycle.swift b/Sources/CefKit/KestrelPageLifecycle.swift
 new file mode 100644
-index 0000000..ffc36c2
+index 0000000..4821aa7
 --- /dev/null
 +++ b/Sources/CefKit/KestrelPageLifecycle.swift
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,173 @@
 +import CCef
 +import Foundation
 +
@@ -1458,6 +1458,7 @@ index 0000000..ffc36c2
 +        globalThis.kestrelWatching = true;
 +        document.addEventListener('visibilitychange', () => {
 +          globalThis.kestrelHidden = document.hidden ? performance.now() : undefined;
++          if (!document.hidden && globalThis.kestrelPlaying?.paused) globalThis.kestrelPlaying = null;
 +        });
 +        document.addEventListener('playing', e => {
 +          if (!document.hidden && e.target instanceof HTMLVideoElement)
@@ -1465,8 +1466,9 @@ index 0000000..ffc36c2
 +        }, true);
 +        for (const name of ['pause','ended','emptied']) {
 +          document.addEventListener(name, e => {
-+            if (e.target === globalThis.kestrelPlaying && (!document.hidden || name !== 'pause'))
-+              globalThis.kestrelPlaying = null;
++            const atHide = name === 'pause' && document.hidden && !document.pictureInPictureElement &&
++              performance.now() - globalThis.kestrelHidden < 1200;
++            if (e.target === globalThis.kestrelPlaying && !atHide) globalThis.kestrelPlaying = null;
 +          }, true);
 +        }
 +      }

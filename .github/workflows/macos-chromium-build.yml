@@ -57,6 +57,9 @@ jobs:
         run: ./build.sh release 2>&1 | tee "$RUNNER_TEMP/kestrel-chromium-build.log"
         shell: bash
 
+      - name: Verify isolated video eligibility and player ownership
+        run: node --test scripts/test-video-policy.mjs
+
       - name: Check packaged MCP stdio bridge
         run: python3 scripts/test-mcp-bridge.py build/Kestrel.app/Contents/MacOS/KestrelMCPBridge
 

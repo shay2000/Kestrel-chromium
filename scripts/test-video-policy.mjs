@@ -1,0 +1,112 @@
+// Run the exact isolated-world scripts from the pinned CefSwift patch.
+// The macOS audit separately verifies window focus and Chromium events.
+import {readFileSync} from 'node:fs'
+import {strict as assert} from 'node:assert'
+import {createContext, runInContext} from 'node:vm'
+import test from 'node:test'
+
+const patch = readFileSync(new URL('../patches/cefswift-browser-lifecycle.patch', import.meta.url), 'utf8')
+const sources = {}
+for (const name of ['observeVideo', 'enterPicture', 'leavePicture']) {
+  const body = patch.split('private static let ' + name + ' = """\n')[1].split('\n+    """')[0]
+  sources[name] = body.replace(/^\+/gm, '')
+}
+
+function player() {
+  let clock = 0
+  const callbacks = new Map()
+  const document = {
+    pictureInPictureEnabled: true, hidden: false,
+    querySelectorAll: () => videos,
+    addEventListener: (name, handler) => callbacks.set(name, handler),
+    async exitPictureInPicture() {
+      this.pictureInPictureElement?.leave?.()
+      this.pictureInPictureElement = null
+    }
+  }
+  class Video {
+    clientWidth = 640
+    clientHeight = 360
+    videoWidth = 1280
+    readyState = 4
+    paused = false
+    checkVisibility() { return true }
+    addEventListener(name, handler) { if (name === 'leavepictureinpicture') this.leave = handler }
+    async requestPictureInPicture() { document.pictureInPictureElement = this }
+    async play() { this.paused = false }
+  }
+  const v = new Video()
+  const videos = [v]
+  const world = createContext({document, HTMLVideoElement: Video, window: {}, performance: {now: () => clock}})
+  return {
+    v, videos, Video, document,
+    watch: () => runInContext(sources.observeVideo, world),
+    enter: () => runInContext(sources.enterPicture, world),
+    leave: () => runInContext(sources.leavePicture, world),
+    hide(hidden = true) { document.hidden = hidden; callbacks.get('visibilitychange')() },
+    pause() { v.paused = true; callbacks.get('pause')({target: v}) },
+    tick(ms) { clock += ms }
+  }
+}
+
+test('leave a page-owned player alone even after an earlier automatic session', async () => {
+  const p = player()
+  assert.equal(await p.enter(), true)
+  await p.document.exitPictureInPicture()
+  await p.v.requestPictureInPicture()
+  assert.equal(await p.enter(), false)
+  assert.equal(await p.leave(), false)
+  assert.equal(p.document.pictureInPictureElement, p.v)
+})
+
+test('only the largest eligible visible video is opened', async () => {
+  const p = player()
+  p.v.clientWidth = 180
+  const other = new p.Video()
+  p.videos.push(other)
+  assert.equal(await p.enter(), true)
+  assert.equal(p.document.pictureInPictureElement, other)
+  assert.equal(await p.leave(), true)
+  assert.equal(p.document.pictureInPictureElement, null)
+})
+
+test('reject paused, hidden, ended, small, disabled, unavailable and live-stream players', async () => {
+  for (const options of [{paused: true}, {ended: true}, {clientWidth: 119}, {clientHeight: 67},
+    {readyState: 1}, {videoWidth: 0}, {disablePictureInPicture: true}, {srcObject: {}},
+    {checkVisibility: () => false}, {requestPictureInPicture: async () => { throw Error('denied') }}]) {
+    const p = player()
+    Object.assign(p.v, options)
+    assert.equal(await p.enter(), false)
+  }
+  for (const options of [{pictureInPictureEnabled: false}, {fullscreenElement: {}}]) {
+    const p = player()
+    Object.assign(p.document, options)
+    assert.equal(await p.enter(), false)
+  }
+})
+
+test('resume only a hide-time suspension of the same playing video', async () => {
+  for (const mode of ['suspended', 'paused', 'expired', 'replacement']) {
+    const p = player()
+    assert.equal(p.watch(), true)
+    if (mode === 'paused') p.pause()
+    p.hide()
+    if (mode !== 'paused') p.pause()
+    if (mode === 'expired') p.tick(1200)
+    if (mode === 'replacement') p.videos[0] = Object.assign(new p.Video(), {paused: true})
+    assert.equal(await p.enter(), mode === 'suspended')
+    assert.equal(p.v.paused, mode !== 'suspended')
+  }
+})
+
+test('a user pause in the floating player survives returning and quickly switching away again', async () => {
+  const p = player()
+  p.watch()
+  p.hide()
+  assert.equal(await p.enter(), true)
+  p.pause()
+  p.hide(false)
+  await p.leave()
+  p.hide()
+  assert.equal(await p.enter(), false)
+})
