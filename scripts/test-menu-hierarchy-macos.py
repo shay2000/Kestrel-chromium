@@ -848,7 +848,8 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Pause")
                 capture("paused", "Resume")
                 helper_call(self.helper, self.pid, "pointer", "Resume")
-                time.sleep(12)
+                self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"],
+                          "completed shelf row", timeout=35)
                 capture("completed", "Reveal")
                 self.key(53)
                 receiver = self.out / "file-receiver"
@@ -1096,8 +1097,10 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "Music" in played, "ordinary tab playback")
                 time.sleep(2.4)
-                self.key(18, "command")
-                time.sleep(1.6)
+                screen("ordinary")
+                helper_call(self.helper, self.pid, "pointer", "Pinned tab: Radio")
+                time.sleep(1)
+                screen("pin")
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "Radio" in played, "pinned playback")
                 time.sleep(2.4)
