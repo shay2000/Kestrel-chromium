@@ -186,3 +186,5 @@ Profile dropdowns: native single-select country/region fields may fill only a un
 For native sidebar and pin changes, the desktop diagnostics audit_interactions option captures drags. Compare both tile coordinates and inspect settled positions as described in [the drag audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 For sidebar and search changes, follow [the native interaction checks](docs/SIDEBARS_AND_SEARCH_2026-12-12.md). Record the system Reduce Motion setting and distinguish the standard-motion audit launch from the regular launch. Inspect intermediate frames for both pins and ordinary tabs as well as their final order.
+
+For floating webpage previews, run desktop diagnostics with audit_interactions enabled. Verify the permission and popup evidence separately from public-site text checks. Preserve the live browser identifier on promotion and the existing native close flow on dismissal. See [split, preview and extension checks](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md).

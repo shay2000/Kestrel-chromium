@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[Download 1.0.2 Preview 2](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.2) for Apple silicon. The [split view and extensions report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md) covers native testing and the newer floating webpage preview on the development branch.
+
 [Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. The tab rail and Assistant slide in from opposite sides. The address bar sits above the pins and neighboring tabs move during a drag. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 Kestrel Chromium is the Chromium-engine build of the Kestrel macOS browser. It embeds the Chrome-style Chromium runtime through [CEF](https://bitbucket.org/chromiumembedded/cef/) and [CefSwift](https://github.com/Rajaniraiyn/CefSwift); web pages are rendered by Chromium, not `WKWebView`.
