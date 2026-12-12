@@ -229,6 +229,13 @@ final class TabStore: ObservableObject {
             && tabs.contains(where: { $0.id == id && !$0.isPinned && !$0.isAssistant })
     }
 
+    func sleepInactiveTabs() {
+        let candidates = tabs.map(\.id).filter { canSleep($0) }
+        Task { @MainActor [weak self] in
+            for id in candidates { await self?.sleepPage(id) }
+        }
+    }
+
     func sleepPage(_ id: UUID, automatic: Bool = false) async {
         guard canSleep(id), let model = webViews[id], let browser = chromeBrowsers[id]?.browser,
               freezing.insert(id).inserted else { return }
@@ -308,6 +315,30 @@ final class TabStore: ObservableObject {
     private var cleanupClosed = Set<UUID>()
     private var cleanupCurrent: UUID?
     let downloads = DownloadShelf()
+    private var externalCandidates: [UUID: URL] = [:]
+    private var retiringDownloads = Set<UUID>()
+
+    // A response with Content-Disposition can leave a brand new target
+    // displaying Chromium's initial empty document. Never retire a source
+    // page, a redirected destination or a tab the user repurposed.
+    private func finishExternalDownload(_ transfer: CefDownload, in id: UUID) {
+        guard transfer.isComplete || transfer.isCanceled, !transfer.isInterrupted,
+              let target = externalCandidates.removeValue(forKey: id),
+              transfer.url == target, let model = webViews[id] else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let blank = "location.href === 'about:blank' && !document.body?.hasChildNodes()"
+            guard await CefScriptRunner.shared.evaluate(blank, in: model, tabID: id,
+                    timeoutNanoseconds: 800_000_000) as? Bool == true,
+                  let self, self.webViews[id] === model, self.split(containing: id) == nil,
+                  self.pendingPageCloses[id] == nil, !self.downloads.protectedTabs.contains(id),
+                  id != self.backgroundAgentTabID, self.tabs.count > 1,
+                  let tab = self.tabs.first(where: { $0.id == id }), !tab.isPinned,
+                  ["", "about:blank", target.absoluteString].contains(tab.urlString) else { return }
+            self.retiringDownloads.insert(id)
+            self.closeTab(id: id)
+        }
+    }
 
     func controlDownload(_ entry: DownloadShelf.Entry, _ command: DownloadCommand) {
         guard entry.active else { return }
@@ -457,11 +488,13 @@ final class TabStore: ObservableObject {
     /// Keep the tab, model and delegate alive while Chromium asks about unsaved work.
     private func requestPageClose(for id: UUID, completion: @escaping () -> Void) {
         guard pendingPageCloses[id] == nil else { return }
+        wake(id)
         guard let chrome = chromeBrowsers[id], chrome.isWindowAlive else { completion(); return }
         pendingPageCloses[id] = completion
         chrome.browser.onCloseCancelled = { [weak self, weak chrome] in
             guard let self, let chrome, self.chromeBrowsers[id] === chrome else { return }
             self.pendingPageCloses[id] = nil
+            self.retiringDownloads.remove(id)
             if self.cleanupCurrent == id {
                 self.cleanupQueue.removeAll()
                 self.cleanupCurrent = nil
@@ -478,6 +511,8 @@ final class TabStore: ObservableObject {
             model.kestrelDetach()
         }
         pendingPageCloses[id] = nil
+        externalCandidates[id] = nil
+        retiringDownloads.remove(id)
         downloads.detach(id)
         chromeBrowsers[id] = nil
         browserStores[id] = nil
@@ -662,9 +697,10 @@ final class TabStore: ObservableObject {
     }
 
     @discardableResult
-    func newTab(urlString: String = "", select: Bool = true) -> UUID {
+    func newTab(urlString: String = "", select: Bool = true, externalTarget: URL? = nil) -> UUID {
         guard CefRuntime.shared.isAcceptingBrowsers else { return selectedID }
         let tab = BrowserTab(urlString: urlString)
+        externalCandidates[tab.id] = externalTarget
         collection.addTab(tab, select: select)
         // Keep a page-backed tab alive even when it opens in the background:
         // citations, popups and read-only new-tab attachments may use it before
@@ -708,7 +744,7 @@ final class TabStore: ObservableObject {
             return
         }
         if previewID == id { previewID = nil }
-        else if !tab.isAssistant && !tab.urlString.isEmpty {
+        else if !retiringDownloads.contains(id) && !tab.isAssistant && !tab.urlString.isEmpty {
             closedAt[id] = Date()
             if cleanupCurrent == id { cleanupClosed.insert(id) }
             recentlyClosedTabs.append(tab)
@@ -915,8 +951,8 @@ final class TabStore: ObservableObject {
             return
         }
         dismissNewTabSearch()
-        if restoreEnabled && !isBlank(selectedID) {
-            _ = newTab(urlString: url.absoluteString)
+        if !isBlank(selectedID) {
+            _ = newTab(urlString: url.absoluteString, externalTarget: url)
             return
         }
         let id = selectedID
@@ -1034,6 +1070,7 @@ final class TabStore: ObservableObject {
         let view = CefWebViewModel(url: initialURL, options: options)
         view.onDownloadProgress = { [weak self] download in
             self?.downloads.update(download, tab: id)
+            self?.finishExternalDownload(download, in: id)
         }
         view.onWindowOpen = { [weak self] request in
             guard let targetURL = request.targetURL,

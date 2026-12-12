@@ -39,7 +39,13 @@ struct KestrelCommands: Commands {
             Menu("Recently Closed") {
                 ForEach(Array(tabs.recentlyClosedTabs.reversed())) { page in
                     let time = tabs.closedAt[page.id]?.formatted(date: .omitted, time: .shortened) ?? ""
-                    Button("\(page.displayTitle.prefix(52))   \(time)") { tabs.reopenClosedTab(id: page.id) }
+                    Button { tabs.reopenClosedTab(id: page.id) } label: {
+                        Label {
+                            Text("\(page.displayTitle.prefix(52))   \(time)")
+                        } icon: {
+                            PageFaviconView(tab: page, isSelected: false, drawsTile: false)
+                        }
+                    }
                 }
             }.disabled(tabs.recentlyClosedTabs.isEmpty)
         }
@@ -66,6 +72,7 @@ struct KestrelCommands: Commands {
                 }
             }
             Divider()
+            Button("Sleep Inactive Tabs") { tabs.sleepInactiveTabs() }
             Button("Clean Up Tabs…") { tabs.requestCleanup(for: tabs.selectedID) }
                 .disabled(tabs.cleanupInProgress)
             if tabs.canUndoCleanup {

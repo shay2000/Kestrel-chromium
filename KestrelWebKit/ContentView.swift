@@ -3833,7 +3833,7 @@ private struct AddressEntry: View {
     }
 }
 
-private struct PageFaviconView: View {
+struct PageFaviconView: View {
     let tab: BrowserTab
     let isSelected: Bool
     let size: CGFloat
