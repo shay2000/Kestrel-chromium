@@ -1,8 +1,8 @@
 # Connect an agent to Kestrel on this Mac
 
-**1.0.3 Preview 1** has a manual route for HTTP clients. Open Settings → Connections, enable local MCP connections, then expand Manual setup and other MCP clients and copy the server URL. If the server is paused, switch it off and on. Claude Desktop's bundled bridge requires the development build.
+**1.0.3 Preview 1** has a manual route for HTTP clients. Open Settings → Connections, enable local MCP connections, then expand Manual setup and other MCP clients and copy the server URL. If the server is paused, switch it off and on. Claude Desktop's bundled bridge requires 1.0.4 or later.
 
-## 1.0.4 development build
+## 1.0.4 Preview 1
 
 1. Move Kestrel into Applications before setting up clients. In **Settings → Connections**, click **Start server**. Start it again after each Kestrel launch.
 2. Click **Test server** to check the local handshake and tool list. This check does not contact any external agent.

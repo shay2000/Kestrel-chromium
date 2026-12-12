@@ -16,15 +16,15 @@ On first launch, Kestrel seeds YouTube, Gmail, Google Drive, X, Reddit, and OneD
 
 ## Download the preview
 
-[Download the Apple silicon DMG](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.3-chromium-preview.1/Kestrel-Chromium-1.0.3-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.3-chromium-preview.1/Kestrel-Chromium-1.0.3-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1)
+[Download the Apple silicon DMG](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1)
 
-In **1.0.3 Preview 1**, press ⌘T, type a URL or search and choose **Preview**. Escape closes the preview. **Open in Tab** or ⌘Return keeps the page and your form entries.
+In **1.0.4 Preview 1**, open Settings → Connections to set up a local MCP client. For a floating webpage, press ⌘T, type a URL or search and choose **Preview**. Escape closes the preview. **Open in Tab** or ⌘Return keeps the page and your form entries.
 
 For Apple silicon Macs running macOS 14 or later. The app is **ad-hoc signed and not notarised**, so Gatekeeper may block it.
 
 ## Connect an agent
 
-[Setup guide for WorkBuddy, Codex, Kilo, Claude and other MCP clients](docs/CONNECT_AGENTS.md). Preview 1 supports manual HTTP setup. The client picker and bundled Claude Desktop bridge are in the 1.0.4 development build.
+[Setup guide for WorkBuddy, Codex, Kilo, Claude and other MCP clients](docs/CONNECT_AGENTS.md). The 1.0.4 preview includes the client picker and the Claude Desktop bridge. See the [release roadmap](ROADMAP.md) for upcoming work.
 
 ## Earlier port history
 

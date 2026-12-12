@@ -1,6 +1,6 @@
 # Kestrel Chromium changelog
 
-## 1.0.4 — Unreleased
+## [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) — 12 December 2026
 
 - Switching back to System appearance keeps Settings and the browser in sync. Click anywhere on a details row to expand it.
 - Choose a client in Settings → Connections for Codex, WorkBuddy, Kilo, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI, OpenCode or another HTTP client. Claude Desktop uses the bundled local bridge.
