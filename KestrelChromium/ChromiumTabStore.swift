@@ -757,6 +757,7 @@ final class TabStore: ObservableObject {
 
         let currentID = selectedID
         let searchTabID = newTab(urlString: destination.absoluteString, select: false)
+        guard searchTabID != currentID else { return nil }
 
         if var currentSplit = split {
             currentSplit.place(searchTabID, on: side)
@@ -1002,6 +1003,7 @@ final class TabStore: ObservableObject {
             saveSplit(currentSplit)
         } else {
             let otherID = newTab(select: false)
+            guard otherID != currentID else { return }
             let leftID = side == .left ? currentID : otherID
             let rightID = side == .right ? currentID : otherID
             saveSplit(BrowserSplit(leftTabID: leftID, rightTabID: rightID))

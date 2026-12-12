@@ -4,12 +4,19 @@ import XCTest
 
 final class BrowserWindowsTests: XCTestCase {
     @MainActor
-    func testSeparateSelectionBackgroundBindingAndWindowUndo() {
-        let primary = TabStore()
+    func testSeparateSelectionBackgroundBindingAndWindowUndo() throws {
+        let suite = "WindowUndo-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let pages = ["left", "right"].map { BrowserTab(urlString: "https://example.org/" + $0) }
+        let pair = BrowserSplit(leftTabID: pages[0].id, rightTabID: pages[1].id)
+        defaults.set(true, forKey: AppSettings.restoreKey)
+        defaults.set(BrowserSession.encode(collection: TabCollection(tabs: pages), splits: [pair],
+                                           sidebar: true, preview: nil), forKey: BrowserSession.key)
+        let primary = TabStore(pinnedTabsDefaults: defaults)
         let windows = BrowserWindows(first: primary, settings: AppSettings())
         XCTAssertTrue(windows.claim() === primary)
         let first = primary.selectedID
-        primary.placeSelectedTab(on: .left)
         let split = primary.split
         XCTAssertNotNil(split)
         windows.bindBackground(first)

@@ -123,7 +123,9 @@ struct DownloadShelfButton: View {
             } else if let url = entry.file {
                 Image(systemName: "doc.fill")
                     .frame(width: 24, height: 28).onDrag { NSItemProvider(object: url as NSURL) }
-                    .help("Drag this file").accessibilityLabel("Drag this file")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Drag this file").accessibilityIdentifier("download-file-drag")
+                    .help("Drag this file")
                 Button("Reveal") {
                     if let file = entry.file { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                 }.help("Reveal in Finder")

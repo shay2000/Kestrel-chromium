@@ -479,9 +479,16 @@ case "scroll-article":
 case "drag", "drop-file":
     let start: CGPoint, end: CGPoint
     if arguments[2] == "drop-file" {
-        guard let node = nodes.first(where: { labels($0).contains("Drag this file") }),
-              let rect = frame(node), rect.width > 0 else { fail("Expected download drag handle") }
-        start = CGPoint(x: rect.midX, y: rect.midY)
+        if let node = nodes.first(where: { text($0, "AXIdentifier") == "download-file-drag" || labels($0).contains("Drag this file") }),
+           let rect = frame(node), rect.width > 0 {
+            start = CGPoint(x: rect.midX, y: rect.midY)
+        } else {
+            // Some SwiftUI versions omit non-button images from the AX tree.
+            // The 24pt file icon precedes Reveal by one 8pt stack gap.
+            guard let button = nodes.first(where: { labels($0).contains("Reveal") && text($0,"AXRole") == "AXButton" }),
+                  let rect = frame(button) else { fail("No completed download to drag") }
+            start = CGPoint(x: rect.minX - 20, y: rect.midY)
+        }
         end = CGPoint(x: NSScreen.screens[0].frame.width - 90, y: 152)
     } else {
         let values = label.split(separator: ",").compactMap { Double($0) }
