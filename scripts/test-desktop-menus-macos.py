@@ -56,11 +56,16 @@ def menu_rows(menu_name, submenu=None):
         target_ref = f'menu 1 of menu item {apple_quote(submenu)} of {menu_ref}'
     body = f'''set encodedRows to ""
 repeat with oneItem in menu items of {target_ref}
-    try
-        set itemTitle to (name of oneItem) as text
-        set itemEnabled to (enabled of oneItem) as text
-        set encodedRows to encodedRows & itemTitle & (ASCII character 31) & itemEnabled & (ASCII character 30)
-    end try
+    repeat with attempt from 1 to 3
+        try
+            set itemTitle to (name of oneItem) as text
+            set itemEnabled to (enabled of oneItem) as text
+            set encodedRows to encodedRows & itemTitle & (ASCII character 31) & itemEnabled & (ASCII character 30)
+            exit repeat
+        on error
+            delay 0.05
+        end try
+    end repeat
 end repeat
 key code 53
 key code 53
