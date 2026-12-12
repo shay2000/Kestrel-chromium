@@ -45,17 +45,19 @@ struct KestrelCommands: Commands {
             Button("Previous Tab") { tabs.selectPrevious() }
                 .help("Select the previous tab")
                 .kestrelShortcut(.previousTab, settings: settings)
-            ForEach(1...9, id: \.self) { index in
-                Button(index == 9 ? "Last Tab" : "Select Tab \(index)") {
-                    if index == 9 {
-                        tabs.selectLastTab()
-                    } else {
-                        tabs.selectTab(atOneBasedIndex: index)
+            Menu("Select Tab") {
+                ForEach(1...9, id: \.self) { index in
+                    Button(index == 9 ? "Last Tab" : "Select Tab \(index)") {
+                        if index == 9 {
+                            tabs.selectLastTab()
+                        } else {
+                            tabs.selectTab(atOneBasedIndex: index)
+                        }
                     }
+                    .help(index == 9 ? "Select the last tab" : "Select tab \(index)")
+                    .kestrelShortcut(BrowserCommand(rawValue: "tab\(index)")!, settings: settings)
+                    .disabled(tabs.tabs.count < (index == 9 ? 1 : index))
                 }
-                .help(index == 9 ? "Select the last tab" : "Select tab \(index)")
-                .kestrelShortcut(BrowserCommand(rawValue: "tab\(index)")!, settings: settings)
-                .disabled(tabs.tabs.count < (index == 9 ? 1 : index))
             }
             Divider()
             Button(tabs.isSidebarVisible ? "Hide Tab Sidebar" : "Show Tab Sidebar") {
@@ -113,6 +115,16 @@ struct KestrelCommands: Commands {
             Button("Actual Size") { tabs.selectedBrowser.resetPageZoom() }
                 .help("Reset the current web page to its default size")
                 .kestrelShortcut(.actualSize, settings: settings)
+            Divider()
+            Button("Site Permissions & Browser Settings…") {
+                tabs.openChromiumPage("chrome://settings/content")
+            }
+            Button("Browsing History…") {
+                tabs.openChromiumPage("chrome://history")
+            }
+            Button("Downloads…") {
+                tabs.openChromiumPage("chrome://downloads")
+            }
         }
 
         CommandGroup(after: .newItem) {
@@ -146,28 +158,11 @@ struct KestrelCommands: Commands {
                 .help("Remove the messages from the current conversation")
                 .kestrelShortcut(.clearConversation, settings: settings)
                 .disabled(chat.items.isEmpty)
-        }
-
-        // Chats live in their own menu rather than inside Assistant. Larger
-        // archives are grouped into small recency submenus so the menu remains
-        // quick to scan without hiding any saved conversation.
-        CommandMenu("Chats") {
+            Divider()
             AssistantChatMenuItems(chat: chat) { conversationID in
                 withAnimation(.snappy(duration: 0.22)) {
                     AssistantChatLauncher.open(conversationID, tabs: tabs, chat: chat)
                 }
-            }
-        }
-
-        CommandMenu("Chromium") {
-            Button("Site Permissions & Browser Settings…") {
-                tabs.openChromiumPage("chrome://settings/content")
-            }
-            Button("Browsing History…") {
-                tabs.openChromiumPage("chrome://history")
-            }
-            Button("Downloads…") {
-                tabs.openChromiumPage("chrome://downloads")
             }
         }
 

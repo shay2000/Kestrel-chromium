@@ -265,7 +265,12 @@ def main():
     check(stored_count == 12, "Chromium retains the seeded chat archive after launch", bundle_id=bundle_id, stored=stored_count)
     if EXPECT_LEGACY_MIGRATION:
         check("migrated=true" in (OUT / "runtime.log").read_text(), "Chromium imported the legacy sandbox archive at startup")
-    common = ["Tabs", "Navigate", "Assistant", "Chats"]
+    chat_menu = "Assistant" if ENGINE == "chromium" else "Chats"
+    common = ["Tabs", "Navigate", "Assistant"]
+    if ENGINE == "chromium":
+        check("Chats" not in top and "Chromium" not in top, "Consolidated menu headings", menu_bar=top)
+    else:
+        common.append("Chats")
     for label in common:
         check(label in top, f"{label} menu exists", menu_bar=top)
 
@@ -290,8 +295,12 @@ def main():
         "Tabs": ["Next Tab", "Previous Tab", "Separate Split View", "Equal Split Widths"],
         "Navigate": ["Focus Address Bar", "Find on Page", "Reload Page", "Go Back", "Go Forward", "Zoom In", "Zoom Out", "Actual Size"],
         "Assistant": ["Show Assistant", "Open Assistant Page"],
-        "Chats": ["New Chat", "Recent Chats", "Earlier Chats", "Chats 11–12"],
     }
+    expected.setdefault(chat_menu, []).extend(["New Chat", "Recent Chats", "Earlier Chats", "Chats 11–12"])
+    if ENGINE == "chromium":
+        expected["Tabs"].append("Select Tab")
+        choices = menu_rows("Tabs", "Select Tab")
+        check(len(choices) == 9, "Numbered tab shortcuts are grouped", items=choices)
     for menu, titles in expected.items():
         got = [row["title"] for row in menus.get(menu, [])]
         for title in titles:
@@ -303,28 +312,28 @@ def main():
           "Equal Split Widths is disabled when the app opens without a split", items=tabs_enabled)
 
     try:
-        recent = menu_rows("Chats", "Recent Chats")
-        earlier = menu_rows("Chats", "Earlier Chats")
-        final = menu_rows("Chats", "Chats 11–12")
+        recent = menu_rows(chat_menu, "Recent Chats")
+        earlier = menu_rows(chat_menu, "Earlier Chats")
+        final = menu_rows(chat_menu, "Chats 11–12")
         for label, rows, wanted in [("Recent Chats", recent, 5), ("Earlier Chats", earlier, 5), ("Chats 11–12", final, 2)]:
             check(len(rows) == wanted, f"{label} submenu has {wanted} entries", items=rows)
-            record("submenu_opened", menu="Chats", submenu=label, items=rows)
+            record("submenu_opened", menu=chat_menu, submenu=label, items=rows)
         check(any(row["title"].endswith("…") for row in recent), "long chat title is visibly truncated with an ellipsis", items=recent)
     except Exception as error:
         errors.append("Could not open grouped Chats submenus")
-        record("submenu_open_failed", menu="Chats", error=str(error))
+        record("submenu_open_failed", menu=chat_menu, error=str(error))
 
-    for label in ["Chromium", "Extensions"]:
+    for label in ["Navigate", "Extensions"]:
         if label not in top:
             record("engine_menu", menu=label, present=False)
             continue
         try:
             rows = menus.get(label, [])
             record("engine_menu", menu=label, present=True, items=rows)
-            if label == "Chromium":
+            if label == "Navigate" and ENGINE == "chromium":
                 wanted = ["Site Permissions & Browser Settings…", "Browsing History…", "Downloads…"]
                 for title in wanted:
-                    check(title in [row["title"] for row in rows], f"Chromium menu contains {title}")
+                    check(title in [row["title"] for row in rows], f"Navigate menu contains {title}")
         except Exception as error:
             errors.append(f"Could not open {label} menu")
             record("engine_menu_open_failed", menu=label, error=str(error))
@@ -332,7 +341,7 @@ def main():
     if ENGINE == "chromium" and os.environ.get("KESTREL_MENU_TEST_CONTEXT") == "1":
         check_in_window_menus()
 
-    if ENGINE == "chromium" and "Chromium" in top:
+    if ENGINE == "chromium" and "Navigate" in top:
         failed_internal_pages = 0
         for title, prefix in [
             ("Site Permissions & Browser Settings…", "chrome://settings/content"),
@@ -340,7 +349,7 @@ def main():
             ("Downloads…", "chrome://downloads"),
         ]:
             try:
-                click_menu_command("Chromium", title)
+                click_menu_command("Navigate", title)
                 values = wait_for_address(pid, prefix)
                 check(True, f"{title} opens its in-app page", address=values)
                 record("internal_page_opened_from_menu", command=title, address=values)

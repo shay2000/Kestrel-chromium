@@ -432,12 +432,12 @@ class MenuAudit:
     def click_dynamic_chat(self, row):
         """Re-find seeded chats after earlier selections move them between groups."""
         target = row["title"]
-        root = helper_call(self.helper, self.pid, "menu_open_path", "Chats")
+        root = helper_call(self.helper, self.pid, "menu_open_path", "Assistant")
         groups, _ = displayed_rows(row_occurrences(root.get("rows", [])))
         for group in groups:
             if not group.get("hasSubmenu") or not group.get("enabled"):
                 continue
-            group_path = ["Chats", path_token(group)]
+            group_path = ["Assistant", path_token(group)]
             try:
                 payload = helper_call(
                     self.helper, self.pid, "menu_open_path", "|".join(group_path)
@@ -450,12 +450,12 @@ class MenuAudit:
                 continue
             encoded = "|".join([*group_path, path_token(match)])
             result = helper_call(self.helper, self.pid, "menu_click_path", encoded, timeout=25)
-            result["resolvedPath"] = ["Chats", group["title"], match["title"]]
+            result["resolvedPath"] = ["Assistant", group["title"], match["title"]]
             return result
         raise RuntimeError(f"Dynamic chat item became unavailable after earlier menu actions: {target}")
 
     def click_leaf(self, menu, row, final=False):
-        if self.engine == "kestrel" and menu["path"][0] == "Chats" and len(menu["path"]) > 1:
+        if self.engine == "kestrel" and menu["path"][0] == "Assistant" and len(menu["path"]) > 1:
             return self.click_dynamic_chat(row)
         encoded = self.click_path(menu, row)
         for attempt in range(3):
@@ -498,14 +498,14 @@ class MenuAudit:
         # Open a saved synthetic chat first so Clear Conversation has a real,
         # disposable target in the Kestrel command menu.
         if self.engine == "kestrel":
-            recent = self.menu_by_key.get(("Chats", "Recent Chats"))
+            recent = self.menu_by_key.get(("Assistant", "Recent Chats"))
             if recent:
                 sample = next((row for row in recent["rows"] if row.get("enabled")), None)
                 if sample:
                     try:
                         pointer = self.click_leaf(recent, sample)
                         self.preopened_chat_title = sample["title"]
-                        seeded_path = pointer.get("resolvedPath", ["Chats", "Recent Chats", sample["title"]])
+                        seeded_path = pointer.get("resolvedPath", ["Assistant", "Recent Chats", sample["title"]])
                         self.action_results.append({"path": seeded_path, "clicked": True,
                                                     "seededForTest": True, "expectedQuit": False,
                                                     "pointer": pointer})
@@ -524,7 +524,7 @@ class MenuAudit:
             for row in menu["rows"]:
                 if row.get("hasSubmenu") or row.get("title") in ("", "missing value"):
                     continue
-                if (self.preopened_chat_title and menu["path"][0] == "Chats"
+                if (self.preopened_chat_title and menu["path"][0] == "Assistant"
                         and len(menu["path"]) > 1 and row["title"] == self.preopened_chat_title):
                     # This exact dynamic row was already clicked to seed a
                     # safe target for Clear Conversation above.
@@ -542,7 +542,7 @@ class MenuAudit:
             # Test profile pinning before a profile move can change that row,
             # then exercise nested leaves before root actions that alter the
             # active window or hide the menu bar.
-            if path == ["Chats"] and row["title"] == "New Chat":
+            if path == ["Assistant"] and row["title"] == "New Chat":
                 # Leave all stored chat rows available for the dynamic-menu
                 # checks before creating one more conversation.
                 side_effect_order = 3
@@ -563,10 +563,10 @@ class MenuAudit:
             # items are activated before later selections move them between
             # the Recent and Earlier groups. click_dynamic_chat re-resolves
             # each remaining title across those groups after every action.
-            chat_order = int(chat_number.group(1)) if chat_number and path[0] == "Chats" else 0
+            chat_order = int(chat_number.group(1)) if chat_number and path[0] == "Assistant" else 0
             return (
                 quitting,
-                0 if path[0] == "Chats" else 1,
+                0 if path[0] == "Assistant" else 1,
                 side_effect_order,
                 -len(path),
                 path,

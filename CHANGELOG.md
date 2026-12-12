@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.0.4 — Unreleased
+
+- Find saved chats under Assistant, and history, downloads and site settings under Navigate. Tabs → Select Tab now groups the nine numbered shortcuts.
+
 ## [1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) — 12 December 2026
 
 - Preview a webpage or search without leaving your current tab. Press ⌘T, type a destination and choose **Preview**. You can also right-click a tab and choose **Preview Webpage**.

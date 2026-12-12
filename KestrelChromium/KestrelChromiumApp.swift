@@ -73,7 +73,7 @@ struct KestrelChromiumApp: CefSwiftApp {
                     // menu item. The harness retains the failed user attempt.
                     RunLoop.main.perform(inModes: [.default]) {
                         MainActor.assumeIsolated {
-                            let menu = NSApp.mainMenu?.items.first(where: { $0.title == "Chromium" || $0.submenu?.title == "Chromium" })?.submenu
+                            let menu = NSApp.mainMenu?.items.first(where: { $0.title == "Navigate" || $0.submenu?.title == "Navigate" })?.submenu
                             if let menu, let index = menu.items.firstIndex(where: { $0.title == "Site Permissions & Browser Settings…" }) {
                                 try? FileHandle.standardError.write(contentsOf: Data("KESTREL_DESKTOP nativeMenuProbe invoking\n".utf8))
                                 menu.performActionForItem(at: index)
@@ -102,7 +102,7 @@ struct KestrelChromiumApp: CefSwiftApp {
                         let root = owner?.contentView
                         let description = "KESTREL_DESKTOP root class=\(root.map { String(describing: type(of: $0)) } ?? "nil") accepts=\(root?.acceptsFirstResponder ?? false)\n"
                         try? FileHandle.standardError.write(contentsOf: Data(description.utf8))
-                        for name in ["Chromium", "Tabs"] {
+                        for name in ["Navigate", "Tabs"] {
                             let items = NSApp.mainMenu?.items.first(where: { $0.title == name || $0.submenu?.title == name })?.submenu?.items ?? []
                             for item in items where ["Site Permissions & Browser Settings…", "Browsing History…", "Downloads…", "Move Tab to Right Split"].contains(item.title) {
                                 let target = item.target.map { object -> String in
