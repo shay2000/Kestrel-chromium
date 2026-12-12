@@ -70,7 +70,8 @@ class Audit:
     def launch(self):
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
-        run("open", "-na", str(self.app), "--args", "--use-mock-keychain")
+        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", "--kestrel-motion-audit")
+        self.record("standard motion requested on disposable Mac")
         self.wait(self.process_id, "application started")
         self.pid = self.process_id()
         self.wait(lambda: Path(run(str(self.helper), self.pid, "benchmark-identity")) == self.app.resolve(),

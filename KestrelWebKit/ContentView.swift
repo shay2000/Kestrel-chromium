@@ -7,6 +7,11 @@ import UniformTypeIdentifiers
 
 private typealias BrowserAddressFocus = AddressFieldTarget
 
+// Hosted Macs can have Reduce Motion enabled. Only the disposable UI test
+// launch requests the standard-motion path without changing macOS settings.
+private let auditStandardMotion = CommandLine.arguments.contains("--kestrel-motion-audit")
+    && CommandLine.arguments.contains("--use-mock-keychain")
+
 /// Keep the composer anchored while typing; the results scroll below it.
 enum NewTabPageLayout {
     static func topInset(for containerHeight: CGFloat) -> CGFloat {
@@ -111,7 +116,8 @@ struct ContentView: View {
     @AppStorage("Kestrel.sidebar.tabs.width") private var tabSidebarWidthPreference = 0.0
     @AppStorage("Kestrel.sidebar.assistant.width") private var assistantSidebarWidthPreference = 0.0
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     @Namespace private var assistantComposerHandoff
     @State private var assistantSidebarNewTabID: UUID?
     @State private var isBrowserWindowActive = false
@@ -1305,7 +1311,8 @@ struct TabStripView: View {
     @State private var tabFrames: [UUID: CGRect] = [:]
     @State private var draggedTabID: UUID?
     @State private var dragTargetID: UUID?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     /// Opens a chat on the assistant page. nil asks for a fresh conversation.
     let openAssistantChat: (UUID?) -> Void
     /// Opens the New Tab dashboard.
@@ -2898,7 +2905,8 @@ private struct AddressEntry: View {
 
     @Environment(\.browserViewportHeight) private var viewportHeight
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     @State private var fieldBottom: CGFloat = 0
     @State private var suggestionContentHeight: CGFloat = 200
 
@@ -3400,7 +3408,7 @@ private struct AddressEntry: View {
             }
 
             if !visibleSuggestions.isEmpty {
-                suggestionSection("Search suggestions · \(searchEngine.displayName)")
+                suggestionSection(style.isFloating ? "Search suggestions · \(searchEngine.displayName)" : "Suggestions")
 
                 VStack(spacing: 2) {
                     ForEach(Array(visibleSuggestions.enumerated()), id: \.offset) { offset, suggestion in
@@ -3443,7 +3451,7 @@ private struct AddressEntry: View {
             }
             }
         }
-        .padding(9)
+        .padding(style.isFloating ? 9 : 2)
     }
 
     private func routeSuggestion(
@@ -3471,7 +3479,7 @@ private struct AddressEntry: View {
                     .foregroundStyle(.tertiary)
                     .padding(.leading, 7)
             }
-            .padding(.horizontal, 13)
+            .padding(.horizontal, style.isFloating ? 13 : 5)
             .frame(height: 46)
             .background {
                 if index == highlightedSuggestion {
@@ -3494,7 +3502,7 @@ private struct AddressEntry: View {
             .tracking(0.8)
             .foregroundStyle(.tertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 13)
+            .padding(.horizontal, style.isFloating ? 13 : 5)
             .padding(.top, 5)
     }
 
@@ -3514,7 +3522,7 @@ private struct AddressEntry: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(KestrelTypography.searchSuggestion)
+                        .font(style.isFloating ? KestrelTypography.searchSuggestion : KestrelTypography.chromeLabel)
                         .lineLimit(1)
                     Text(subtitle)
                         .font(KestrelTypography.chromeDetail)
@@ -3523,7 +3531,7 @@ private struct AddressEntry: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 13)
+            .padding(.horizontal, style.isFloating ? 13 : 5)
             .frame(height: 46)
             .background {
                 if index == highlightedSuggestion {
@@ -3541,18 +3549,19 @@ private struct AddressEntry: View {
         Button {
             chooseSuggestion(at: index)
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: style.isFloating ? 14 : 5) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 22)
 
                 completionText(suggestion)
-                    .font(KestrelTypography.searchSuggestion)
-                    .lineLimit(1)
+                    .font(style.isFloating ? KestrelTypography.searchSuggestion : KestrelTypography.chromeLabel)
+                    .lineLimit(style.isFloating ? 1 : 2)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 13)
+            .padding(.horizontal, style.isFloating ? 13 : 5)
             .frame(height: 46)
             .background {
                 if index == highlightedSuggestion {
