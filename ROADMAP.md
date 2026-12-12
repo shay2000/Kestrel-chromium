@@ -18,13 +18,13 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 ## 1.0.5 · Keep work safe and tidy
 
-**In progress.** [Implementation, test evidence and outstanding work](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md). The Mac checks covered recovery, cleanup, split windows, sleep and the four video modes. Keep this version open until the remaining checks below pass.
+**Implementation and verification complete.** [Packaged build and desktop evidence](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md). The development DMG is available for testing. Public release is pending.
 
 - [x] **Session recovery.** Add opt-in local restoration in General. Save ordinary web addresses, order, selection, split pairs and divider positions. Keep pin identity stable. Avoid persisting secrets, assistant content, forms or transient previews. Test clean quit, forced exit, corrupt or oversized data, disabling restore and a launch with an incoming URL.
 - [x] **Closed items.** Show recently closed pages with time and site icon, let users restore a chosen page or a closed window, and preserve Command-Shift-T. Check repeated closes and undo, multiple windows, empty state and bounded history.
 - [x] **Cleanup.** Review duplicates and inactive tabs before closing. Support closing above, below and outside a selection with undo. Never silently discard a pinned tab, an active download or an unsaved draft. Verify Stay cancels closure. Measure inactive memory with 30 tabs and test sleep and wake without losing live work.
 - [x] **Automatic Picture in Picture.** Allow tab and window or app changes independently in General, both off initially. Verify all four combinations, paused playback, a visible split partner, switching back and an existing manual player.
-- [ ] **Audio and motion.** Add per-tab mute and an audio indicator, smooth close and neighbour movement, and confirmation on link copy. Test background playback, split focus, reordered rows, keyboard actions and reduced motion.
+- [x] **Audio and motion.** Add per-tab mute and an audio indicator, smooth close and neighbour movement, and confirmation on link copy. Test background playback, split focus, reordered rows, keyboard actions and reduced motion.
 - [x] **Downloads.** Show progress, pause, resume, cancel, failure and retry, reveal in Finder and drag completed files out. Keep Chromium’s full downloads page reachable. Test simultaneous transfers, interrupted network, restart and missing files.
 
 ## 1.0.6 · Organise work

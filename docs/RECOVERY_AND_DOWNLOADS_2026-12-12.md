@@ -2,6 +2,12 @@
 
 The current public download is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1). The [publication workflow](https://github.com/shay2000/Kestrel-chromium/actions/runs/48979265228) verified the 9a62663 DMG and published it with its checksum. The changes below are on the development branch. The [1.0.5 development DMG and checksum](https://github.com/shay2000/Kestrel-chromium/actions/runs/49032442741/artifacts/16641714059) are available to signed-in collaborators until 11 January 2027. The app is ad-hoc signed for Apple silicon. Gatekeeper may block it. [Roadmap](../ROADMAP.md)
 
+## Final result
+
+The [packaged build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49032442741) and [complete focused desktop audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/49033798403) passed. The latter ran at d9c82ea against the same application source as bf6180e. Changes after packaging only affect documentation and the test harness. The earlier failures below are historical.
+
+Download [Kestrel-settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/49033798403/artifacts/16643085680) for result.json, video-events.json, sleep.json and screenshots. Check audio-two, audio-muted and audio-restored. The harness now checks the values of Music and Pinned tab: Radio in the same accessibility snapshot. Music goes from playing to muted to playing while Radio remains selected and playing. The final run passed the drag to another app, clean restart history, four PiP modes, manual player, paused player, split, draft, sleep, recovery and upgrade checks. GitHub retains the screenshots for 14 days.
+
 ## Where to start
 
 1. Open Settings → General → Browser data → Restore web tabs on launch. This defaults to off. The local preferences snapshot includes up to 200 eligible HTTP(S) addresses, selection, split pairs, divider proportions and sidebar visibility. Pinned shortcuts use their existing archive. The session omits query strings and fragments by skipping those pages entirely. The archive also skips previews, assistant tabs, embedded user credentials, common loopback addresses and MCP paths. Ordinary paths may themselves be sensitive. Turn the switch off to remove the snapshot. It does not save forms, scrolling, browser history stacks or page contents.

@@ -1,8 +1,8 @@
 # Current implementation handoff
 
-**1.0.5 development · 12 December 2026** · [Packaged Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49032442741) passed at bf6180e with 603 Swift passes, five opt-in skips and zero failures. The [Mac evidence and follow-up](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) covers independent PiP settings, sleep and wake, window undo, real file dragging, interrupted downloads, extension actions and preview rollback.
+**1.0.5 development · 12 December 2026** · [Packaged Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49032442741) passed at bf6180e with 603 Swift passes, five opt-in skips and zero failures. [Final desktop audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/49033798403) passed at d9c82ea. Only diagnostic scripts and documentation changed after packaging. The [Mac evidence and follow-up](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) covers independent PiP settings, sleep and wake, window undo, real file dragging, interrupted downloads, extension actions and preview rollback.
 
-**12 December 2026** · [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) published at 9a62663. [1.0.5 windows, recovery, PiP, sleep and download checks](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) are in progress. Follow the [roadmap](ROADMAP.md) before starting 1.0.6.
+**12 December 2026** · [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) published at 9a62663. [1.0.5 windows, recovery, PiP, sleep and download checks](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) passed. Follow the [roadmap](ROADMAP.md) before starting 1.0.6.
 
 [Settings and client setup review](docs/SETTINGS_REVIEW_2026-12-12.md) · 1.0.4 development. The native audit passed all seven categories, ten client choices and nine Kestrel submenus. See [agent connection instructions](docs/CONNECT_AGENTS.md) for live client checks.
 
