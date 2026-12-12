@@ -90,6 +90,7 @@ final class TabStore: ObservableObject {
     @Published private(set) var audibleIDs = Set<UUID>()
     @Published private(set) var sleepingIDs = Set<UUID>()
     @Published private(set) var automaticVideoID: UUID?
+    private var observedVideo = Set<UUID>()
     private var videoReason: VideoSwitch?
     private var videoGeneration = UUID()
     private var attemptingVideo: UUID?
@@ -148,6 +149,7 @@ final class TabStore: ObservableObject {
                 if (self.videoReason == .tab && !tab) || (self.videoReason == .window && !window) {
                     self.stopAutomaticVideo()
                 }
+                if !tab { self.observedVideo.removeAll() }
                 if minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
             }
         mediaTask?.cancel()
@@ -207,7 +209,8 @@ final class TabStore: ObservableObject {
                 }
             }
             guard self.chromeBrowsers[id]?.browser === browser,
-                  let state = await self.mediaState(id, model), state["video"] == true,
+                  let state = await self.mediaState(id, model),
+                  state["video"] == true || (reason == .tab && self.observedVideo.contains(id)),
                   state["pip"] != true, self.videoGeneration == generation,
                   self.chromeBrowsers[id]?.browser === browser else { return }
             if await browser.setAutomaticPictureInPicture(true) {
@@ -242,6 +245,13 @@ final class TabStore: ObservableObject {
         for id in targets {
             guard let model = webViews[id], !sleepingIDs.contains(id),
                   let state = await mediaState(id, model), webViews[id] === model else { continue }
+            if visibleIDs.contains(id) && preferences?.pipOnTab == true {
+                if state["video"] == true, let browser = chromeBrowsers[id]?.browser {
+                    if !observedVideo.contains(id), await browser.observePlayingVideo() { observedVideo.insert(id) }
+                } else {
+                    observedVideo.remove(id)
+                }
+            }
             if state["sound"] == true {
                 if !audibleIDs.contains(id) { audibleIDs.insert(id) }
             } else if audibleIDs.contains(id) { audibleIDs.remove(id) }
@@ -576,6 +586,7 @@ final class TabStore: ObservableObject {
             model.kestrelDetach()
         }
         pendingPageCloses[id] = nil
+        observedVideo.remove(id)
         externalCandidates[id] = nil
         retiringDownloads.remove(id)
         downloads.detach(id)

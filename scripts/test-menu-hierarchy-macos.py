@@ -935,6 +935,7 @@ class MenuAudit:
                 self.wait(lambda: "ready" in events, "video ready")
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "playing" in events, "video starts")
+                time.sleep(2)
                 screen("playing")
                 run(["open", "-a", str(self.app), base + "/second"])
                 screen("tab")
@@ -996,11 +997,8 @@ class MenuAudit:
                 time.sleep(1.2)
                 image = capture_screenshot(self.out / "screens/kestrel-settings-stay.jpg", quality=88)
                 run([str(self.ocr_helper), str(image), "Stay"])
-                self.key(53)
+                helper_call(self.helper, self.pid, "choose-stay", str(image))
                 time.sleep(1)
-                for _ in range(2):
-                    helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
-                    time.sleep(0.7)
                 image = capture_screenshot(self.out / "screens/kestrel-settings-draft.jpg", quality=88)
                 run([str(self.ocr_helper), str(image), "Marigold draft"])
             finally:

@@ -510,6 +510,20 @@ case "drag", "drop-file":
     Thread.sleep(forTimeInterval: 0.35)
     sendDragEvent(.leftMouseUp, end)
     output = ["dragged": true]
+case "choose-stay":
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    try VNImageRequestHandler(url: URL(fileURLWithPath: label)).perform([request])
+    let buttons = (request.results ?? []).filter { $0.topCandidates(1).first?.string == "Stay" }
+    guard buttons.count == 1, let box = buttons.first?.boundingBox else { fail("No unique Stay button") }
+    let screen = NSScreen.screens[0].frame
+    let point = CGPoint(x: screen.width * box.midX, y: screen.height * (1 - box.midY))
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point,
+                mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+    }
+    output = ["clicked": true]
 case "fixture-click":
     guard let rect = frame(window) else { fail("No document frame") }
     let target = CGPoint(x: rect.midX + 85, y: rect.midY)
