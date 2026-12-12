@@ -1,0 +1,57 @@
+# Kestrel for macOS · release roadmap
+
+The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1). Work through each version in order. An unchecked box is a requirement with no passing evidence yet. Keep fixes for a failed check in the same version.
+
+## Findings behind the order
+
+- On the [Mac menu and Settings review](docs/SETTINGS_REVIEW_2026-12-12.md), all nine Kestrel submenus opened. Ardia offered 22 including profile moves and browser layout. Its bookmarks bar click check was inconclusive. Keep the Kestrel menu bar compact and put contextual controls where people use them.
+- [Ardia](https://github.com/ardia-browser/ardia) documents drag grouping, separate profile logins, tab sleep, recently cleaned tabs, history search, stacked panes, automatic picture-in-picture and migration. [Min](https://github.com/minbrowser/min) illustrates tasks, bookmark tags and reader view. Use the existing Kestrel rail, preview and approval system as the starting point.
+- In 1.0.4 ChromiumTabStore saves pins but loses ordinary tabs and its 20-item closed stack on restart. Downloads and history open Chromium pages. Search already offers tabs and bookmarks. Losing work is the most costly gap.
+- The [connection guide](docs/CONNECT_AGENTS.md) separates local handshake checks from live client calls. BrowserOS inspired the [activity timeline](docs/MCP_ACTIVITY_AND_MENUS_2026-12-12.md). Broader agent access depends on reliable tab identity, profile isolation and explicit consent.
+
+## Release procedure for every version
+
+1. Bump VERSION once when starting development and keep CHANGELOG.md current. Commit related implementation and regression tests together. Keep visible evidence and remaining failures in HANDOFF.md and OPTIMISATION_LOG.md.
+2. Run the Swift suite and the packaged Mac workflow. Check navigation, drafts, search, splits, extension installation and restart. Inspect changed menus and Settings at narrow and wide sizes, in light and dark appearance and with Reduce Motion. Record Mac and Xcode versions, commit, run links, skips and failed cases.
+3. Check each box only after its tests pass. A skip covering a requirement leaves it open. Resolve data loss, privacy or crash regressions before advancing. Check upgrade from the previous preview and rollback using a disposable profile.
+4. Tag only the exact successful build, verify the checksum, signature and version, and publish release notes when authorised. Preserve old assets. Begin the next version only after the current requirements pass.
+
+## 1.0.5 · Keep work safe and tidy
+
+- [ ] **Session recovery.** Add opt-in local restoration in General. Save ordinary web addresses, order, selection, split pairs and divider positions. Keep pin identity stable. Avoid persisting secrets, assistant content, forms or transient previews. Test clean quit, forced exit, corrupt or oversized data, disabling restore and a launch with an incoming URL.
+- [ ] **Closed items.** Show recently closed pages with time and site icon, let users restore a chosen page or a closed window, and preserve Command-Shift-T. Check repeated closes and undo, multiple windows, empty state and bounded history.
+- [ ] **Cleanup.** Review duplicates and inactive tabs before closing. Support closing above, below and outside a selection with undo. Never silently discard a pinned tab, an active download or an unsaved draft. Verify Stay cancels closure. Measure inactive memory with 30 tabs and test sleep and wake without losing live work.
+- [ ] **Audio and motion.** Add per-tab mute and an audio indicator, smooth close and neighbour movement, and confirmation on link copy. Test background playback, split focus, reordered rows, keyboard actions and reduced motion.
+- [ ] **Downloads.** Show progress, pause, resume, cancel, failure and retry, reveal in Finder and drag completed files out. Keep Chromium’s full downloads page reachable. Test simultaneous transfers, interrupted network, restart and missing files.
+
+## 1.0.6 · Organise work
+
+- [ ] Group tabs by dropping onto a row, with a keyboard equivalent, suggested editable name, collapse, delayed hover expansion, reorder and ungroup. Test cancelled drags and undo after closing a group.
+- [ ] Add named workspaces with remembered tabs, pins, splits, selected page and colour. Switch from the rail and keyboard. Verify restoration and a move between workspaces.
+- [ ] Isolate profiles at the Chromium request-context and storage boundary. Verify different cookies, history, extensions, assistant context and agent access for the same origin. Never copy sign-in state implicitly.
+- [ ] Refine pinned spacing, delayed hover previews, sidebar empty states and selected rows. Test long titles, 100 tabs and keyboard-only navigation at minimum window size.
+
+## 1.0.7 · Find and read
+
+- [ ] Extend the address and New Tab suggestion model with deduplicated history, command actions, arithmetic and workspace switching. Keep local commands out of remote suggestions. Test stale replies, keyboard selection and clearing history.
+- [ ] Add searchable history, bookmark tags, clean-link copying and settings search. Test tracking parameter removal while preserving signed URLs and offer original copy.
+- [ ] Add reader mode and automatic picture-in-picture with opt-out. Check article extraction, inaccessible content, subtitles, focus return and pages already using their own player.
+- [ ] Add stacked and three-pane splits, snapping and compact independent windows. Check minimum widths, restore, keyboard focus and moving a live page without losing edits.
+
+## 1.0.8 · Move in confidently
+
+- [ ] Build first-run import preview for Chrome, Safari, Arc, Dia, Edge and Firefox. Show supported fields per source, counts, conflicts and explicit consent. Start with bookmarks, history, tabs and pins. Use approved OS flows for credentials or mark unsupported.
+- [ ] Make imports cancellable, deduplicated and reversible. Verify locked and corrupt source profiles, repeated imports and zero source changes.
+- [ ] Suggest compatible extensions with per-item approval. Show permission changes, installation progress and restart state. Test disabled, rejected, broken and upgraded extensions plus toolbar placement.
+- [ ] Polish site permissions, offline recovery and update notes. Check camera and microphone denial, a failed navigation, a retry and one-time notes after upgrade.
+
+## 1.1.0 · Understand and control agents
+
+- [ ] Verify real clients in the connection guide, including WorkBuddy, Kilo, Codex and Claude. Report handshake, client activity and permissions separately. Verify revocation and failed reconnect without leaking tokens.
+- [ ] Scope each agent to an approved profile and tab. Show active ownership, pause and takeover. Test concurrent clients, stale navigation, cancellation and approval denial.
+- [ ] Offer group summaries, semantic lookup and suggested cleanup with preview and undo. Keep excluded tabs out of prompts. Verify the exact evidence sent to each provider.
+- [ ] Extend recall with searchable outcomes and user-controlled clearing. Preserve bounded session-only activity and never record credentials, content or raw arguments. Test redaction, eviction, reset and approval transitions.
+
+## Follow-up research
+
+Before adding encrypted sync, define key recovery, conflicts, offline deletes and a lost-device test. Before offering currency conversion, choose a rate source with timestamps and an offline policy. Neither feature should silently transmit browsing data.
