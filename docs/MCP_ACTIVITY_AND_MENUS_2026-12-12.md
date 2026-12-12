@@ -36,3 +36,9 @@ Five remote branches were retired after checking exact ancestry. Each deletion w
 | optimise/navigation-and-tabs | 303ad98 | 1.0.3 tag and development branch |
 
 The release and passkey audit branches have workflow references. The prototype, maintenance and two WIP branches contain commits outside the active history. Leave them in place until a patch review establishes what should be kept. The default branch was unchanged.
+
+## Verification
+
+The [macOS build for 66f2c8b](https://github.com/shay2000/Kestrel-chromium/actions/runs/48930100531) completed successfully with 594 tests, five skips and zero failures. The test log confirms a real localhost tool call with a synthetic handler, retention and clearing during a pending action, and bounded search matches across 500 history entries. The test handler supplied the action identifier and simulated outcome updates. No external agent account was connected.
+
+The [desktop comparison](https://github.com/shay2000/Kestrel-chromium/actions/runs/48930100531/artifacts/16597862959) shows the new Assistant → Recent Chats, Navigate and Tabs → Select Tab layouts. The workflow also passed extension installation and cold restart. The activity screen and individual motion transitions still need interactive visual checks. The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/48930100531/artifacts/16598247199) is an expiring workflow artifact, separate from the published 1.0.3 release.
