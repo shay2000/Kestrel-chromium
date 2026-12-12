@@ -727,6 +727,101 @@ class MenuAudit:
             if is_quit:
                 break
 
+    def session_checks(self):
+        """Exercise actual relaunch, duplicate cleanup and persistence on a fresh CI Mac."""
+        self.close()
+        prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
+        bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        pages = [{"id": str(uuid.uuid4()).upper(), "address": "https://example.org/"} for _ in range(3)]
+        archive = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
+        fixture = self.out / "synthetic-session.plist"
+        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                                           "kestrel.tabs.session.v1": json.dumps(archive).encode()}))
+        run(["swift", prefs, bundle, str(fixture)], timeout=60)
+
+        def expect_count(count):
+            exported = self.out / "session-export.plist"
+            run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
+            session = json.loads(plistlib.loads(exported.read_bytes())["kestrel.tabs.session.v1"])
+            if len(session["pages"]) != count:
+                raise RuntimeError(f"Expected {count} saved pages, got {len(session['pages'])}")
+
+        def screen(stage):
+            time.sleep(0.7)
+            return capture_screenshot(self.out / f"screens/kestrel-settings-session-{stage}.jpg", quality=88)
+
+        self.start()
+        time.sleep(2)
+        screen("restored")
+        helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Clean Up Tabs…")
+        review = screen("cleanup")
+        run([str(self.ocr_helper), str(review), "Duplicates", "Select first 20"], timeout=30)
+        helper_call(self.helper, self.pid, "pointer", "Select first 20")
+        time.sleep(0.4)
+        helper_call(self.helper, self.pid, "pointer", "Close selected (2)")
+        screen("cleaned")
+        expect_count(1)
+        helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Undo Cleanup")
+        screen("undo")
+        expect_count(3)
+        self.key(12, "command")
+        self.wait(lambda: process_id(self.executable) is None, "clean quit")
+        self.start()
+        screen("clean-relaunch")
+        expect_count(3)
+        # Kill only this disposable app process, after changing the session.
+        helper_call(self.helper, self.pid, "menu_click_path", "File|Close Tab")
+        screen("before-termination")
+        expect_count(2)
+        if process_id(self.executable) != self.pid:
+            raise RuntimeError("Lost the disposable browser process")
+        os.kill(self.pid, 9)
+        self.wait(lambda: process_id(self.executable) is None, "forced exit")
+        self.start()
+        screen("crash-relaunch")
+        expect_count(2)
+        record(self.out, self.events, "session_recovery_passed", restored=2)
+
+    def download_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+
+        class Fixture(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", 'attachment; filename="kestrel-shelf.txt"')
+                self.send_header("Content-Length", str(8192 * 128))
+                self.end_headers()
+                try:
+                    for _ in range(128):
+                        self.wfile.write(b"k" * 8192)
+                        time.sleep(0.09)
+                except OSError:
+                    pass
+
+        def capture(stage, expected):
+            time.sleep(0.7)
+            image = capture_screenshot(self.out / f"screens/kestrel-settings-transfer-{stage}.jpg", quality=88)
+            run([str(self.ocr_helper), str(image), expected], timeout=30)
+
+        with LoopbackServer(("127.0.0.1", 0), Fixture) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                self.activate()
+                run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/sample.txt"])
+                time.sleep(2)
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                capture("progress", "Pause")
+                helper_call(self.helper, self.pid, "pointer", "Pause")
+                capture("paused", "Resume")
+                helper_call(self.helper, self.pid, "pointer", "Resume")
+                time.sleep(12)
+                capture("completed", "Reveal")
+            finally:
+                server.shutdown()
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -735,6 +830,13 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
+                for check in [self.session_checks, self.download_checks]:
+                    try:
+                        check()
+                    except Exception as error:
+                        self.errors.append(f"{check.__name__}: {error}")
+                        if process_id(self.executable):
+                            self.key(53)
                 result = {"passed": not self.errors, "errors": self.errors}
                 write_json(self.out / "result.json", result)
                 return result
