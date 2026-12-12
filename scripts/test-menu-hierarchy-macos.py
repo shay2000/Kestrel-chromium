@@ -896,6 +896,16 @@ class MenuAudit:
                 if helper_call(self.helper, self.pid, "count", "Reveal")["count"] < 2:
                     raise RuntimeError("Expected two completed downloads after retry")
                 self.key(53)
+                self.key(12, "command")
+                self.wait(lambda: process_id(self.executable) is None, "quit after completed downloads")
+                self.start()
+                time.sleep(1)
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                capture("fresh-shelf", "No downloads this session")
+                self.key(53)
+                helper_call(self.helper, self.pid, "menu_click_path", "Navigate|Downloads…")
+                time.sleep(2.5)
+                capture("history", "kestrel-retry.txt")
             finally:
                 server.shutdown()
 
