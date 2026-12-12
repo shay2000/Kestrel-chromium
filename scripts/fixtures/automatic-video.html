@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kestrel video test</title>
+<style>body{background:#10203c;color:white;font:18px system-ui;padding:4%}video{width:90%;background:black}</style>
+<h1>Picture in Picture</h1>
+<video muted autoplay loop playsinline controls></video>
+<script>
+const v=document.querySelector('video')
+const report=name=>fetch('/event/'+name)
+for(const name of ['playing','enterpictureinpicture','leavepictureinpicture','pause','error'])
+    v.addEventListener(name,()=>report(name))
+const c=document.createElement('canvas')
+c.width=640;c.height=360
+const ctx=c.getContext('2d')
+let i=0
+function render(){
+  ctx.fillStyle='#413375';ctx.fillRect(0,0,640,360)
+  ctx.fillStyle='#adf6dd';ctx.fillRect((i++*8)%640,248,80,15)
+  ctx.font='bold 56px system-ui';ctx.fillText('Kestrel video',95,195)
+}
+render()
+const stream=c.captureStream(24)
+const timer=setInterval(render,42)
+const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'})
+recorder.ondataavailable=e=>{
+  clearInterval(timer)
+  stream.getTracks().forEach(t=>t.stop())
+  v.src=URL.createObjectURL(e.data)
+  v.play().catch(()=>report('failed'))
+}
+recorder.start()
+setTimeout(()=>recorder.stop(),2400)
+</script>

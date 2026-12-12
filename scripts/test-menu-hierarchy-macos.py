@@ -842,6 +842,55 @@ class MenuAudit:
             finally:
                 server.shutdown()
 
+    def media_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        events = []
+        video = (Path(__file__).parent / "fixtures/automatic-video.html").read_bytes()
+
+        class Player(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/event/"):
+                    events.append(self.path.split("/")[-1])
+                content = video if self.path == "/video" else b"<title>Other page</title><h1>Other page</h1>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(content)
+
+        def screen(name):
+            time.sleep(1.3)
+            capture_screenshot(self.out / f"screens/kestrel-settings-video-{name}.jpg", quality=88)
+
+        self.close()
+        bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        fixture = self.out / "video.plist"
+        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+            "kestrel.tabs.session.v1": b"", "kestrel.video.tab": True, "kestrel.video.window": True}))
+        run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
+        self.start()
+        with LoopbackServer(("127.0.0.1", 0), Player) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                run(["open", "-a", str(self.app), base + "/video"])
+                self.wait(lambda: "playing" in events, "video starts")
+                screen("playing")
+                run(["open", "-a", str(self.app), base + "/second"])
+                screen("tab")
+                helper_call(self.helper, self.pid, "menu_click_path", "File|Close Tab")
+                screen("return")
+                run(["open", "-a", "Finder", str(self.out)])
+                screen("window")
+                self.activate()
+                screen("active")
+                actual = [e for e in events if e.endswith("pictureinpicture")]
+                if actual != ["enterpictureinpicture", "leavepictureinpicture"] * 2:
+                    raise RuntimeError(f"Unexpected native video events: {events[:20]}")
+            finally:
+                server.shutdown()
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -850,7 +899,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks]:
                     try:
                         check()
                     except Exception as error:
