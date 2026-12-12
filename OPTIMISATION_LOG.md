@@ -2,6 +2,8 @@
 
 [Download 1.0.2 Preview 2](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.2) for Apple silicon. The [split view and extensions report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md) covers native testing and the newer floating webpage preview on the development branch.
 
+[Native diagnostics at aa9c56e](https://github.com/shay2000/Kestrel-chromium/actions/runs/48926577235) passed live Google results, Wikipedia and MDN, split resizing, preview form retention, host matching, local ZIP installation and both Chrome Web Store installs. This was a targeted interaction run. Preview 2 is based on the earlier full packaged build at 7c7ed5e.
+
 [Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. Changed sidebar travel to use elapsed time at `9225e65`. Hosted Mac recordings still exceed the 180 ms target. Native drag, address and floating search checks passed. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 ## Repair plan following Luna’s visual review
