@@ -346,16 +346,22 @@ class MenuAudit:
         try:
             if category == "General":
                 self.capture_settings_control("Default search engine", "DuckDuckGo", menu=True)
+                try:
+                    self.capture_settings_control("Dark", "Colour scheme")
+                finally:
+                    self.capture_settings_control("System", "Colour scheme")
             elif category == "Assistant":
-                self.capture_settings_control("Provider", "WorkBuddy", menu=True)
+                self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
+                self.capture_settings_control("Connection details", "Executable")
             elif category == "Privacy":
-                self.capture_settings_control("Privacy details", "Credential-shaped")
+                self.capture_settings_control("Privacy details", "hidden form values")
             elif category == "Extensions":
                 self.capture_settings_control("Compatibility and permissions", "Imports are staged")
             elif category == "Connections":
                 self.capture_settings_control("Start server", "Stop server")
                 try:
                     self.capture_settings_control("Test server", "Kestrel is responding")
+                    self.capture_settings_control("Manual Codex setup", "Copy CLI command")
                 finally:
                     self.capture_settings_control("Stop server", "Start server")
         except Exception as error:

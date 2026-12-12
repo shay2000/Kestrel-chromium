@@ -116,10 +116,6 @@ struct SettingsView: View {
                     .tag(page)
                     .padding(.vertical, 6)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(selectedPage == page ? ComposerAccessoryPalette.lavenderInk.opacity(0.12) : .clear)
-                    )
             }
             .listStyle(.sidebar)
             .accentColor(ComposerAccessoryPalette.lavenderInk)
@@ -152,6 +148,7 @@ struct SettingsView: View {
         }
         .font(KestrelTypography.chromeLabel)
         .controlSize(.regular)
+        .disclosureGroupStyle(SettingsDisclosureStyle(reduceMotion: reduceMotion))
         .tint(ComposerAccessoryPalette.lavenderInk)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: settings.appearanceMode)
         .frame(minWidth: 800, idealWidth: 900, minHeight: 600, idealHeight: 680)
@@ -426,7 +423,7 @@ struct SettingsView: View {
     private var assistantSection: some View {
         SettingsCard("Provider") {
             SettingsRow("Assistant service", detail: settings.ai.selectedProvider.summary) {
-                Picker("Provider", selection: $settings.ai.selectedProvider) {
+                Picker("Assistant provider", selection: $settings.ai.selectedProvider) {
                     ForEach(AIProviderKind.allCases) { kind in
                         Text(kind.displayName).tag(kind)
                     }
@@ -808,15 +805,18 @@ struct SettingsView: View {
                     .settingsSupportingCopy()
             }
             Divider()
-            Picker("Client", selection: $mcpClient) {
-                ForEach(MCPClientSetup.allCases) { client in
-                    Text(client.rawValue).tag(client)
+            SettingsRow("Client") {
+                Picker("MCP client", selection: $mcpClient) {
+                    ForEach(MCPClientSetup.allCases) { client in
+                        Text(client.rawValue).tag(client)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 220)
+                .disabled(isConnectingCodex)
+                .onChange(of: mcpClient) { _, _ in mcpConnectionMessage = nil }
             }
-            .pickerStyle(.menu)
-            .accessibilityLabel("MCP client")
-            .disabled(isConnectingCodex)
-            .onChange(of: mcpClient) { _, _ in mcpConnectionMessage = nil }
 
             Text(mcpClient.instructions)
                 .settingsSupportingCopy()
@@ -1089,7 +1089,7 @@ struct SettingsView: View {
             defer { isTestingMCP = false }
             do {
                 let toolCount = try await mcpServer.testConnection()
-                mcpConnectionMessage = "Kestrel is responding to MCP. \(toolCount) tool(s) are available under the current permissions."
+                mcpConnectionMessage = "Kestrel is responding. Available tools with current permissions — \(toolCount)."
             } catch {
                 mcpConnectionMessage = error.localizedDescription
             }
@@ -1268,6 +1268,37 @@ private extension View {
 }
 
 /// A shared text column keeps controls and descriptions aligned across pages.
+private struct SettingsDisclosureStyle: DisclosureGroupStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+                    configuration.isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                        .accessibilityHidden(true)
+                    configuration.label
+                }
+                .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
+            if configuration.isExpanded {
+                configuration.content
+                    .transition(reduceMotion ? .identity : .opacity)
+            }
+        }
+    }
+}
+
 private struct SettingsRow<Control: View>: View {
     let title: String
     let detail: String?
