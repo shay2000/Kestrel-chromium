@@ -188,3 +188,5 @@ For native sidebar and pin changes, the desktop diagnostics audit_interactions o
 For sidebar and search changes, follow [the native interaction checks](docs/SIDEBARS_AND_SEARCH_2026-12-12.md). Record the system Reduce Motion setting and distinguish the standard-motion audit launch from the regular launch. Inspect intermediate frames for both pins and ordinary tabs as well as their final order.
 
 For floating webpage previews, run desktop diagnostics with audit_interactions enabled. Verify the permission and popup evidence separately from public-site text checks. Preserve the live browser identifier on promotion and the existing native close flow on dismissal. See [split, preview and extension checks](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md).
+
+MCP activity is session-only. Keep the fixed labels, 16-row bound and separation between tool acknowledgement and action outcome. Never log client strings, payloads or page evidence. See [the 1.0.4 handoff](docs/MCP_ACTIVITY_AND_MENUS_2026-12-12.md). Update VERSION and CHANGELOG.md for each release and preserve earlier tagged notes.

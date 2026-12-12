@@ -1,6 +1,6 @@
 # Current implementation handoff
 
-[Download 1.0.2 Preview 2](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.2-chromium-preview.2) for Apple silicon. The [split view and extensions report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md) covers native testing and the newer floating webpage preview on the development branch.
+[1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) shipped with floating webpage previews. [1.0.4 development handoff](docs/MCP_ACTIVITY_AND_MENUS_2026-12-12.md) covers the menu changes, MCP timeline, motion, search and five retired branches.
 
 [Native diagnostics at aa9c56e](https://github.com/shay2000/Kestrel-chromium/actions/runs/48926577235) passed live Google results, Wikipedia and MDN, split resizing, preview form retention, host matching, local ZIP installation and both Chrome Web Store installs. This was a targeted interaction run. Preview 2 is based on the earlier full packaged build at 7c7ed5e.
 
