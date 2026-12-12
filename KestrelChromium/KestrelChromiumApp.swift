@@ -39,6 +39,7 @@ struct KestrelChromiumApp: CefSwiftApp {
             searchEngine: settings.searchEngine,
             pinnedTabsDefaults: .standard
         )
+        tabs.observeSessionPreference(settings)
         CefRuntime.shared.onChromeUIBrowserCreated = { [weak tabs] browser in
             tabs?.routeChromeUIBrowser(browser)
         }

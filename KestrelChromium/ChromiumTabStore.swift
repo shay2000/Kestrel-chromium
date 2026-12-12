@@ -21,6 +21,7 @@ import AppKit
 final class TabStore: ObservableObject {
     @Published private(set) var collection = TabCollection() {
         didSet {
+            scheduleSessionSave()
             // The floating search belongs to the tab that opened it. Changing
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
@@ -30,7 +31,7 @@ final class TabStore: ObservableObject {
             }
         }
     }
-    @Published private(set) var splits: [BrowserSplit] = []
+    @Published private(set) var splits: [BrowserSplit] = [] { didSet { scheduleSessionSave() } }
     /// Selecting another tab hides the pair without dissolving it.
     var split: BrowserSplit? { split(containing: selectedID) }
 
@@ -68,7 +69,7 @@ final class TabStore: ObservableObject {
         select(id: leftID)
         dismissNewTabSearch()
     }
-    @Published var isSidebarVisible = true
+    @Published var isSidebarVisible = true { didSet { scheduleSessionSave() } }
     @Published private(set) var isNewTabSearchPresented = false
     @Published var newTabSearchQuery = ""
     @Published private(set) var addressFieldFocusRequest = UUID()
@@ -78,6 +79,45 @@ final class TabStore: ObservableObject {
             for store in browserStores.values {
                 store.searchEngine = searchEngine
             }
+        }
+    }
+
+    private var sessionPreference: AnyCancellable?
+    private var terminationObserver: AnyCancellable?
+    private var pendingSessionSave: Task<Void, Never>?
+    private var restoreEnabled = false
+
+    func observeSessionPreference(_ settings: AppSettings) {
+        sessionPreference = settings.$restoreSession.removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            self.restoreEnabled = enabled
+            self.flushSession()
+        }
+        terminationObserver = NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
+            .sink { [weak self] _ in self?.flushSession() }
+    }
+
+    private func scheduleSessionSave() {
+        guard restoreEnabled, pendingSessionSave == nil else { return }
+        // Coalesce changes during divider drags and page load. Read the final
+        // state after the preview and selection transactions have completed.
+        pendingSessionSave = Task { @MainActor [weak self] in
+            do { try await Task.sleep(nanoseconds: 250_000_000) } catch { return }
+            self?.flushSession()
+        }
+    }
+
+    func flushSession() {
+        pendingSessionSave?.cancel()
+        pendingSessionSave = nil
+        guard let defaults = pinnedTabsDefaults else { return }
+        guard restoreEnabled, let data = BrowserSession.encode(collection: collection, splits: splits,
+                                                               sidebar: isSidebarVisible, preview: previewID) else {
+            defaults.removeObject(forKey: BrowserSession.key)
+            return
+        }
+        if defaults.data(forKey: BrowserSession.key) != data {
+            defaults.set(data, forKey: BrowserSession.key)
         }
     }
 
@@ -137,6 +177,14 @@ final class TabStore: ObservableObject {
             savePins()
         }
         let isBlankLaunch = initialAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if let defaults = pinnedTabsDefaults, defaults.bool(forKey: AppSettings.restoreKey),
+           let restored = BrowserSession.restore(defaults.data(forKey: BrowserSession.key), pins: collection.pinnedTabs) {
+            collection = restored.0
+            splits = restored.1
+            isSidebarVisible = restored.2
+            restoreEnabled = true
+            if isBlankLaunch { return }
+        }
         collection.addTab(BrowserTab(urlString: initialAddress))
         // A blank launch always shows the New Tab dashboard. The Assistant page
         // is opened only when the user asks the model a question.
@@ -601,6 +649,10 @@ final class TabStore: ObservableObject {
             return
         }
         dismissNewTabSearch()
+        if restoreEnabled && !isBlank(selectedID) {
+            _ = newTab(urlString: url.absoluteString)
+            return
+        }
         let id = selectedID
         let browser = browser(for: id)
         _ = webView(for: id)

@@ -89,6 +89,10 @@ struct PersonalProfile: Codable, Equatable, Sendable {
 /// never pass through here: the API key field goes straight to the Keychain.
 @MainActor
 final class AppSettings: ObservableObject {
+    static let restoreKey = "kestrel.tabs.restoreOnLaunch"
+    @Published var restoreSession: Bool {
+        didSet { defaults.set(restoreSession, forKey: Self.restoreKey) }
+    }
     @Published var searchEngine: SearchEngine {
         didSet { persist(searchEngine, key: Self.searchEngineKey) }
     }
@@ -211,6 +215,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.restoreSession = defaults.bool(forKey: Self.restoreKey)
         self.personalProfile = Self.load(PersonalProfile.self, key: Self.personalProfileKey, from: defaults)?.normalised ?? .init()
         self.searchEngine = Self.load(SearchEngine.self, key: Self.searchEngineKey, from: defaults) ?? .default
         self.appearanceMode = KestrelAppearanceMode(rawValue: defaults.string(forKey: Self.appearanceModeKey) ?? "") ?? .system

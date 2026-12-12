@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.0.5 — Unreleased
+
+- In General, opt in to restore ordinary web tabs, split layouts and the sidebar on launch. URLs with queries or fragments and temporary previews are excluded.
+
 ## [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) — 12 December 2026
 
 - Switching back to System appearance keeps Settings and the browser in sync. Click anywhere on a details row to expand it.

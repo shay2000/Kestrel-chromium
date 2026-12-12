@@ -364,6 +364,12 @@ struct SettingsView: View {
 
     private var browserDataSection: some View {
         SettingsCard("Browser data") {
+            #if canImport(CefKit)
+            SettingsToggle("Restore web tabs on launch",
+                           detail: "Keep up to 200 page addresses and split layouts on this Mac. Links with queries or fragments, previews and form entries are excluded. Turning this off clears the session.",
+                           isOn: $settings.restoreSession)
+            Divider()
+            #endif
             SettingsRow("Bookmarks", detail: "Import an export from Safari, Chrome, Firefox or Edge.") {
                 Button("Import bookmarks…") {
                     fileImportPurpose = .browserBookmarks
