@@ -19,7 +19,7 @@ if CommandLine.arguments.count == 4 {
 let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
 guard data.count <= 1_000_000,
       let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-      values.keys.allSatisfy({ $0.hasPrefix("kestrel.") }) else { exit(2) }
+      values.keys.allSatisfy({ $0.hasPrefix("kestrel.") || $0 == "Kestrel.tabs.pinned.v1" }) else { exit(2) }
 for (key, value) in values { defaults.set(value, forKey: key) }
 guard defaults.synchronize() else { exit(1) }
 print("Seeded \(values.count) synthetic Kestrel preference keys through Foundation")

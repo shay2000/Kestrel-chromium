@@ -910,7 +910,7 @@ class MenuAudit:
             def do_GET(self):
                 if self.path.startswith("/event/"):
                     events.append(self.path.split("/")[-1])
-                content = video if self.path == "/video" else b"<title>Other page</title><h1>Other page</h1>"
+                content = video if self.path.startswith("/video") else b"<title>Other page</title><h1>Other page</h1>"
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
@@ -920,38 +920,134 @@ class MenuAudit:
             time.sleep(1.3)
             capture_screenshot(self.out / f"screens/kestrel-settings-video-{name}.jpg", quality=88)
 
-        self.close()
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
         fixture = self.out / "video.plist"
-        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
-            "kestrel.tabs.session.v1": b"", "kestrel.video.tab": True, "kestrel.video.window": True}))
-        run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
-        self.start()
+        report = {}
         with LoopbackServer(("127.0.0.1", 0), Player) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
-            try:
-                base = f"http://127.0.0.1:{server.server_port}"
-                run(["open", "-a", str(self.app), base + "/video"])
+            base = f"http://127.0.0.1:{server.server_port}"
+
+            def open_path(path):
+                run(["open", "-a", str(self.app), base + path])
+
+            def command(path):
+                helper_call(self.helper, self.pid, "menu_click_path", path)
+
+            def start_video(path):
+                events.clear()
+                open_path(path)
                 self.wait(lambda: "ready" in events, "video ready")
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "playing" in events, "video starts")
-                time.sleep(2)
-                screen("playing")
-                run(["open", "-a", str(self.app), base + "/second"])
-                screen("tab")
-                helper_call(self.helper, self.pid, "menu_click_path", "File|Close Tab")
-                screen("return")
-                run(["open", "-a", "Finder", str(self.out)])
-                screen("window")
-                self.activate()
-                screen("active")
-                helper_call(self.helper, self.pid, "fixture-click")
-                self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
-                run(["open", "-a", str(self.app), base + "/paused"])
-                screen("paused")
+                time.sleep(2.4)
+
+            def check(stage, expected):
+                screen(prefix + stage)
                 actual = [e for e in events if e.endswith("pictureinpicture")]
-                if actual != ["enterpictureinpicture", "leavepictureinpicture"] * 2:
-                    raise RuntimeError(f"Unexpected native video events: {events[:20]}")
+                report[prefix + stage] = list(events)
+                if actual != expected:
+                    self.errors.append(f"{prefix}{stage}: expected {expected}, saw {actual}")
+
+            enter, leave = "enterpictureinpicture", "leavepictureinpicture"
+            try:
+                for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
+                    self.close()
+                    prefix = "" if tab and window else f"{int(tab)}{int(window)}-"
+                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                        "kestrel.tabs.session.v1": b"", "kestrel.video.tab": tab, "kestrel.video.window": window}))
+                    run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
+                    self.start()
+                    start_video("/video")
+                    screen(prefix + "playing")
+                    open_path("/second")
+                    check("tab", [enter] if tab else [])
+                    command("File|Close Tab")
+                    pair = [enter, leave] if tab else []
+                    check("return", pair)
+                    run(["open", "-a", "Finder", str(self.out)])
+                    check("window", pair + ([enter] if window else []))
+                    self.activate()
+                    expected = pair + ([enter, leave] if window else [])
+                    check("active", expected)
+                    if tab and window:
+                        helper_call(self.helper, self.pid, "fixture-click")
+                        self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
+                        open_path("/paused")
+                        check("paused", expected)
+                        start_video("/video?manual")
+                        helper_call(self.helper, self.pid, "fixture-click")
+                        self.wait(lambda: enter in events, "page-managed video")
+                        open_path("/manual-other")
+                        check("manual-away", [enter])
+                        command("File|Close Tab")
+                        check("manual-return", [enter])
+                        helper_call(self.helper, self.pid, "fixture-click")
+                        self.wait(lambda: leave in events, "page closes its own player")
+                        command("Tabs|Move Tab to Left Split")
+                        time.sleep(1)
+                        command("Tabs|Next Tab")
+                        check("split", [enter, leave])
+            finally:
+                write_json(self.out / "video-events.json", report)
+                server.shutdown()
+
+    def audio_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        played = []
+        page = (Path(__file__).parent / "fixtures/tab-audio.html").read_bytes()
+
+        class Audio(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/played/"):
+                    played.append(self.path.split("/")[-1])
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(page)
+
+        def screen(name):
+            time.sleep(1)
+            capture_screenshot(self.out / f"screens/kestrel-settings-audio-{name}.jpg", quality=88)
+
+        def count_status(value):
+            rows = helper_call(self.helper, self.pid, "layout")
+            return sum(row.get("AXValue") == value for row in rows)
+
+        self.close()
+        bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        with LoopbackServer(("127.0.0.1", 0), Audio) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                fixture = self.out / "audio.plist"
+                pins = [{"page": {"id": str(uuid.uuid4()), "title": "Radio", "urlString": base + "/Radio"}}]
+                fixture.write_bytes(plistlib.dumps({"Kestrel.tabs.pinned.v1": json.dumps(pins).encode(),
+                                                   "kestrel.tabs.session.v1": b""}))
+                run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
+                self.start()
+                run(["open", "-a", str(self.app), base + "/Music"])
+                time.sleep(1.6)
+                helper_call(self.helper, self.pid, "fixture-click")
+                self.wait(lambda: "Music" in played, "ordinary tab playback")
+                time.sleep(2.4)
+                self.key(18, "command")
+                time.sleep(1.6)
+                helper_call(self.helper, self.pid, "fixture-click")
+                self.wait(lambda: "Radio" in played, "pinned playback")
+                time.sleep(2.4)
+                screen("two")
+                if count_status("Playing audio") < 2:
+                    raise RuntimeError("Expected both playback indicators")
+                helper_call(self.helper, self.pid, "toggle-audio", "Music")
+                screen("muted")
+                if count_status("Muted") != 1 or count_status("Playing audio") != 1:
+                    raise RuntimeError("Mute changed the wrong number of playing tabs")
+                helper_call(self.helper, self.pid, "toggle-audio", "Music")
+                screen("restored")
+                if count_status("Playing audio") < 2:
+                    raise RuntimeError("Unmute did not restore both playback indicators")
             finally:
                 server.shutdown()
 
@@ -1107,7 +1203,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks]:
                     try:
                         check()
                     except Exception as error:

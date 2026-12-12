@@ -143,6 +143,7 @@ final class TabStore: ObservableObject {
 
     func startMediaObservation(_ settings: AppSettings) {
         preferences = settings
+        var previousMinutes = settings.sleepMinutes
         preferenceObserver = settings.$pipOnTab.combineLatest(settings.$pipOnWindow, settings.$sleepMinutes)
             .sink { [weak self] tab, window, minutes in
                 guard let self else { return }
@@ -150,7 +151,8 @@ final class TabStore: ObservableObject {
                     self.stopAutomaticVideo()
                 }
                 if !tab { self.observedVideo.removeAll() }
-                if minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
+                if previousMinutes > 0 && minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
+                previousMinutes = minutes
             }
         mediaTask?.cancel()
         mediaTask = Task { @MainActor [weak self] in

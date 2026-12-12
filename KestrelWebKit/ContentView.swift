@@ -1504,7 +1504,7 @@ struct TabStripView: View {
                             }
                         }
                         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
-                        .accessibilityValue(chat.tabTaskStates[tab.id] == .running ? "Agent working" : (chat.tabTaskStates[tab.id] == .completed ? "Agent task finished" : (chat.tabTaskStates[tab.id] == .needsAttention ? "Agent needs attention" : "")))
+                        .accessibilityValue(tabStatus(tab.id))
                         .contextMenu { tabMenu(for: tab) }
                         .modifier(tabDragTarget(for: tab))
                     }
@@ -1624,6 +1624,17 @@ struct TabStripView: View {
         }
     }
 
+    private func tabStatus(_ id: UUID) -> String {
+        var parts: [String] = []
+        if chat.tabTaskStates[id] == .running { parts.append("Agent working") }
+        if chat.tabTaskStates[id] == .completed { parts.append("Agent task finished") }
+        if chat.tabTaskStates[id] == .needsAttention { parts.append("Agent needs attention") }
+        if tabs.sleepingIDs.contains(id) { parts.append("Sleeping") }
+        if tabs.mutedIDs.contains(id) { parts.append("Muted") }
+        else if tabs.audibleIDs.contains(id) { parts.append("Playing audio") }
+        return parts.joined(separator: ", ")
+    }
+
     private func row(for tab: BrowserTab) -> some View {
         TabRowView(
             playing: tabs.audibleIDs.contains(tab.id),
@@ -1641,7 +1652,7 @@ struct TabStripView: View {
             }
         )
         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
-        .accessibilityValue(chat.tabTaskStates[tab.id] == .running ? "Agent working" : (chat.tabTaskStates[tab.id] == .completed ? "Agent task finished" : (chat.tabTaskStates[tab.id] == .needsAttention ? "Agent needs attention" : "")))
+        .accessibilityValue(tabStatus(tab.id))
         .contextMenu { tabMenu(for: tab) }
         .modifier(tabDragTarget(for: tab))
         .transition(.asymmetric(
@@ -1696,7 +1707,7 @@ struct TabStripView: View {
             .accessibilityLabel("\(side == .left ? "Left" : "Right") pane: \(tab.displayTitle)")
             .accessibilityAddTraits(tab.id == tabs.selectedID ? [.isSelected] : [])
             .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
-            .accessibilityValue(chat.tabTaskStates[tab.id] == .running ? "Agent working" : (chat.tabTaskStates[tab.id] == .completed ? "Agent task finished" : (chat.tabTaskStates[tab.id] == .needsAttention ? "Agent needs attention" : "")))
+            .accessibilityValue(tabStatus(tab.id))
             .contextMenu { tabMenu(for: tab) }
         }
     }

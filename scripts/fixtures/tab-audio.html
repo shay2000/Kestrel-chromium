@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8">
+<title>Audio check</title>
+<style>button {position:fixed;inset:0;background:#172345;color:white;font:28px system-ui}</style>
+<audio></audio><button>Play test tone</button>
+<script>
+const source = location.pathname.slice(1)
+document.title = source
+const player = document.querySelector('audio')
+const start = document.querySelector('button')
+let context
+start.onclick = async () => {
+  if (context) return
+  context = new AudioContext()
+  const tone = context.createOscillator(), gain = context.createGain()
+  gain.gain.value = 0.002
+  const stream = context.createMediaStreamDestination()
+  tone.connect(gain).connect(stream)
+  tone.start()
+  player.srcObject = stream.stream
+  await player.play()
+  start.textContent = source + ' is playing'
+  fetch('/played/' + source)
+}
+</script>

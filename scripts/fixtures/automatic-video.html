@@ -28,10 +28,19 @@ recorder.ondataavailable=e=>{
   stream.getTracks().forEach(t=>t.stop())
   v.src=URL.createObjectURL(e.data)
   document.querySelector('button').onclick = event => {
-    event.target.remove()
+    if (location.search === '?manual') {
+      const control = event.target
+      control.style.opacity=0.01
+      control.onclick=()=>v.click()
+    } else event.target.remove()
     v.play().catch(()=>report('failed'))
   }
-  v.onclick=()=>v.paused?v.play():v.pause()
+  v.onclick=()=> {
+    if (location.search === '?manual') {
+      return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
+    }
+    return v.paused ? v.play() : v.pause()
+  }
   report('ready')
 }
 recorder.start()
