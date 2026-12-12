@@ -891,6 +891,59 @@ class MenuAudit:
             finally:
                 server.shutdown()
 
+    def sleep_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        events = []
+        report = {"events": events}
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/event/"):
+                    events.append(self.path[7:])
+                    self.send_response(204)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"""<title>Sleep check</title><h1>Sleep check</h1>
+                <script>
+                const id = location.pathname.slice(1);
+                let state = 0;
+                fetch('/event/load-'+id);
+                document.addEventListener('freeze',()=>{ state++ });
+                document.addEventListener('resume',()=>fetch('/event/resumed-'+id+'-'+state));
+                </script>""")
+
+        def rss():
+            rows = subprocess.check_output(["ps", "-axo", "rss=,comm="], text=True)
+            return sum(int(line.split()[0]) for line in rows.splitlines()
+                       if "Kestrel" in line and ".app/" in line)
+
+        self.close()
+        self.start()
+        with LoopbackServer(("127.0.0.1", 0), Page) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for i in range(31):
+                    run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{i}"])
+                    self.wait(lambda: f"load-{i}" in events, f"load tab {i}")
+                time.sleep(2)
+                report["beforeKiB"] = rss()
+                helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
+                time.sleep(6)
+                report["afterKiB"] = rss()
+                capture_screenshot(self.out / "screens/kestrel-settings-sleep.jpg", quality=88)
+                helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
+                self.wait(lambda: "resumed-29-1" in events, "resume with the same JavaScript heap")
+                if events.count("load-29") != 1:
+                    raise RuntimeError("Wake reloaded tab 29")
+            finally:
+                write_json(self.out / "sleep.json", report)
+                server.shutdown()
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -899,7 +952,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.sleep_checks]:
                     try:
                         check()
                     except Exception as error:
