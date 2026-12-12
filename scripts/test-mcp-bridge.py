@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+from loopback_fixture import LoopbackServer
 
 
 class Endpoint(http.server.BaseHTTPRequestHandler):
@@ -32,7 +33,7 @@ url = "http://127.0.0.1:52768" + path
 seen = []
 messages = [{"jsonrpc": "2.0", "method": method, **({"id": i} if i != 1 else {})}
             for i, method in enumerate(["initialize", "notifications/initialized", "tools/list", "redirect"])]
-with http.server.HTTPServer(("127.0.0.1", 52768), Endpoint) as server:
+with LoopbackServer(("127.0.0.1", 52768), Endpoint) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     result = subprocess.run([sys.argv[1]], env={**os.environ, "KESTREL_MCP_URL": url},
                             input="".join(json.dumps(m) + "\n" for m in messages), text=True,

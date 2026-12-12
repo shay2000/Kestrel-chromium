@@ -612,6 +612,15 @@ class MenuAudit:
                 # Leave all stored chat rows available for the dynamic-menu
                 # checks before creating one more conversation.
                 side_effect_order = 3
+            elif self.engine == "kestrel" and path[0] in {"Navigate", "Tabs", "Window"} and not any(
+                word in title for word in ("close", "minimize", "zoom", "full screen", "new window")
+            ):
+                # Test document commands before panel and app visibility changes.
+                side_effect_order = 0
+            elif self.engine == "kestrel" and (
+                path[0] in {"Edit", "Help"} or title.startswith(("hide ", "about ", "check for updates"))
+            ):
+                side_effect_order = 4
             elif "move to pinned" in title:
                 side_effect_order = 0
             elif path[0] == "Window" and ("new tab" in title or " — " in title or " – " in title):

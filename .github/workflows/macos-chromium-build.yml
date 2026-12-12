@@ -136,7 +136,7 @@ jobs:
       - name: Exercise cancellable form close and native passkey options
         if: always() && steps.launch-smoke.outcome == 'success'
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory scripts/fixtures > "$RUNNER_TEMP/kestrel-local-fixtures.log" 2>&1 &
+          python3 scripts/loopback_fixture.py > "$RUNNER_TEMP/kestrel-local-fixtures.log" 2>&1 &
           FIXTURE_PID=$!
           trap 'kill "$FIXTURE_PID" 2>/dev/null || true' EXIT
           swiftc -swift-version 5 -D KESTREL_LIFECYCLE_HARNESS -parse-as-library \
@@ -152,7 +152,7 @@ jobs:
         if: always() && steps.launch-smoke.outcome == 'success'
         shell: bash
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory scripts/fixtures > "$RUNNER_TEMP/kestrel-focus-server.log" 2>&1 &
+          python3 scripts/loopback_fixture.py > "$RUNNER_TEMP/kestrel-focus-server.log" 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           swiftc -swift-version 5 -D KESTREL_LIFECYCLE_HARNESS -parse-as-library scripts/test-chrome-web-store-macos.swift scripts/test-window-integration-macos.swift -o "$RUNNER_TEMP/kestrel-window-test"
