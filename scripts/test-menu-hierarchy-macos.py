@@ -834,7 +834,11 @@ class MenuAudit:
         def capture(stage, expected):
             time.sleep(0.7)
             image = capture_screenshot(self.out / f"screens/kestrel-settings-transfer-{stage}.jpg", quality=88)
-            if not helper_call(self.helper, self.pid, "count", expected)["count"]:
+            # Static text is in AXValue. Button names can use AXTitle or
+            # AXDescription. Vision may miss the small secondary status line.
+            rows = helper_call(self.helper, self.pid, "layout")
+            if not any(row.get("onscreen") and expected in (
+                    row.get("AXValue"), row.get("AXTitle"), row.get("AXDescription")) for row in rows):
                 run([str(self.ocr_helper), str(image), expected], timeout=30)
 
         with LoopbackServer(("127.0.0.1", 0), Fixture) as server:
