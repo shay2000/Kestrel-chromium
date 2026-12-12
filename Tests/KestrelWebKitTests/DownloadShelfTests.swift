@@ -1,0 +1,33 @@
+#if canImport(CefKit)
+import CefKit
+import XCTest
+@testable import KestrelWebKit
+
+final class DownloadShelfTests: XCTestCase {
+    @MainActor
+    func testPauseCompletionAndBoundedHistory() {
+        let shelf = DownloadShelf()
+        let first = UUID(), second = UUID()
+        func transfer(_ id: UInt32, complete: Bool = false) -> CefDownload {
+            CefDownload(id: id, url: nil, receivedBytes: 10, totalBytes: 0,
+                        isComplete: complete, isCanceled: false, fullPath: nil)
+        }
+        shelf.update(transfer(1), tab: first)
+        var paused = transfer(1)
+        paused.isPaused = true
+        shelf.update(paused, tab: first)
+        XCTAssertEqual(shelf.entries.first?.status, "Paused")
+        XCTAssertEqual(shelf.entries.count, 1)
+        shelf.update(transfer(2), tab: second)
+        XCTAssertEqual(shelf.protectedTabs, [first, second])
+        for i in 2...31 { shelf.update(transfer(UInt32(i), complete: true), tab: second) }
+        XCTAssertEqual(shelf.protectedTabs, [first])
+        XCTAssertEqual(shelf.entries.count, 21)
+        XCTAssertEqual(shelf.entries.first?.status, "File unavailable")
+        shelf.clearFinished()
+        XCTAssertEqual(shelf.entries.count, 1)
+        shelf.detach(first)
+        XCTAssertTrue(shelf.entries.isEmpty)
+    }
+}
+#endif

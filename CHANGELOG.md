@@ -4,6 +4,7 @@
 
 - In General, opt in to restore ordinary web tabs, split layouts and the sidebar on launch. URLs with queries or fragments and temporary previews are excluded.
 - Review duplicates, inactive pages and tabs above or below a selection before closing. Use Tabs → Undo Cleanup or File → Recently Closed. Right-click a tab to mute it.
+- A downloads popover in the expanded sidebar shows progress, pause, resume, cancel and Finder actions. Open Chromium’s downloads page for the full history and retry options.
 
 ## [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) — 12 December 2026
 

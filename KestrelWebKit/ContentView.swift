@@ -1584,6 +1584,11 @@ struct TabStripView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: chatsRowIsHovered)
             .help("Open a saved assistant chat or start a new one")
             .accessibilityLabel("Chats")
+            if !isCompact {
+                DownloadShelfButton(shelf: tabs.downloads, control: tabs.controlDownload) {
+                    tabs.openChromiumPage("chrome://downloads")
+                }.padding(.trailing, 6)
+            }
             if settings.extensions.sidebarActionsVisible {
                 SidebarExtensionActions(tabs: tabs, settings: settings, isCompact: isCompact)
                     .padding(.trailing, 8)

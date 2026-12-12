@@ -131,7 +131,12 @@ final class TabStore: ObservableObject {
     private var cleanupQueue: [BrowserTab] = []
     private var cleanupClosed = Set<UUID>()
     private var cleanupCurrent: UUID?
-    private var activeDownloads: [UInt32: UUID] = [:]
+    let downloads = DownloadShelf()
+
+    func controlDownload(_ entry: DownloadShelf.Entry, _ command: DownloadCommand) {
+        guard entry.active else { return }
+        chromeBrowsers[entry.tabID]?.browser.controlDownload(entry.id, command: command)
+    }
     @Published private(set) var recentlyClosedTabs: [BrowserTab] = []
     @Published private var pageGenerations: [UUID: Int] = [:]
 
@@ -297,6 +302,7 @@ final class TabStore: ObservableObject {
             model.kestrelDetach()
         }
         pendingPageCloses[id] = nil
+        downloads.detach(id)
         chromeBrowsers[id] = nil
         browserStores[id] = nil
         webViews[id] = nil
@@ -562,7 +568,7 @@ final class TabStore: ObservableObject {
     }
 
     func cleanupCandidates(_ mode: TabCleanup, keeping anchor: UUID) -> [BrowserTab] {
-        var excluded = Set(activeDownloads.values).union(pendingPageCloses.keys)
+        var excluded = downloads.protectedTabs.union(pendingPageCloses.keys)
         excluded.insert(selectedID)
         if let previewID { excluded.insert(previewID) }
         for split in splits { excluded.formUnion([split.leftTabID, split.rightTabID]) }
@@ -845,7 +851,7 @@ final class TabStore: ObservableObject {
         let initialURL = URLNormalisation.destinationURL(from: store.addressText, searchEngine: searchEngine)
         let view = CefWebViewModel(url: initialURL, options: options)
         view.onDownloadProgress = { [weak self] download in
-            self?.activeDownloads[download.id] = download.isComplete || download.isCanceled ? nil : id
+            self?.downloads.update(download, tab: id)
         }
         view.onWindowOpen = { [weak self] request in
             guard let targetURL = request.targetURL,

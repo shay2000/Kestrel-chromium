@@ -1,0 +1,121 @@
+#if canImport(CefKit) && canImport(SwiftUI)
+import AppKit
+import CefKit
+import SwiftUI
+
+/// Keep transfers separate from the tab publisher. A progress update should
+/// only redraw the shelf. Chromium owns the on-disk history and retry logic.
+@MainActor
+final class DownloadShelf: ObservableObject {
+    struct Entry: Identifiable {
+        let tabID: UUID
+        let transfer: CefDownload
+        var id: UInt32 { transfer.id }
+        var active: Bool { !transfer.isComplete && !transfer.isCanceled }
+        var file: URL? {
+            guard transfer.isComplete, let file = transfer.fullPath, file.isFileURL,
+                  FileManager.default.fileExists(atPath: file.path) else { return nil }
+            return file
+        }
+        var name: String { transfer.fullPath?.lastPathComponent ?? transfer.url?.lastPathComponent ?? "Download" }
+        var status: String {
+            if transfer.isInterrupted { return "Interrupted" }
+            if transfer.isCanceled { return "Cancelled" }
+            if transfer.isComplete { return file == nil ? "File unavailable" : "Complete" }
+            if transfer.isPaused { return "Paused" }
+            return ByteCountFormatter.string(fromByteCount: transfer.receivedBytes, countStyle: .file)
+        }
+    }
+    @Published private(set) var entries: [Entry] = []
+    var protectedTabs: Set<UUID> { Set(entries.filter(\.active).map(\.tabID)) }
+
+    func update(_ transfer: CefDownload, tab: UUID) {
+        let row = Entry(tabID: tab, transfer: transfer)
+        var next = entries
+        if let index = next.firstIndex(where: { $0.id == transfer.id }) {
+            next[index] = row
+        } else {
+            next.insert(row, at: 0)
+        }
+        var finished = 0
+        entries = next.filter {
+            if $0.active { return true }
+            finished += 1
+            return finished <= 20
+        }
+    }
+
+    func detach(_ tab: UUID) {
+        entries.removeAll { $0.tabID == tab && $0.active }
+    }
+
+    func clearFinished() { entries.removeAll { !$0.active } }
+}
+
+struct DownloadShelfButton: View {
+    @ObservedObject var shelf: DownloadShelf
+    let control: (DownloadShelf.Entry, DownloadCommand) -> Void
+    let showAll: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: shelf.protectedTabs.isEmpty ? "arrow.down.circle" : "arrow.down.circle.fill")
+                .frame(width: 26, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help("Downloads").accessibilityLabel("Recent downloads")
+        .popover(isPresented: $open) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Downloads").font(.headline)
+                    Spacer()
+                    Button("Clear finished") { shelf.clearFinished() }
+                        .disabled(!shelf.entries.contains { !$0.active })
+                }
+                if shelf.entries.isEmpty {
+                    Text("No downloads this session.").foregroundStyle(.secondary)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(shelf.entries) { entry in
+                                transferRow(entry)
+                            }
+                        }
+                    }.frame(height: min(310, CGFloat(shelf.entries.count) * 64))
+                }
+                Divider()
+                Button("All downloads and retry options…") { open = false; showAll() }
+            }.padding(16).frame(width: 354)
+        }
+    }
+
+    private func transferRow(_ entry: DownloadShelf.Entry) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.name).lineLimit(1).truncationMode(.middle)
+                Text(entry.status).font(.caption).foregroundStyle(.secondary)
+                if entry.active {
+                    if entry.transfer.totalBytes > 0 {
+                        ProgressView(value: min(1, max(0, Double(entry.transfer.receivedBytes) / Double(entry.transfer.totalBytes))))
+                    } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if entry.active {
+                Button(entry.transfer.isPaused ? "Resume" : "Pause") {
+                    control(entry, entry.transfer.isPaused ? .resume : .pause)
+                }
+                Button("Cancel") { control(entry, .cancel) }
+            } else if let url = entry.file {
+                Image(systemName: "doc.fill")
+                    .frame(width: 24, height: 28).onDrag { NSItemProvider(object: url as NSURL) }
+                    .help("Drag this file")
+                Button("Reveal") {
+                    if let file = entry.file { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                }.help("Reveal in Finder")
+            }
+        }.frame(minHeight: 48)
+    }
+}
+#endif
