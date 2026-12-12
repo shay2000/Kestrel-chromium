@@ -49,6 +49,7 @@ struct BrowserView: View {
     var isOverlayVisible = true
     var interactiveOverlayHeight: CGFloat = 0
     var overlayCoversPage = false
+    var overlayLabel = "Floating New Tab Search"
     var onFocus: (() -> Void)? = nil
     var isHidden = false
     var isVisible = true
@@ -67,7 +68,7 @@ struct BrowserView: View {
                                      isOverlayVisible: isOverlayVisible,
                                      isVisible: isVisible,
                                      interactiveOverlayHeight: interactiveOverlayHeight,
-                                     overlayCoversPage: overlayCoversPage,
+                                     overlayCoversPage: overlayCoversPage, overlayLabel: overlayLabel,
                                      onFocus: onFocus)
             } else {
                 Color.clear
@@ -103,6 +104,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
     let isVisible: Bool
     let interactiveOverlayHeight: CGFloat
     let overlayCoversPage: Bool
+    let overlayLabel: String
     let onFocus: (() -> Void)?
 
     func makeNSView(context: Context) -> PersistentChromeHostView {
@@ -117,6 +119,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
         view.isVisible = isVisible
         view.interactiveOverlayHeight = interactiveOverlayHeight
         view.overlayCoversPage = overlayCoversPage
+        view.overlayLabel = overlayLabel
         view.onFocus = onFocus
         return view
     }
@@ -132,6 +135,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
         nsView.isVisible = isVisible
         nsView.interactiveOverlayHeight = interactiveOverlayHeight
         nsView.overlayCoversPage = overlayCoversPage
+        nsView.overlayLabel = overlayLabel
         nsView.onFocus = onFocus
         nsView.updateOverlay()
     }
@@ -173,6 +177,7 @@ private final class PersistentChromeHostView: NSView {
         didSet { updateNativeOverlay() }
     }
     var overlayCoversPage = false
+    var overlayLabel = "Floating New Tab Search"
     var onFocus: (() -> Void)?
     var header: AnyView?
     var headerHeight: CGFloat = 0
@@ -323,7 +328,7 @@ private final class PersistentChromeHostView: NSView {
         host.setAccessibilityElement(overlayCoversPage)
         if overlayCoversPage {
             host.setAccessibilityRole(.group)
-            host.setAccessibilityLabel("Floating New Tab Search")
+            host.setAccessibilityLabel(overlayLabel)
             host.setAccessibilityParent(root.window)
         } else {
             host.setAccessibilityParent(nil)

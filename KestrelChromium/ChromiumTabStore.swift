@@ -24,6 +24,8 @@ final class TabStore: ObservableObject {
             // The floating search belongs to the tab that opened it. Changing
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
+                // Leaving the source keeps any unfinished preview as a normal tab.
+                previewID = nil
                 dismissNewTabSearch()
             }
         }
@@ -275,7 +277,39 @@ final class TabStore: ObservableObject {
         }
     }
 
+    // Back the preview with a standard, initially unselected CEF tab. Promotion
+    // changes only the host, preserving forms, history and extension state.
+    @Published private(set) var previewID: UUID?
+
+    func previewPage(_ input: String) {
+        guard previewID == nil, CefRuntime.shared.isAcceptingBrowsers,
+              let url = URLNormalisation.destinationURL(from: input, searchEngine: searchEngine),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              url.host != nil else { return }
+        let source = selectedID
+        dismissNewTabSearch()
+        let id = newTab(urlString: url.absoluteString, select: false)
+        guard selectedID == source, source != id, tabs.contains(where: { $0.id == id }) else { return }
+        previewID = id
+    }
+
+    func promotePreview() {
+        guard let id = previewID, pendingPageCloses[id] == nil else { return }
+        select(id: id)
+    }
+
+    func dismissPreview() {
+        if let id = previewID { closeTab(id: id) }
+    }
+
+    func previewOwnsKeyWindow(in document: NSWindow) -> Bool {
+        guard let id = previewID, let page = chromeBrowsers[id]?.nsWindow,
+              page.isKeyWindow, page.attachedSheet == nil else { return false }
+        return page.parent === document || page.parent?.parent === document
+    }
+
     func presentNewTabSearch() {
+        if previewID != nil { promotePreview() }
         newTabSearchQuery = ""
         isNewTabSearchPresented = true
     }
@@ -423,7 +457,8 @@ final class TabStore: ObservableObject {
             }
             return
         }
-        if !tab.isAssistant && !tab.urlString.isEmpty {
+        if previewID == id { previewID = nil }
+        else if !tab.isAssistant && !tab.urlString.isEmpty {
             recentlyClosedTabs.append(tab)
             recentlyClosedTabs = Array(recentlyClosedTabs.suffix(20))
         }
@@ -447,6 +482,7 @@ final class TabStore: ObservableObject {
     }
 
     func closeSelectedTab() {
+        if previewID != nil { dismissPreview(); return }
         closeTab(id: selectedID)
     }
 

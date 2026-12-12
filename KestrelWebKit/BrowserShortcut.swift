@@ -214,6 +214,20 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                     NSApp.terminate(nil)
                     return nil
                 }
+                #if canImport(CefSwiftUI)
+                if self.tabs.previewID != nil, NSApp.modalWindow == nil, window.attachedSheet == nil,
+                   BrowserWindowFocus.keyboardOwner === window || self.tabs.previewOwnsKeyWindow(in: window) {
+                    let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+                    if (event.keyCode == 53 && flags.isEmpty) || self.settings.shortcut(for: .closeTab)?.matches(event: event) == true {
+                        self.tabs.dismissPreview()
+                        return nil
+                    }
+                    if event.keyCode == 36 && flags == .command {
+                        self.tabs.promotePreview()
+                        return nil
+                    }
+                }
+                #endif
                 guard BrowserWindowFocus.keyboardOwner === window, window.attachedSheet == nil else { return event }
                 guard let command = Self.commands.first(where: { command in
                     guard let shortcut = self.settings.shortcut(for: command) else { return false }

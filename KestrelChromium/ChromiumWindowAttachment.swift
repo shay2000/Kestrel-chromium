@@ -69,7 +69,9 @@ final class ChromiumWindowAttachment {
     /// Layout updates must not raise a browser page over Settings or another document.
     static func shouldOrderPageFront(owner: NSWindow, page: NSWindow, keyWindow: NSWindow?) -> Bool {
         guard let keyWindow else { return true }
-        return keyWindow === owner || keyWindow === page || keyWindow.parent === page
+        // A floating preview belongs to the source page, itself a child
+        // of the document that can still own the search field's focus.
+        return keyWindow === owner || keyWindow === page || keyWindow.parent === page || owner.parent === keyWindow
     }
 
     private func restoreDocumentMainWindow() {

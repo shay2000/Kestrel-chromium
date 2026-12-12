@@ -276,6 +276,9 @@ struct ContentView: View {
                             .transition(.opacity)
                         }
 
+                        if tabs.selectedTabHasNoPage, let id = tabs.previewID {
+                            WebpagePreview(tabs: tabs, id: id)
+                        }
                         if isFindBarPresented {
                             HStack(spacing: 8) {
                                 TextField("Find on page", text: $findQuery)
@@ -557,6 +560,7 @@ struct ContentView: View {
             },
             onRemoveBookmark: settings.removeBookmark,
             tabSnapshot: { tab in await tabs.captureTabSnapshot(for: tab.id) },
+            onPreview: tabs.previewPage,
             showsLabel: showsLabel
         )
     }
@@ -585,7 +589,7 @@ struct ContentView: View {
     /// a composer, even when it replaced a blank tab with the same identifier.
     private var showsNewTabSearch: Bool {
         guard !tabs.isAssistantTab(tabs.selectedID) else { return false }
-        return tabs.isNewTabSearchPresented || tabs.selectedTabHasNoPage
+        return tabs.previewID == nil && (tabs.isNewTabSearchPresented || tabs.selectedTabHasNoPage)
     }
 
     /// The surface behind the page area.
@@ -765,8 +769,9 @@ struct ContentView: View {
             && chat.isPageControlArmed
             && (chat.isBusy || chat.pendingProposal != nil)
         let showsFloatingSearch = isActive && showsSearchOverChromiumPage
+        let preview = isActive ? tabs.previewID : nil
         let showsPageOverlay = browser.isLoading || hasInteractivePageBanner || isSearching || isAgentCursorVisible
-            || showsFloatingSearch
+            || showsFloatingSearch || preview != nil
         // A blank page has no content to show. The persistent CEF browser is
         // parked until the tab gets an address.
         let hasNoPage = browser.addressText
@@ -807,7 +812,9 @@ struct ContentView: View {
                               lineWidth: isSearching ? 1.35 : 0)
                 .allowsHitTesting(false)
 
-            if showsFloatingSearch {
+            if let preview {
+                WebpagePreview(tabs: tabs, id: preview)
+            } else if showsFloatingSearch {
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { tabs.dismissNewTabSearch() }
                     .accessibilityHidden(true)
@@ -832,7 +839,8 @@ struct ContentView: View {
                         isSelectedPane: side == nil ? nil : isActive,
                         isOverlayVisible: showsPageOverlay,
                         interactiveOverlayHeight: hasInteractivePageBanner ? 176 : 0,
-                        overlayCoversPage: showsFloatingSearch,
+                        overlayCoversPage: showsFloatingSearch || preview != nil,
+                        overlayLabel: preview == nil ? "Floating New Tab Search" : "Webpage preview",
                         onFocus: focusAction,
                         isHidden: hasNoPage, isVisible: isDisplayed)
                 .clipShape(pageShape)
@@ -1266,6 +1274,50 @@ private struct PinnedTabTile: View {
     }
 }
 
+private struct WebpagePreview: View {
+    @ObservedObject var tabs: TabStore
+    let id: UUID
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.30)
+                .onTapGesture { tabs.dismissPreview() }
+                .accessibilityHidden(true)
+            ObservedBrowserPage(browser: tabs.browser(for: id)) { browser in
+                BrowserView(browserID: id, browserGeneration: tabs.pageGeneration(for: id),
+                            makeChromeBrowser: { tabs.chromeBrowser(for: id) },
+                            pageOverlay: AnyView(EmptyView()),
+                            header: AnyView(header(browser)), headerHeight: 44,
+                            isOverlayVisible: false)
+                    .padding(.top, 44)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+                    .frame(maxWidth: 960, maxHeight: 720)
+                    .padding(24)
+            }
+        }
+    }
+
+    private func header(_ browser: BrowserStore) -> some View {
+        HStack(spacing: 10) {
+            Button(action: tabs.dismissPreview) {
+                Image(systemName: "xmark").frame(width: 24, height: 24)
+            }
+            .accessibilityLabel("Close preview")
+            .help("Close preview (Esc)")
+            if browser.isLoading { ProgressView().controlSize(.small) }
+            Text(URL(string: browser.addressText)?.host ?? browser.addressText)
+                .font(.callout).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Open in Tab", action: tabs.promotePreview)
+                .help("Open in Tab (⌘Return)")
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(.regularMaterial)
+    }
+}
+
 /// A narrow, draggable seam; double-click restores equal widths.
 private struct SplitPaneDivider: View {
     let fraction: Double
@@ -1447,7 +1499,7 @@ struct TabStripView: View {
             .padding(.bottom, 4)
 
                 LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(BrowserTabRailItem.items(tabs: tabs.tabs, splits: tabs.splits)) { item in
+                    ForEach(BrowserTabRailItem.items(tabs: tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
                         switch item {
                         case .tab(let tab): row(for: tab)
                         case .split(let split): splitRow(split)
@@ -1616,6 +1668,10 @@ struct TabStripView: View {
         }
         .help(tab.isPinned ? "Remove this tab from the pinned section" : "Keep this website in the pinned section")
         .disabled(!tab.isPinned && (!tab.canPin || pinnedTabs.count >= PinnedTabArchive.maximumCount))
+        Button("Preview Webpage") {
+            if let url = tabs.pageURL(for: tab.id) { tabs.previewPage(url.absoluteString) }
+        }
+        .disabled(tabs.pageURL(for: tab.id) == nil || tabs.previewID != nil)
         Button("Duplicate Tab") { tabs.duplicateTab(id: tab.id) }
             .help("Open another tab at the same address")
             .disabled(tab.isAssistant)
@@ -2371,6 +2427,7 @@ private struct FloatingNewTabSearch: View {
     /// Reads another tab's visible text. Supplied by the frame, which owns the
     /// web views.
     let tabSnapshot: (BrowserTab) async -> (title: String, url: String, text: String)?
+    let onPreview: (String) -> Void
     /// Whether to caption the field. True on the new tab page, false when the
     /// field is floating over a real page.
     var showsLabel: Bool = true
@@ -2459,7 +2516,8 @@ private struct FloatingNewTabSearch: View {
                     activeAddressField: $activeAddressField,
                     focusTarget: .newTab,
                     focusRequest: nil,
-                    assistantOnly: isAssistantOnly
+                    assistantOnly: isAssistantOnly,
+                    onPreview: onPreview
                 )
                 // Switching into or out of file context changes the legal
                 // destinations for this field. Recreate its transient
@@ -2912,6 +2970,7 @@ private struct AddressEntry: View {
     let focusRequest: UUID?
     var assistantOnly = false
     var committedAddress: String? = nil
+    var onPreview: ((String) -> Void)?
 
     @Environment(\.browserViewportHeight) private var viewportHeight
     @Environment(\.colorScheme) private var colorScheme
@@ -3344,16 +3403,28 @@ private struct AddressEntry: View {
                     searchWithAssistant()
                 }
             } else {
-            routeSuggestion(
-                index: 0,
-                symbol: "magnifyingglass",
-                // With a shortcut committed the destination is not the default
-                // engine any more, and saying "Google" over a Google Maps search
-                // is simply wrong.
-                suffix: "— \(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)",
-                shortcut: "↩"
-            ) {
-                submitAddress()
+            HStack(spacing: 6) {
+                routeSuggestion(
+                    index: 0,
+                    symbol: "magnifyingglass",
+                    // With a shortcut committed the destination is not the default
+                    // engine any more, and saying "Google" over a Google Maps search
+                    // is simply wrong.
+                    suffix: "— \(activeShortcut?.displayName(using: searchEngine) ?? searchEngine.displayName)",
+                    shortcut: "↩"
+                ) {
+                    submitAddress()
+                }
+                if let onPreview, activeShortcut == nil {
+                    Button { onPreview(completionQuery) } label: {
+                        Label("Preview", systemImage: "rectangle.on.rectangle")
+                            .padding(.horizontal, 10).frame(height: 34)
+                            .background(.quaternary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Preview webpage")
+                    .help("Preview this page or search without leaving the current tab")
+                }
             }
 
             if activeShortcut == nil {
