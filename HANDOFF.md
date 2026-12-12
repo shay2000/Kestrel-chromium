@@ -1,6 +1,6 @@
 # Current implementation handoff
 
-**12 December 2026** · [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) published at 9a62663. [1.0.5 recovery, cleanup and download checks](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) are in progress. Follow the [roadmap](ROADMAP.md) before starting 1.0.6.
+**12 December 2026** · [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) published at 9a62663. [1.0.5 windows, recovery, PiP, sleep and download checks](docs/RECOVERY_AND_DOWNLOADS_2026-12-12.md) are in progress. Follow the [roadmap](ROADMAP.md) before starting 1.0.6.
 
 [Settings and client setup review](docs/SETTINGS_REVIEW_2026-12-12.md) · 1.0.4 development. The native audit passed all seven categories, ten client choices and nine Kestrel submenus. See [agent connection instructions](docs/CONNECT_AGENTS.md) for live client checks.
 

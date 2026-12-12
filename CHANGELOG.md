@@ -3,9 +3,10 @@
 ## 1.0.5 — Unreleased
 
 - Choose automatic Picture in Picture separately for tab changes and window or app changes in General. Both are off by default. Eligible inactive tabs can also sleep in memory after 15, 30 or 60 minutes.
+- Each window has its own tabs and splits. File → Reopen Closed Window brings back one of the five most recently closed windows in this launch. The launch window owns session restore.
 - In General, opt in to restore ordinary web tabs, split layouts and the sidebar on launch. URLs with queries or fragments and temporary previews are excluded.
-- Review duplicates, inactive pages and tabs above or below a selection before closing. Use Tabs → Undo Cleanup or File → Recently Closed. Right-click a tab to mute it.
-- A downloads popover in the expanded sidebar shows progress, pause, resume, cancel and Finder actions. Open Chromium’s downloads page for the full history and retry options.
+- Review duplicates, inactive pages and tabs above or below a selection before closing. Use Tabs → Undo Cleanup or File → Recently Closed. Right-click a tab to mute it. Tabs → Sleep Inactive Tabs pauses eligible background pages until you select them.
+- A downloads popover in the expanded sidebar shows progress, pause, resume, cancel, retry and Finder actions. External links open beside existing pages. Open Chromium’s downloads page for the full history and retry options.
 
 ## [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1) — 12 December 2026
 

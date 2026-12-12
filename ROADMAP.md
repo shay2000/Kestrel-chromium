@@ -23,6 +23,7 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 - [x] **Session recovery.** Add opt-in local restoration in General. Save ordinary web addresses, order, selection, split pairs and divider positions. Keep pin identity stable. Avoid persisting secrets, assistant content, forms or transient previews. Test clean quit, forced exit, corrupt or oversized data, disabling restore and a launch with an incoming URL.
 - [ ] **Closed items.** Show recently closed pages with time and site icon, let users restore a chosen page or a closed window, and preserve Command-Shift-T. Check repeated closes and undo, multiple windows, empty state and bounded history.
 - [ ] **Cleanup.** Review duplicates and inactive tabs before closing. Support closing above, below and outside a selection with undo. Never silently discard a pinned tab, an active download or an unsaved draft. Verify Stay cancels closure. Measure inactive memory with 30 tabs and test sleep and wake without losing live work.
+- [ ] **Automatic Picture in Picture.** Allow tab and window or app changes independently in General, both off initially. Verify all four combinations, paused playback, a visible split partner, switching back and an existing manual player.
 - [ ] **Audio and motion.** Add per-tab mute and an audio indicator, smooth close and neighbour movement, and confirmation on link copy. Test background playback, split focus, reordered rows, keyboard actions and reduced motion.
 - [ ] **Downloads.** Show progress, pause, resume, cancel, failure and retry, reveal in Finder and drag completed files out. Keep Chromium’s full downloads page reachable. Test simultaneous transfers, interrupted network, restart and missing files.
 
@@ -37,7 +38,7 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 - [ ] Extend the address and New Tab suggestion model with deduplicated history, command actions, arithmetic and workspace switching. Keep local commands out of remote suggestions. Test stale replies, keyboard selection and clearing history.
 - [ ] Add searchable history, bookmark tags, clean-link copying and settings search. Test tracking parameter removal while preserving signed URLs and offer original copy.
-- [ ] Add reader mode and automatic picture-in-picture with opt-out. Check article extraction, inaccessible content, subtitles, focus return and pages already using their own player.
+- [ ] Add reader mode and extend the 1.0.5 video checks to subtitles and embedded players. Check article extraction, inaccessible content and focus return.
 - [ ] Add stacked and three-pane splits, snapping and compact independent windows. Check minimum widths, restore, keyboard focus and moving a live page without losing edits.
 
 ## 1.0.8 · Move in confidently
