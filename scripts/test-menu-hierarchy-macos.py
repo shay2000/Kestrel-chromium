@@ -350,6 +350,16 @@ class MenuAudit:
                     self.capture_settings_control("Dark", "Colour scheme")
                 finally:
                     self.capture_settings_control("System", "Connections")
+                helper_call(self.helper, self.pid, "scroll-article")
+                for enabled in (True, False):
+                    helper_call(self.helper, self.pid, "pointer", "Restore web tabs on launch")
+                    time.sleep(0.45)
+                    state = "enabled" if enabled else "disabled"
+                    capture_screenshot(self.out / f"screens/kestrel-settings-restoration-{state}.jpg", quality=88)
+                    controls = helper_call(self.helper, self.pid, "layout")
+                    if not any(row.get("AXDescription") == "Restore web tabs on launch"
+                               and row.get("AXValue") == str(int(enabled)) for row in controls):
+                        raise RuntimeError(f"Session switch did not reach {state}")
             elif category == "Assistant":
                 self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
                 self.capture_settings_control("Connection details", "Executable")
@@ -791,7 +801,8 @@ class MenuAudit:
             def do_GET(self):
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
-                self.send_header("Content-Disposition", 'attachment; filename="kestrel-shelf.txt"')
+                name = "kestrel-cancel.txt" if self.path == "/cancel.txt" else "kestrel-shelf.txt"
+                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
                 self.send_header("Content-Length", str(8192 * 128))
                 self.end_headers()
                 try:
@@ -819,6 +830,15 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Resume")
                 time.sleep(12)
                 capture("completed", "Reveal")
+                self.key(53)
+                run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/cancel.txt"])
+                time.sleep(2)
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                capture("second", "Pause")
+                helper_call(self.helper, self.pid, "pointer", "Cancel")
+                capture("cancelled", "Cancelled")
+                helper_call(self.helper, self.pid, "pointer", "Clear finished")
+                capture("cleared", "No downloads this session")
             finally:
                 server.shutdown()
 
