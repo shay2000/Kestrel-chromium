@@ -18,6 +18,8 @@ def run(*args):
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    preview_requests = 0
+
     def do_GET(self):
         page = b"""<!doctype html><meta charset="utf-8"><title>Kestrel Motion Fixture</title>
 <style>body{margin:0;background:#e8f2f8;color:#173447;font:22px system-ui}
@@ -27,7 +29,11 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
         if self.path in ("/rail", "/popup"):
             title = b"Rail destination" if self.path == "/rail" else b"Popup destination"
             page = page.replace(b"Kestrel Motion Fixture", title).replace(b"Local browser check", title)
+        if self.path == "/preview":
+            Fixture.preview_requests += 1
+            page = page.replace(b"Local browser check", b"Preview document")
         self.send_response(200)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
         self.end_headers()
@@ -271,6 +277,36 @@ class Audit:
         self.key(13, "command")
         self.wait(lambda: self.has_text("Origin active"), "closing separated page restored original")
 
+    def test_preview(self):
+        self.open_fixture()
+        for attempt in ("dismiss", "promote"):
+            self.key(17, "command")
+            self.wait(lambda: self.count("Attach a file or tab") == 1, "preview search opened")
+            self.probe("native-key", self.url + "preview")
+            self.wait(lambda: self.count("Preview webpage") == 1, "preview action exposed")
+            self.snapshot("preview-choice")
+            self.click("Preview webpage")
+            self.wait(lambda: self.has_text("Preview document", "Open in Tab", "Preview active"),
+                      "live preview and extension rendered")
+            self.snapshot("preview-" + attempt)
+            if attempt == "dismiss":
+                self.key(53)
+                self.wait(lambda: self.has_text("Local browser check", "Origin active")
+                          and self.count("Open in Tab") == 0, "Escape restored the source")
+            else:
+                self.click("Open in Tab")
+                self.wait(lambda: self.count("Open in Tab") == 0 and
+                          any(self.url + "preview" in v for v in self.probe("fields", "Address bar"))
+                          and self.has_text("Preview document", "Preview active"),
+                          "preview promoted to a full tab")
+                self.snapshot("preview-full")
+                if Fixture.preview_requests != 2:
+                    raise RuntimeError(f"Two previews fetched the page {Fixture.preview_requests} times")
+                self.record("no reload on promotion", requests=Fixture.preview_requests)
+                self.key(13, "command")
+                self.wait(lambda: self.has_text("Local browser check", "Origin active"),
+                          "closing promoted tab returned to source")
+
     def test_live_pages(self):
         for url, name, words in [
                 ("https://example.org/", "example", ("Example Domain", "documentation")),
@@ -358,7 +394,8 @@ class Audit:
 chrome.storage.local.set({importAudit:true}, () => {
     if (chrome.runtime.lastError) return;
     const marker = document.createElement('h2');
-    marker.textContent = location.pathname === '/popup' ? 'Popup active' : 'Origin active';
+    marker.textContent = location.pathname === '/popup' ? 'Popup active' :
+        location.pathname === '/preview' ? 'Preview active' : 'Origin active';
     document.querySelector('main')?.append(marker);
 });
 """)
@@ -432,7 +469,7 @@ def main():
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
                                 ("search", audit.test_search), ("google", audit.inspect_results),
                                 ("local-import", audit.test_import), ("split", audit.test_split),
-                                ("live-pages", audit.test_live_pages)]:
+                                ("live-pages", audit.test_live_pages), ("preview", audit.test_preview)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
