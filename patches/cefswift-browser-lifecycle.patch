@@ -722,7 +722,7 @@ index 3984214..5a1c7ab 100644
              guard let owner = cefOwner(CefAppContext.self, handlerSelf.map(UnsafeMutableRawPointer.init)) else { return }
              owner.pump.scheduleWork(delayMilliseconds: delayMS)
 diff --git a/Sources/CefKit/CefBrowser.swift b/Sources/CefKit/CefBrowser.swift
-index e9df84c..c6bf902 100644
+index e9df84c..3e38001 100644
 --- a/Sources/CefKit/CefBrowser.swift
 +++ b/Sources/CefKit/CefBrowser.swift
 @@ -51,6 +51,26 @@ public final class CefBrowser: Identifiable {
@@ -752,10 +752,11 @@ index e9df84c..c6bf902 100644
  
      init(raw: UnsafeMutablePointer<cef_browser_t>?, client: BrowserClient?, delegate: CefBrowserDelegate?) {
          self.raw = raw
-@@ -117,6 +137,20 @@ public final class CefBrowser: Identifiable {
+@@ -117,6 +137,21 @@ public final class CefBrowser: Identifiable {
          set { withHost { $0.pointee.set_zoom_level?($0, newValue) } }
      }
  
++    var pageLifecycle: KestrelPageLifecycle?
 +    var activeDownloads: [UInt32: DownloadHandle] = [:]
 +
 +    public func controlDownload(_ id: UInt32, command: DownloadCommand) {
@@ -773,7 +774,7 @@ index e9df84c..c6bf902 100644
      /// Mutes or unmutes page audio.
      public var isAudioMuted: Bool {
          get { withHost { ($0.pointee.is_audio_muted?($0) ?? 0) != 0 } ?? false }
-@@ -192,7 +226,7 @@ public final class CefBrowser: Identifiable {
+@@ -192,7 +227,7 @@ public final class CefBrowser: Identifiable {
      /// If a raw browser is already owned the extra reference is released —
      /// this guards against popup browsers reusing the same client.
      func adoptRaw(_ newRaw: UnsafeMutablePointer<cef_browser_t>) {
@@ -782,19 +783,21 @@ index e9df84c..c6bf902 100644
              cefRelease(UnsafeMutableRawPointer(newRaw))
              return
          }
-@@ -255,6 +289,11 @@ public final class CefBrowser: Identifiable {
+@@ -255,6 +290,13 @@ public final class CefBrowser: Identifiable {
      }
  
      func handleBeforeClose() {
 +        guard !didClose else { return }
 +        didClose = true
 +        activeDownloads.removeAll()
++        pageLifecycle?.detach()
++        pageLifecycle = nil
 +        onBeforeMainFrameNavigation = nil
 +        CefRuntime.shared.abandonPendingBrowser(self)
          delegate?.browserDidClose(self)
          if let raw {
              cefRelease(UnsafeMutableRawPointer(raw))
-@@ -319,6 +358,8 @@ extension CefBrowser {
+@@ -319,6 +361,8 @@ extension CefBrowser {
  
          let requestContext = options.profile?.makeRequestContext()
  
@@ -1345,6 +1348,141 @@ index b793569..aea14fc 100644
          return false
      }
  }
+diff --git a/Sources/CefKit/KestrelPageLifecycle.swift b/Sources/CefKit/KestrelPageLifecycle.swift
+new file mode 100644
+index 0000000..812bf6e
+--- /dev/null
++++ b/Sources/CefKit/KestrelPageLifecycle.swift
+@@ -0,0 +1,129 @@
++import CCef
++import Foundation
++
++// The app never opens a debugging port. This observer is per browser and
++// only accepts replies to pending calls made on this browser's native host.
++@MainActor
++final class KestrelPageLifecycle {
++    private var registration: UnsafeMutableRawPointer?
++    private var nextID: Int32 = 120000
++    private var pending: [Int32: (Data?) -> Void] = [:]
++    private var context: Int?
++    private weak var browser: CefBrowser?
++
++    init(_ browser: CefBrowser) {
++        self.browser = browser
++        browser.withHostInternal { host in
++            let observer = cefAllocate(cef_dev_tools_message_observer_t.self, owner: self)
++            observer.pointee.on_dev_tools_method_result = { ptr, raw, id, success, bytes, size in
++                defer { cefRelease(raw.map(UnsafeMutableRawPointer.init)) }
++                guard let owner = cefOwner(KestrelPageLifecycle.self, ptr.map(UnsafeMutableRawPointer.init)) else { return }
++                MainActor.assumeIsolated {
++                    guard let reply = owner.pending.removeValue(forKey: id) else { return }
++                    if success != 0, let bytes, size <= 524288 {
++                        reply(Data(bytes: bytes, count: size))
++                    } else { reply(nil) }
++                }
++            }
++            if let token = host.pointee.add_dev_tools_message_observer?(host, observer) { registration = UnsafeMutableRawPointer(token) }
++        }
++    }
++
++    func detach() {
++        let old = registration
++        registration = nil
++        cefRelease(old)
++        let replies = Array(pending.values)
++        pending.removeAll()
++        for reply in replies { reply(nil) }
++    }
++
++    private func send(_ method: String, _ params: [String: Any], id: Int32) -> Bool {
++        guard registration != nil, let browser,
++              let json = try? JSONSerialization.data(withJSONObject: ["id": id, "method": method, "params": params]) else { return false }
++        var sent = false
++        browser.withHostInternal { host in
++            sent = json.withUnsafeBytes { bytes in
++                (host.pointee.send_dev_tools_message?(host, bytes.baseAddress, bytes.count) ?? 0) != 0
++            }
++        }
++        return sent
++    }
++
++    private func call(_ method: String, _ params: [String: Any] = [:]) async -> [String: Any]? {
++        guard !Task.isCancelled else { return nil }
++        nextID += 1
++        let id = nextID
++        let data: Data? = await withCheckedContinuation { continuation in
++            pending[id] = { continuation.resume(returning: $0) }
++            if !send(method, params, id: id) { pending.removeValue(forKey: id)?(nil); return }
++            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
++                self?.pending.removeValue(forKey: id)?(nil)
++            }
++        }
++        guard let data else { return nil }
++        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
++    }
++
++    func freeze(_ frozen: Bool) async -> Bool {
++        await call("Page.setWebLifecycleState", ["state": frozen ? "frozen" : "active"]) != nil
++    }
++
++    // Use a separate JavaScript world so a page cannot replace the DOM
++    // methods used by the browser's PiP command. No source comes from the site.
++    func picture(_ enter: Bool) async -> Bool {
++        if enter {
++            guard let tree = await call("Page.getFrameTree")?["frameTree"] as? [String: Any],
++                  let frame = tree["frame"] as? [String: Any], let id = frame["id"] as? String,
++                  let url = frame["url"] as? String, url.hasPrefix("https://") || url.hasPrefix("http://"),
++                  let result = await call("Page.createIsolatedWorld", ["frameId": id, "worldName": "Kestrel video"]),
++                  let world = result["executionContextId"] as? Int else { return false }
++            context = world
++        }
++        guard let world = context else { return false }
++        let script = enter ? Self.enterPicture : Self.leavePicture
++        let value = await call("Runtime.evaluate", ["expression": script, "contextId": world,
++            "awaitPromise": true, "returnByValue": true, "userGesture": enter])
++        let result = value?["result"] as? [String: Any]
++        return result?["value"] as? Bool == true
++    }
++
++    private static let enterPicture = """
++    (async () => {
++      if (!document.pictureInPictureEnabled || document.pictureInPictureElement ||
++          document.fullscreenElement || window.documentPictureInPicture?.window) return false;
++      const v = [...document.querySelectorAll('video')].filter(v =>
++        !v.paused && !v.ended && !v.disablePictureInPicture && v.readyState >= 2 &&
++        !v.srcObject && v.videoWidth > 0 && v.clientWidth >= 120 && v.clientHeight >= 68 &&
++        v.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))
++        .sort((a,b) => b.clientWidth*b.clientHeight - a.clientWidth*a.clientHeight)[0];
++      if (!v) return false;
++      try {
++        await v.requestPictureInPicture();
++        globalThis.kestrelVideo = v;
++        v.addEventListener('leavepictureinpicture', () => { globalThis.kestrelVideo = null }, {once:true});
++        return document.pictureInPictureElement === v;
++      } catch { return false }
++    })()
++    """
++    private static let leavePicture = """
++    (async () => {
++      if (!globalThis.kestrelVideo || document.pictureInPictureElement !== globalThis.kestrelVideo) return false;
++      await document.exitPictureInPicture();
++      return true;
++    })()
++    """
++}
++
++extension CefBrowser {
++    private var lifecycle: KestrelPageLifecycle {
++        if let pageLifecycle { return pageLifecycle }
++        let controller = KestrelPageLifecycle(self)
++        pageLifecycle = controller
++        return controller
++    }
++    public func setPageFrozen(_ frozen: Bool) async -> Bool { await lifecycle.freeze(frozen) }
++    public func setAutomaticPictureInPicture(_ enter: Bool) async -> Bool {
++        await lifecycle.picture(enter)
++    }
++}
 diff --git a/Tests/CefKitTests/KestrelLifecycleTests.swift b/Tests/CefKitTests/KestrelLifecycleTests.swift
 new file mode 100644
 index 0000000..7b66e0d
