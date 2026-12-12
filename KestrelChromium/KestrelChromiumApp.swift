@@ -192,6 +192,9 @@ struct KestrelChromiumApp: CefSwiftApp {
             return await tabs.perform(action, for: context, requiresProductOptionGroup: chat.requiresVerifiedProductOptionGroup)
         }
 
+        chat.externalActionDidChange = { [weak mcpServer] id, status in
+            mcpServer?.activity.update(id, status: status)
+        }
         mcpServer.configure(
             settingsProvider: { [weak settings] in settings?.agentMCP ?? .default },
             toolHandler: { [weak settings, weak tabs, weak chat] call in
@@ -259,7 +262,7 @@ struct KestrelChromiumApp: CefSwiftApp {
                         guard let proposalID = chat.requestExternalAction(action, context: context) else {
                             return KestrelMCPToolReply(text: "Another action is already waiting for approval in Kestrel.", isError: true)
                         }
-                        return KestrelMCPToolReply(text: "requestID: \(proposalID.uuidString)\nStatus: waiting_for_approval. Nothing will run until the user approves it in Kestrel. Pause for the user, then check kestrel_get_action_status; do not repeat this request or claim success yet.")
+                        return KestrelMCPToolReply(text: "requestID: \(proposalID.uuidString)\nStatus: waiting_for_approval. Nothing will run until the user approves it in Kestrel. Pause for the user, then check kestrel_get_action_status; do not repeat this request or claim success yet.", actionID: proposalID)
                     } catch let error as BrowserActionDecoder.DecodingError {
                         return KestrelMCPToolReply(text: error.reason, isError: true)
                     } catch {

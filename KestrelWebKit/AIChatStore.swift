@@ -138,7 +138,13 @@ final class AIChatStore: ObservableObject {
     private var conversationGeneration = 0
     // Request-only MCP feedback, never included in saved conversations. No
     // page text is returned through this permission-independent status path.
+    var externalActionDidChange: ((UUID, String) -> Void)?
     private var externalActionStatuses: [UUID: String] = [:]
+    private func updateExternalStatus(_ id: UUID, _ status: String) {
+        guard externalActionStatuses[id] != nil else { return }
+        externalActionStatuses[id] = status
+        externalActionDidChange?(id, status)
+    }
     private var externalActionOrder: [UUID] = []
     private var executingExternalActionID: UUID?
 
@@ -146,10 +152,10 @@ final class AIChatStore: ObservableObject {
 
     private func cancelExternalActions() {
         if let id = pendingProposal?.id, externalActionStatuses[id] != nil {
-            externalActionStatuses[id] = "cancelled"
+            updateExternalStatus(id, "cancelled")
         }
         if let id = executingExternalActionID {
-            externalActionStatuses[id] = "cancelled"
+            updateExternalStatus(id, "cancelled")
             executingExternalActionID = nil
         }
     }
@@ -583,7 +589,7 @@ final class AIChatStore: ObservableObject {
         }
         if externalActionStatuses[proposal.id] != nil {
             executingExternalActionID = proposal.id
-            externalActionStatuses[proposal.id] = "running"
+            updateExternalStatus(proposal.id, "running")
         }
         pendingProposal = nil
         beginActionExecution(proposal.action, context: proposal.context, generation: conversationGeneration)
@@ -612,7 +618,7 @@ final class AIChatStore: ObservableObject {
 
     func declinePendingProposal() {
         guard let proposal = pendingProposal else { return }
-        if externalActionStatuses[proposal.id] != nil { externalActionStatuses[proposal.id] = "declined" }
+        if externalActionStatuses[proposal.id] != nil { updateExternalStatus(proposal.id, "declined") }
         pendingProposal = nil
         operatorSessionActive = false
         operatorSteps.removeAll()
@@ -1452,7 +1458,7 @@ final class AIChatStore: ObservableObject {
                 }
             }
             if let externalID {
-                self.externalActionStatuses[externalID] = result.status.rawValue
+                self.updateExternalStatus(externalID, result.status.rawValue)
                 self.executingExternalActionID = nil
             }
             self.append(result: result)

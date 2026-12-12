@@ -17,6 +17,7 @@ struct KestrelMCPToolCall: Sendable {
 struct KestrelMCPToolReply: Sendable {
     let text: String
     var isError = false
+    var actionID: UUID? = nil
 }
 
 /// A small, opt-in Streamable HTTP MCP endpoint for local coding agents.
@@ -34,6 +35,7 @@ final class KestrelMCPServer: ObservableObject {
     @Published private(set) var statusMessage = "Off"
     @Published private(set) var endpointURL: String?
 
+    let activity = MCPActivity()
     private let requestedPort: UInt16
     private let credentialService: String
     private let credentialAccount: String
@@ -338,7 +340,7 @@ final class KestrelMCPServer: ObservableObject {
             return rpcResult(id: identifier, result: [
                 "protocolVersion": version,
                 "capabilities": ["tools": ["listChanged": false]],
-                "serverInfo": ["name": "Kestrel", "version": "1.0"]
+                "serverInfo": ["name": "Kestrel", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"]
             ])
 
         case "ping":
@@ -360,7 +362,9 @@ final class KestrelMCPServer: ObservableObject {
                 maxCharacters: arguments["maxCharacters"] as? Int,
                 requestID: arguments["requestID"] as? String
             )
+            let entry = activity.begin(call)
             let reply = await toolHandler(call)
+            activity.finish(entry, error: reply.isError, actionID: reply.actionID)
             return rpcResult(id: identifier, result: [
                 "content": [["type": "text", "text": reply.text]],
                 "isError": reply.isError

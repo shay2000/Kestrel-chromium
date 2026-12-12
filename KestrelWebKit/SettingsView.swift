@@ -237,6 +237,7 @@ struct SettingsView: View {
         case .connections:
             exaSection
             agentMCPSection
+            SettingsCard("MCP activity") { MCPActivityView(activity: mcpServer.activity) }
         case .extensions:
             extensionsSection
         }
