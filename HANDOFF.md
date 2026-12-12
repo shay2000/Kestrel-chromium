@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+[Settings and client setup review](docs/SETTINGS_REVIEW_2026-12-12.md) · 1.0.4 development. The native audit passed all seven categories, ten client choices and nine Kestrel submenus. See [agent connection instructions](docs/CONNECT_AGENTS.md) for live client checks.
+
 [1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) shipped with floating webpage previews. [1.0.4 development handoff](docs/MCP_ACTIVITY_AND_MENUS_2026-12-12.md) covers the menu changes, MCP timeline, motion, search and five retired branches.
 
 [Native diagnostics at aa9c56e](https://github.com/shay2000/Kestrel-chromium/actions/runs/48926577235) passed live Google results, Wikipedia and MDN, split resizing, preview form retention, host matching, local ZIP installation and both Chrome Web Store installs. This was a targeted interaction run. Preview 2 is based on the earlier full packaged build at 7c7ed5e.
