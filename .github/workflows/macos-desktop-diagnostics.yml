@@ -16,6 +16,10 @@ on:
         description: Capture layouts at three window sizes and click every safe native menu item in Kestrel and Ardia
         type: boolean
         default: false
+      audit_settings:
+        description: Check Settings categories, menus and the local server without the full browser comparison
+        type: boolean
+        default: false
       baseline_run:
         description: Successful macOS build run containing the Kestrel-Chromium-macOS artifact
         type: string
@@ -26,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ (inputs.compare_ardia || inputs.audit_interactions) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -143,7 +147,7 @@ jobs:
         run: exit 1
 
       - name: Verify saved-chat migration regressions
-        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus && !inputs.audit_settings }}
         shell: bash
         run: |
           set -o pipefail
@@ -188,7 +192,7 @@ jobs:
           retention-days: 30
 
       - name: Download the shipped WebKit comparison app
-        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus && !inputs.audit_settings }}
         shell: bash
         run: |
           curl -fL --retry 3 \
@@ -200,7 +204,7 @@ jobs:
           codesign --display --entitlements - "$RUNNER_TEMP/kestrel-webkit-release/Kestrel.app"
 
       - name: Operate menus and advanced workflows in both apps
-        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus }}
+        if: ${{ !inputs.audit_interactions && !inputs.audit_full_menus && !inputs.audit_settings }}
         shell: bash
         run: |
           set +e
@@ -230,7 +234,7 @@ jobs:
           exit "$KESTREL_DIAGNOSTIC_STATUS"
 
       - name: Retain desktop evidence and build log
-        if: always() && !inputs.audit_interactions && !inputs.audit_full_menus
+        if: always() && !inputs.audit_interactions && !inputs.audit_full_menus && !inputs.audit_settings
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-desktop-diagnostics
@@ -258,7 +262,7 @@ jobs:
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Prepare recursive native menu audit
-        if: inputs.audit_full_menus
+        if: inputs.audit_full_menus || inputs.audit_settings
         shell: bash
         run: |
           set -euo pipefail
@@ -268,12 +272,17 @@ jobs:
 
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
-        if: inputs.audit_full_menus
+        if: inputs.audit_full_menus || inputs.audit_settings
         continue-on-error: true
         shell: bash
         run: |
           set -uo pipefail
-          test -d "$RUNNER_TEMP/Ardia.app" || { echo 'The Ardia app is available when compare_ardia is enabled.'; exit 1; }
+          if [[ "${{ inputs.audit_settings }}" == "true" ]]; then
+            python3 scripts/test-menu-hierarchy-macos.py kestrel "$GITHUB_WORKSPACE/build/Kestrel.app" \
+              "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel" "$RUNNER_TEMP/macos-accessibility" \
+              --ocr-helper "$RUNNER_TEMP/macos-ocr" --settings-only
+            exit $?
+          fi
           KESTREL_STATUS=0
           python3 scripts/test-menu-hierarchy-macos.py kestrel \
             "$GITHUB_WORKSPACE/build/Kestrel.app" \
@@ -282,7 +291,7 @@ jobs:
           exit "$KESTREL_STATUS"
 
       - name: Retain Kestrel settings screenshots
-        if: always() && inputs.audit_full_menus
+        if: always() && (inputs.audit_full_menus || inputs.audit_settings)
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-settings
@@ -316,5 +325,5 @@ jobs:
           retention-days: 30
 
       - name: Report full menu audit failures
-        if: always() && inputs.audit_full_menus && steps.full-menu-audit.outcome == 'failure'
+        if: always() && (inputs.audit_full_menus || inputs.audit_settings) && steps.full-menu-audit.outcome == 'failure'
         run: exit 1

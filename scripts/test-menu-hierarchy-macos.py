@@ -330,7 +330,38 @@ class MenuAudit:
                 self.errors.append(f"Client selection failed for {client}: {error}")
                 break
 
-    def capture_settings(self):
+    def capture_settings_control(self, name, expected, *, menu=False):
+        helper_call(self.helper, self.pid, "pointer", name)
+        try:
+            time.sleep(0.55)
+            image = capture_screenshot(self.out / "screens" / f"kestrel-settings-{filename_for([name])}.jpg", quality=88)
+            if self.ocr_helper:
+                run([str(self.ocr_helper), str(image), expected], timeout=30)
+        finally:
+            if menu:
+                self.key(53)
+        record(self.out, self.events, "settings_control_clicked", name=name)
+
+    def check_settings_controls(self, category):
+        try:
+            if category == "General":
+                self.capture_settings_control("Default search engine", "DuckDuckGo", menu=True)
+            elif category == "Assistant":
+                self.capture_settings_control("Provider", "WorkBuddy", menu=True)
+            elif category == "Privacy":
+                self.capture_settings_control("Privacy details", "Credential-shaped")
+            elif category == "Extensions":
+                self.capture_settings_control("Compatibility and permissions", "Imports are staged")
+            elif category == "Connections":
+                self.capture_settings_control("Start server", "Stop server")
+                try:
+                    self.capture_settings_control("Test server", "Kestrel is responding")
+                finally:
+                    self.capture_settings_control("Stop server", "Start server")
+        except Exception as error:
+            self.errors.append(f"Settings control failure on {category}: {error}")
+
+    def capture_settings(self, focused=False):
         if self.engine != "kestrel":
             return []
         opened = False
@@ -385,6 +416,8 @@ class MenuAudit:
                                "screenshotVerification": screenshot_verification,
                                "accessibleNodeCount": len(layout)})
                 record(self.out, self.events, "settings_category_clicked", **result[-1])
+                if focused:
+                    self.check_settings_controls(category)
                 if category == "Connections":
                     self.capture_clients()
             except Exception as error:
@@ -676,11 +709,17 @@ class MenuAudit:
             if is_quit:
                 break
 
-    def run_audit(self):
+    def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
         try:
             self.start()
+            if settings_only:
+                (self.out / "screens").mkdir(exist_ok=True)
+                self.capture_settings(focused=True)
+                result = {"passed": not self.errors, "errors": self.errors}
+                write_json(self.out / "result.json", result)
+                return result
             self.capture_layouts()
             if self.engine == "kestrel":
                 self.capture_settings()
@@ -721,14 +760,17 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("helper", type=Path)
     parser.add_argument("--ocr-helper", type=Path)
+    parser.add_argument("--settings-only", action="store_true")
     args = parser.parse_args()
+    if args.settings_only and args.engine != "kestrel":
+        parser.error("Settings checks require Kestrel")
     if os.environ.get("CI") != "true":
         parser.error("Run this on a disposable CI desktop")
     if not args.app.is_dir():
         parser.error(f"App bundle does not exist: {args.app}")
     args.out.mkdir(parents=True, exist_ok=True)
     audit = MenuAudit(args.app, args.out, args.helper, args.engine, args.ocr_helper)
-    result = audit.run_audit()
+    result = audit.run_audit(args.settings_only)
     if not result["passed"]:
         raise SystemExit(1)
     print(json.dumps(result, indent=2, ensure_ascii=False))
