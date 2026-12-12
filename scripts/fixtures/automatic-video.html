@@ -3,7 +3,8 @@
 <title>Kestrel video test</title>
 <style>body{background:#10203c;color:white;font:18px system-ui;padding:4%}video{width:90%;background:black}</style>
 <h1>Picture in Picture</h1>
-<video muted autoplay loop playsinline controls></video>
+<video loop playsinline></video>
+<button style="position:fixed;inset:0;background:#10203c;color:white;font:24px system-ui">Play video</button>
 <script>
 const v=document.querySelector('video')
 const report=name=>fetch('/event/'+name)
@@ -26,7 +27,12 @@ recorder.ondataavailable=e=>{
   clearInterval(timer)
   stream.getTracks().forEach(t=>t.stop())
   v.src=URL.createObjectURL(e.data)
-  v.play().catch(()=>report('failed'))
+  document.querySelector('button').onclick = event => {
+    event.target.remove()
+    v.play().catch(()=>report('failed'))
+  }
+  v.onclick=()=>v.paused?v.play():v.pause()
+  report('ready')
 }
 recorder.start()
 setTimeout(()=>recorder.stop(),2400)

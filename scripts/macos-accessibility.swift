@@ -502,6 +502,16 @@ case "drag":
     Thread.sleep(forTimeInterval: 0.35)
     sendDragEvent(.leftMouseUp, end)
     output = ["dragged": true]
+case "fixture-click":
+    guard let rect = frame(window) else { fail("No document frame") }
+    let target = CGPoint(x: rect.midX + 85, y: rect.midY)
+    guard rect.contains(target) else { fail("No fixture target") }
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: target,
+                mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+    }
+    output = ["clicked": true]
 case "close-document":
     guard let button = nodes.first(where: { text($0, "AXSubrole") == "AXCloseButton" }),
           AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {

@@ -360,6 +360,17 @@ class MenuAudit:
                     if not any(row.get("AXDescription") == "Restore web tabs on launch"
                                and row.get("AXValue") == str(int(enabled)) for row in controls):
                         raise RuntimeError(f"Session switch did not reach {state}")
+                helper_call(self.helper, self.pid, "scroll-article")
+                time.sleep(0.5)
+                labels = ["When switching tabs", "When switching windows or apps"]
+                for index, expected in [(0, ["1", "0"]), (1, ["1", "1"]), (0, ["0", "1"]), (1, ["0", "0"])]:
+                    helper_call(self.helper, self.pid, "pointer", labels[index])
+                    time.sleep(0.4)
+                    layout = helper_call(self.helper, self.pid, "layout")
+                    values = {row.get("AXDescription"): row.get("AXValue") for row in layout}
+                    capture_screenshot(self.out / f"screens/kestrel-settings-pip-{''.join(expected)}.jpg", quality=88)
+                    if [values.get(key) for key in labels] != expected:
+                        raise RuntimeError(f"Independent PiP switches did not reach {expected}")
             elif category == "Assistant":
                 self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
                 self.capture_settings_control("Connection details", "Executable")
@@ -903,6 +914,8 @@ class MenuAudit:
             try:
                 base = f"http://127.0.0.1:{server.server_port}"
                 run(["open", "-a", str(self.app), base + "/video"])
+                self.wait(lambda: "ready" in events, "video ready")
+                helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "playing" in events, "video starts")
                 screen("playing")
                 run(["open", "-a", str(self.app), base + "/second"])
@@ -913,11 +926,70 @@ class MenuAudit:
                 screen("window")
                 self.activate()
                 screen("active")
+                helper_call(self.helper, self.pid, "fixture-click")
+                self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
+                run(["open", "-a", str(self.app), base + "/paused"])
+                screen("paused")
                 actual = [e for e in events if e.endswith("pictureinpicture")]
                 if actual != ["enterpictureinpicture", "leavepictureinpicture"] * 2:
                     raise RuntimeError(f"Unexpected native video events: {events[:20]}")
             finally:
                 server.shutdown()
+
+    def draft_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        visits = []
+
+        class Draft(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                visits.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"""<title>Writing</title>
+                <textarea style="width:98vw;height:90vh">Draft</textarea>
+                <script>
+                const field=document.querySelector('textarea')
+                field.onclick=()=>{
+                  field.value='Marigold draft'
+                  window.onbeforeunload=e=>{e.preventDefault();e.returnValue=''}
+                  fetch('/edit')
+                }
+                </script>""")
+
+        self.close()
+        self.start()
+        with LoopbackServer(("127.0.0.1", 0), Draft) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for i in range(3):
+                    run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/draft"])
+                    time.sleep(1.6)
+                    if i == 0:
+                        helper_call(self.helper, self.pid, "fixture-click")
+                        self.wait(lambda: "/edit" in visits, "edit draft")
+                helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Clean Up Tabs…")
+                time.sleep(0.8)
+                helper_call(self.helper, self.pid, "pointer", "Select all")
+                time.sleep(0.5)
+                helper_call(self.helper, self.pid, "pointer", "Close selected (2)")
+                time.sleep(1.2)
+                image = capture_screenshot(self.out / "screens/kestrel-settings-stay.jpg", quality=88)
+                run([str(self.ocr_helper), str(image), "Stay"])
+                self.key(53)
+                time.sleep(1)
+                for _ in range(2):
+                    helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
+                    time.sleep(0.7)
+                image = capture_screenshot(self.out / "screens/kestrel-settings-draft.jpg", quality=88)
+                run([str(self.ocr_helper), str(image), "Marigold draft"])
+            finally:
+                server.shutdown()
+                if process_id(self.executable) == self.pid:
+                    run(["kill", "-KILL", str(self.pid)])
+                    self.wait(lambda: process_id(self.executable) is None, "discard test-only draft")
 
     def window_checks(self):
         from loopback_fixture import LoopbackServer
@@ -1019,7 +1091,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks]:
                     try:
                         check()
                     except Exception as error:

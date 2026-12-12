@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
