@@ -484,12 +484,22 @@ struct ContentView: View {
         let target: CGFloat = open ? 1 : 0
         let start = progress.wrappedValue
         guard start != target else { return }
-        let steps = reduceMotion ? 1 : max(1, Int(12 * abs(start - target)))
-        for step in 1...steps {
-            guard !Task.isCancelled else { return }
-            let t = CGFloat(step) / CGFloat(steps)
-            progress.wrappedValue = step == steps ? target : start + (target - start) * t * (2 - t)
-            if step < steps { try? await Task.sleep(for: .milliseconds(15)) }
+        if reduceMotion {
+            progress.wrappedValue = target
+            return
+        }
+        // Base travel on elapsed time so expensive Chromium resizes don't
+        // accumulate twelve full render delays. Keep intermediate positions
+        // even if the first layout consumes the entire animation budget.
+        let began = ProcessInfo.processInfo.systemUptime
+        let duration = 0.18 * Double(abs(start - target))
+        var t = 0.0
+        while !Task.isCancelled {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            t = min(1, t + 0.35, (elapsed + 0.012) / duration)
+            progress.wrappedValue = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
+            if t == 1 { break }
+            try? await Task.sleep(for: .milliseconds(12))
         }
     }
 
