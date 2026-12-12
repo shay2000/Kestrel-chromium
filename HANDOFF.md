@@ -1,6 +1,6 @@
 # Current implementation handoff
 
-[Chromium drag and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md) — 11 December 2026. The baseline Mac build passed 591 tests with five skips and zero failures. The review branch now uses global coordinates for sidebar resizing. Native pin swaps, both sidebar drags and the local ZIP import passed on a93ff8d. The page still jumps when toggling the sidebars.
+[Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. Check both motion preferences and inspect the drag preview before release. The remaining performance question is slide duration on physical Macs. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 ## Repair plan following Luna’s visual review
 

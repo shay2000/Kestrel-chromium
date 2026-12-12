@@ -184,3 +184,5 @@ The user authorised AI-requested form filling only with an exact local values/de
 Profile dropdowns: native single-select country/region fields may fill only a unique enabled option exactly matching the saved name or code. Preview its label and actual value, retain and revalidate option identity, and preserve per-fill approval. Never infer an unmatched country/region. Remove resolved approval cards so completed actions do not continue asking for permission.
 
 For native sidebar and pin changes, the desktop diagnostics audit_interactions option captures drags. Compare both tile coordinates and inspect settled positions as described in [the drag audit](docs/CHROMIUM_DRAG_2026-12-11.md).
+
+For sidebar and search changes, follow [the native interaction checks](docs/SIDEBARS_AND_SEARCH_2026-12-12.md). Record the system Reduce Motion setting and distinguish the standard-motion audit launch from the regular launch. Inspect intermediate frames for both pins and ordinary tabs as well as their final order.

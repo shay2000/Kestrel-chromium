@@ -1,6 +1,6 @@
 # Kestrel Chromium
 
-[Chromium drag and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md) — 11 December 2026. The baseline Mac build passed 591 tests with five skips and zero failures. The review branch now uses global coordinates for sidebar resizing. Native pin swaps, both sidebar drags and the local ZIP import passed on a93ff8d. The page still jumps when toggling the sidebars.
+[Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. The tab rail and Assistant slide in from opposite sides. The address bar sits above the pins and neighboring tabs move during a drag. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 Kestrel Chromium is the Chromium-engine build of the Kestrel macOS browser. It embeds the Chrome-style Chromium runtime through [CEF](https://bitbucket.org/chromiumembedded/cef/) and [CefSwift](https://github.com/Rajaniraiyn/CefSwift); web pages are rendered by Chromium, not `WKWebView`.
 
