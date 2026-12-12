@@ -1380,6 +1380,7 @@ struct TabStripView: View {
     @State private var isRenaming = false
     @State private var isAddingPin = false
     @State private var chatsRowIsHovered = false
+    @State private var copyConfirmation: UUID?
     @State private var tabFrames: [UUID: CGRect] = [:]
     @State private var draggedTabID: UUID?
     @State private var dragTargetID: UUID?
@@ -1418,6 +1419,23 @@ struct TabStripView: View {
             }
             railBody
         }
+        .overlay(alignment: .bottom) {
+            if let copyConfirmation {
+                Label(isCompact ? "" : "Link copied", systemImage: "checkmark")
+                    .font(KestrelTypography.chromeDetail)
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 54)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("Link copied")
+                    .transition(reduceMotion ? .identity : .opacity)
+                    .task(id: copyConfirmation) {
+                        do { try await Task.sleep(nanoseconds: 1_300_000_000) } catch { return }
+                        if self.copyConfirmation == copyConfirmation { self.copyConfirmation = nil }
+                    }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
         .coordinateSpace(name: "tab-rail")
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
         .fontDesign(.default)
@@ -1692,6 +1710,13 @@ struct TabStripView: View {
         }
         .help(tab.isPinned ? "Remove this tab from the pinned section" : "Keep this website in the pinned section")
         .disabled(!tab.isPinned && (!tab.canPin || pinnedTabs.count >= PinnedTabArchive.maximumCount))
+        Button("Copy Link") {
+            guard let url = tabs.pageURL(for: tab.id) else { return }
+            let board = NSPasteboard.general
+            board.clearContents()
+            if board.setString(url.absoluteString, forType: .string) { copyConfirmation = UUID() }
+        }
+        .disabled(tabs.pageURL(for: tab.id) == nil)
         Button("Preview Webpage") {
             if let url = tabs.pageURL(for: tab.id) { tabs.previewPage(url.absoluteString) }
         }
@@ -2034,7 +2059,7 @@ private struct TabCleanupReview: View {
                 if rows.isEmpty { Text("No matching tabs").foregroundStyle(.secondary) }
             }
             HStack {
-                Button("Select first 20") {
+                Button(rows.count > 20 ? "Select first 20" : "Select all") {
                     selected = Dictionary(uniqueKeysWithValues: rows.prefix(20).map { ($0.id, $0.urlString) })
                 }.disabled(rows.isEmpty)
                 Spacer()
