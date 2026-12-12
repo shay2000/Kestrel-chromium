@@ -6,6 +6,21 @@ import XCTest
 /// how those rows are shared between the sections.
 final class SuggestionPanelLayoutTests: XCTestCase {
 
+    func testBoundedMatchesKeepOrderAndShareSpace() {
+        let history = (0..<500).map { "Swift \($0)" }
+        let rows = SuggestionRows(query: "swift", capacity: 5,
+            bookmarks: [.init(title: "Swift", urlString: "https://swift.org")],
+            recent: history, tabs: [.init(title: "Swift"), .init(urlString: "https://swift.org")],
+            remote: ["Swift package"])
+        XCTAssertEqual(rows.localCount, 4)
+        XCTAssertEqual(rows.tabs.count, 1)
+        XCTAssertEqual(rows.remote, ["Swift package"])
+        XCTAssertEqual(rows.recent, ["Swift 0", "Swift 1"])
+        let large = SuggestionRows(query: "swift", capacity: 20, bookmarks: [],
+                                   recent: history, tabs: [], remote: [])
+        XCTAssertEqual(large.recent, Array(history.prefix(SuggestionPanelLayout.localSectionLimit)))
+    }
+
     // MARK: - Row capacity
 
     func testTallerScreenShowsMoreRows() {

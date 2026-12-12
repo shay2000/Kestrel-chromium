@@ -5,6 +5,7 @@
 - Find saved chats under Assistant, and history, downloads and site settings under Navigate. Tabs → Select Tab now groups the nine numbered shortcuts.
 - Added subtle selection fades, pinned-icon hover feedback and a sliding Find bar. These follow Reduce Motion.
 - Settings → Connections shows searchable MCP activity for this launch. Expand a call to follow approval and execution. The last 16 calls stay in memory without page content or arguments.
+- Address suggestions stop scanning each local source when its visible rows are full.
 
 ## [1.0.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.3-chromium-preview.1) — 12 December 2026
 

@@ -118,3 +118,38 @@ extension SuggestionPanelLayout {
         )
     }
 }
+
+/// A single, bounded set of rows shared by rendering and keyboard selection.
+struct SuggestionRows {
+    let bookmarks: [BrowserBookmark]
+    let recent: [String]
+    let tabs: [BrowserTab]
+    let remote: [String]
+    var localCount: Int { bookmarks.count + recent.count + tabs.count }
+
+    init(query: String, capacity: Int, bookmarks: [BrowserBookmark],
+         recent: [String], tabs: [BrowserTab], remote: [String]) {
+        let limit = min(capacity, SuggestionPanelLayout.localSectionLimit)
+        func firstMatches<T>(_ items: [T], matches: (T) -> Bool) -> [T] {
+            guard limit > 0, !query.isEmpty else { return [] }
+            var found: [T] = []
+            for item in items where matches(item) {
+                found.append(item)
+                if found.count == limit { break }
+            }
+            return found
+        }
+        func contains(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(query) }
+        let saved = firstMatches(bookmarks) { contains($0.displayTitle) || contains($0.urlString) }
+        let searches = firstMatches(recent, matches: contains)
+        let pages = firstMatches(tabs) {
+            !$0.urlString.isEmpty && (contains($0.displayTitle) || contains($0.urlString))
+        }
+        let budget = SuggestionPanelLayout.allocate(capacity: capacity, bookmarkMatches: saved.count,
+            recentMatches: searches.count, tabMatches: pages.count, remoteMatches: remote.count)
+        self.bookmarks = Array(saved.prefix(budget.bookmarks))
+        self.recent = Array(searches.prefix(budget.recentSearches))
+        self.tabs = Array(pages.prefix(budget.openTabs))
+        self.remote = Array(remote.prefix(budget.remote))
+    }
+}

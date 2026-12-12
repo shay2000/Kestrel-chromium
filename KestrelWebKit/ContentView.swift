@@ -1504,7 +1504,7 @@ struct TabStripView: View {
             .padding(.bottom, 4)
 
                 LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(BrowserTabRailItem.items(tabs: tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
+                    ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
                         switch item {
                         case .tab(let tab): row(for: tab)
                         case .split(let split): splitRow(split)
@@ -3030,28 +3030,6 @@ private struct AddressEntry: View {
         fieldIsFocused && !completionQuery.isEmpty && completionQuery != committedAddress
     }
 
-    private var matchingBookmarks: [BrowserBookmark] {
-        guard !completionQuery.isEmpty else { return [] }
-        return bookmarks.filter { bookmark in
-            bookmark.displayTitle.localizedCaseInsensitiveContains(completionQuery)
-                || bookmark.urlString.localizedCaseInsensitiveContains(completionQuery)
-        }
-    }
-
-    private var matchingRecentSearches: [String] {
-        guard !completionQuery.isEmpty else { return [] }
-        return recentSearches.filter { $0.localizedCaseInsensitiveContains(completionQuery) }
-    }
-
-    private var matchingOpenTabs: [BrowserTab] {
-        guard !completionQuery.isEmpty else { return [] }
-        return openTabs.filter { tab in
-            !tab.urlString.isEmpty
-                && (tab.displayTitle.localizedCaseInsensitiveContains(completionQuery)
-                    || tab.urlString.localizedCaseInsensitiveContains(completionQuery))
-        }
-    }
-
     /// The visible screen's height, used to work out how much room the panel
     /// has. Falls back to a typical laptop display so the arithmetic still
     /// lands somewhere sensible when there is no screen to ask.
@@ -3068,42 +3046,12 @@ private struct AddressEntry: View {
             : SuggestionPanelLayout.newTabTopAllowance
     }
 
-    /// How the available rows are shared between the sections.
-    ///
-    /// Derived rather than fixed: the panel grows and shrinks with the display,
-    /// so a short screen shows fewer rows instead of pushing the last ones off
-    /// the bottom, and a tall one is not left half empty.
-    private var suggestionCapacity: SuggestionCapacity {
-        SuggestionPanelLayout.allocate(
-            capacity: SuggestionPanelLayout.rowCapacity(
-                screenHeight: panelScreenHeight,
-                offsetFromTop: panelTopAllowance
-            ),
-            bookmarkMatches: matchingBookmarks.count,
-            recentMatches: matchingRecentSearches.count,
-            tabMatches: matchingOpenTabs.count,
-            remoteMatches: suggestions.count
-        )
-    }
-
-    private var visibleBookmarks: [BrowserBookmark] {
-        Array(matchingBookmarks.prefix(suggestionCapacity.bookmarks))
-    }
-
-    private var visibleRecentSearches: [String] {
-        Array(matchingRecentSearches.prefix(suggestionCapacity.recentSearches))
-    }
-
-    private var visibleOpenTabs: [BrowserTab] {
-        Array(matchingOpenTabs.prefix(suggestionCapacity.openTabs))
-    }
-
-    private var visibleSuggestions: [String] {
-        Array(suggestions.prefix(suggestionCapacity.remote))
-    }
-
-    private var visibleLocalSuggestionCount: Int {
-        visibleBookmarks.count + visibleRecentSearches.count + visibleOpenTabs.count
+    private var matches: SuggestionRows {
+        let capacity = SuggestionPanelLayout.rowCapacity(
+            screenHeight: panelScreenHeight, offsetFromTop: panelTopAllowance)
+        return SuggestionRows(query: assistantOnly ? "" : completionQuery, capacity: capacity,
+                              bookmarks: bookmarks, recent: recentSearches, tabs: openTabs,
+                              remote: assistantOnly ? [] : suggestions)
     }
 
     /// How many fixed rows sit above the local matches.
@@ -3181,7 +3129,8 @@ private struct AddressEntry: View {
                     },
                     onMove: { direction in
                         guard isSuggestionPanelVisible else { return false }
-                        let lastIndex = visibleLocalSuggestionCount + visibleSuggestions.count + routeRowCount - 1
+                        let rows = matches
+                        let lastIndex = rows.localCount + rows.remote.count + routeRowCount - 1
                         highlightedSuggestion = min(max(highlightedSuggestion + direction, 0), lastIndex)
                         return true
                     },
@@ -3397,7 +3346,8 @@ private struct AddressEntry: View {
     }
 
     private var suggestionRows: some View {
-        VStack(spacing: 5) {
+        let rows = matches
+        return VStack(spacing: 5) {
             if assistantOnly {
                 routeSuggestion(
                     index: 0,
@@ -3443,10 +3393,10 @@ private struct AddressEntry: View {
                 }
             }
 
-            if !visibleBookmarks.isEmpty {
+            if !rows.bookmarks.isEmpty {
                 suggestionSection("Bookmarks")
                 VStack(spacing: 2) {
-                    ForEach(Array(visibleBookmarks.enumerated()), id: \.element.id) { offset, bookmark in
+                    ForEach(Array(rows.bookmarks.enumerated()), id: \.element.id) { offset, bookmark in
                         localCompletionSuggestion(
                             title: bookmark.displayTitle,
                             subtitle: bookmark.urlString,
@@ -3459,15 +3409,15 @@ private struct AddressEntry: View {
                 }
             }
 
-            if !visibleRecentSearches.isEmpty {
+            if !rows.recent.isEmpty {
                 suggestionSection("Recent searches")
                 VStack(spacing: 2) {
-                    ForEach(Array(visibleRecentSearches.enumerated()), id: \.offset) { offset, query in
+                    ForEach(Array(rows.recent.enumerated()), id: \.offset) { offset, query in
                         localCompletionSuggestion(
                             title: query,
                             subtitle: "Search with \(searchEngine.displayName)",
                             symbol: "clock.arrow.circlepath",
-                            index: offset + routeRowCount + visibleBookmarks.count
+                            index: offset + routeRowCount + rows.bookmarks.count
                         ) {
                             text = query
                             activeShortcut = nil
@@ -3477,15 +3427,15 @@ private struct AddressEntry: View {
                 }
             }
 
-            if !visibleOpenTabs.isEmpty {
+            if !rows.tabs.isEmpty {
                 suggestionSection("Tabs")
                 VStack(spacing: 2) {
-                    ForEach(Array(visibleOpenTabs.enumerated()), id: \.element.id) { offset, tab in
+                    ForEach(Array(rows.tabs.enumerated()), id: \.element.id) { offset, tab in
                         localCompletionSuggestion(
                             title: tab.displayTitle,
                             subtitle: tab.hostLabel,
                             symbol: "rectangle.on.rectangle",
-                            index: offset + routeRowCount + visibleBookmarks.count + visibleRecentSearches.count
+                            index: offset + routeRowCount + rows.bookmarks.count + rows.recent.count
                         ) {
                             onSelectTab(tab)
                         }
@@ -3493,12 +3443,12 @@ private struct AddressEntry: View {
                 }
             }
 
-            if !visibleSuggestions.isEmpty {
+            if !rows.remote.isEmpty {
                 suggestionSection(style.isFloating ? "Search suggestions · \(searchEngine.displayName)" : "Suggestions")
 
                 VStack(spacing: 2) {
-                    ForEach(Array(visibleSuggestions.enumerated()), id: \.offset) { offset, suggestion in
-                        completionSuggestion(suggestion, index: offset + routeRowCount + visibleLocalSuggestionCount)
+                    ForEach(Array(rows.remote.enumerated()), id: \.offset) { offset, suggestion in
+                        completionSuggestion(suggestion, index: offset + routeRowCount + rows.localCount)
                     }
                 }
             }
@@ -3693,26 +3643,27 @@ private struct AddressEntry: View {
         }
         // Indexed against the same rows the panel drew, not against every
         // match: the two have to agree or a click lands on the wrong row.
+        let rows = matches
         let localIndex = index - routeRowCount
-        if visibleBookmarks.indices.contains(localIndex) {
-            onOpenBookmark(visibleBookmarks[localIndex])
+        if rows.bookmarks.indices.contains(localIndex) {
+            onOpenBookmark(rows.bookmarks[localIndex])
             return
         }
-        let historyIndex = localIndex - visibleBookmarks.count
-        if visibleRecentSearches.indices.contains(historyIndex) {
-            text = visibleRecentSearches[historyIndex]
+        let historyIndex = localIndex - rows.bookmarks.count
+        if rows.recent.indices.contains(historyIndex) {
+            text = rows.recent[historyIndex]
             activeShortcut = nil
             submitAddress()
             return
         }
-        let tabIndex = historyIndex - visibleRecentSearches.count
-        if visibleOpenTabs.indices.contains(tabIndex) {
-            onSelectTab(visibleOpenTabs[tabIndex])
+        let tabIndex = historyIndex - rows.recent.count
+        if rows.tabs.indices.contains(tabIndex) {
+            onSelectTab(rows.tabs[tabIndex])
             return
         }
-        let remoteIndex = tabIndex - visibleOpenTabs.count
-        guard visibleSuggestions.indices.contains(remoteIndex) else { return }
-        text = visibleSuggestions[remoteIndex]
+        let remoteIndex = tabIndex - rows.tabs.count
+        guard rows.remote.indices.contains(remoteIndex) else { return }
+        text = rows.remote[remoteIndex]
         submitAddress()
     }
 
