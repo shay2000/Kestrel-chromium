@@ -183,6 +183,43 @@ class Audit:
         self.record(name + " capture", frames=len(times), span_ms=round((times[-1] - times[0]) * 1000))
         self.snapshot(name + "-settled")
 
+    def test_laptop(self):
+        display = self.probe("laptop-display")
+        self.record("macOS display", **display)
+        self.open_fixture()
+        errors = []
+        for width, height in [(700, 520), (1512, 982), (1728, 1117)]:
+            prefix = f"laptop-{width}"
+            self.probe("resize", f"{width},{height}")
+            time.sleep(1)
+            actual = self.probe("window-bounds")
+            self.record(prefix, **actual)
+            if (actual["width"], actual["height"]) != (width, height):
+                errors.append(f"requested {width}x{height}, received {actual}")
+            self.snapshot(prefix + "-page", "Local browser check")
+            for label, code, control in [("search", 17, "Attach a file or tab"), ("assistant", 14, "Assistant message")]:
+                self.key(code, "command")
+                self.wait(lambda: self.count(control) == 1, label + " visible")
+                time.sleep(0.6)
+                self.snapshot(prefix + "-" + label)
+                layout = self.probe("layout")
+                (self.out / (prefix + "-" + label + ".json")).write_text(json.dumps(layout, indent=2))
+                x, y = self.center(control)
+                if not (actual["x"] <= x <= actual["x"] + width and actual["y"] <= y <= actual["y"] + height):
+                    errors.append(prefix + " clipped " + label)
+                if code == 17:
+                    self.key(53)
+                else:
+                    self.key(14, "command")
+                self.wait(lambda: self.count(control) == 0, label + " dismissed")
+                time.sleep(0.35)
+        self.key(43, "command")
+        self.wait(lambda: self.has_text("Kestrel Settings", "General"), "laptop settings open")
+        self.snapshot("laptop-settings")
+        self.key(13, "command")
+        if errors:
+            raise RuntimeError(str(errors))
+
     def test_motion(self):
         self.open_fixture()
         self.wait(lambda: self.count("New tab") == 1, "tab sidebar visible before test")
@@ -622,6 +659,8 @@ def main():
             audit.open_fixture()
             checks = [("migration", audit.test_transfer), ("local-import", audit.test_import),
                       ("disabled", audit.test_disabled), ("recovery", audit.test_recovery), ("denial", audit.test_denial)]
+        if os.environ.get("KESTREL_LAPTOP") == "true":
+            checks = [("laptop", audit.test_laptop)]
         for name, operation in checks:
             try:
                 operation()

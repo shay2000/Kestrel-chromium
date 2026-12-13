@@ -8,6 +8,10 @@ on:
         description: Capture animations and test both extension install routes
         type: boolean
         default: false
+      laptop_only:
+        description: With audit_interactions, compare minimum, 14-inch and 16-inch window geometry
+        type: boolean
+        default: false
       migration_only:
         description: With audit_interactions, test transfer, offline recovery, permissions and local extension lifecycle
         type: boolean
@@ -107,6 +111,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
+          export KESTREL_LAPTOP=${{ inputs.laptop_only }}
           KESTREL_MIGRATION_ONLY=${{ inputs.migration_only }} python3 scripts/macos-interaction-audit.py "$GITHUB_WORKSPACE/build/Kestrel.app" \
             "$RUNNER_TEMP/kestrel-interactions/motion-import" "$RUNNER_TEMP/macos-accessibility" \
             "$RUNNER_TEMP/capture-macos-motion" "$RUNNER_TEMP/macos-ocr"
@@ -138,7 +143,7 @@ jobs:
 
       - name: Install and use real Chrome Web Store extensions
         id: store-interactions
-        if: inputs.audit_interactions && !inputs.migration_only
+        if: inputs.audit_interactions && !inputs.migration_only && !inputs.laptop_only
         continue-on-error: true
         env:
           KESTREL_NATIVE_MOUSE_INPUT: '1'

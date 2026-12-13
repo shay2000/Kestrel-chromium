@@ -98,6 +98,29 @@ if arguments[2] == "benchmark-identity" {
     print(url.resolvingSymlinksInPath().path)
     exit(0)
 }
+if arguments[2] == "laptop-display" {
+    guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { fail("Disposable runner only") }
+    let id = CGMainDisplayID()
+    let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+    let modes = CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode] ?? []
+    let candidates = modes.filter { $0.width >= 1808 && $0.height >= 1240 && $0.width <= 3200 }
+        .sorted {
+            let a = $0.pixelWidth / $0.width, b = $1.pixelWidth / $1.width
+            if a != b { return a > b }
+            return $0.width * $0.height < $1.width * $1.height
+        }
+    for candidate in candidates {
+        if CGDisplaySetDisplayMode(id, candidate, nil) == .success { break }
+    }
+    Thread.sleep(forTimeInterval: 2)
+    guard let mode = CGDisplayCopyDisplayMode(id) else { fail("Cannot read display mode") }
+    let result: [String: Any] = ["width": mode.width, "height": mode.height,
+        "pixelsWide": mode.pixelWidth, "pixelsHigh": mode.pixelHeight,
+        "scale": Double(mode.pixelWidth) / Double(mode.width),
+        "available": modes.map { "\($0.width)x\($0.height)@\($0.pixelWidth / $0.width)" }]
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result))
+    exit(0)
+}
 if arguments[2] == "benchmark-window" {
     // CGWindow proves that a document-sized surface is on screen without
     // requesting renderer accessibility or walking the document tree.
@@ -452,10 +475,14 @@ let matches = nodes.filter { node in
 }
 let output: Any
 switch arguments[2] {
+case "window-bounds":
+    guard let bounds = frame(window) else { fail("No window frame") }
+    output = ["x": bounds.minX, "y": bounds.minY, "width": bounds.width, "height": bounds.height,
+              "scale": NSScreen.main?.backingScaleFactor ?? 1]
 case "resize":
     let dimensions = label.split(separator: ",").compactMap { Double($0) }
     guard dimensions.count == 2, dimensions.allSatisfy(\.isFinite),
-          (700...1600).contains(dimensions[0]), (520...1000).contains(dimensions[1]) else { fail("Invalid document size") }
+          (700...1728).contains(dimensions[0]), (520...1117).contains(dimensions[1]) else { fail("Invalid document size") }
     let screen = CGDisplayBounds(CGMainDisplayID())
     let visible = NSScreen.screens.first?.visibleFrame ?? screen
     // AppKit uses bottom-left coordinates for screens, unlike AX. Keep
