@@ -56,7 +56,7 @@ enum BundledBlocker {
         let existing = root.appendingPathComponent("Default/Extensions/" + id)
         if fm.fileExists(atPath: existing.path) { return .managed }
         guard enabled else { return .off }
-        let directory = root.deletingLastPathComponent().appendingPathComponent(id == consentID ? "Bundled-Consent" : "Bundled-uBOLite")
+        let directory = root.deletingLastPathComponent().appendingPathComponent(id == consentID ? "Bundled-Consent" : "Bundled-uBOLite", isDirectory: true)
         guard !directory.path.contains(","),
               fm.fileExists(atPath: source.appendingPathComponent("manifest.json").path) else { return .unavailable }
         do {
