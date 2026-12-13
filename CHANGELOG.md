@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.0.8 — In development
+
+- Review exported links before importing. Choose bookmarks, local history suggestions, background tabs and pins separately. Undo the last import in General.
+
 ## 1.0.7 — Unreleased
 
 - Type `>` in either search field for local commands and workspaces, or `= (12 + 3) * 4` to copy an arithmetic result. Local commands stay out of search suggestions.

@@ -87,6 +87,10 @@ struct SettingsView: View {
 
     @ObservedObject var settings: AppSettings
     @ObservedObject var mcpServer: KestrelMCPServer
+    @ObservedObject var windows: BrowserWindows
+    @State private var review: BrowserTransfer?
+    @State private var receipt: TransferReceipt?
+    @State private var sourceBrowser = "Chrome"
     @ObservedObject private var extensionHost = BrowserExtensionHost.shared
 
     @State private var profileDraft = PersonalProfile()
@@ -195,6 +199,18 @@ struct SettingsView: View {
         .onDisappear { settings.recordingShortcut = nil }
         .onChange(of: selectedPage) { _, _ in settings.recordingShortcut = nil }
         .onChange(of: shortcutQuery) { _, _ in settings.recordingShortcut = nil }
+        .onChange(of: settings.showImportSettings, initial: true) { _, show in
+            guard show else { return }
+            filter = ""
+            selectedPage = .general
+            settings.showImportSettings = false
+        }
+        .sheet(item: $review) { source in
+            TransferReview(source: source, settings: settings, store: windows.active) { imported in
+                receipt = imported
+                browserBookmarkMessage = "Imported \(imported.count) items."
+            }
+        }
         .fileImporter(
             isPresented: $isImportingFile,
             allowedContentTypes: fileImportPurpose == .browserBookmarks
@@ -420,8 +436,11 @@ struct SettingsView: View {
                            isOn: $settings.restoreSession)
             Divider()
             #endif
-            SettingsRow("Bookmarks", detail: "Import an export from Safari, Chrome, Firefox or Edge.") {
-                Button("Import bookmarks…") {
+            Picker("Import from", selection: $sourceBrowser) {
+                ForEach(["Chrome", "Safari", "Arc", "Dia", "Edge", "Firefox"], id: \.self) { Text($0) }
+            }
+            SettingsRow("Review an export", detail: importFormats) {
+                Button("Choose file…") {
                     fileImportPurpose = .browserBookmarks
                     isImportingFile = true
                 }
@@ -451,19 +470,34 @@ struct SettingsView: View {
                     Button("Save") { settings.tagBookmark(item.id, text: draftTags) }
                 } message: { _ in Text("Use up to ten comma-separated tags. Leave blank to remove them.") }
             }
-            Text("Only HTTP(S) bookmarks are added. Passwords, cookies and browsing history are not imported.")
+            if let receipt {
+                Button("Undo last import") {
+                    browserBookmarkMessage = receipt.undo(settings: settings)
+                    self.receipt = nil
+                }.disabled(receipt.store !== windows.active || receipt.workspace != windows.active.workspaceID)
+            }
+            Text("Kestrel Links JSON supports bookmarks, history links, tabs and pins from any source. No passwords, cookies or live profiles.")
                 .settingsSupportingCopy()
             Divider()
-            SettingsRow("Recent searches", detail: "\(settings.recentSearches.count) saved on this Mac") {
+            SettingsRow("Recent searches", detail: "\(settings.recentSearches.count) searches and \(settings.importedHistory.count) imported links") {
                 Button("Clear history", role: .destructive) {
                     settings.clearSearchHistory()
                 }
                 .help("Remove saved recent searches from this Mac")
-                .disabled(settings.recentSearches.isEmpty)
+                .disabled(settings.recentSearches.isEmpty && settings.importedHistory.isEmpty)
             }
             if let browserBookmarkMessage {
                 Text(browserBookmarkMessage).settingsSupportingCopy()
             }
+        }
+    }
+
+    private var importFormats: String {
+        switch sourceBrowser {
+        case "Safari": "Bookmarks HTML or Bookmarks.plist"
+        case "Chrome": "Bookmarks HTML, Chromium JSON or Takeout Browser History JSON"
+        case "Edge", "Arc", "Dia": "Bookmarks HTML or Chromium bookmarks JSON where available"
+        default: "Bookmarks HTML"
         }
     }
 
@@ -482,16 +516,8 @@ struct SettingsView: View {
                 if hasSecurityScope { url.stopAccessingSecurityScopedResource() }
             }
             do {
-                if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                   fileSize > BrowserBookmarkImporter.maximumFileBytes {
-                    throw BrowserBookmarkImporter.ImportError.fileTooLarge
-                }
-                let data = try Data(contentsOf: url, options: .mappedIfSafe)
-                let imported = try BrowserBookmarkImporter.parse(data: data, filename: url.lastPathComponent)
-                let count = settings.importBookmarks(imported)
-                browserBookmarkMessage = count == 0
-                    ? "No new HTTP(S) bookmarks were found in that file."
-                    : "Imported \(count) bookmark\(count == 1 ? "" : "s")."
+                review = try BrowserTransfer.read(url)
+                browserBookmarkMessage = nil
             } catch {
                 browserBookmarkMessage = error.localizedDescription
             }

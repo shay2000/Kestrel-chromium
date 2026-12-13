@@ -2500,6 +2500,7 @@ private struct BrowserToolbar: View {
                         searchEngine: searchEngine,
                         bookmarks: settings.bookmarks,
                         recentSearches: settings.recentSearches,
+                        importedHistory: settings.importedHistory,
                         openTabs: tabs.tabs,
                         onOpenBookmark: { bookmark in
                             focusPane()
@@ -2751,6 +2752,7 @@ private struct BrowserToolbar: View {
 }
 
 private struct FloatingNewTabSearch: View {
+    @Environment(\.openSettings) private var openSettings
     @Binding var query: String
     let composerNamespace: Namespace.ID?
     @ObservedObject var settings: AppSettings
@@ -2839,6 +2841,17 @@ private struct FloatingNewTabSearch: View {
                     .padding(.bottom, 10)
                     .accessibilityLabel("Kestrel")
                     .accessibilityAddTraits(.isHeader)
+                if let note = settings.welcome, query.isEmpty {
+                    HStack(spacing: 10) {
+                        Button(note) {
+                            settings.showImportSettings = true
+                            settings.dismissWelcome()
+                            openSettings()
+                        }
+                        Button { settings.dismissWelcome() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel("Dismiss welcome")
+                    }.buttonStyle(.borderless).font(.callout)
+                }
             }
 
             // One block rather than a field with loose buttons beneath it: the
@@ -2854,6 +2867,7 @@ private struct FloatingNewTabSearch: View {
                     searchEngine: searchEngine,
                     bookmarks: bookmarks,
                     recentSearches: recentSearches,
+                    importedHistory: settings.importedHistory,
                     openTabs: openTabs,
                     onOpenBookmark: onOpenBookmark,
                     onSelectTab: onSelectTab,
@@ -3306,6 +3320,7 @@ private struct AddressEntry: View {
     let searchEngine: SearchEngine
     let bookmarks: [BrowserBookmark]
     let recentSearches: [String]
+    let importedHistory: [BrowserBookmark]
     let openTabs: [BrowserTab]
     let onOpenBookmark: (BrowserBookmark) -> Void
     let onSelectTab: (BrowserTab) -> Void
@@ -3395,7 +3410,7 @@ private struct AddressEntry: View {
         return SuggestionRows(query: assistantOnly ? "" : completionQuery, capacity: capacity,
                               bookmarks: bookmarks, recent: recentSearches, tabs: openTabs,
                               remote: assistantOnly ? [] : suggestions,
-                              history: assistantOnly ? [] : response.history(for: suggestionTaskID))
+                              history: assistantOnly || localMode ? [] : response.history(for: suggestionTaskID) + importedHistory)
     }
 
     /// How many fixed rows sit above the local matches.

@@ -1,0 +1,109 @@
+import Foundation
+
+/// Only link records from a file explicitly selected for review. No source profile access.
+struct BrowserTransfer: Identifiable {
+    enum Field: String, CaseIterable, Hashable {
+        case bookmarks, history, tabs, pins
+        var label: String { self == .history ? "History suggestions" : rawValue.capitalized }
+    }
+    struct Link: Decodable { let url: String; let title: String? }
+    let id = UUID()
+    var pages: [Field: [BrowserBookmark]] = [:]
+    var conflicts: [Field: Int] = [:]
+    var excluded = 0
+
+    static func read(_ url: URL) throws -> BrowserTransfer {
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else {
+            throw BrowserBookmarkImporter.ImportError.unsupportedFormat
+        }
+        let limit = BrowserBookmarkImporter.maximumFileBytes
+        guard let size = info.fileSize, size <= limit else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count == size else { throw BrowserBookmarkImporter.ImportError.malformedFile }
+        return try parse(data, filename: url.lastPathComponent)
+    }
+
+    static func parse(_ data: Data, filename: String) throws -> BrowserTransfer {
+        guard data.count <= BrowserBookmarkImporter.maximumFileBytes else {
+            throw BrowserBookmarkImporter.ImportError.fileTooLarge
+        }
+        var result = BrowserTransfer()
+        if filename.lowercased().hasSuffix(".json"),
+           let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+           root["kestrelLinks"] != nil || root["Browser History"] != nil {
+            let portable = root["kestrelLinks"] as? Int == 1
+            guard portable || root["kestrelLinks"] == nil else { throw BrowserBookmarkImporter.ImportError.unsupportedFormat }
+            var count = 0
+            for field in Field.allCases {
+                if !portable && field != .history { continue }
+                guard let raw = root[portable ? field.rawValue : "Browser History"] as? [Any] else { continue }
+                count += raw.count
+                guard count <= BrowserBookmarkImporter.maximumBookmarks else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
+                let links = try JSONDecoder().decode([Link].self, from: JSONSerialization.data(withJSONObject: raw))
+                result.pages[field] = links.map { BrowserBookmark(title: $0.title ?? "", urlString: $0.url) }
+            }
+        } else {
+            result.pages[.bookmarks] = try BrowserBookmarkImporter.parse(data: data, filename: filename)
+        }
+        for field in Field.allCases {
+            guard let pages = result.pages[field] else { continue }
+            result.pages[field] = pages.compactMap { item in
+                guard item.urlString.utf8.count <= 2048, item.normalizedURLString != nil,
+                      let url = URL(string: item.urlString), !url.path.lowercased().contains("/mcp/"),
+                      field == .bookmarks || (url.query == nil && url.fragment == nil) else {
+                    result.excluded += 1
+                    return nil
+                }
+                return BrowserBookmark(title: String(item.title.prefix(160)), urlString: item.urlString)
+            }
+        }
+        return result
+    }
+
+    func review(bookmarks: [BrowserBookmark], history: [BrowserBookmark], tabs: [BrowserTab],
+                selected: Set<Field>) -> BrowserTransfer {
+        var result = self
+        var open = Set(tabs.compactMap { BrowserBookmark(title: "", urlString: $0.urlString).normalizedURLString })
+        var slots = max(0, 200 - tabs.count)
+        let pins = tabs.filter(\.isPinned)
+        for field in [Field.pins, .tabs, .bookmarks, .history] {
+            guard let items = pages[field] else { continue }
+            var seen = open
+            var limit = slots
+            switch field {
+            case .bookmarks, .history:
+                let existing = field == .history ? history : bookmarks
+                seen = Set(existing.compactMap(\.normalizedURLString))
+                limit = max(0, (field == .history ? 500 : 10000) - existing.count)
+            case .pins: limit = min(slots, max(0, PinnedTabArchive.maximumCount - pins.count))
+            case .tabs: break
+            }
+            var accepted = [BrowserBookmark]()
+            for page in items {
+                guard let key = page.normalizedURLString, seen.insert(key).inserted else {
+                    result.conflicts[field, default: 0] += 1
+                    continue
+                }
+                guard accepted.count < limit else { result.excluded += 1; continue }
+                accepted.append(page)
+            }
+            if field == .pins && PinnedTabArchive.encode(pins + Self.tabs(accepted, pinned: true)) == nil {
+                result.excluded += accepted.count
+                accepted = []
+            }
+            if selected.contains(field) && field == .pins {
+                open.formUnion(accepted.compactMap(\.normalizedURLString))
+                slots -= accepted.count
+            }
+            result.pages[field] = accepted
+        }
+        return result
+    }
+
+    static func tabs(_ pages: [BrowserBookmark], pinned: Bool) -> [BrowserTab] {
+        pages.map { BrowserTab(id: $0.id, title: $0.displayTitle, urlString: $0.urlString, isPinned: pinned) }
+    }
+}

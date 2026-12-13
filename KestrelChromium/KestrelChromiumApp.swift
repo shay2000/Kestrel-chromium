@@ -305,7 +305,7 @@ struct KestrelChromiumApp: CefSwiftApp {
         }
 
         Settings {
-            SettingsView(settings: settings, mcpServer: mcpServer)
+            SettingsView(settings: settings, mcpServer: mcpServer, windows: windows)
                 .preferredColorScheme(branding.colorScheme)
         }
     }

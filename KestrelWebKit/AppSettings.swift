@@ -193,6 +193,29 @@ final class AppSettings: ObservableObject {
     @Published var recordingShortcut: BrowserCommand?
     var isCapturingShortcut: Bool { recordingShortcut != nil }
 
+    @Published var welcome: String?
+    @Published var showImportSettings = false
+    @Published private(set) var importedHistory: [BrowserBookmark] {
+        didSet { persist(importedHistory, key: Self.historyLinksKey) }
+    }
+    private static let historyLinksKey = "kestrel.import.links.v1"
+
+    func dismissWelcome() {
+        defaults.set(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev", forKey: "kestrel.seenVersion")
+        welcome = nil
+    }
+
+    func addHistoryLinks(_ links: [BrowserBookmark]) {
+        importedHistory.insert(contentsOf: links, at: 0)
+    }
+
+    func undoLinks(_ added: [BrowserBookmark], history: [BrowserBookmark]) {
+        let original = Dictionary(uniqueKeysWithValues: added.map { ($0.id, $0) })
+        bookmarks.removeAll { original[$0.id] == $0 }
+        let ids = Set(history.map(\.id))
+        importedHistory.removeAll { ids.contains($0.id) }
+    }
+
     private let defaults: UserDefaults
     private static let searchEngineKey = "kestrel.browser.search-engine.v1"
     private static let appearanceModeKey = "kestrel.appearance.mode.v1"
@@ -218,6 +241,13 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.importedHistory = Self.load([BrowserBookmark].self, key: Self.historyLinksKey, from: defaults) ?? []
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        let previous = defaults.string(forKey: "kestrel.seenVersion")
+        if previous != version {
+            self.welcome = previous == nil && defaults.object(forKey: Self.bookmarksKey) == nil
+                ? "Bring your links to Kestrel" : "New in \(version) · Review imports and extension changes"
+        }
         self.pipOnTab = defaults.bool(forKey: "kestrel.video.tab")
         self.pipOnWindow = defaults.bool(forKey: "kestrel.video.window")
         let minutes = defaults.integer(forKey: "kestrel.tabs.sleepMinutes")
@@ -326,6 +356,7 @@ final class AppSettings: ObservableObject {
     }
 
     func clearSearchHistory() {
+        importedHistory = []
         recentSearches = []
     }
 

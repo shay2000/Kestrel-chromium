@@ -1343,6 +1343,29 @@ final class TabStore: ObservableObject {
         dismissNewTabSearch()
     }
 
+    func applyTransfer(_ additions: [BrowserTab]) {
+        var updated = collection
+        for page in additions { updated.addTab(page, select: false) }
+        collection = updated
+        savePins()
+        flushSession()
+    }
+
+    func undoTransfer(_ additions: [BrowserTab]) -> Int {
+        var updated = collection
+        var removed = 0
+        for page in additions where updated.tabs.contains(page) && page.id != selectedID
+            && webViews[page.id] == nil && chromeBrowsers[page.id] == nil
+            && !splits.contains(where: { $0.members.contains(page.id) }) {
+            updated.close(id: page.id)
+            removed += 1
+        }
+        collection = updated
+        savePins()
+        flushSession()
+        return removed
+    }
+
     private func savePins() {
         if workspaceID != BrowserWorkspace.primary.id { flushSession(); return }
         guard let pinnedTabsDefaults, let data = PinnedTabArchive.encode(tabs) else { return }
