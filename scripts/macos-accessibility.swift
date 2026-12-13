@@ -358,7 +358,7 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
 }
 // Handle only this known runner prompt, by a real pointer click. Denying LAN
 // discovery keeps ordinary web/loopback testing independent of that permission.
-if arguments[2] == "dismiss-local-network" {
+if ["dismiss-local-network", "deny-test-device"].contains(arguments[2]) {
     guard arguments.count == 4 else { fail("A prompt screenshot path is required") }
     let url = URL(fileURLWithPath: arguments[3])
     let capture = Process()
@@ -377,7 +377,12 @@ if arguments[2] == "dismiss-local-network" {
     let words = lines.map { $0.0.lowercased() }.joined(separator: " ")
     let buttons = lines.filter { ["Don't Allow", "Don’t Allow"].contains($0.0) }
     var dismissed = false
-    if words.contains("kestrel"), words.contains("find"), words.contains("devices"), words.contains("local networks"), buttons.count == 1 {
+    let device = arguments[2] == "deny-test-device"
+    let matchesPrompt = device
+        ? (ProcessInfo.processInfo.environment["CI"] == "true" && words.contains("would like to access")
+            && (words.contains("microphone") || words.contains("camera")))
+        : (words.contains("find") && words.contains("devices") && words.contains("local networks"))
+    if words.contains("kestrel"), matchesPrompt, buttons.count == 1 {
         let screen = CGDisplayBounds(CGMainDisplayID())
         let box = buttons[0].1
         let point = CGPoint(x: screen.minX + screen.width * box.midX, y: screen.minY + screen.height * (1 - box.midY))

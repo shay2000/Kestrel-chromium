@@ -46,7 +46,7 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
                     const stream = await navigator.mediaDevices.getUserMedia({[kind]:true});
                     stream.getTracks().forEach(t => t.stop());
                     return "Unexpected access";
-                } catch (e) { return kind + " " + e.name; }
+                } catch (e) { return kind + (e.name === "NotAllowedError" ? " denied" : " " + e.name); }
             })).then(result=>document.querySelector("main").textContent=result.join(" and "))
             </script>"""
         self.send_response(200)
@@ -503,8 +503,21 @@ chrome.storage.local.set({importAudit:true}, () => {
             raise RuntimeError("Source changed")
         self.key(13, "command")
 
+    def test_denial(self):
+        run("open", "-a", str(self.app), self.url + "denied")
+        def check():
+            if self.has_text("video denied", "audio denied"):
+                return True
+            index = len(list(self.out.glob("prompt-*.png")))
+            pending = self.out / "possible-prompt.png"
+            if self.probe("deny-test-device", str(pending))["dismissed"]:
+                pending.rename(self.out / f"prompt-{index}.png")
+                self.record("Chose Don't Allow for device access")
+            return False
+        self.wait(check, "both devices denied", timeout=35)
+        self.snapshot("device-denial")
+
     def test_recovery(self):
-        self.live_page(self.url + "denied", "device-denial", "video NotAllowedError", "audio NotAllowedError")
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture, bind_and_activate=False) as server:
             server.server_bind()
             url = f"http://127.0.0.1:{server.server_port}/"
@@ -599,11 +612,11 @@ def main():
                                 ("migration", audit.test_transfer), ("local-import", audit.test_import), ("split", audit.test_split),
                                 ("site-scope", audit.test_site_scope), ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
                                 ("preview", audit.test_preview), ("dashboard-preview", audit.test_dashboard_preview),
-                                ("recovery", audit.test_recovery)]
+                                ("recovery", audit.test_recovery), ("denial", audit.test_denial)]
         if os.environ.get("KESTREL_MIGRATION_ONLY") == "true":
             audit.open_fixture()
             checks = [("migration", audit.test_transfer), ("local-import", audit.test_import),
-                      ("disabled", audit.test_disabled), ("recovery", audit.test_recovery)]
+                      ("disabled", audit.test_disabled), ("recovery", audit.test_recovery), ("denial", audit.test_denial)]
         for name, operation in checks:
             try:
                 operation()
