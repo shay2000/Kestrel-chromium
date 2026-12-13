@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**1.0.8 evidence** · [Mac tests at 03e08ee](docs/MOVE_IN_1_0_8.md) passed after fixing a cached file size during import. The package has 624 passes, five opt-in skips and zero failures. Desktop device denial and page recovery are being checked separately.
+
 **1.0.8 development · 13 December 2026.** [Import, upgrade and recovery checks](docs/MOVE_IN_1_0_8.md). The previous [1.0.7 Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49064438248) passed with 617 successful tests and five opt-in skips.
 
 **1.0.7 development · 13 December 2026.** [Search and reading evidence](docs/FIND_AND_READ_1_0_7.md) includes the profile history boundary, minimum window geometry and Reader keyboard test. See ROADMAP.md for the outstanding release gates.
