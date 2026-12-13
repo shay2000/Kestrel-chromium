@@ -112,6 +112,13 @@ jobs:
         shell: bash
         run: |
           export KESTREL_LAPTOP=${{ inputs.laptop_only }}
+          if [[ "$KESTREL_LAPTOP" == true ]]; then
+            clang -fobjc-arc -framework Cocoa -framework CoreGraphics scripts/laptop-display.m -o "$RUNNER_TEMP/laptop-display"
+            "$RUNNER_TEMP/laptop-display" &
+            SCREEN_PID=$!
+            trap 'kill "$SCREEN_PID" 2>/dev/null || true' EXIT
+            sleep 6
+          fi
           KESTREL_MIGRATION_ONLY=${{ inputs.migration_only }} python3 scripts/macos-interaction-audit.py "$GITHUB_WORKSPACE/build/Kestrel.app" \
             "$RUNNER_TEMP/kestrel-interactions/motion-import" "$RUNNER_TEMP/macos-accessibility" \
             "$RUNNER_TEMP/capture-macos-motion" "$RUNNER_TEMP/macos-ocr"

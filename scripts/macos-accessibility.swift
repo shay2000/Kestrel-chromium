@@ -109,7 +109,8 @@ if arguments[2] == "laptop-display" {
             if a != b { return a > b }
             return $0.width * $0.height < $1.width * $1.height
         }
-    for candidate in candidates {
+    let fallback = modes.filter { $0.width >= 1592 && $0.height >= 1100 }
+    for candidate in candidates + fallback {
         if CGDisplaySetDisplayMode(id, candidate, nil) == .success { break }
     }
     Thread.sleep(forTimeInterval: 2)

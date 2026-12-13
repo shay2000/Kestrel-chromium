@@ -136,7 +136,7 @@ class Audit:
 
     def snapshot(self, name, *words):
         path = self.out / (name + ".png")
-        run("screencapture", "-x", str(path))
+        run("screencapture", "-xm", str(path))
         if words:
             run(str(self.ocr), str(path), *words)
         return path
@@ -193,7 +193,7 @@ class Audit:
         self.record("macOS display", **display)
         self.open_fixture()
         errors = []
-        for width, height in [(700, 520), (1512, 982), (1728, 1117)]:
+        for width, height in [(700, 552), (1512, 982), (1728, 1117)]:
             prefix = f"laptop-{width}"
             self.probe("resize", f"{width},{height}")
             time.sleep(1)
