@@ -74,7 +74,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix || inputs.cookie_banners || inputs.adblock_sites) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

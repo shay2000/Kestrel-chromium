@@ -48,6 +48,24 @@ struct CookieAcceptance {
                 try Probe.command(driver,[pid,"pointer-settings-category","Privacy",Probe.output.appendingPathComponent(name + ".png").path])
                 await Probe.pause(1)
                 try Probe.capture("privacy-" + mode)
+                if mode == "enabled" {
+                    let existing = Set(try await Probe.targets().compactMap { $0["id"] as? String })
+                    try Probe.command(driver,[pid,"pointer","Customize cookie categories…"])
+                    await Probe.pause(3)
+                    try Probe.capture("categories")
+                    guard let options = try await Probe.targets().first(where: {
+                        !existing.contains($0["id"] as? String ?? "") &&
+                        ($0["url"] as? String)?.hasSuffix("/options.html") == true
+                    }), try await Probe.evaluate(options,
+                        "location.protocol === 'chrome-extension:' && chrome.runtime.getManifest().name === 'Consent-O-Matic' && document.body.innerText.length > 100") as? Bool == true else {
+                        throw StoreProbeError(message:"Category options did not render in the extension origin")
+                    }
+                    try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
+                    await Probe.pause(2)
+                    try Probe.capture("return-settings")
+                    try Probe.command(driver,[pid,"pointer-settings-category","Privacy",Probe.output.appendingPathComponent("return-settings.png").path])
+                    await Probe.pause(1)
+                }
                 try Probe.command(driver,[pid,"pointer","Handle cookie banners with Consent-O-Matic"])
                 await Probe.pause(1)
                 try Probe.capture("pending-" + mode)
