@@ -14,6 +14,7 @@ final class BundledBlockerTests: XCTestCase {
         XCTAssertTrue(BundledBlocker.requested(defaults))
     }
 
+    #if canImport(SwiftUI)
     @MainActor
     func testCookieChoicesAreOptInAndIndependent() async {
         let suite = UUID().uuidString
@@ -29,6 +30,8 @@ final class BundledBlockerTests: XCTestCase {
         restored.consentEnabled = false
         XCTAssertFalse(defaults.bool(forKey: BundledBlocker.consentKey))
     }
+
+    #endif
 
     func testStableProfilePathRefreshAndStorePriority() throws {
         let fm = FileManager.default

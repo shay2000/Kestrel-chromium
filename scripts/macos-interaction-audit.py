@@ -446,9 +446,14 @@ class Audit:
         if name == "wiki":
             self.wait(lambda: self.has_text("Wikipedia") or self.has_text(*words),
                       "Wikipedia loaded", timeout=25)
-            for step in range(4):
+            # The donation panel may arrive after the first article paint.
+            time.sleep(3)
+            for step in range(6):
                 if self.has_text(*words):
-                    break
+                    time.sleep(0.6)
+                    if self.has_text(*words):
+                        self.snapshot("live-" + name, *words)
+                        return
                 # Seasonal fundraising banners can occupy the first viewport.
                 # Scroll the article without interacting with the donation form.
                 self.snapshot(f"wiki-scroll-{step}")

@@ -232,11 +232,6 @@ struct KestrelCommands: Commands {
                     Toggle("Built-in Ad Blocking (Restart Required)", isOn: $settings.bundledBlockerEnabled)
                 }
                 Divider()
-                ForEach(extensionCatalogue.actions) { item in
-                    Button(item.name) { tabs.showExtensionAction(item.id) }
-                        .disabled(!tabs.canShowExtensionActions(for: tabs.selectedID))
-                }
-                if !extensionCatalogue.actions.isEmpty { Divider() }
                 Button("Show Extensions") { tabs.showExtensionMenu(for: tabs.selectedID) }
                     .disabled(!tabs.canShowExtensionActions(for: tabs.selectedID))
                 Button("Manage Extensions…") { tabs.openChromiumExtensions() }
@@ -245,6 +240,13 @@ struct KestrelCommands: Commands {
                 Button("Extension Settings and Imports…") {
                     settings.showExtensionSettings = true
                     openSettings()
+                }
+                // Dynamic action discovery must not move the fixed commands
+                // under a pointer while the menu is tracking.
+                if !extensionCatalogue.actions.isEmpty { Divider() }
+                ForEach(extensionCatalogue.actions) { item in
+                    Button(item.name) { tabs.showExtensionAction(item.id) }
+                        .disabled(!tabs.canShowExtensionActions(for: tabs.selectedID))
                 }
             }
         }
