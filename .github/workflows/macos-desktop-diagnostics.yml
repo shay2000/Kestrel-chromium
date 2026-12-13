@@ -16,6 +16,10 @@ on:
         description: With audit_interactions, test transfer, offline recovery, permissions and local extension lifecycle
         type: boolean
         default: false
+      workbuddy_desktop:
+        description: Inspect signed WorkBuddy AI pre-login availability on a clean Mac
+        type: boolean
+        default: false
       audit_clients:
         description: Test public MCP CLIs with a disposable local endpoint and no accounts
         type: boolean
@@ -54,11 +58,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  workbuddy:
+    if: inputs.workbuddy_desktop
+    runs-on: macos-26
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/check-workbuddy-desktop.sh
   desktop:
+    if: ${{ !inputs.workbuddy_desktop }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
