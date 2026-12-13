@@ -1312,7 +1312,8 @@ class MenuAudit:
         with LoopbackServer(("127.0.0.1", 0), Page) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                for page in ["Alpha", "Beta"]:
+                long_title = "AnUnusuallyLongArticleTitle" * 5
+                for page in [long_title, "Alpha", "Beta"]:
                     run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{page}"])
                     self.wait(lambda: row("Reading " + page), page)
                 screen("start")
@@ -1332,7 +1333,14 @@ class MenuAudit:
                 action("pointer", "Collapse group Study")
                 screen("collapsed")
                 self.wait(lambda: row("Expand group Study"), "collapsed group")
-                action("pointer", "Expand group Study")
+                # Hover a third tab over the closed folder, then release outside
+                # the rail. The folder should expand without changing membership.
+                long_row = centre("Reading " + long_title)
+                action("hover-group", long_row + "," + centre("Expand group Study"))
+                screen("hover-expanded")
+                self.wait(lambda: row("Collapse group Study") and row("Reading Alpha"), "folder hover expansion")
+                if centre("Reading " + long_title) != long_row:
+                    raise RuntimeError("Cancelled folder drag moved the long title")
                 time.sleep(0.5)
                 action("menu_click_path", "Tabs|Ungroup Tabs")
                 self.key(5, "command,option")
