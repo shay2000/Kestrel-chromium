@@ -56,11 +56,15 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 ## 1.1.0 · Understand and control agents
 
+[Controls, implementation and client evidence](docs/CONTROL_1_1_0.md)
+
 - [ ] Verify real clients in the connection guide, including WorkBuddy, Kilo, Codex and Claude. Report handshake, client activity and permissions separately. Verify revocation and failed reconnect without leaking tokens.
 - [ ] Scope each agent to an approved profile and tab. Show active ownership, pause and takeover. Test concurrent clients, stale navigation, cancellation and approval denial.
 - [ ] Offer group summaries, semantic lookup and suggested cleanup with preview and undo. Keep excluded tabs out of prompts. Verify the exact evidence sent to each provider.
 - [ ] Extend recall with searchable outcomes and user-controlled clearing. Preserve bounded session-only activity and never record credentials, content or raw arguments. Test redaction, eviction, reset and approval transitions.
 
 ## Follow-up research
+
+[Proposed designs, offline behaviour and acceptance tests](docs/FOLLOW_UP_RESEARCH.md)
 
 Before adding encrypted sync, define key recovery, conflicts, offline deletes and a lost-device test. Before offering currency conversion, choose a rate source with timestamps and an offline policy. Neither feature should silently transmit browsing data.
