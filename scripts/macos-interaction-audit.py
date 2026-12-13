@@ -52,7 +52,12 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
                     const stream = await navigator.mediaDevices.getUserMedia({[kind]:true});
                     stream.getTracks().forEach(t => t.stop());
                     return "Unexpected access";
-                } catch (e) { return kind + (e.name === "NotAllowedError" ? " denied" : " " + e.name); }
+                } catch (e) {
+                    const name = kind === "video" ? "camera" : "microphone";
+                    const state = await navigator.permissions.query({name});
+                    return kind + (e.name === "NotAllowedError" ? " denied" :
+                        state.state === "denied" ? " denied by policy " + e.name : " " + e.name);
+                }
             }
             (async () => {
                 const video = await attempt("video");
@@ -106,7 +111,7 @@ class Audit:
     def launch(self):
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
-        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", "--kestrel-motion-audit")
+        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", "--kestrel-motion-audit", "--use-fake-device-for-media-stream")
         self.record("standard motion requested on disposable Mac")
         self.wait(self.process_id, "application started")
         self.pid = self.process_id()
@@ -568,11 +573,11 @@ chrome.storage.local.set({importAudit:true}, () => {
     def test_recovery(self):
         Fixture.offline = True
         run("open", "-a", str(self.app), self.url + "recovery")
-        self.wait(lambda: self.count("Try Again") == 1, "failed navigation recovery visible", timeout=22)
-        self.snapshot("offline-retry")
+        self.wait(lambda: self.has_text("Try Again", "page could not be loaded"), "failed navigation recovery visible", timeout=22)
+        capture = self.snapshot("offline-retry")
         Fixture.offline = False
-        self.click("Try Again")
-        self.wait(lambda: self.has_text("Server recovered") and self.count("Try Again") == 0,
+        self.probe("pointer-retry", "Try Again", str(capture))
+        self.wait(lambda: self.has_text("Server recovered") and not self.has_text("Try Again"),
                   "same URL succeeded after retry")
         self.snapshot("recovered")
 
