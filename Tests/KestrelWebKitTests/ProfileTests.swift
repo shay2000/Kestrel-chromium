@@ -16,7 +16,18 @@ final class ProfileTests: XCTestCase {
             XCTAssertEqual(BrowserProfile.preferences(a).stringArray(forKey: key), ["fixture"])
             first.removeObject(forKey: key)
         }
-        AppSettings(defaults: first).restoreSession = true
+        let settings = AppSettings(defaults: first)
+        settings.agentMCP = AgentMCPSettings(isEnabled: true, sharesActiveTabMetadata: true, allowsPageReads: true)
+        settings.assistantConversations = [
+            AssistantConversation(title: "Private", messages: [AIMessage(role: .user, text: "A page in profile A")])
+        ]
+        XCTAssertEqual(AppSettings(defaults: first).assistantConversations.first?.title, "Private")
+        XCTAssertTrue(AppSettings(defaults: second).assistantConversations.isEmpty)
+        XCTAssertTrue(AppSettings(defaults: first).agentMCP.allowsPageReads)
+        XCTAssertEqual(AppSettings(defaults: second).agentMCP, .default)
+        first.removeObject(forKey: "kestrel.agent-mcp.settings.v1")
+        first.removeObject(forKey: "kestrel.assistant.conversations.v1")
+        settings.restoreSession = true
         XCTAssertTrue(AppSettings(defaults: first).restoreSession)
         XCTAssertFalse(AppSettings(defaults: second).restoreSession)
         first.removeObject(forKey: AppSettings.restoreKey)

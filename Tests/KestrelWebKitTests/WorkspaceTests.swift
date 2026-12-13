@@ -25,6 +25,11 @@ final class WorkspaceTests: XCTestCase {
             if enabled { XCTAssertEqual(space.collection.selectedID, b.id) }
             else { XCTAssertNil(try JSONDecoder().decode(WorkspaceArchive.self, from: data).entries.last?.session) }
         }
+        let withoutPreview = try XCTUnwrap(WorkspaceArchive.encode([.primary, other], selected: other.id,
+            pages: [other.id: pages], restore: true, preview: a.id))
+        let filtered = try XCTUnwrap(WorkspaceArchive.decode(withoutPreview, home: home, restore: true)?.2[other.id])
+        XCTAssertEqual(filtered.collection.unpinnedTabs.map(\.id), [b.id])
+        XCTAssertTrue(filtered.splits.isEmpty)
         let collision = WorkspaceArchive.encode([.primary, other], selected: other.id, pages: [other.id: pages], restore: true)
         XCTAssertNil(WorkspaceArchive.decode(collision, home: pages, restore: true))
         XCTAssertNil(WorkspaceArchive.decode(Data("bad".utf8), home: home, restore: true))

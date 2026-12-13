@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Only labels and opaque identifiers are shared across processes.
 struct BrowserProfile: Codable, Identifiable, Equatable, Sendable {
@@ -15,6 +18,9 @@ struct BrowserProfile: Codable, Identifiable, Equatable, Sendable {
         return id
     }()
     static var suffix: String { activeID.map { ".profile." + $0.uuidString } ?? "" }
+    // Foundation otherwise shares on-disk cookies, URL credentials and caches
+    // across processes with the same bundle ID.
+    static let network: URLSession = activeID == nil ? .shared : URLSession(configuration: .ephemeral)
     static var defaults: UserDefaults {
         guard let activeID else { return .standard }
         return preferences(activeID)
@@ -43,6 +49,12 @@ struct BrowserProfile: Codable, Identifiable, Equatable, Sendable {
 #if canImport(CefSwiftUI)
 import SwiftUI
 import AppKit
+
+@MainActor
+private enum ProfileInstances {
+    static var running: [UUID: NSRunningApplication] = [:]
+    static var opening: Set<UUID> = []
+}
 
 struct ProfileMenu: View {
     @ObservedObject var tabs: TabStore
@@ -86,12 +98,18 @@ extension TabStore {
 
     func openProfile(_ item: BrowserProfile) {
         guard BrowserProfile.activeID == nil else { return }
+        if let instance = ProfileInstances.running[item.id], !instance.isTerminated {
+            instance.activate(options: [.activateAllWindows])
+            return
+        }
+        guard ProfileInstances.opening.insert(item.id).inserted else { return }
         Task { @MainActor in
+            defer { ProfileInstances.opening.remove(item.id) }
             let config = NSWorkspace.OpenConfiguration()
             config.createsNewApplicationInstance = true
             config.arguments = [BrowserProfile.flag + item.id.uuidString]
             do {
-                _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config)
+                ProfileInstances.running[item.id] = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config)
             } catch { NSAlert(error: error).runModal() }
         }
     }

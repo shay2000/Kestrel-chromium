@@ -25,6 +25,30 @@ final class TabGroupTests: XCTestCase {
         XCTAssertTrue(model.groups.isEmpty)
     }
 
+    #if canImport(CefSwiftUI)
+    @MainActor
+    func testCloseGroupAndUndoThroughCleanupQueue() throws {
+        let name = "Group-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let pages = (0..<4).map { BrowserTab(urlString: "https://example.org/\($0)") }
+        var model = TabCollection(tabs: pages, selectedID: pages[3].id)
+        let group = try XCTUnwrap(model.join(pages[1].id, to: pages[0].id))
+        _ = model.join(pages[2].id, to: pages[0].id)
+        defaults.set(true, forKey: AppSettings.restoreKey)
+        defaults.set(BrowserSession.encode(collection: model, splits: [], sidebar: true, preview: nil),
+                     forKey: BrowserSession.key)
+        let store = TabStore(pinnedTabsDefaults: defaults)
+        store.closeGroup(group.id)
+        XCTAssertTrue(store.canUndoCleanup)
+        XCTAssertEqual(store.tabs.filter { $0.group != nil }.count, 0)
+        store.undoCleanup()
+        XCTAssertEqual(store.tabs.filter { $0.group == group }.map(\.id), Array(pages.prefix(3)).map(\.id))
+        XCTAssertEqual(store.selectedID, pages[3].id)
+        XCTAssertFalse(store.canUndoCleanup)
+    }
+    #endif
+
     func testInvalidTargetsAndReorder() throws {
         let a = BrowserTab(), b = BrowserTab(), c = BrowserTab()
         let pin = BrowserTab(isPinned: true), assistant = BrowserTab(isAssistant: true)

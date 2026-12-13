@@ -530,6 +530,7 @@ enum ProviderModelCatalogue {
         // deliberately never asks `secretProvider` for a stored value.
         _ = secretProvider
         let builtIns = builtInModels(for: kind)
+        if BrowserProfile.activeID != nil && kind.isCommandLine { return builtIns }
 
         switch kind {
         case .appleLocalModel:
@@ -602,7 +603,7 @@ enum ProviderModelCatalogue {
             if kind == .openRouter {
                 key = nil
             } else {
-                let secret = EnvironmentSecretProvider(environment: environment).secret(
+                let secret = EnvironmentSecretProvider(environment: BrowserProfile.activeID == nil ? environment : [:]).secret(
                     named: settings.apiKeyEnvironmentVariable,
                     keychainAccount: ""
                 )
@@ -710,7 +711,7 @@ enum ProviderModelCatalogue {
 /// assembled into a shell string.
 struct LiveProviderModelTransport: ProviderModelTransport {
     func data(for request: URLRequest) async throws -> (data: Data, statusCode: Int) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await BrowserProfile.network.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ProviderModelCatalogueError.invalidResponse("The server did not return an HTTP response.")
         }

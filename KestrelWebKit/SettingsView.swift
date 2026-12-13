@@ -596,7 +596,7 @@ struct SettingsView: View {
                     provider: settings.ai.selectedProvider,
                     style: .regular
                 )
-                if BrowserProfile.activeID != nil && [.codexCLI, .workBuddyCLI].contains(settings.ai.selectedProvider) {
+                if BrowserProfile.activeID != nil && settings.ai.selectedProvider.isCommandLine {
                     Text("Mac account connections are available only in Personal.").settingsSupportingCopy()
                 } else if settings.ai.selectedProvider == .codexCLI {
                     codexAccountSection

@@ -1357,6 +1357,21 @@ class MenuAudit:
         seen = []
         profile = str(uuid.uuid4()).upper()
         marker = uuid.uuid4().hex
+        self.close()
+        bundle = seed_kestrel(self.app, self.out)
+        prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
+        # Give each process a distinct MV3 content script on exactly the same origin.
+        for suffix, label in [("", "personal"), (".profile."+profile, "work")]:
+            folder = self.out / ("profile-extension-" + label)
+            folder.mkdir(exist_ok=True)
+            (folder/"manifest.json").write_text(json.dumps({
+                "name": "Profile fixture " + label, "version": "1.0", "manifest_version": 3,
+                "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["marker.js"],
+                                     "run_at": "document_end"}]}))
+            (folder/"marker.js").write_text(f"document.documentElement.dataset.{label} = 'yes'")
+            fixture = self.out / ("profile-" + label + ".plist")
+            fixture.write_bytes(plistlib.dumps({"kestrel.chromium.approved-extension-paths.v1": [str(folder.resolve())]}))
+            run(["swift", prefs, bundle+suffix, str(fixture)], timeout=60)
 
         class Site(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -1374,7 +1389,11 @@ class MenuAudit:
                     document.cookie = key+'='+stage+'; Max-Age=600; Path=/';
                     localStorage.setItem(key, stage);
                 }
-                fetch('/seen/'+stage+'-'+(cookie || 'none')+'-'+(previous || 'none'));
+                addEventListener('load', () => setTimeout(() => {
+                    const loaded = document.documentElement.dataset;
+                    fetch('/seen/'+stage+'-'+(cookie || 'none')+'-'+(previous || 'none')
+                         +'-'+(loaded.personal || 'no')+'-'+(loaded.work || 'no'));
+                }, 300));
                 </script>""".replace("MARKER", marker)).encode())
 
         with LoopbackServer(("127.0.0.1", 0), Site) as server:
@@ -1392,9 +1411,13 @@ class MenuAudit:
                     time.sleep(2)
                     self.key(12, "command")
                     self.wait(lambda: not process_id(self.executable), "profile quit")
-                if seen != ["primary-none-none", "secondary-none-none", "return-primary-primary"]:
-                    raise RuntimeError(f"Profile cookie or storage mismatch {seen}")
-                bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+                if seen != ["primary-none-none-yes-no", "secondary-none-none-no-yes", "return-primary-primary-yes-no"]:
+                    raise RuntimeError(f"Profile cookie, storage or extension mismatch {seen}")
+                exported = self.out / "profile-export.plist"
+                run(["swift", prefs, bundle+".profile."+profile, "--export", str(exported)], timeout=60)
+                saved = plistlib.loads(exported.read_bytes())
+                if json.loads(saved.get("kestrel.assistant.conversations.v1", b"[]")):
+                    raise RuntimeError("Personal chat copied to a secondary profile")
                 base = Path.home() / "Library/Application Support" / bundle
                 for root, expected in [(base, {"primary", "return"}), (base/"Profiles"/profile, {"secondary"})]:
                     history = root / "CefSwift/Default/History"

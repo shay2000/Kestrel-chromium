@@ -48,7 +48,7 @@ struct HTTPChatProvider: AIProvider {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: urlRequest)
+            (data, response) = try await BrowserProfile.network.data(for: urlRequest)
         } catch is CancellationError {
             throw AIProviderError.cancelled
         } catch {

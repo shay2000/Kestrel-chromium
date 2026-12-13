@@ -335,13 +335,13 @@ import ServiceManagement
     @Published var helperStatus = ""
     @Published var helperReady = false
     @Published var requiresApproval = false
-    var isEnabled: Bool { UserDefaults.standard.bool(forKey: "codexHostHelperEnabled") }
+    var isEnabled: Bool { BrowserProfile.activeID == nil && UserDefaults.standard.bool(forKey: "codexHostHelperEnabled") }
     private var companionURL: URL {
         Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/KestrelCodexHost.app")
     }
 
     func refresh() async {
-        guard !isBusy, CodexRuntime.executableURL != nil else { return }
+        guard BrowserProfile.activeID == nil, !isBusy, CodexRuntime.executableURL != nil else { return }
         guard UserDefaults.standard.bool(forKey: "codexHostHelperEnabled") else {
             helperReady = false; isSignedIn = false; requiresApproval = false
             status = "Enable the local helper to use your existing Codex sign-in inside Kestrel."
@@ -363,7 +363,7 @@ import ServiceManagement
         }
     }
     func enable(refreshCodexAccount: Bool = true) {
-        guard !isBusy else { return }
+        guard BrowserProfile.activeID == nil, !isBusy else { return }
         isBusy = true
         Task {
             let configuration = NSWorkspace.OpenConfiguration()
@@ -397,7 +397,7 @@ import ServiceManagement
     }
     func openApprovalSettings() { SMAppService.openSystemSettingsLoginItems() }
     func disable() {
-        guard !isBusy else { return }
+        guard BrowserProfile.activeID == nil, !isBusy else { return }
         isBusy = true
         Task {
             defer { isBusy = false }
