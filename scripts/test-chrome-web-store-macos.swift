@@ -126,7 +126,15 @@ struct ChromeWebStoreAcceptance {
     // contain identical inert JavaScript. No ad network or account is involved.
     static func verifyFiltering(stage: String) async throws {
         let page = try await open("http://localhost:18743/index.html?stage=" + stage)
-        await pause(1)
+        // A newly exposed target can still point at its provisional document.
+        // Wait for our own page before inserting the local control scripts.
+        let ready = "location.origin === 'http://localhost:18743' && document.readyState === 'complete' && document.title === 'Local extension network test'"
+        var loaded = false
+        for _ in 0..<40 {
+            if (try? await evaluate(page, ready)) as? Bool == true { loaded = true; break }
+            await pause(0.25)
+        }
+        guard loaded else { throw StoreProbeError(message: "Local control document did not finish loading") }
         let expression = """
         Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js','pogoadkit.js','anymanagerrecover.js','adframe.js','advertising.js','ads/advertisement.js','adserver/banner.js']
           .map(path => new Promise(resolve => {
@@ -142,8 +150,8 @@ struct ChromeWebStoreAcceptance {
         guard let result = response["result"] as? [String: Any], let states = result["value"] as? [String],
               states.count == 12 else { throw StoreProbeError(message: "Missing network test results") }
         record("filtering", ["stage": stage, "scripts": states])
-        let expected = stage == "before" ? states.allSatisfy { $0 == "ran" } : states.dropFirst().contains("blocked")
-        guard states.first == "ran", expected else {
+        let expected = states.indices.map { stage != "before" && [6,7].contains($0) ? "blocked" : "ran" }
+        guard states == expected else {
             throw StoreProbeError(message: "Unexpected uBlock Origin Lite script filtering at " + stage)
         }
     }
