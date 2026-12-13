@@ -1,6 +1,6 @@
 # Kestrel Chromium changelog
 
-## 1.0.6 — In development
+## 1.0.6 — Unreleased
 
 - Drag briefly to reorder or hold over another row to group tabs. ⌘⌥G groups with a neighbour. Rename, collapse, expand or ungroup from the rail.
 - Create coloured workspaces with their own tabs, pins, splits and selected page. Move a tab from its context menu. Ordinary web pages follow the existing restore preference.
