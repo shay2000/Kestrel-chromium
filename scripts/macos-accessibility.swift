@@ -379,7 +379,7 @@ if ["dismiss-local-network", "deny-test-device"].contains(arguments[2]) {
     var dismissed = false
     let device = arguments[2] == "deny-test-device"
     let matchesPrompt = device
-        ? (ProcessInfo.processInfo.environment["CI"] == "true" && words.contains("would like to access")
+        ? (ProcessInfo.processInfo.environment["CI"] == "true" && (words.contains("would like to access") || words.contains("this request for the current session"))
             && (words.contains("microphone") || words.contains("camera")))
         : (words.contains("find") && words.contains("devices") && words.contains("local networks"))
     if words.contains("kestrel"), matchesPrompt, buttons.count == 1 {

@@ -19,6 +19,7 @@ def run(*args):
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     preview_requests = 0
+    offline = True
 
     def do_GET(self):
         page = b"""<!doctype html><meta charset="utf-8"><title>Kestrel Motion Fixture</title>
@@ -29,6 +30,11 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
         if self.path in ("/rail", "/popup"):
             title = b"Rail destination" if self.path == "/rail" else b"Popup destination"
             page = page.replace(b"Kestrel Motion Fixture", title).replace(b"Local browser check", title)
+        if self.path == "/recovery":
+            if Fixture.offline:
+                self.close_connection = True
+                return
+            page = page.replace(b"Local browser check", b"Server recovered")
         if self.path == "/preview":
             Fixture.preview_requests += 1
             page = page.replace(b"Local browser check", b"Preview document")
@@ -41,13 +47,18 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
             }, 1800);</script>"""
         if self.path == "/denied":
             page += b"""<script>
-            Promise.all(["video","audio"].map(async kind => {
+            async function attempt(kind) {
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({[kind]:true});
                     stream.getTracks().forEach(t => t.stop());
                     return "Unexpected access";
                 } catch (e) { return kind + (e.name === "NotAllowedError" ? " denied" : " " + e.name); }
-            })).then(result=>document.querySelector("main").textContent=result.join(" and "))
+            }
+            (async () => {
+                const video = await attempt("video");
+                const audio = await attempt("audio");
+                document.querySelector("main").textContent = video + " and " + audio;
+            })();
             </script>"""
         self.send_response(200)
         if self.path == "/denied":
@@ -518,21 +529,15 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.snapshot("device-denial")
 
     def test_recovery(self):
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture, bind_and_activate=False) as server:
-            server.server_bind()
-            url = f"http://127.0.0.1:{server.server_port}/"
-            run("open", "-a", str(self.app), url)
-            self.wait(lambda: self.count("Try Again") == 1, "failed navigation recovery visible")
-            self.snapshot("offline-retry")
-            server.server_activate()
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            try:
-                self.click("Try Again")
-                self.wait(lambda: self.has_text("Local browser check") and self.count("Try Again") == 0,
-                          "same URL succeeded after retry")
-                self.snapshot("recovered")
-            finally:
-                server.shutdown()
+        Fixture.offline = True
+        run("open", "-a", str(self.app), self.url + "recovery")
+        self.wait(lambda: self.count("Try Again") == 1, "failed navigation recovery visible", timeout=22)
+        self.snapshot("offline-retry")
+        Fixture.offline = False
+        self.click("Try Again")
+        self.wait(lambda: self.has_text("Server recovered") and self.count("Try Again") == 0,
+                  "same URL succeeded after retry")
+        self.snapshot("recovered")
 
     def test_disabled(self):
         self.key(43, "command")
