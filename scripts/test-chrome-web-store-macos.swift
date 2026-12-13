@@ -118,7 +118,7 @@ struct ChromeWebStoreAcceptance {
         let expression = """
         new Promise(resolve => chrome.developerPrivate.getExtensionsInfo(
           {includeDisabled:true, includeTerminated:true},
-          items => resolve(items.map(({id,state,version}) => ({id,state,version})))))
+          items => resolve(items.map(({id,name,state,version}) => ({id,name,state,version})))))
         """
         for _ in 0..<15 {
             await pause(1)
@@ -129,9 +129,65 @@ struct ChromeWebStoreAcceptance {
             let tested = rows.filter { ids.contains($0["id"] as? String ?? "") }
             try save("enabled.json", tested)
             record("runtime_status", ["extensions": tested])
-            if tested.count == ids.count && tested.allSatisfy({ $0["state"] as? String == "ENABLED" }) { return }
+            if tested.count == ids.count && tested.allSatisfy({ $0["state"] as? String == "ENABLED" }) {
+                try await verifyActions(tested)
+                return
+            }
         }
         throw StoreProbeError(message: "Could not confirm every installed extension is enabled after restart")
+    }
+
+    static func verifyActions(_ rows: [[String: Any]]) async throws {
+        guard let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"], let testedPID else {
+            throw StoreProbeError(message: "Missing native menu driver")
+        }
+        var failures: [String] = []
+        for item in items {
+            guard let row = rows.first(where: { $0["id"] as? String == item.id }),
+                  let name = row["name"] as? String else { continue }
+            do {
+                _ = try await open("https://example.org/?action=" + item.slug)
+                await pause(2)
+                let existing = Set(try await targets().compactMap { $0["id"] as? String })
+                try command(driver, [String(testedPID), "menu_select", "Extensions|" + name])
+                var popupID: String?
+                for _ in 0..<30 {
+                    await pause(0.4)
+                    guard let popup = try await targets().first(where: {
+                        $0["type"] as? String == "page" &&
+                        !existing.contains($0["id"] as? String ?? "") &&
+                        ($0["url"] as? String)?.hasPrefix("chrome-extension://\(item.id)/") == true
+                    }) else { continue }
+                    let expression = """
+                    (async () => chrome.runtime.id === '\(item.id)' &&
+                      (await chrome.runtime.getContexts({contextTypes:['POPUP']}))
+                        .some(c => c.documentUrl === location.href) &&
+                      document.body?.innerText.trim().length > 0)()
+                    """
+                    guard let state = try? await cdp(popup, "Runtime.evaluate",
+                        ["expression": expression, "awaitPromise": true, "returnByValue": true]),
+                        (state["result"] as? [String: Any])?["value"] as? Bool == true else { continue }
+                    popupID = popup["id"] as? String
+                    break
+                }
+                try capture("action-" + item.slug)
+                guard let popupID else { throw StoreProbeError(message: "No rendered native popup for " + name) }
+                for down in [true, false] {
+                    CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap)
+                }
+                await pause(1)
+                if try await targets().contains(where: { $0["id"] as? String == popupID }) {
+                    throw StoreProbeError(message: "Escape did not dismiss " + name)
+                }
+                record("popup_rendered_and_dismissed", ["name": name])
+            } catch {
+                failures.append(name)
+                record("action_failed", ["name": name, "error": error.localizedDescription])
+                try? capture("failed-" + item.slug)
+            }
+        }
+        try await inspectWindowSurfaces(stage: "after-actions")
+        if !failures.isEmpty { throw StoreProbeError(message: "Popup checks failed for " + failures.joined(separator: ", ")) }
     }
 
     static func widenRunnerWindow() async {
