@@ -246,6 +246,15 @@ class Audit:
         self.key(13, "command")
         time.sleep(0.8)
         self.snapshot("laptop-dark-split", "Local browser check", "Popup destination")
+        # Closing the last document leaves the application alive. Open a
+        # fresh window (not Undo Close) and check its actual sidebar tiles.
+        self.probe("close-document")
+        self.wait(lambda: not self.probe("benchmark-window"), "last browser window closed")
+        self.key(45, "command")
+        self.wait(lambda: self.probe("benchmark-window"), "new document in same process")
+        self.wait(lambda: self.count("Pinned tab: YouTube") and self.count("Pinned tab: Gmail"),
+                  "saved pins returned in a fresh window")
+        self.snapshot("laptop-pins-reopened")
         if errors:
             raise RuntimeError(str(errors))
 
