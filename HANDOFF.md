@@ -1,6 +1,8 @@
 # Current implementation handoff
 
-**Cookie acceptance** · [The initial Mac check](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026) verified opt-in, necessary-only submission, disabling and Chromium’s third-party cookie controls. A follow-up run covers the new direct category button.
+**Desktop navigation** · [Full interaction retest](docs/BLOCKING_1_1_2.md#navigation-follow-up) passed with the built-in blocker active. The live article comparison also identified a history shortcut mismatch. The default Back and Forward keys were corrected in `c72fc0b`.
+
+**Cookie acceptance** · [The initial Mac check](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026) verified opt-in, necessary-only submission, disabling and Chromium’s third-party cookie controls. [The follow-up run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146646701) passed the direct category button and confirmed the installed extension origin.
 
 **1.1.3 development** · [Privacy controls, license and test procedure](docs/COOKIES_1_1_3.md). The built-in Consent-O-Matic copy is opt-in. Kestrel opens its own options page for category choices. Existing Store installations remain under Chromium management.
 

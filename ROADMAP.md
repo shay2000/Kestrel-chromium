@@ -75,7 +75,7 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 ## 1.1.3 · Cookie choices
 
 - [x] Package [Consent-O-Matic](docs/COOKIES_1_1_3.md) with per-profile opt-in and access to third-party cookie controls.
-- [ ] Verify necessary-only submission, actual category settings and restart with automation off.
+- [x] Verify necessary-only submission, actual category settings and restart with automation off.
 
 ## Follow-up research
 

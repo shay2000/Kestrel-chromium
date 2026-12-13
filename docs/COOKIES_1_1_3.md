@@ -24,3 +24,5 @@ The [first native run at d5008ef](https://github.com/shay2000/Kestrel-chromium/a
 - After enabling through Privacy and relaunching, the banner submitted “Necessary only”. The essential test cookie remained. None of the three optional cookies was present.
 - Chromium's Third-party cookies page rendered with both Allow and Block controls. The test left that choice unchanged. The separate control is important for sites that do not present a supported banner.
 - After disabling through Privacy and relaunching, the banner again waited for a manual answer. This first run predates the direct category button.
+
+[The direct options run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146646701) passed. After restart the Privacy button opened a new tab on the installed extension origin. The test checked the manifest name and content. [Screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146646701/artifacts/16689842920) show the choices, including Preferences and Functionality and Performance and Analytics. The fixture again submitted only necessary choices and the opt-out survived relaunch.
