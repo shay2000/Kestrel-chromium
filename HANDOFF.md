@@ -1,5 +1,11 @@
 # Current implementation handoff
 
+## 1.1.4 · Pin restoration and native chrome
+
+- `afa6bbb` fixes last-window close followed by Command-N. The empty stand-in in `BrowserWindows.close` is temporary. When there are no live documents, `claim` reads profile pins directly. Never give a replacement the launch window’s session writer. Ordinary concurrent windows still take a snapshot of the active window’s pins. Reopen Closed Window still recovers a window from the undo stack.
+- `ac79f3b` applies a complete toolbar and overlay snapshot before updating the native page. Keep CEF’s content view, focus checks and accessibility registration intact. The native header owns the split focus outline. The SwiftUI backing underneath must use the same radius without a second stroke or shadow.
+- `ad90f48` adds a same-process Mac check to the laptop audit. Run it alongside the full interaction audit, which now checks for pinned tiles on process restart. The unit test covers custom names, order, removal and an intentionally empty archive.
+
 **Latest verified package · 1.1.3** · [Apple Silicon DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438/artifacts/16692166614) built from `aff0d26` on `audit/motion-and-extension-install`. [Final build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438) passed 635 Swift tests with five opt-in skips, zero failures, native Store installs, actions, cold restart, popup quit and the WebKit desktop comparison. This is an ad-hoc-signed review artifact. No release tag. Later changes cover the history probe and documentation only.
 
 **Final site comparison** · [Navigation and network measurements](docs/BLOCKING_1_1_2.md#final-live-site-run) passed in the same app sources as `35b321f`. Ars created multiple article history entries. The Guardian retained an empty ad slot. [Cookie category persistence](https://github.com/shay2000/Kestrel-chromium/actions/runs/49147857182) also passed.

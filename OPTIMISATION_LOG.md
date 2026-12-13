@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**1.1.4 · Native layout** · Previously, assigning the browser and visibility could each trigger a window update before the representable finished copying its properties. Three overlay setters also refreshed the hosted view individually. The representable now applies its entire snapshot in one pass. AppKit handles display after frame changes. Only a newly attached or hidden page requests front ordering, subject to the existing focus guard. This reduces repeated work during menu changes. The hosted runner’s screen capture samples visible changes and cannot establish the display refresh rate on a particular Mac.
+
 **Final package** · [1.1.3 at aff0d26](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438) passed 635 of 640 Swift cases with five opt-in skips. The initial directory URL comparison varied with a trailing slash. Setting `isDirectory` explicitly fixed it. The desktop harness now uses Chromium’s Command-bracket shortcuts while retaining WebKit’s original Control-Command bindings.
 
 **13 December 2026 · final 1.1.3 site sample** · [Five-site run](docs/BLOCKING_1_1_2.md#final-live-site-run) observed 6.73 MB versus 16.46 MB over the same sampling windows. Back advanced one history entry at a time. Cold-load timing remained mixed.

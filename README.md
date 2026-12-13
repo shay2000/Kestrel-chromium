@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.4 development notes](CHANGELOG.md) · Opening a new window after closing the last one restores your saved profile pins. Use File → Reopen Closed Window to recover the closed tabs as well.
+
 [1.1.3 cookie choices](docs/COOKIES_1_1_3.md) · Opt into Consent-O-Matic in Settings → Privacy or manage third-party cookies separately.
 
 [1.1.2 built-in ad blocking](docs/BLOCKING_1_1_2.md) · uBlock Origin Lite is on by default. Change it per profile in Extensions or Settings and restart Kestrel.
