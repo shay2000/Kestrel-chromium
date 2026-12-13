@@ -305,6 +305,7 @@ final class AppSettings: ObservableObject {
     }
 
     func recordSearch(_ input: String) {
+        guard !LocalSearch.isLocal(input) else { return }
         // Record the words, not the mode. A query that arrived as "!maps eiffel
         // tower" is stored as "eiffel tower": history is a list of things the
         // user searched for, and a bang in front of every maps entry turns it

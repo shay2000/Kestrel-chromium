@@ -8,6 +8,7 @@ final class LocalSearchTests: XCTestCase {
     func testOnlyLocalArithmeticAndCommands() {
         for query in [">", " > work", "= 2 * (7+3)", "45+5", "= bad"] {
             XCTAssertNil(SearchSuggestions.endpoint(for: query))
+            XCTAssertNil(URLNormalisation.destinationURL(from: query))
         }
         XCTAssertEqual(LocalSearch.calculate("= (12 + 3) * 4"), "60")
         XCTAssertEqual(LocalSearch.calculate("= -2 + 3 / 2"), "-0.5")
@@ -15,6 +16,19 @@ final class LocalSearchTests: XCTestCase {
             XCTAssertNil(LocalSearch.calculate(input))
         }
         XCTAssertEqual(LocalSearch.matches("> home", workspaces: [.primary]).first?.action, .workspace(BrowserWorkspace.primary.id))
+    }
+
+    func testLateSearchRepliesAndEngineChanges() {
+        let page = BrowserBookmark(title: "Map", urlString: "https://example.org/")
+        var response = SearchResponse(key: "google:map", visits: [page])
+        response.accept(["map route"], for: "google:map")
+        response.accept(["old result"], for: "google:ma")
+        XCTAssertEqual(response.remote(for: "google:map"), ["map route"])
+        XCTAssertTrue(response.remote(for: "bing:map").isEmpty)
+        XCTAssertTrue(response.history(for: "google:maps").isEmpty)
+        response = SearchResponse()
+        response.accept(["late"], for: "google:map")
+        XCTAssertTrue(response.remote(for: "google:map").isEmpty)
     }
 
     func testCleanLinkPreservesEncodingAndSignature() throws {

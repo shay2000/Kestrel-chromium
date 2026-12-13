@@ -266,7 +266,7 @@ enum URLNormalisation {
         engineForBangs: SearchEngine
     ) -> URL? {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return nil }
+        guard !value.isEmpty, !LocalSearch.isLocal(value) else { return nil }
 
         if let internalPage = chromiumInternalURL(from: value) { return internalPage }
         if let extensionPage = chromiumExtensionURL(from: value) { return extensionPage }

@@ -3315,8 +3315,7 @@ private struct AddressEntry: View {
     let focusRequest: UUID?
     @ObservedObject var localTabs: TabStore
     @Environment(\.openSettings) private var openSettings
-    @State private var visits: [BrowserBookmark] = []
-    @State private var resultKey = ""
+    @State private var response = SearchResponse()
     var assistantOnly = false
     var committedAddress: String? = nil
     var onPreview: ((String) -> Void)?
@@ -3328,7 +3327,7 @@ private struct AddressEntry: View {
     @State private var fieldBottom: CGFloat = 0
     @State private var suggestionContentHeight: CGFloat = 200
 
-    @State private var suggestions: [String] = []
+    private var suggestions: [String] { response.remote(for: suggestionTaskID) }
     @State private var activeShortcut: SearchShortcut?
     @State private var isHovering = false
     @State private var isEditingAddress = false
@@ -3395,8 +3394,8 @@ private struct AddressEntry: View {
             screenHeight: panelScreenHeight, offsetFromTop: panelTopAllowance)
         return SuggestionRows(query: assistantOnly ? "" : completionQuery, capacity: capacity,
                               bookmarks: bookmarks, recent: recentSearches, tabs: openTabs,
-                              remote: assistantOnly || resultKey != suggestionTaskID ? [] : suggestions,
-                              history: assistantOnly || resultKey != suggestionTaskID ? [] : visits)
+                              remote: assistantOnly ? [] : suggestions,
+                              history: assistantOnly ? [] : response.history(for: suggestionTaskID))
     }
 
     /// How many fixed rows sit above the local matches.
@@ -3483,7 +3482,7 @@ private struct AddressEntry: View {
                     completion: { prefix in
                         guard !assistantOnly, activeShortcut == nil, !LocalSearch.isLocal(prefix) else { return nil }
                         return InlineAddressCompletion.complete(prefix, recentSearches: recentSearches,
-                            bookmarks: bookmarks, openTabs: openTabs, suggestions: resultKey == suggestionTaskID ? suggestions : [])
+                            bookmarks: bookmarks, openTabs: openTabs, suggestions: suggestions)
                     },
                     onSubmit: { value in
                         text = value
@@ -3506,7 +3505,7 @@ private struct AddressEntry: View {
                         activeShortcut = completion.shortcut
                         inlinePrefix = nil
                         text = completion.remainingQuery
-                        suggestions = []
+                        response = SearchResponse()
                         return true
                     },
                     onEscape: {
@@ -3627,8 +3626,7 @@ private struct AddressEntry: View {
         .task(id: suggestionTaskID) {
             let key = suggestionTaskID
             let query = completionQuery
-            visits = []
-            suggestions = []
+            response = SearchResponse()
             highlightedSuggestion = 0
             // Keep the first rows immediate and the network debounce short
             // enough that suggestions feel like they unfold with typing.
@@ -3637,12 +3635,11 @@ private struct AddressEntry: View {
             guard !assistantOnly, !query.isEmpty, !LocalSearch.isLocal(query) else { return }
             let found = await Task.detached(priority: .utility) { ProfileHistory.search(query) }.value
             guard !Task.isCancelled, key == suggestionTaskID else { return }
-            resultKey = key
-            visits = found
+            response = SearchResponse(key: key, visits: found)
             guard !suggestionQuery.isEmpty else { return }
             let results = await SearchSuggestions.fetch(for: suggestionQuery, engine: searchEngine)
             guard !Task.isCancelled, key == suggestionTaskID else { return }
-            suggestions = results
+            response.accept(results, for: key)
         }
         .onAppear {
             if focusOnAppear {
@@ -3662,7 +3659,7 @@ private struct AddressEntry: View {
         .onChange(of: assistantOnly) { _, isAssistantOnly in
             guard isAssistantOnly else { return }
             activeShortcut = nil
-            suggestions = []
+            response = SearchResponse()
             highlightedSuggestion = 0
             inlinePrefix = nil
         }
@@ -3712,7 +3709,7 @@ private struct AddressEntry: View {
         .shadow(color: Color.black.opacity(dark ? 0.16 : 0.045), radius: 12, x: 0, y: 5)
         .shadow(color: Color.primary.opacity(0.045), radius: 2, x: 0, y: 1)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(assistantOnly ? "Assistant route for attached files" : "\(searchEngine.displayName) search suggestions")
+        .accessibilityLabel(localMode ? "Local results" : assistantOnly ? "Assistant route for attached files" : "\(searchEngine.displayName) search suggestions")
     }
 
     private var suggestionRows: some View {
@@ -4095,7 +4092,7 @@ private struct AddressEntry: View {
             return
         }
         guard let query = preparedQuery(value) else { return }
-        suggestions = []
+        response = SearchResponse()
         activeAddressField = nil
         onSubmit(query)
     }
@@ -4107,7 +4104,7 @@ private struct AddressEntry: View {
     private func searchWithAssistant(_ value: String) {
         guard assistantOnly || !LocalSearch.isLocal(value) else { return }
         guard let query = preparedQuery(value) else { return }
-        suggestions = []
+        response = SearchResponse()
         activeAddressField = nil
         onAssistantSearch(query)
     }

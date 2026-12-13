@@ -160,3 +160,21 @@ struct SuggestionRows {
         self.remote = Array(remote.prefix(budget.remote))
     }
 }
+
+/// The task key includes engine, field mode and text. Both inline completion
+/// and the panel must discard stale replies before the next render.
+struct SearchResponse {
+    private let key: String
+    private let visits: [BrowserBookmark]
+    private var replies: [String] = []
+
+    init(key: String = "", visits: [BrowserBookmark] = []) {
+        self.key = key
+        self.visits = visits
+    }
+    mutating func accept(_ results: [String], for request: String) {
+        if key == request { replies = results }
+    }
+    func remote(for request: String) -> [String] { key == request ? replies : [] }
+    func history(for request: String) -> [BrowserBookmark] { key == request ? visits : [] }
+}
