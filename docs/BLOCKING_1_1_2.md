@@ -36,3 +36,19 @@ The visual review showed the top ad absent on Ars and MDN and the Guardian retai
 [Second public run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49145808531) opened real articles on Wikipedia, Ars Technica and MDN in both modes. Command-[ failed to navigate back on all six attempts. Kestrel used Control-Command-[ by default. Commit `c72fc0b` changed the history defaults to Command-[ and Command-] while preserving custom shortcuts. The Guardian fundraising screen did not scroll in either mode. No purchase or donation was attempted.
 
 [Full desktop retest at c496e79](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146341725) passed. This run exercises search, delayed Wikipedia fundraising banners, MDN, local extension access boundaries, split, tab motions, floating previews, recovery, device denial and native Store actions. Moving catalog actions below the fixed commands keeps the Store and import rows stationary when discovery finishes. [Interaction evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146341725/artifacts/16690491067) and [Store evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146341725/artifacts/16690825237).
+
+## Final live-site run
+
+[Run at 1a61ca4](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149873800) · [Screenshots and counters](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149873800/artifacts/16690524348). Passed the two EasyList paths and all ten controls, the menu opt-out, the Extensions setting to restore blocking and all five sites. All ten initial page loads returned HTTP 200. No page had horizontal document overflow.
+
+| Seven-second samples | Blocking on | Blocking off |
+| --- | ---: | ---: |
+| Requests started | 546 | 1,090 |
+| Requests explicitly blocked by client | 72 | 0 |
+| Encoded bytes received for completed requests | 6,734,002 | 16,462,433 |
+| Other network failures | 2 | 88 |
+| Broken completed images | 0 | 2 on The Verge |
+
+The enabled sample transferred 59% fewer bytes. Individual blocked counts were Wikipedia 1, Ars 9, Guardian 45, The Verge 13 and MDN 4. Counts vary between runs. The screenshot still shows reserved space on the Guardian. No general speed or page-completeness guarantee follows from this sample.
+
+Native clicks followed actual article links in both modes. Command-[ returned to the originating page on Wikipedia and MDN in one press. Ars required two presses with blocking and four without. Each press moved the measured history position back one step. [The single-press attempt](https://github.com/shay2000/Kestrel-chromium/actions/runs/49148767202) exposed the issue. The final probe records paths as index, article or other and stops on an unexpected destination or a missed keystroke. Kestrel does not silently skip history entries. A user may need multiple Back presses on some sites.

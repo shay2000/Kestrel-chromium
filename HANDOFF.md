@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**Final site comparison** · [Navigation and network measurements](docs/BLOCKING_1_1_2.md#final-live-site-run) passed in the same app sources as `35b321f`. Ars created multiple article history entries. The Guardian retained an empty ad slot. [Cookie category persistence](https://github.com/shay2000/Kestrel-chromium/actions/runs/49147857182) also passed.
+
 **Desktop navigation** · [Full interaction retest](docs/BLOCKING_1_1_2.md#navigation-follow-up) passed with the built-in blocker active. The live article comparison also identified a history shortcut mismatch. The default Back and Forward keys were corrected in `c72fc0b`.
 
 **Cookie acceptance** · [The initial Mac check](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026) verified opt-in, necessary-only submission, disabling and Chromium’s third-party cookie controls. [The follow-up run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49146646701) passed the direct category button and confirmed the installed extension origin.

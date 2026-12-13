@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**13 December 2026 · final 1.1.3 site sample** · [Five-site run](docs/BLOCKING_1_1_2.md#final-live-site-run) observed 6.73 MB versus 16.46 MB over the same sampling windows. Back advanced one history entry at a time. Cold-load timing remained mixed.
+
 **13 December 2026 · 1.1.3** · [Cookie evidence](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026). Consent-O-Matic is copied and loaded only on opt-in. Its 88,188-byte release ZIP is checked during packaging. User consent preferences and Chromium cookie enforcement remain separate.
 
 **13 December 2026 · 1.1.2** · [Live-site methodology](docs/BLOCKING_1_1_2.md). The pinned extension contains 1,037 archive entries and approximately 34 MB uncompressed. Its profile copy keeps the signed application clean. The browsing probe records aggregate counts only.

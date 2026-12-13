@@ -70,7 +70,7 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 ## 1.1.2 · Default blocking
 
 - [x] Bundle [uBlock Origin Lite](docs/BLOCKING_1_1_2.md) and add a per-profile preference to both the menu and Settings.
-- [ ] Verify effective blocking, opt-out, reactivation and live navigation in a clean Mac build.
+- [x] Verify effective blocking, opt-out, reactivation and live navigation in a clean Mac build.
 
 ## 1.1.3 · Cookie choices
 
