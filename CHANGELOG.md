@@ -6,6 +6,7 @@
 - Apply native page and toolbar updates together when opening menus, and avoid repeated window ordering during layout.
 - Keep sidebar motion local to each panel so resizing the page can reuse its toolbar.
 - Remove duplicate split outlines and match the floating preview backing to the page corners.
+- Show Recently Closed and Add Third Pane only when there are tabs to choose from.
 
 ## 1.1.3
 

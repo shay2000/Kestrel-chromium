@@ -41,18 +41,20 @@ struct KestrelCommands: Commands {
             .disabled(tabs.recentlyClosedTabs.isEmpty)
             Button("Reopen Closed Window") { windows.reopen { openWindow(id: "browser") } }
                 .disabled(windows.closed.isEmpty)
-            Menu("Recently Closed") {
-                ForEach(Array(tabs.recentlyClosedTabs.reversed())) { page in
-                    let time = tabs.closedAt[page.id]?.formatted(date: .omitted, time: .shortened) ?? ""
-                    Button { tabs.reopenClosedTab(id: page.id) } label: {
-                        Label {
-                            Text("\(page.displayTitle.prefix(52))   \(time)")
-                        } icon: {
-                            PageFaviconView(tab: page, isSelected: false, drawsTile: false)
+            if !tabs.recentlyClosedTabs.isEmpty {
+                Menu("Recently Closed") {
+                    ForEach(Array(tabs.recentlyClosedTabs.reversed())) { page in
+                        let time = tabs.closedAt[page.id]?.formatted(date: .omitted, time: .shortened) ?? ""
+                        Button { tabs.reopenClosedTab(id: page.id) } label: {
+                            Label {
+                                Text("\(page.displayTitle.prefix(52))   \(time)")
+                            } icon: {
+                                PageFaviconView(tab: page, isSelected: false, drawsTile: false)
+                            }
                         }
                     }
                 }
-            }.disabled(tabs.recentlyClosedTabs.isEmpty)
+            }
         }
 
         CommandMenu("Tabs") {
@@ -108,20 +110,22 @@ struct KestrelCommands: Commands {
                 .kestrelShortcut(.splitRight, settings: settings)
             Button(tabs.split?.stacked == true ? "Side by Side" : "Stack Panes") { tabs.toggleStack() }
                 .disabled(tabs.split == nil)
-            Menu("Add Third Pane") {
-                let choices = tabs.thirdCandidates
-                ForEach(choices.prefix(10)) { tab in
-                    Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
-                }
-                ForEach(Array(stride(from: 10, to: choices.count, by: 20)), id: \.self) { start in
-                    let end = min(choices.count, start + 20)
-                    Menu("Tabs \(start + 1)–\(end)") {
-                        ForEach(choices[start..<end]) { tab in
-                            Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+            if !tabs.thirdCandidates.isEmpty {
+                Menu("Add Third Pane") {
+                    let choices = tabs.thirdCandidates
+                    ForEach(choices.prefix(10)) { tab in
+                        Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+                    }
+                    ForEach(Array(stride(from: 10, to: choices.count, by: 20)), id: \.self) { start in
+                        let end = min(choices.count, start + 20)
+                        Menu("Tabs \(start + 1)–\(end)") {
+                            ForEach(choices[start..<end]) { tab in
+                                Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+                            }
                         }
                     }
                 }
-            }.disabled(tabs.thirdCandidates.isEmpty)
+            }
             Button("Focus Next Pane") { tabs.focusNextPane() }
                 .keyboardShortcut("]", modifiers: [.command, .option])
                 .disabled(tabs.split == nil)
