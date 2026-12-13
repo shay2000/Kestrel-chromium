@@ -673,7 +673,9 @@ struct ChromeWebStoreAcceptance {
     static func dismissStorePromotion(slug: String) async throws {
         let screenshot = try capture("\(slug)-store-discovery")
         let text = screenshot.map(\.text).joined(separator: " ").lowercased()
-        guard text.contains("assistance in chrome"), text.contains("get chrome") else { return }
+        // On narrow windows the promotion clips the right-hand Get Chrome
+        // button. Match its heading and the fully visible dismissal instead.
+        guard text.contains("assistance in chrome"), text.contains("gemini in chrome") else { return }
         let matches = screenshot.filter {
             $0.text.lowercased().replacingOccurrences(of: "’", with: "'") == "don't use chrome"
         }
