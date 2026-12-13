@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**13 December 2026 · 1.1.0** · [Client and review checks](docs/CONTROL_1_1_0.md). One scoped client grant per document. Lookups run off the main actor after a 160 ms debounce. Related-title scoring stops after 200 candidates. The local summary has no page-reading or provider dependency. The [2× display harness](docs/MACBOOK_LAYOUT.md) records actual window frames to catch silent resizing.
+
 **13 December 2026** · Opening the selected file once under a nonblocking shared lock fixed stale picker metadata. The Mac tests cover replacement, an exclusive lock, read-only access and undo after editing a pin. See [the run log](docs/MOVE_IN_1_0_8.md).
 
 **13 December 2026** · [1.0.8 migration](docs/MOVE_IN_1_0_8.md). The picker reads a bounded snapshot, checks the size again and retains no path. The preview reserves pins ahead of ordinary tabs. Background imports change the collection in one batch without creating a renderer for every record.

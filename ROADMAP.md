@@ -58,10 +58,10 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 [Controls, implementation and client evidence](docs/CONTROL_1_1_0.md)
 
-- [ ] Verify real clients in the connection guide, including WorkBuddy, Kilo, Codex and Claude. Report handshake, client activity and permissions separately. Verify revocation and failed reconnect without leaking tokens.
-- [ ] Scope each agent to an approved profile and tab. Show active ownership, pause and takeover. Test concurrent clients, stale navigation, cancellation and approval denial.
-- [ ] Offer group summaries, semantic lookup and suggested cleanup with preview and undo. Keep excluded tabs out of prompts. Verify the exact evidence sent to each provider.
-- [ ] Extend recall with searchable outcomes and user-controlled clearing. Preserve bounded session-only activity and never record credentials, content or raw arguments. Test redaction, eviction, reset and approval transitions.
+- [ ] Verify real clients in the connection guide, including WorkBuddy, Kilo, Codex and Claude. Report handshake, client activity and permissions separately. Verify revocation and failed reconnect without leaking tokens. [Four CLI checks passed](docs/CONNECT_AGENTS.md). WorkBuddy AI Desktop stopped at sign-in. Its authenticated connector remains open.
+- [x] Scope each agent to an approved profile and tab. Show active ownership, pause and takeover. Test concurrent clients, stale navigation, cancellation and approval denial.
+- [x] Offer group summaries, semantic lookup and suggested cleanup with preview and undo. Keep excluded tabs out of prompts. Verify the exact evidence sent to each provider.
+- [x] Extend recall with searchable outcomes and user-controlled clearing. Preserve bounded session-only activity and never record credentials, content or raw arguments. Test redaction, eviction, reset and approval transitions.
 
 ## Follow-up research
 

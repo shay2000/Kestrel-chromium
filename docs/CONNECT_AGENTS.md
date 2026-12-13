@@ -38,6 +38,10 @@ The Mac regression suite covers generated configuration and a local HTTP fixture
 
 ## Local compatibility check · 13 December 2026
 
+[1.1.0 scoped client verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116552999) repeated the four CLI connections successfully and denied all four after key rotation. The runner confirmed a rejected request and zero new successful handshakes for each revoked URL on the running listener.
+
+The [WorkBuddy AI Desktop check](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116811570) verified the pinned SHA-256 and code signature of the ARM64 international app version 5.12.4.46031840-59e2205b. Its initial screen showed Sign in, Privacy Policy and Terms. No connector, guest or MCP label was detected. No terms were accepted, no account was used and no login images were uploaded. The authenticated Desktop connector remains unverified.
+
 [Runner report](https://github.com/shay2000/Kestrel-chromium/actions/runs/49067170952) at 03e08ee on macOS 26.7.3 and Xcode 26.6. The test started the Swift MCP listener with a disposable token, synthetic tab metadata and page reads disabled. Each CLI used a fresh home and temporary configuration. No provider session or model turn was involved.
 
 | Client | Initialize | List tools | Call a browser tool | Account or UI |
@@ -46,7 +50,7 @@ The Mac regression suite covers generated configuration and a local HTTP fixture
 | Claude Code 2.1.346 | Passed | Passed | Untested | Desktop app untested |
 | Kilo CLI 7.8.40 | Passed | Passed | Untested | IDE untested |
 | Tencent CodeBuddy CLI 2.191.0 | Passed | Passed | Untested | CLI only |
-| Tencent WorkBuddy Desktop | Unverified | Unverified | Unverified | Requires a desktop installation with custom connectors |
+| Tencent WorkBuddy Desktop | Unverified | Unverified | Unverified | Sign-in screen observed in WorkBuddy AI 5.12.4 |
 
 To reproduce, dispatch macOS desktop diagnostics with only audit_clients enabled. Check all four MCP acceptance lines for initialized=true, tools=true and exit=0. The script suppresses the client output because clients may echo their URL. Keep the endpoint and all credentials out of evidence.
 

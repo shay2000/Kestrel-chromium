@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.0 development guide](docs/CONTROL_1_1_0.md) · Reconnect each agent with a new URL, approve one tab, pause access and review related tabs locally. [Client verification matrix](docs/CONNECT_AGENTS.md) includes separate results for WorkBuddy Desktop and CodeBuddy CLI.
+
 [MacBook sizing report](docs/MACBOOK_LAYOUT.md) · Verified 2× laptop window sizes, split dragging and dark appearance.
 
 [1.0.8 migration guide](docs/MOVE_IN_1_0_8.md) · Review selected exports, undo an import, compare signed extension access and retry failed pages.
