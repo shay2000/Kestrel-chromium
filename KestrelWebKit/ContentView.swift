@@ -1424,6 +1424,7 @@ struct TabStripView: View {
     @State private var proposedName = ""
     @State private var isRenaming = false
     @State private var isAddingPin = false
+    @State private var topicReview: TopicReview.Scope?
     @State private var chatsRowIsHovered = false
     @State private var copyConfirmation: UUID?
     @State private var tabFrames: [UUID: CGRect] = [:]
@@ -1506,6 +1507,7 @@ struct TabStripView: View {
         }
         .fontDesign(.default)
         .animation(reduceMotion ? nil : .snappy(duration: 0.20), value: tabs.tabs.map(\.id))
+        .sheet(item: $topicReview) { scope in TopicReviewSheet(tabs: tabs, scope: scope) }
         .sheet(isPresented: $isAddingPin) {
             AddPinnedWebsiteSheet { title, address in
                 tabs.addPinnedTab(title: title, address: address) != nil
@@ -1757,6 +1759,7 @@ struct TabStripView: View {
 
     @ViewBuilder
     private func groupActions(_ group: TabGroup) -> some View {
+        Button("Review Group…") { topicReview = .init(group: group) }
         Button("Rename Group…") { tabs.editingGroup = group }
         Button("Ungroup Tabs") { tabs.ungroup(group.id) }
         Divider()
@@ -1968,6 +1971,7 @@ struct TabStripView: View {
         }
         Divider()
         let group = tab.isPinned ? pinnedTabs : regularTabs
+        Button("Review Workspace Tabs…") { topicReview = .init(group: nil) }
         Button("Clean Up Tabs…") { tabs.requestCleanup(for: tab.id) }.disabled(tabs.cleanupInProgress)
         Button("Move Earlier") { tabs.moveTab(id: tab.id, by: -1) }
             .help("Move this tab one place earlier in its section")

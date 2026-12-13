@@ -4,6 +4,7 @@
 
 - Copy a separate MCP URL for each client and approve one page in Personal. Pause or take over from the sidebar. Revoke all client URLs in Connections. Existing setups need a new URL.
 - Search activity by client, action and previous outcomes. Clearing activity does not interrupt an approval.
+- Review a group or workspace locally. Exclude pages, search by related meaning when macOS has an English model, and preview duplicates or inactive tabs before closing them.
 
 ## 1.0.8 — Unreleased
 
