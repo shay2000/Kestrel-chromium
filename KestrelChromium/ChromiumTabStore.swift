@@ -588,7 +588,6 @@ final class TabStore: ObservableObject {
             }
             savePins()
         }
-        defer { restoreWorkspaces() }
         let isBlankLaunch = initialAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if let defaults = pinnedTabsDefaults, defaults.bool(forKey: AppSettings.restoreKey),
            let restored = BrowserSession.restore(defaults.data(forKey: BrowserSession.key), pins: collection.pinnedTabs) {
@@ -596,13 +595,19 @@ final class TabStore: ObservableObject {
             splits = restored.1
             isSidebarVisible = restored.2
             restoreEnabled = true
-            if isBlankLaunch { return }
-        }
-        collection.addTab(BrowserTab(urlString: initialAddress))
-        // A blank launch always shows the New Tab dashboard. The Assistant page
-        // is opened only when the user asks the model a question.
-        if isBlankLaunch {
+        } else if isBlankLaunch || pinnedTabsDefaults?.data(forKey: BrowserWorkspace.key) != nil {
+            collection.addTab(BrowserTab())
             isNewTabSearchPresented = true
+        }
+        // A URL handed to a cold launch belongs in the restored active workspace.
+        restoreWorkspaces()
+        if !isBlankLaunch {
+            if collection.unpinnedTabs.count == 1, let blank = selectedTab,
+               !blank.isPinned, !blank.isAssistant, blank.urlString.isEmpty {
+                collection.close(id: blank.id)
+            }
+            collection.addTab(BrowserTab(urlString: initialAddress))
+            isNewTabSearchPresented = false
         }
     }
 

@@ -58,6 +58,10 @@ final class WorkspaceTests: XCTestCase {
         let restored = TabStore(pinnedTabsDefaults: defaults)
         XCTAssertEqual(restored.selectedID, page)
         XCTAssertEqual(restored.currentWorkspace, destination)
+        let incoming = TabStore(initialAddress: "https://example.org/new", pinnedTabsDefaults: defaults)
+        XCTAssertEqual(incoming.currentWorkspace, destination)
+        XCTAssertEqual(incoming.selectedTab?.urlString, "https://example.org/new")
+        XCTAssertTrue(incoming.tabs.contains { $0.id == page })
         restored.nextWorkspace(1)
         XCTAssertFalse(restored.tabs.contains { $0.id == page })
     }

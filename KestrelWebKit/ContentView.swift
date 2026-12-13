@@ -1530,95 +1530,99 @@ struct TabStripView: View {
                 .accessibilityLabel("Stop background agent task")
             }
             ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-            if !pinnedTabs.isEmpty {
-                LazyVGrid(columns: pinnedColumns, spacing: 6) {
-                    ForEach(pinnedTabs) { tab in
-                        PinnedTabTile(tab: tab, isSelected: tab.id == tabs.selectedID) {
-                            tabs.dismissNewTabSearch()
-                            tabs.select(id: tab.id)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if !pinnedTabs.isEmpty {
+                            LazyVGrid(columns: pinnedColumns, spacing: 6) {
+                                ForEach(pinnedTabs) { tab in
+                                    PinnedTabTile(tab: tab, isSelected: tab.id == tabs.selectedID) {
+                                        tabs.dismissNewTabSearch()
+                                        tabs.select(id: tab.id)
+                                    }
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if tabs.mutedIDs.contains(tab.id) || tabs.audibleIDs.contains(tab.id) {
+                                            Image(systemName: tabs.mutedIDs.contains(tab.id) ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.caption2)
+                                                .padding(3).background(.regularMaterial, in: Circle()).allowsHitTesting(false)
+                                        }
+                                    }
+                                    .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
+                                    .accessibilityValue(tabStatus(tab.id))
+                                    .contextMenu { tabMenu(for: tab) }
+                                    .onHover { hover($0, tab: tab) }
+                                    .modifier(tabDragTarget(for: tab))
+                                }
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.top, 4)
+                            .padding(.bottom, 10)
                         }
-                        .overlay(alignment: .bottomTrailing) {
-                            if tabs.mutedIDs.contains(tab.id) || tabs.audibleIDs.contains(tab.id) {
-                                Image(systemName: tabs.mutedIDs.contains(tab.id) ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.caption2)
-                                    .padding(3).background(.regularMaterial, in: Circle()).allowsHitTesting(false)
+
+                        Button(action: openNewTab) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .frame(width: 18, height: 18)
+                                if !isCompact {
+                                    Text("New Tab")
+                                        .font(KestrelTypography.chromeLabel.weight(.medium))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .foregroundStyle(Color.primary.opacity(0.82))
+                            .padding(.horizontal, isCompact ? 5 : 10)
+                            .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Add Pinned Website…") { isAddingPin = true }
+                                .help("Add a website shortcut to the pinned section")
+                        }
+                        .help("Open a New Tab dashboard. Right-click to add a pinned website.")
+                        .accessibilityLabel("New tab")
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 4)
+
+                        LazyVStack(alignment: .leading, spacing: 3) {
+                            if regularTabs.isEmpty && !isCompact {
+                                Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
+                            }
+                            ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
+                                switch item {
+                                case .tab(let tab): groupedRow(tab)
+                                case .split(let split): splitRow(split)
+                                }
                             }
                         }
-                        .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
-                        .accessibilityValue(tabStatus(tab.id))
-                        .contextMenu { tabMenu(for: tab) }
-                        .onHover { hover($0, tab: tab) }
-                        .modifier(tabDragTarget(for: tab))
+                        .padding(.horizontal, 6)
+                        .padding(.top, 4)
+                        .padding(.bottom, 10)
                     }
                 }
-                .padding(.horizontal, 6)
-                .padding(.top, 4)
-                .padding(.bottom, 10)
-            }
-
-            Button(action: openNewTab) {
-                HStack(spacing: 7) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .medium))
-                        .frame(width: 18, height: 18)
-                    if !isCompact {
-                        Text("New Tab")
-                            .font(KestrelTypography.chromeLabel.weight(.medium))
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
+                .scrollIndicators(.hidden)
+                .onChange(of: tabs.selectedID, initial: true) { _, id in
+                    guard draggedTabID == nil else { return }
+                    proxy.scrollTo(tabs.split?.id ?? id)
                 }
-                .foregroundStyle(Color.primary.opacity(0.82))
-                .padding(.horizontal, isCompact ? 5 : 10)
-                .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28, alignment: .leading)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .contextMenu {
-                Button("Add Pinned Website…") { isAddingPin = true }
-                    .help("Add a website shortcut to the pinned section")
-            }
-            .help("Open a New Tab dashboard. Right-click to add a pinned website.")
-            .accessibilityLabel("New tab")
-            .padding(.horizontal, 6)
-            .padding(.bottom, 4)
-
-                LazyVStack(alignment: .leading, spacing: 3) {
-                    if regularTabs.isEmpty && !isCompact {
-                        Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
-                    }
-                    ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
-                        switch item {
-                        case .tab(let tab): groupedRow(tab)
-                        case .split(let split): splitRow(split)
+            .overlay(alignment: .bottom) {
+                if !isCompact, draggedTabID == nil, let id = previewLabelID,
+                   let tab = tabs.tabs.first(where: { $0.id == id && !$0.isAssistant }),
+                   let host = URL(string: tab.urlString)?.host {
+                    GeometryReader { area in
+                        let midpoint = area.frame(in: .named("tab-rail")).midY
+                        let above = (tabFrames[id]?.midY ?? 0) > midpoint
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
+                            Text(host).lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(.secondary)
                         }
-                    }
+                        .padding(9).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                        .padding(6).allowsHitTesting(false).transition(reduceMotion ? .identity : .opacity)
+                        .frame(maxHeight: .infinity, alignment: above ? .top : .bottom)
+                    }.allowsHitTesting(false)
                 }
-                .padding(.horizontal, 6)
-                .padding(.top, 4)
-                .padding(.bottom, 10)
-                }
-            }
-            .scrollIndicators(.hidden)
-            .onChange(of: tabs.selectedID, initial: true) { _, id in
-                guard draggedTabID == nil else { return }
-                proxy.scrollTo(tabs.split?.id ?? id)
-            }
-            }
-
-            Spacer(minLength: 0)
-
-            if !isCompact, draggedTabID == nil, let id = previewLabelID,
-               let tab = tabs.tabs.first(where: { $0.id == id && !$0.isAssistant }),
-               let host = URL(string: tab.urlString)?.host {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
-                    Text(host).lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(9).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-                .padding(6).allowsHitTesting(false).transition(reduceMotion ? .identity : .opacity)
             }
             WorkspacePicker(tabs: tabs, compact: isCompact)
             chatsRow
