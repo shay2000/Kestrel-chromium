@@ -111,8 +111,9 @@ class Audit:
     def launch(self):
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
-        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", "--kestrel-motion-audit", "--use-fake-device-for-media-stream")
-        self.record("standard motion requested on disposable Mac")
+        flags = [] if os.environ.get("KESTREL_LAPTOP") == "true" else ["--kestrel-motion-audit"]
+        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", *flags, "--use-fake-device-for-media-stream")
+        self.record("standard motion requested" if flags else "using system motion settings")
         self.wait(self.process_id, "application started")
         self.pid = self.process_id()
         self.wait(lambda: Path(run(str(self.helper), self.pid, "benchmark-identity")) == self.app.resolve(),
@@ -209,19 +210,36 @@ class Audit:
                 self.snapshot(prefix + "-" + label)
                 layout = self.probe("layout")
                 (self.out / (prefix + "-" + label + ".json")).write_text(json.dumps(layout, indent=2))
-                x, y = self.center(control)
-                if not (actual["x"] <= x <= actual["x"] + width and actual["y"] <= y <= actual["y"] + height):
-                    errors.append(prefix + " clipped " + label)
+                for expected in (control, "New tab", "Resize tab sidebar"):
+                    matches = [row for row in layout if expected in (row["AXDescription"], row["AXTitle"])]
+                    if not any(row.get("insideMainWindow") and row.get("onscreen") for row in matches):
+                        errors.append(prefix + " clipped " + expected)
                 if code == 17:
                     self.key(53)
                 else:
                     self.key(14, "command")
                 self.wait(lambda: self.count(control) == 0, label + " dismissed")
                 time.sleep(0.35)
+        self.key(17, "command")
+        self.wait(lambda: self.count("Attach a file or tab") == 1, "wide split search opened")
+        self.probe("native-key", self.url + "popup")
+        self.key(124, "command")
+        divider = "Resize split panes"
+        self.wait(lambda: self.count(divider) == 1 and self.has_text("Local browser check", "Popup destination"),
+                  "large split rendered both documents", timeout=20)
+        x, y = self.center(divider)
+        self.drag((x, y), (x + 110, y))
+        self.wait(lambda: self.center(divider)[0] > x + 40, "wide divider moved")
+        self.snapshot("laptop-split", "Local browser check", "Popup destination")
         self.key(43, "command")
         self.wait(lambda: self.has_text("Kestrel Settings", "General"), "laptop settings open")
         self.snapshot("laptop-settings")
+        self.click("Dark")
+        time.sleep(1)
+        self.snapshot("laptop-dark-settings", "Colour scheme")
         self.key(13, "command")
+        time.sleep(0.8)
+        self.snapshot("laptop-dark-split", "Local browser check", "Popup destination")
         if errors:
             raise RuntimeError(str(errors))
 
