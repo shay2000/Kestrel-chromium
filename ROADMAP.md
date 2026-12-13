@@ -42,8 +42,8 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 - [x] Extend the address and New Tab suggestion model with deduplicated history, command actions, arithmetic and workspace switching. Keep local commands out of remote suggestions. Test stale replies, keyboard selection and clearing history.
 - [x] Add searchable history, bookmark tags, clean-link copying and settings search. Test tracking parameter removal while preserving signed URLs and offer original copy.
-- [ ] Add reader mode and extend the 1.0.5 video checks to subtitles and embedded players. Check article extraction, inaccessible content and focus return.
-- [ ] Add stacked and three-pane splits, snapping and compact independent windows. Check minimum widths, restore, keyboard focus and moving a live page without losing edits.
+- [x] Add reader mode and extend the 1.0.5 video checks to subtitles and embedded players. Check article extraction, inaccessible content and focus return.
+- [x] Add stacked and three-pane splits, snapping and compact independent windows. Check minimum widths, restore, keyboard focus and moving a live page without losing edits.
 
 ## 1.0.8 · Move in confidently
 

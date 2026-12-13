@@ -1,6 +1,6 @@
 # Kestrel Chromium changelog
 
-## 1.0.7 — In development
+## 1.0.7 — Unreleased
 
 - Type `>` in either search field for local commands and workspaces, or `= (12 + 3) * 4` to copy an arithmetic result. Local commands stay out of search suggestions.
 - Search eligible Chromium history alongside tabs and bookmarks. Manage tags in General → Browser data and filter Settings by keyword.
