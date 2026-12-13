@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**1.1.1 development** · [Extension tests and reproduction](docs/EXTENSIONS_1_1_1.md). Four Store installs survived restart. Wrapped ZIP and signed CRX3 fixtures passed the native review and live MV3 checks. No signed-in provider flows were attempted.
+
 **Latest tested build** · [1.1.0 ARM64 review image](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116913723/artifacts/16678097620) from `12ef60f` on `audit/motion-and-extension-install`. 628 Swift passes, five opt-in skips, zero failures. [Final run links and limits](docs/CONTROL_1_1_0.md#final-package-and-visual-checks). No release tag. The remaining roadmap gate is authenticated WorkBuddy Desktop acceptance.
 
 **1.1.0 development · 13 December 2026.** [Scope and review guide](docs/CONTROL_1_1_0.md) and [client test matrix](docs/CONNECT_AGENTS.md). Codex, Claude Code, Kilo and CodeBuddy CLIs connected and failed to reconnect after key rotation. Signing in to WorkBuddy Desktop is still outstanding. Group exclusion, pause, resume, takeover and all focused Settings categories passed. Reconnect legacy MCP setups. No release was published.
