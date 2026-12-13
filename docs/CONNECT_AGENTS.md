@@ -29,3 +29,19 @@ Permissions apply to every connected client. An agent may send returned data to 
 ## Verification boundaries
 
 The Mac regression suite covers generated configuration and a local HTTP fixture for the bridge. Client versions, enterprise policies, sign-in and real agent tool calls need separate verification. For each client, record its version, whether the tool list appears, the metadata check above and whether stopping Kestrel blocks a fresh call. Never record the token.
+
+## Local compatibility check · 13 December 2026
+
+[Runner report](https://github.com/shay2000/Kestrel-chromium/actions/runs/49067170952) at 03e08ee on macOS 26.7.3 and Xcode 26.6. The test started the Swift MCP listener with a disposable token, synthetic tab metadata and page reads disabled. Each CLI used a fresh home and temporary configuration. No provider session or model turn was involved.
+
+| Client | Initialize | List tools | Call a browser tool | Account or UI |
+| --- | --- | --- | --- | --- |
+| Codex CLI 0.177.4 | Passed | Passed | Active-tab request succeeded against a synthetic tab | No sign-in tested |
+| Claude Code 2.1.346 | Passed | Passed | Untested | Desktop app untested |
+| Kilo CLI 7.8.40 | Passed | Passed | Untested | IDE untested |
+| Tencent CodeBuddy CLI 2.191.0 | Passed | Passed | Untested | CLI only |
+| Tencent WorkBuddy Desktop | Unverified | Unverified | Unverified | Requires a desktop installation with custom connectors |
+
+To reproduce, dispatch macOS desktop diagnostics with only audit_clients enabled. Check all four MCP acceptance lines for initialized=true, tools=true and exit=0. The script suppresses the client output because clients may echo their URL. Keep the endpoint and all credentials out of evidence.
+
+For WorkBuddy Desktop, record the desktop version and whether custom HTTP servers are available. Use an empty chat and a synthetic local page. Start with both sharing switches off and confirm denial. Enable metadata only and confirm the title is returned and page text remains denied. Stop the server, reconnect using the old registration and verify no tool succeeds while stopped. Record only the outcome, never the URL, page or prompt.
