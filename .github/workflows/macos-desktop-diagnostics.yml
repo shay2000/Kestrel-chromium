@@ -16,6 +16,10 @@ on:
         description: With audit_interactions, compare minimum, 14-inch and 16-inch window geometry
         type: boolean
         default: false
+      signed_import:
+        description: With audit_interactions, use a freshly signed CRX3 and assert the runtime ID
+        type: boolean
+        default: false
       migration_only:
         description: With audit_interactions, test transfer, offline recovery, permissions and local extension lifecycle
         type: boolean
@@ -169,6 +173,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
+          export KESTREL_SIGNED_IMPORT=${{ inputs.signed_import }}
           export KESTREL_LAPTOP=${{ inputs.laptop_only }}
           if [[ "$KESTREL_LAPTOP" == true ]]; then
             clang -fobjc-arc -framework Cocoa -framework CoreGraphics scripts/laptop-display.m -o "$RUNNER_TEMP/laptop-display"

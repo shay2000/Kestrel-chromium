@@ -583,7 +583,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.wait(lambda: self.probe("focused_text")["count"] > 0, "Go to Folder field focused")
         self.probe("native-key", str(path))
         self.key(36)
-        self.wait(lambda: self.enabled("Open"), "fixture ZIP selected")
+        self.wait(lambda: self.enabled("Open"), "fixture file selected")
         self.click("Open")
         action = "Import selected" if browser else "Approve Import"
         self.wait(lambda: self.count(action) == 1, "permission review opened")
@@ -662,6 +662,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
     def test_import(self):
         path = self.package()
+        signed = os.environ.get("KESTREL_SIGNED_IMPORT") == "true"
+        if signed:
+            expected = run("python3", str(Path(__file__).with_name("sign-audit-extension.py")), str(path))
+            path = path.with_suffix(".crx")
+            self.record("Disposable signed fixture", expected_id=expected)
         self.probe("menu_select", "Extensions|Extension Settings and Imports…")
         self.wait(lambda: self.has_text("Allow WebExtension imports"), "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
@@ -670,13 +675,16 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.click("Allow WebExtension imports")
         self.wait(lambda: self.enabled("Import WebExtension…"), "user enabled local imports")
         self.choose_package(path)
-        self.snapshot("import-review", "Kestrel Local Import Audit", "storage", "127.0.0.1", "optional.example")
+        if signed:
+            self.snapshot("signed-review", "Signed extension ID", "CRX3")
+        self.snapshot("import-review", "Kestrel Local Import Audit", "storage", "optional.example")
         if self.enabled("Approve Import"):
             raise RuntimeError("Import approval was enabled without required permissions")
         self.click("Cancel")
         self.wait(lambda: self.count("Approve Import") == 0, "cancelling closes the permission review")
         self.snapshot("import-cancel", "Discarded Kestrel Local Import Audit")
         self.choose_package(path)
+        self.probe("scroll-article")
         self.click("declarativeNetRequestWithHostAccess")
         self.click("scripting")
         self.click("storage")
