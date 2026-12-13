@@ -218,6 +218,12 @@ struct SettingsView: View {
             prioritiseImport = !settings.isUpgrade
             settings.showWelcomeSettings = false
         }
+        .onChange(of: settings.showExtensionSettings, initial: true) { _, show in
+            guard show else { return }
+            filter = ""
+            selectedPage = .extensions
+            settings.showExtensionSettings = false
+        }
         .sheet(item: $review) { source in
             TransferReview(source: source, settings: settings, store: windows.active) { imported in
                 receipt = imported
@@ -1635,7 +1641,7 @@ private struct ExtensionApprovalSheet: View {
                         .settingsSupportingCopy()
 
                     if preview.requested.isEmpty {
-                        Text("This extension does not request any API permissions or site access. You can approve it as is.")
+                        Text("No API permissions or site access are required at installation.")
                             .font(KestrelTypography.chromeLabel)
                     } else {
                         permissionGroup

@@ -195,6 +195,7 @@ final class AppSettings: ObservableObject {
 
     @Published var welcome: String?
     private(set) var isUpgrade = false
+    @Published var showExtensionSettings = false
     @Published var showWelcomeSettings = false
     @Published private(set) var importedHistory: [BrowserBookmark] {
         didSet { persist(importedHistory, key: Self.historyLinksKey) }

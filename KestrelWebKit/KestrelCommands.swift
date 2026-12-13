@@ -6,6 +6,7 @@ import SwiftUI
 /// setting is on: Kestrel never reaches into the global menu bar, it simply
 /// chooses whether to contribute a command menu.
 struct KestrelCommands: Commands {
+    @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @ObservedObject var windows: BrowserWindows
     @ObservedObject var tabs: TabStore
@@ -235,7 +236,10 @@ struct KestrelCommands: Commands {
                 Button("Manage Extensions…") { tabs.openChromiumExtensions() }
                 Button("Open Chrome Web Store…") { _ = tabs.newTab(urlString: "https://chromewebstore.google.com/category/extensions") }
                     .help("Browse and install extensions from the Chrome Web Store")
-                Text("Import packages in Kestrel Settings → Extensions")
+                Button("Extension Settings and Imports…") {
+                    settings.showExtensionSettings = true
+                    openSettings()
+                }
             }
         }
     }

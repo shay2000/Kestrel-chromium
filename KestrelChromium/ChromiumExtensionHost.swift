@@ -50,6 +50,12 @@ final class BrowserExtensionHost: ObservableObject {
         var notes = ["Replaces version " + (old.version ?? "unknown") + " on restart."]
         for change in after.subtracting(before).sorted() { notes.append("Added: " + change) }
         for change in before.subtracting(after).sorted() { notes.append("Removed: " + change) }
+        for change in next.optionalAccess.subtracting(old.optionalAccess).sorted() {
+            notes.append("New optional access: " + change)
+        }
+        for change in old.optionalAccess.subtracting(next.optionalAccess).sorted() {
+            notes.append("Removed optional access: " + change)
+        }
         return notes
     }
 
@@ -84,7 +90,7 @@ final class BrowserExtensionHost: ObservableObject {
             let manifest = (try? Data(contentsOf: manifestURL)).flatMap {
                 try? JSONDecoder().decode(ChromiumExtensionManifest.self, from: $0)
             }
-            return InstalledChromiumExtension(path: path, displayName: manifest?.name ?? "Unreadable extension",
+            return InstalledChromiumExtension(path: path, displayName: manifest?.displayName(in: manifestURL.deletingLastPathComponent()) ?? "Unreadable extension",
                 version: manifest?.version, disabled: (BrowserProfile.defaults.stringArray(forKey: Self.disabledKey) ?? []).contains(path))
         }
     }
@@ -144,18 +150,18 @@ final class BrowserExtensionHost: ObservableObject {
             } ?? []
             let preview = ExtensionInstallPreview(
                 id: snapshotID,
-                displayName: String(manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)),
+                displayName: manifest.displayName(in: snapshot),
                 version: manifest.version,
                 packageKind: kind,
                 requested: PendingExtensionPermissions(
-                    permissions: manifest.permissions.sorted(),
+                    permissions: Set(manifest.permissions).sorted(),
                     hostPatterns: Set(manifest.hostPermissions + manifest.contentScriptMatches).sorted()
                 ),
                 warnings: changes + (signedExtensionID == nil
                     ? ["This unpacked or ZIP extension has no verified package signature."]
                     : ["The CRX3 signature and extension ID were verified. This does not verify Chrome Web Store provenance."])
-                    + (manifest.optionalPermissions.isEmpty ? []
-                       : ["Optional permissions are requested later through Chromium's permission prompt."]),
+                    + (manifest.optionalAccess.isEmpty ? []
+                       : ["The extension may request additional access later: " + manifest.optionalAccess.sorted().joined(separator: ", ")]),
                 signedExtensionID: signedExtensionID
             )
             staged[preview.id] = Staged(replaces: old, snapshotURL: snapshot, fingerprint: fingerprint, preview: preview)
@@ -294,6 +300,12 @@ final class BrowserExtensionHost: ObservableObject {
         }
     }
 
+    static func isFinderMetadata(_ rawPath: String) -> Bool {
+        let path = rawPath.replacingOccurrences(of: "\\", with: "/")
+        guard let parts = safeComponents(path) else { return false }
+        return parts.first == "__MACOSX" || parts.last == ".DS_Store"
+    }
+
     private static func archiveRoot(for rawPath: String) -> String? {
         let path = rawPath.replacingOccurrences(of: "\\", with: "/")
         guard safeComponents(path) != nil else { return nil }
@@ -356,7 +368,11 @@ final class BrowserExtensionHost: ObservableObject {
             throw BrowserExtensionHostError.invalidPackage("The ZIP archive is larger than 50 MB.")
         }
         let archive = ZipArchive(data: data)
-        let entries = archive.entries()
+        // Finder adds a sibling __MACOSX tree to wrapped ZIPs. Never strip
+        // entries from a signed payload or ignore unsafe metadata paths.
+        let entries = archive.entries().filter { entry in
+            signedPackage != nil || !isFinderMetadata(entry.name)
+        }
         let manifests = entries.filter { URL(fileURLWithPath: $0.name).lastPathComponent == "manifest.json" }
         guard !entries.isEmpty, manifests.count == 1, let manifest = manifests.first,
               manifest.uncompressedSize <= 1_000_000, let root = archiveRoot(for: manifest.name) else {
@@ -438,12 +454,21 @@ private struct ChromiumExtensionManifest: Decodable {
     let name: String
     let version: String?
     let permissions: [String]
-    let optionalPermissions: [String]
+    let defaultLocale: String?
+    let optionalAccess: Set<String>
+
+    func displayName(in directory: URL) -> String {
+        let text = ChromiumExtensionCatalog.localized(name, defaultLocale: defaultLocale, directory: directory)
+        return String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+    }
+
     let hostPermissions: [String]
     let contentScriptMatches: [String]
 
     private enum CodingKeys: String, CodingKey {
         case manifestVersion = "manifest_version", name, version, permissions
+        case defaultLocale = "default_locale"
+        case optionalHosts = "optional_host_permissions"
         case optionalPermissions = "optional_permissions"
         case hostPermissions = "host_permissions"
         case contentScripts = "content_scripts"
@@ -455,7 +480,10 @@ private struct ChromiumExtensionManifest: Decodable {
         name = try c.decode(String.self, forKey: .name)
         version = try c.decodeIfPresent(String.self, forKey: .version)
         permissions = try c.decodeIfPresent([String].self, forKey: .permissions) ?? []
-        optionalPermissions = try c.decodeIfPresent([String].self, forKey: .optionalPermissions) ?? []
+        defaultLocale = try c.decodeIfPresent(String.self, forKey: .defaultLocale)
+        let optional = try c.decodeIfPresent([String].self, forKey: .optionalPermissions) ?? []
+        let sites = try c.decodeIfPresent([String].self, forKey: .optionalHosts) ?? []
+        optionalAccess = Set(optional + sites)
         hostPermissions = try c.decodeIfPresent([String].self, forKey: .hostPermissions) ?? []
         contentScriptMatches = try c.decodeIfPresent([ContentScript].self, forKey: .contentScripts)?.flatMap(\.matches) ?? []
     }

@@ -138,6 +138,26 @@ final class CRXPackageTests: XCTestCase {
 
     #if !KESTREL_CRX_TESTS
     @MainActor
+    func testFinderMetadataFiltering() async {
+        XCTAssertTrue(BrowserExtensionHost.isFinderMetadata("__MACOSX/Example/._manifest.json"))
+        XCTAssertTrue(BrowserExtensionHost.isFinderMetadata("Example/.DS_Store"))
+        for path in ["../.DS_Store", "__MACOSX/../manifest.json", "/.DS_Store", "__MACOSX2/script.js", "Example/manifest.json"] {
+            XCTAssertFalse(BrowserExtensionHost.isFinderMetadata(path))
+        }
+    }
+
+    @MainActor
+    func testOptionalSiteAccessChangesStaySeparateFromRequiredAccess() async throws {
+        let old = Data(#"{"manifest_version":3,"name":"Test","optional_permissions":["tabs"]}"#.utf8)
+        let new = Data(#"{"manifest_version":3,"name":"Test","permissions":["tabs"],"optional_host_permissions":["https://example.org/*"]}"#.utf8)
+        let notes = try BrowserExtensionHost.changes(previous: old, current: new)
+        XCTAssertTrue(notes.contains("Added: tabs"))
+        XCTAssertTrue(notes.contains("Removed optional access: tabs"))
+        XCTAssertTrue(notes.contains("New optional access: https://example.org/*"))
+        XCTAssertFalse(notes.contains("Added: https://example.org/*"))
+    }
+
+    @MainActor
     func testDisabledAndUpgradedLocalExtension() async throws {
         let old = Data(#"{"manifest_version":3,"name":"Test","version":"1","permissions":["storage"]}"#.utf8)
         let new = Data(#"{"manifest_version":3,"name":"Test","version":"2","permissions":["tabs"],"host_permissions":["https://example.org/*"]}"#.utf8)

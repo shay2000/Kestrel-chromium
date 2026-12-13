@@ -71,7 +71,7 @@ enum ChromiumExtensionCatalog {
                   let rawName = manifest["name"] as? String,
                   let version = manifest["version"] as? String else { return nil }
             let runtimeName = (value["manifest"] as? [String: Any])?["name"] as? String
-            let name = localized(runtimeName ?? rawName, manifest: manifest, directory: directory, languages: languages)
+            let name = localized(runtimeName ?? rawName, defaultLocale: manifest["default_locale"] as? String, directory: directory, languages: languages)
             guard !name.isEmpty, name.utf8.count <= 1024, version.utf8.count <= 128 else { return nil }
             let action = manifest["action"] as? [String: Any] ?? manifest["browser_action"] as? [String: Any]
             return ChromiumExtensionDescriptor(id: id, name: name, version: version, directory: directory,
@@ -98,13 +98,13 @@ enum ChromiumExtensionCatalog {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    private static func localized(_ value: String, manifest: [String: Any], directory: URL, languages: [String]) -> String {
+    static func localized(_ value: String, defaultLocale: String?, directory: URL, languages: [String] = Locale.preferredLanguages) -> String {
         guard value.hasPrefix("__MSG_"), value.hasSuffix("__") else { return value }
         let key = String(value.dropFirst(6).dropLast(2))
         let candidates = languages.flatMap { language -> [String] in
             let normalized = language.replacingOccurrences(of: "-", with: "_")
             return [normalized, String(normalized.split(separator: "_").first ?? "")]
-        } + [manifest["default_locale"] as? String ?? "en"]
+        } + [defaultLocale ?? "en"]
         for locale in candidates where !locale.isEmpty && locale.utf8.count <= 40 && locale.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }) {
             let file = directory.appendingPathComponent("_locales/\(locale)/messages.json")
             guard file.resolvingSymlinksInPath().path.hasPrefix(directory.path + "/"),

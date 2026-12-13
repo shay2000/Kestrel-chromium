@@ -523,15 +523,19 @@ class Audit:
     def package(self):
         path = self.out.parent / "kestrel-audit-extension.zip"
         manifest = {
-            "manifest_version": 3, "name": "Kestrel Local Import Audit", "version": "1.0.0",
+            "manifest_version": 3, "name": "__MSG_title__", "default_locale": "en", "version": "1.0.0",
+            "optional_host_permissions": ["https://optional.example/*"],
             "permissions": ["storage", "scripting", "declarativeNetRequestWithHostAccess"],
             "host_permissions": ["http://127.0.0.1/*"],
             "background": {"service_worker": "worker.js"},
             "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
         }
         with zipfile.ZipFile(path, "w") as package:
-            package.writestr("manifest.json", json.dumps(manifest))
-            package.writestr("worker.js", """
+            package.writestr("__MACOSX/Audit/._manifest.json", "Finder metadata")
+            package.writestr(".DS_Store", "Finder metadata")
+            package.writestr("Audit/_locales/en/messages.json", json.dumps({"title": {"message": "Kestrel Local Import Audit"}}))
+            package.writestr("Audit/manifest.json", json.dumps(manifest))
+            package.writestr("Audit/worker.js", """
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message !== "probe" || !sender.tab) return false;
     (async () => {
@@ -555,7 +559,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return true;
 });
 """)
-            package.writestr("content.js", """
+            package.writestr("Audit/content.js", """
 (async () => {
     const marker = document.createElement('h2');
     try {
@@ -658,10 +662,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
     def test_import(self):
         path = self.package()
-        self.key(43, "command")
-        self.wait(lambda: self.has_text("Kestrel Settings", "Extensions"), "Settings Extensions category visible")
-        settings = self.snapshot("settings-before-extension-category")
-        self.record("clicked Extensions settings category", **self.probe("pointer-settings-category", "Extensions", str(settings)))
+        self.probe("menu_select", "Extensions|Extension Settings and Imports…")
         self.wait(lambda: self.has_text("Allow WebExtension imports"), "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
         if self.enabled("Import WebExtension…"):
@@ -669,7 +670,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.click("Allow WebExtension imports")
         self.wait(lambda: self.enabled("Import WebExtension…"), "user enabled local imports")
         self.choose_package(path)
-        self.snapshot("import-review", "Kestrel Local Import Audit", "storage", "127.0.0.1")
+        self.snapshot("import-review", "Kestrel Local Import Audit", "storage", "127.0.0.1", "optional.example")
         if self.enabled("Approve Import"):
             raise RuntimeError("Import approval was enabled without required permissions")
         self.click("Cancel")
