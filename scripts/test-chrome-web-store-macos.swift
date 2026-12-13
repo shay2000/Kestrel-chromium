@@ -124,13 +124,13 @@ struct ChromeWebStoreAcceptance {
     // Use ordinary script elements against the same local server. All paths
     // contain identical inert JavaScript. No ad network or account is involved.
     static func verifyFiltering(stage: String) async throws {
-        let page = try await open("http://127.0.0.1:18743/index.html?stage=" + stage)
+        let page = try await open("http://localhost:18743/index.html?stage=" + stage)
         await pause(1)
         let expression = """
-        Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js']
+        Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js','adsbygoogle.js','banner_ad.js','adframe.js','advertising.js','ads/advertisement.js','adserver/banner.js']
           .map(path => new Promise(resolve => {
             const s = document.createElement('script');
-            s.src = '/' + path + '?stage=\(stage)';
+            s.src = 'http://127.0.0.1:18743/' + path + '?stage=\(stage)';
             s.onload = () => resolve(s.dataset.ran === 'yes' ? 'ran' : 'empty');
             s.onerror = () => resolve('blocked');
             document.head.appendChild(s);
@@ -139,7 +139,7 @@ struct ChromeWebStoreAcceptance {
         let response = try await cdp(page, "Runtime.evaluate",
             ["expression": expression, "awaitPromise": true, "returnByValue": true])
         guard let result = response["result"] as? [String: Any], let states = result["value"] as? [String],
-              states.count == 6 else { throw StoreProbeError(message: "Missing network test results") }
+              states.count == 12 else { throw StoreProbeError(message: "Missing network test results") }
         record("filtering", ["stage": stage, "scripts": states])
         let expected = stage == "before" ? states.allSatisfy { $0 == "ran" } : states.dropFirst().contains("blocked")
         guard states.first == "ran", expected else {
@@ -202,9 +202,20 @@ struct ChromeWebStoreAcceptance {
                     guard let state = try? await cdp(popup, "Runtime.evaluate",
                         ["expression": expression, "awaitPromise": true, "returnByValue": true]),
                         (state["result"] as? [String: Any])?["value"] as? Bool == true else { continue }
+                    if item.slug == "ublock-origin-lite" {
+                        let rules = try await cdp(popup, "Runtime.evaluate", [
+                            "expression": "chrome.declarativeNetRequest.getEnabledRulesets()",
+                            "awaitPromise": true, "returnByValue": true])
+                        guard let enabled = (rules["result"] as? [String: Any])?["value"] as? [String],
+                              enabled.contains("easylist") else {
+                            throw StoreProbeError(message: "EasyList is not active")
+                        }
+                        record("active_rulesets", ["ids": enabled])
+                    }
                     popupID = popup["id"] as? String
                     break
                 }
+                await pause(2)
                 try capture("action-" + item.slug)
                 guard let popupID else { throw StoreProbeError(message: "No rendered native popup for " + name) }
                 for down in [true, false] {

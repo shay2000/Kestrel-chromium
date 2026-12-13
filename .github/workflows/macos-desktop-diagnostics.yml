@@ -111,7 +111,7 @@ jobs:
           fixture="$RUNNER_TEMP/network-fixture"
           mkdir -p "$fixture/ads" "$fixture/pagead" "$fixture/adserver"
           echo '<!doctype html><title>Local extension network test</title>' > "$fixture/index.html"
-          for file in control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js; do
+          for file in control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js adsbygoogle.js banner_ad.js adframe.js advertising.js ads/advertisement.js adserver/banner.js; do
             echo 'document.currentScript.dataset.ran = "yes";' > "$fixture/$file"
           done
           python3 -m http.server 18743 --bind 127.0.0.1 --directory "$fixture" &
