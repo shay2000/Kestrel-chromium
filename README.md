@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.3 cookie choices](docs/COOKIES_1_1_3.md) · Opt into Consent-O-Matic in Settings → Privacy or manage third-party cookies separately.
+
 [1.1.2 built-in ad blocking](docs/BLOCKING_1_1_2.md) · uBlock Origin Lite is on by default. Change it per profile in Extensions or Settings and restart Kestrel.
 
 [1.1.1 extension compatibility](docs/EXTENSIONS_1_1_1.md) · Store installs, Finder ZIPs, signed CRX3 imports and live Manifest V3 checks.

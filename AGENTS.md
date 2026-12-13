@@ -1,5 +1,7 @@
 # Kestrel project guidance
 
+For 1.1.3 keep Consent-O-Matic opt-in and independent of uBO Lite. Preserve the MIT notice and [cookie acceptance checks](docs/COOKIES_1_1_3.md). Test consent on loopback without agreeing to real-site prompts.
+
 For 1.1.2 preserve [the blocker opt-out and release verification](docs/BLOCKING_1_1_2.md). Never write generated Chromium extension metadata inside the signed app or combine Store and bundled filtering results.
 
 For 1.1.1 see [extension acceptance](docs/EXTENSIONS_1_1_1.md). Keep the Store matrix separate from signed local imports. Verify live worker identity and runtime popup context before expanding claims.

@@ -72,6 +72,11 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 - [x] Bundle [uBlock Origin Lite](docs/BLOCKING_1_1_2.md) and add a per-profile preference to both the menu and Settings.
 - [ ] Verify effective blocking, opt-out, reactivation and live navigation in a clean Mac build.
 
+## 1.1.3 · Cookie choices
+
+- [x] Package [Consent-O-Matic](docs/COOKIES_1_1_3.md) with per-profile opt-in and access to third-party cookie controls.
+- [ ] Verify necessary-only submission, actual category settings and restart with automation off.
+
 ## Follow-up research
 
 [Proposed designs, offline behaviour and acceptance tests](docs/FOLLOW_UP_RESEARCH.md)
