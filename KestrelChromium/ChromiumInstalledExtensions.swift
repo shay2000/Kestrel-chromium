@@ -30,7 +30,7 @@ final class ChromiumInstalledExtensions: ObservableObject {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
         let profile = BrowserProfile.chromiumRoot(support).appendingPathComponent("Default", isDirectory: true)
         let approved = BrowserExtensionHost.enabledPaths().map { URL(fileURLWithPath: $0) }
-        let directories = approved + [BundledBlocker.launch.directory].compactMap { $0 }
+        let directories = approved + BundledBlocker.directories
         let now = ContinuousClock.now
         // Re-read periodically even if preferences are unchanged. Installed
         // manifests, locales and icons can change independently of Chromium.

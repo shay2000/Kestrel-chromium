@@ -17,19 +17,26 @@ enum BundledBlocker {
         }
     }
 
-    static let launch: State = {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
-              let source = Bundle.main.resourceURL?.appendingPathComponent("uBOLite") else { return .unavailable }
-        let root = BrowserProfile.chromiumRoot(support)
-        return prepare(source: source, root: root, enabled: requested(BrowserProfile.defaults))
-    }()
+    static let consentKey = "kestrel.extensions.consent.enabled"
+    static let consentID = "mdjildafknihdffpkfmmpnpoiajfjnjd"
+    static let launch = load("uBOLite", id: storeID, enabled: requested(BrowserProfile.defaults))
+    static let consent = load("Consent-O-Matic", id: consentID,
+                              enabled: BrowserProfile.defaults.bool(forKey: consentKey))
+    static var directories: [URL] { [launch.directory, consent.directory].compactMap { $0 } }
 
-    static func prepare(source: URL, root: URL, enabled: Bool) -> State {
+    private static func load(_ resource: String, id: String, enabled: Bool) -> State {
+        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+              let source = Bundle.main.resourceURL?.appendingPathComponent(resource) else { return .unavailable }
+        let root = BrowserProfile.chromiumRoot(support)
+        return prepare(source: source, root: root, enabled: enabled, id: id)
+    }
+
+    static func prepare(source: URL, root: URL, enabled: Bool, id: String = storeID) -> State {
         let fm = FileManager.default
-        let existing = root.appendingPathComponent("Default/Extensions/" + storeID)
+        let existing = root.appendingPathComponent("Default/Extensions/" + id)
         if fm.fileExists(atPath: existing.path) { return .managed }
         guard enabled else { return .off }
-        let directory = root.deletingLastPathComponent().appendingPathComponent("Bundled-uBOLite")
+        let directory = root.deletingLastPathComponent().appendingPathComponent(id == consentID ? "Bundled-Consent" : "Bundled-uBOLite")
         guard !directory.path.contains(","),
               fm.fileExists(atPath: source.appendingPathComponent("manifest.json").path) else { return .unavailable }
         do {

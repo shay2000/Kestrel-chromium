@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.1.3 — In development
+
+- Opt into Consent-O-Matic in Settings → Privacy. On supported banners it keeps necessary cookies and declines optional tracking by default. Third-party cookie controls are available separately.
+
 ## 1.1.2 — In development
 
 - Bundle uBlock Origin Lite for Chromium. Switch it off or on per profile in Settings → Extensions or the Extensions menu. Restart to apply changes. Existing Store installations take precedence.

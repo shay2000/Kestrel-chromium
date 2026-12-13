@@ -121,6 +121,10 @@ final class AppSettings: ObservableObject {
         didSet { persist(ai, key: Self.aiKey) }
     }
 
+    @Published var consentEnabled: Bool {
+        didSet { defaults.set(consentEnabled, forKey: BundledBlocker.consentKey) }
+    }
+
     @Published var bundledBlockerEnabled: Bool {
         didSet { defaults.set(bundledBlockerEnabled, forKey: BundledBlocker.key) }
     }
@@ -247,6 +251,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.consentEnabled = defaults.bool(forKey: BundledBlocker.consentKey)
         self.bundledBlockerEnabled = BundledBlocker.requested(defaults)
         self.importedHistory = Self.load([BrowserBookmark].self, key: Self.historyLinksKey, from: defaults) ?? []
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"

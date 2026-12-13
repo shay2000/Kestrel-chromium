@@ -71,9 +71,9 @@ struct SettingsView: View {
             .personalisation: "profile address name filling",
             .shortcuts: "keyboard bindings",
             .assistant: "models provider cli keys codex workbuddy",
-            .privacy: "passkeys permissions page sharing",
+            .privacy: "passkeys permissions page sharing cookies consent tracking necessary optional third party",
             .connections: "exa mcp claude codex kilo workbuddy server",
-            .extensions: "manifest toolbar sidebar import"
+            .extensions: "manifest toolbar sidebar import ublock ads blocker"
         ]
         return Page.allCases.filter { page in
             filter.isEmpty || (page.title + " " + page.subtitle + " " + (terms[page] ?? "")).localizedCaseInsensitiveContains(filter)
@@ -312,6 +312,7 @@ struct SettingsView: View {
             secretSection
             assistantBehaviourSection
         case .privacy:
+            cookieSection
             operatorSection
             SettingsCard("Site permissions") {
                 Text("Review blocked sites and reset access before retrying. macOS Privacy & Security also controls device access.").settingsSupportingCopy()
@@ -1139,6 +1140,37 @@ struct SettingsView: View {
         static let defaultValue: String? = nil
         static func reduce(value: inout String?, nextValue: () -> String?) {
             if let next = nextValue() { value = next }
+        }
+    }
+
+    private var cookieSection: some View {
+        SettingsCard("Cookie preferences") {
+            if BundledBlocker.consent == .managed {
+                Text("Your Store copy of Consent-O-Matic controls supported banners. Change your choices in its extension options.")
+                    .settingsSupportingCopy()
+            } else {
+                SettingsToggle("Handle cookie banners with Consent-O-Matic", isOn: $settings.consentEnabled)
+                Text("On supported banners, it keeps necessary cookies and declines optional uses by default. The extension can read and change data on all sites. Customize categories in its options.")
+                    .settingsSupportingCopy()
+                if BundledBlocker.consent == .unavailable && settings.consentEnabled {
+                    Text("Consent-O-Matic could not load. Restart Kestrel or reinstall the app.").settingsSupportingCopy()
+                } else if settings.consentEnabled != (BundledBlocker.consent.directory != nil) {
+                    Text("Restart Kestrel to apply the cookie banner change.").settingsSupportingCopy()
+                }
+            }
+            Text("This does not erase existing cookies or stop sites that ignore consent.").settingsSupportingCopy()
+            HStack {
+                Button("Third-party cookies…") {
+                    NSApp.keyWindow?.orderOut(nil)
+                    windows.active.openChromiumPage("chrome://settings/cookies")
+                }
+                if BundledBlocker.consent.directory != nil || BundledBlocker.consent == .managed {
+                    Button("Manage extensions…") {
+                        NSApp.keyWindow?.orderOut(nil)
+                        windows.active.openChromiumExtensions()
+                    }
+                }
+            }
         }
     }
 
