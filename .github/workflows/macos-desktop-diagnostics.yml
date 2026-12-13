@@ -108,6 +108,15 @@ jobs:
           ./build.sh release
           swiftc scripts/macos-accessibility.swift -o "$KESTREL_STORE_MENU_DRIVER"
           swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
+          fixture="$RUNNER_TEMP/network-fixture"
+          mkdir -p "$fixture/ads" "$fixture/pagead" "$fixture/adserver"
+          echo '<!doctype html><title>Local extension network test</title>' > "$fixture/index.html"
+          for file in control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js; do
+            echo 'document.currentScript.dataset.ran = "yes";' > "$fixture/$file"
+          done
+          python3 -m http.server 18743 --bind 127.0.0.1 --directory "$fixture" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
           "$RUNNER_TEMP/store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/matrix"
       - uses: actions/upload-artifact@v4
         if: always()

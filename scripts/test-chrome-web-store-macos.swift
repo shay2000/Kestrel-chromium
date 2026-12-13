@@ -69,9 +69,15 @@ struct ChromeWebStoreAcceptance {
             var failures: [String] = []
             for item in items {
                 do {
+                    if expanded && item.slug == "ublock-origin-lite" {
+                        try await verifyFiltering(stage: "before")
+                    }
                     try await install(id: item.id, slug: item.slug, name: item.name); installed.insert(item.id)
                     await pause(5)
                     try await inspectWindowSurfaces(stage: "after-\(item.slug)")
+                    if expanded && item.slug == "ublock-origin-lite" {
+                        try await verifyFiltering(stage: "after")
+                    }
                 }
                 catch {
                     failures.append("\(item.name): \(error.localizedDescription)")
@@ -92,7 +98,10 @@ struct ChromeWebStoreAcceptance {
             }
             if installed.contains(items[1].id) { try await verifyDarkReader(stage: "after-restart") }
             try await inspectWindowSurfaces(stage: "after-restart")
-            if expanded { try await verifyEnabled(installed) }
+            if expanded {
+                try await verifyEnabled(installed)
+                try await verifyFiltering(stage: "restart")
+            }
             if !failures.isEmpty { throw StoreProbeError(message: failures.joined(separator: "; ")) }
             await pause(15)
             guard !collectCrashReports() else { throw StoreProbeError(message: "A tested Kestrel process crashed during quit/restart") }
@@ -109,6 +118,32 @@ struct ChromeWebStoreAcceptance {
                                      "error": error.localizedDescription])
             fputs("Chrome Web Store acceptance failed: \(error.localizedDescription)\n", stderr)
             exit(1)
+        }
+    }
+
+    // Use ordinary script elements against the same local server. All paths
+    // contain identical inert JavaScript. No ad network or account is involved.
+    static func verifyFiltering(stage: String) async throws {
+        let page = try await open("http://127.0.0.1:18743/index.html?stage=" + stage)
+        await pause(1)
+        let expression = """
+        Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js']
+          .map(path => new Promise(resolve => {
+            const s = document.createElement('script');
+            s.src = '/' + path + '?stage=\(stage)';
+            s.onload = () => resolve(s.dataset.ran === 'yes' ? 'ran' : 'empty');
+            s.onerror = () => resolve('blocked');
+            document.head.appendChild(s);
+          })))
+        """
+        let response = try await cdp(page, "Runtime.evaluate",
+            ["expression": expression, "awaitPromise": true, "returnByValue": true])
+        guard let result = response["result"] as? [String: Any], let states = result["value"] as? [String],
+              states.count == 6 else { throw StoreProbeError(message: "Missing network test results") }
+        record("filtering", ["stage": stage, "scripts": states])
+        let expected = stage == "before" ? states.allSatisfy { $0 == "ran" } : states.dropFirst().contains("blocked")
+        guard states.first == "ran", expected else {
+            throw StoreProbeError(message: "Unexpected uBlock Origin Lite script filtering at " + stage)
         }
     }
 
