@@ -226,6 +226,12 @@ struct KestrelCommands: Commands {
 
         if settings.extensions.menuBarVisible {
             CommandMenu("Extensions") {
+                if BundledBlocker.launch == .managed {
+                    Button("Manage uBlock Origin Lite…") { tabs.openChromiumExtensions() }
+                } else {
+                    Toggle("Built-in Ad Blocking (Restart Required)", isOn: $settings.bundledBlockerEnabled)
+                }
+                Divider()
                 ForEach(extensionCatalogue.actions) { item in
                     Button(item.name) { tabs.showExtensionAction(item.id) }
                         .disabled(!tabs.canShowExtensionActions(for: tabs.selectedID))

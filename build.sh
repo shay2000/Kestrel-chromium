@@ -39,6 +39,7 @@ swift package \
 # descriptions, then re-sign the app container so its resource seal includes
 # them while preserving nested code.
 mkdir -p "$APP/Contents/Resources"
+bash "$ROOT/scripts/bundle-ubol.sh" "$APP/Contents/Resources"
 SPARKLE_FRAMEWORK="$(find "$ROOT/.build/artifacts" -path '*/Sparkle.framework' -print -quit)"
 if [[ -z "$SPARKLE_FRAMEWORK" || ! -d "$SPARKLE_FRAMEWORK" ]]; then
   echo "error: the resolved Sparkle.framework was not found under .build/artifacts." >&2

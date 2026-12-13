@@ -121,6 +121,10 @@ final class AppSettings: ObservableObject {
         didSet { persist(ai, key: Self.aiKey) }
     }
 
+    @Published var bundledBlockerEnabled: Bool {
+        didSet { defaults.set(bundledBlockerEnabled, forKey: BundledBlocker.key) }
+    }
+
     @Published var extensions: ExtensionsSettings {
         didSet { persist(extensions, key: Self.extensionsKey) }
     }
@@ -243,6 +247,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.bundledBlockerEnabled = BundledBlocker.requested(defaults)
         self.importedHistory = Self.load([BrowserBookmark].self, key: Self.historyLinksKey, from: defaults) ?? []
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
         let previous = defaults.string(forKey: "kestrel.seenVersion")

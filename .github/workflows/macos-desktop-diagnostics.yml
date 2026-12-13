@@ -108,6 +108,8 @@ jobs:
           ./build.sh release
           swiftc scripts/macos-accessibility.swift -o "$KESTREL_STORE_MENU_DRIVER"
           swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
+          # Exercise the Store copy in isolation, without the default blocker.
+          defaults write com.shayprasad.Kestrel kestrel.extensions.ubol.enabled -bool false
           fixture="$RUNNER_TEMP/network-fixture"
           mkdir -p "$fixture/ads" "$fixture/pagead" "$fixture/adserver"
           echo '<!doctype html><title>Local extension network test</title>' > "$fixture/index.html"

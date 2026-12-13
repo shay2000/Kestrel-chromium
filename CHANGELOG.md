@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.1.2 — In development
+
+- Bundle uBlock Origin Lite for Chromium. Switch it off or on per profile in Settings → Extensions or the Extensions menu. Restart to apply changes. Existing Store installations take precedence.
+
 ## 1.1.1 — In development
 
 - Open Extensions → Extension Settings and Imports… directly. Wrapped Finder ZIPs now ignore Mac metadata. Review localized names and optional site access before installing or updating.

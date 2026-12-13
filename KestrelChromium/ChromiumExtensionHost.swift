@@ -80,7 +80,8 @@ final class BrowserExtensionHost: ObservableObject {
     }
 
     static func commandLineSwitches(defaults: UserDefaults = BrowserProfile.defaults) -> [String: String?] {
-        let paths = enabledPaths(defaults: defaults)
+        var paths = enabledPaths(defaults: defaults)
+        if let bundled = BundledBlocker.launch.directory { paths.append(bundled.path) }
         return paths.isEmpty ? [:] : ["load-extension": paths.joined(separator: ",")]
     }
 

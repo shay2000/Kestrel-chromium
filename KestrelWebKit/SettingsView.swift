@@ -1144,6 +1144,23 @@ struct SettingsView: View {
 
     private var extensionsSection: some View {
         SettingsCard("WebExtensions") {
+            #if canImport(CefKit)
+            if BundledBlocker.launch == .managed {
+                Text("A Store copy of uBlock Origin Lite is installed. Manage it in Extensions → Manage Extensions.")
+                    .settingsSupportingCopy()
+            } else {
+                SettingsToggle("Block ads with uBlock Origin Lite", isOn: $settings.bundledBlockerEnabled)
+                if BundledBlocker.launch == .unavailable && settings.bundledBlockerEnabled {
+                    Text("The bundled extension could not load. Restart Kestrel or reinstall the app.").settingsSupportingCopy()
+                } else if settings.bundledBlockerEnabled != (BundledBlocker.launch.directory != nil) {
+                    Text("Restart Kestrel to apply the ad blocking change.").settingsSupportingCopy()
+                } else {
+                    Text("The bundled extension can read and change data on all sites. Changes take effect after restart.")
+                        .settingsSupportingCopy()
+                }
+            }
+            Divider()
+            #endif
             Label(ExtensionSupport.statusDescription, systemImage: "puzzlepiece.extension")
                 .font(KestrelTypography.chromeDetail)
             #if canImport(CefKit)
