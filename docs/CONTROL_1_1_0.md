@@ -38,3 +38,16 @@ The [first scoped client run](https://github.com/shay2000/Kestrel-chromium/actio
 [Client revocation run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116552999) at 3581a34 passed on macOS 26.7.3 with Xcode 26.6. After rotating the test key, the test replayed each old path on the new live port. Codex, Claude Code, Kilo and CodeBuddy all exited with status 1. For each one the server rejected the path and recorded no successful initialization. No endpoint was printed.
 
 The [desktop test](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116277635) at a8d307b opened Study, verified two pages from one site, excluded Reading Alpha and verified one page remained in the summary. The captured title terms no longer included Alpha. In Connections it granted the active page to Codex, paused, resumed, took over and stopped the listener. Separate CLI tests cover the protocol. [All focused Settings categories](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116162872) passed.
+
+## Final package and visual checks
+
+All app code for these checks is at `12ef60f`. The subsequent commits only record the results and follow-up plan. These are ad-hoc-signed ARM64 builds for review. The signing log reports ad-hoc signing and the desktop entitlement dump showed no entitlement keys for the Kestrel executable. No notarisation or App Store validation was tested.
+
+| Check | Evidence |
+| --- | --- |
+| [Mac package](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116913723) | Xcode 26.6. 633 tests executed, 628 passed, five skipped and zero failed. Native action placement and cold restart passed. [Download the review DMG artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116913723/artifacts/16678097620). |
+| [Desktop diagnostics](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116934861) | macOS 26.7.3. Settings, expanded extension details, downloads, upgrade and rollback, PiP, profiles, grouped tab review, pause and takeover, crowded rail and reading passed. |
+| [Laptop layout](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116931608/artifacts/16677541718) | 3840 × 2560 capture at 2×. All three window sizes, dark Settings, search, assistant and split resizing passed. |
+| [Full browser interaction retest](https://github.com/shay2000/Kestrel-chromium/actions/runs/49117161376) | With only documentation changes after packaging, local import, consent, drag motion, search results, two live reference pages, split resizing, floating previews, recovery and device denials passed. Translate and Dark Reader installed, survived restart and passed native action checks. |
+
+The five opt-in skips cover Apple Intelligence, isolated Codex runtime smoke, authenticated Codex CLI, authenticated Codex MCP and a live CodeBuddy provider connection. The disposable MCP CLI tests use synthetic data without a provider account. They do not cover those five tests. WorkBuddy Desktop sign-in remains a separate open item.

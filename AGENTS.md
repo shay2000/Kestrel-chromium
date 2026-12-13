@@ -117,7 +117,7 @@ A final change is not complete until the intended files are committed, the worki
 
 The CEF app must be compiled on a real Mac or the configured macOS Actions runner. A Linux checkout cannot build or validate CEF.
 
-1. Clone the public Chromium repository and continue the active review branch recorded in `HANDOFF.md` (currently `full-feature-port`; `main` still contains the initial shell):
+1. Clone the public Chromium repository and continue the active review branch recorded in `HANDOFF.md` (currently `audit/motion-and-extension-install`):
 
    ```bash
    gh repo clone shay2000/kestrel-chromium

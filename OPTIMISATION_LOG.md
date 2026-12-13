@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**13 December 2026 · verified at 12ef60f** · [Package and desktop evidence](docs/CONTROL_1_1_0.md#final-package-and-visual-checks) passed, including the final 2× comparison and the combined denial, retry, motion and Web Store retest. The native Swift log shows 633 total, 628 passed, five skipped and no failures.
+
 **13 December 2026 · 1.1.0** · [Client and review checks](docs/CONTROL_1_1_0.md). One scoped client grant per document. Lookups run off the main actor after a 160 ms debounce. Related-title scoring stops after 200 candidates. The local summary has no page-reading or provider dependency. The [2× display harness](docs/MACBOOK_LAYOUT.md) records actual window frames to catch silent resizing.
 
 **13 December 2026** · Opening the selected file once under a nonblocking shared lock fixed stale picker metadata. The Mac tests cover replacement, an exclusive lock, read-only access and undo after editing a pin. See [the run log](docs/MOVE_IN_1_0_8.md).
