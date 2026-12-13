@@ -29,9 +29,11 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 ## 1.0.6 · Organise work
 
+[Controls, test results and known limits](docs/ORGANISATION_1_0_6.md)
+
 - [ ] Group tabs by dropping onto a row, with a keyboard equivalent, suggested editable name, collapse, delayed hover expansion, reorder and ungroup. Test cancelled drags and undo after closing a group.
-- [ ] Add named workspaces with remembered tabs, pins, splits, selected page and colour. Switch from the rail and keyboard. Verify restoration and a move between workspaces.
-- [ ] Isolate profiles at the Chromium request-context and storage boundary. Verify different cookies, history, extensions, assistant context and agent access for the same origin. Never copy sign-in state implicitly.
+- [x] Add named workspaces with remembered tabs, pins, splits, selected page and colour. Switch from the rail and keyboard. Verify restoration and a move between workspaces.
+- [x] Isolate profiles at the Chromium request-context and storage boundary. Verify different cookies, history, extensions, assistant context and agent access for the same origin. Never copy sign-in state implicitly.
 - [ ] Refine pinned spacing, delayed hover previews, sidebar empty states and selected rows. Test long titles, 100 tabs and keyboard-only navigation at minimum window size.
 
 ## 1.0.7 · Find and read
