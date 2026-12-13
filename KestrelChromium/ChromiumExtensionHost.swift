@@ -31,14 +31,14 @@ final class BrowserExtensionHost: ObservableObject {
         refreshInstalled()
     }
 
-    static func approvedExtensionPaths(defaults: UserDefaults = .standard) -> [String] {
+    static func approvedExtensionPaths(defaults: UserDefaults = BrowserProfile.defaults) -> [String] {
         let paths = defaults.stringArray(forKey: approvedPathsKey) ?? []
         let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
         if paths != existing { defaults.set(existing, forKey: approvedPathsKey) }
         return existing
     }
 
-    static func commandLineSwitches(defaults: UserDefaults = .standard) -> [String: String?] {
+    static func commandLineSwitches(defaults: UserDefaults = BrowserProfile.defaults) -> [String: String?] {
         let paths = approvedExtensionPaths(defaults: defaults)
         return paths.isEmpty ? [:] : ["load-extension": paths.joined(separator: ",")]
     }
@@ -62,7 +62,7 @@ final class BrowserExtensionHost: ObservableObject {
             try FileManager.default.removeItem(at: url)
         }
         let paths = Self.approvedExtensionPaths().filter { URL(fileURLWithPath: $0).standardizedFileURL != url }
-        UserDefaults.standard.set(paths, forKey: Self.approvedPathsKey)
+        BrowserProfile.defaults.set(paths, forKey: Self.approvedPathsKey)
         refreshInstalled()
     }
 
@@ -147,7 +147,7 @@ final class BrowserExtensionHost: ObservableObject {
                 throw BrowserExtensionHostError.installFailed("The extension changed after review. Stage it again before approving it.")
             }
             let paths = Self.approvedExtensionPaths() + [destination.path]
-            UserDefaults.standard.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
+            BrowserProfile.defaults.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
             staged[id] = nil
             try? FileManager.default.removeItem(at: item.snapshotURL)
             refreshInstalled()
@@ -171,7 +171,7 @@ final class BrowserExtensionHost: ObservableObject {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             throw BrowserExtensionHostError.installFailed("The application-support folder is unavailable.")
         }
-        let root = support.appendingPathComponent("Kestrel/ChromiumExtensions", isDirectory: true)
+        let root = support.appendingPathComponent("Kestrel/" + BrowserProfile.directory() + "ChromiumExtensions", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         return root
@@ -186,7 +186,7 @@ final class BrowserExtensionHost: ObservableObject {
 
     private static func removeAbandonedStaging() {
         guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
-        let root = support.appendingPathComponent("Kestrel/ChromiumExtensions/.staging", isDirectory: true)
+        let root = support.appendingPathComponent("Kestrel/" + BrowserProfile.directory() + "ChromiumExtensions/.staging", isDirectory: true)
         try? FileManager.default.removeItem(at: root)
     }
 

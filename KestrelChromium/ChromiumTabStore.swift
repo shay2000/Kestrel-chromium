@@ -320,6 +320,8 @@ final class TabStore: ObservableObject {
 
     @Published private(set) var workspaces = [BrowserWorkspace.primary]
     @Published private(set) var workspaceID = BrowserWorkspace.primary.id
+    @Published var profiles = BrowserProfile.profiles
+    @Published var creatingProfile = false
     @Published var workspaceEditor: BrowserWorkspace?
     private var parked: [UUID: WorkspacePages] = [:]
     private var switchingWorkspace = false
@@ -452,7 +454,7 @@ final class TabStore: ObservableObject {
         pages[workspaceID] = currentPages
         if workspaces != [.primary] {
             if let data = WorkspaceArchive.encode(workspaces, selected: workspaceID,
-                                                   pages: pages, restore: restoreEnabled) {
+                                                   pages: pages, restore: restoreEnabled, preview: previewID) {
                 if defaults.data(forKey: BrowserWorkspace.key) != data {
                     defaults.set(data, forKey: BrowserWorkspace.key)
                 }
@@ -586,7 +588,7 @@ final class TabStore: ObservableObject {
             }
             savePins()
         }
-        defer { if initialAddress.isEmpty { restoreWorkspaces() } }
+        defer { restoreWorkspaces() }
         let isBlankLaunch = initialAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if let defaults = pinnedTabsDefaults, defaults.bool(forKey: AppSettings.restoreKey),
            let restored = BrowserSession.restore(defaults.data(forKey: BrowserSession.key), pins: collection.pinnedTabs) {

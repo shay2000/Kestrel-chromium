@@ -33,7 +33,7 @@ struct WorkspaceArchive: Codable {
     static let limit = 14 * 1024 * 1024
 
     static func encode(_ workspaces: [BrowserWorkspace], selected: UUID,
-                       pages: [UUID: WorkspacePages], restore: Bool) -> Data? {
+                       pages: [UUID: WorkspacePages], restore: Bool, preview: UUID? = nil) -> Data? {
         guard workspaces.count <= BrowserWorkspace.limit else { return nil }
         let entries = workspaces.map { workspace -> Entry in
             guard workspace.id != BrowserWorkspace.primary.id, let state = pages[workspace.id] else {
@@ -41,7 +41,7 @@ struct WorkspaceArchive: Codable {
             }
             let pins = PinnedTabArchive.encode(state.collection.tabs)
             let session = restore ? BrowserSession.encode(collection: state.collection, splits: state.splits,
-                                                          sidebar: state.sidebar, preview: nil) : nil
+                                                          sidebar: state.sidebar, preview: preview) : nil
             return Entry(workspace: workspace, pins: pins, session: session)
         }
         let archive = Self(selected: selected, entries: entries)

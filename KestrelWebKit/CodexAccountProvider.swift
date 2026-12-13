@@ -42,6 +42,9 @@ enum CodexRuntime {
     }
 
     static func connect() async throws -> CodexRPC {
+        guard BrowserProfile.activeID == nil else {
+            throw AIProviderError.notConfigured("Mac account connections are available only in the Personal profile.")
+        }
         guard let executableURL else {
             throw AIProviderError.notConfigured("This build does not include Codex. Install a Kestrel build with the Codex runtime to sign in with ChatGPT.")
         }

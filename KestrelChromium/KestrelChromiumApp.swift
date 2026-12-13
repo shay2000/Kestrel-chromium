@@ -15,6 +15,11 @@ struct KestrelChromiumApp: CefSwiftApp {
 
     static var cefConfiguration: CefConfiguration {
         var configuration = CefConfiguration()
+        if BrowserProfile.activeID != nil {
+            let root = BrowserProfile.chromiumRoot(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
+            configuration.rootCachePath = root
+            configuration.cachePath = root
+        }
         configuration.noSandbox = false
         configuration.windowlessRenderingEnabled = false
         configuration.defaultRuntimeStyle = .chrome
@@ -29,15 +34,15 @@ struct KestrelChromiumApp: CefSwiftApp {
     init() {
         CefScriptRunner.shared.installBridge()
         CefPasskeyHandoff.shared.installBridge()
-        let importedLegacyChats = LegacyAssistantArchiveMigration.importIfNeeded(
+        let importedLegacyChats = BrowserProfile.activeID == nil && LegacyAssistantArchiveMigration.importIfNeeded(
             defaults: .standard,
             from: LegacyAssistantArchiveMigration.preferencesURL(accountHome: FileManager.default.homeDirectoryForCurrentUser)
         )
-        let settings = AppSettings()
+        let settings = AppSettings(defaults: BrowserProfile.defaults)
         settings.seedDefaultBookmarksIfNeeded()
         let tabs = TabStore(
             searchEngine: settings.searchEngine,
-            pinnedTabsDefaults: .standard
+            pinnedTabsDefaults: BrowserProfile.defaults
         )
         let windows = BrowserWindows(first: tabs, settings: settings)
         CefRuntime.shared.onChromeUIBrowserCreated = { [weak windows] browser in
@@ -47,7 +52,7 @@ struct KestrelChromiumApp: CefSwiftApp {
         ChromiumInstalledExtensions.shared.nativePinnedActions = { [weak windows] installed in
             windows?.active.pinnedExtensionActions(installed) ?? []
         }
-        let mcpServer = KestrelMCPServer()
+        let mcpServer = KestrelMCPServer(credentialService: KestrelMCPServer.tokenService + BrowserProfile.suffix)
         let updater = KestrelUpdater()
 
         chat.settingsProvider = { [weak settings] in
@@ -62,9 +67,9 @@ struct KestrelChromiumApp: CefSwiftApp {
         chat.loadSavedConversations()
         if CommandLine.arguments.contains("--kestrel-desktop-audit") {
             let domain = Bundle.main.bundleIdentifier ?? "com.shayprasad.Kestrel"
-            let data = UserDefaults.standard.data(forKey: "kestrel.assistant.conversations.v1")
+            let data = BrowserProfile.defaults.data(forKey: "kestrel.assistant.conversations.v1")
             let decoded = data.flatMap { try? JSONDecoder().decode([AssistantConversation].self, from: $0) }
-            let line = "KESTREL_DESKTOP archive settings=\(settings.assistantConversations.count) chat=\(chat.savedConversations.count) domain=\(decoded?.count ?? -1) bytes=\(data?.count ?? 0) bundle=\(Bundle.main.bundleIdentifier ?? "nil") home=\(NSHomeDirectory()) keys=\(UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("kestrel.") }.count) migrated=\(importedLegacyChats)\n"
+            let line = "KESTREL_DESKTOP archive settings=\(settings.assistantConversations.count) chat=\(chat.savedConversations.count) domain=\(decoded?.count ?? -1) bytes=\(data?.count ?? 0) bundle=\(Bundle.main.bundleIdentifier ?? "nil") home=\(NSHomeDirectory()) keys=\(BrowserProfile.defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("kestrel.") }.count) migrated=\(importedLegacyChats)\n"
             try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
             var eventCount = 0
             _ = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in

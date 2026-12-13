@@ -126,6 +126,8 @@ struct ContentView: View {
     @State private var isFindBarPresented = false
     @State private var findQuery = ""
     @State private var railProgress: CGFloat = 1
+    @State private var groupName = ""
+    @State private var profileName = ""
     @State private var assistantProgress: CGFloat = 0
 
     var body: some View {
@@ -397,6 +399,25 @@ struct ContentView: View {
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onClose: { tabs.onWindowClose?() }, onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .onChange(of: tabs.editingGroup) { _, group in groupName = group?.name ?? "" }
+        .alert("Name Tab Group", isPresented: Binding(
+            get: { tabs.editingGroup != nil }, set: { if !$0 { tabs.editingGroup = nil } }
+        ), presenting: tabs.editingGroup) { group in
+            TextField("Group name", text: $groupName)
+            Button("Keep Name", role: .cancel) {}
+            Button("Save") { tabs.editGroup(group.id, name: groupName) }
+        }
+        .sheet(item: $tabs.workspaceEditor) { item in
+            WorkspaceEditor(tabs: tabs, draft: item)
+        }
+        .alert("New Profile", isPresented: $tabs.creatingProfile) {
+            TextField("Profile name", text: $profileName)
+            Button("Cancel", role: .cancel) { profileName = "" }
+            Button("Create") { tabs.createProfile(profileName); profileName = "" }
+                .disabled(profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } message: {
+            Text("Open a separate copy of Kestrel with its own logins, history, extensions and chats. MCP and Mac CLI accounts stay in Personal.")
+        }
         .sheet(isPresented: Binding(get: { tabs.cleanupAnchor != nil }, set: {
             if !$0 { tabs.requestCleanup(for: nil) }
         })) {
@@ -1240,7 +1261,7 @@ private struct TabSelectionSurface: ViewModifier {
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isSelected)
             }
             .overlay {
-                shape.strokeBorder(isSelected ? Color.primary.opacity(0.16) : restingBorder, lineWidth: 0.5)
+                shape.strokeBorder(isSelected ? Color.accentColor.opacity(0.42) : restingBorder, lineWidth: isSelected ? 1 : 0.5)
             }
     }
 }
@@ -1396,7 +1417,6 @@ struct TabStripView: View {
     @State private var previewLabelID: UUID?
     @State private var dragTargetID: UUID?
     @State private var groupDropID: UUID?
-    @State private var groupName = ""
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     /// Opens a chat on the assistant page. nil asks for a fresh conversation.
@@ -1412,7 +1432,7 @@ struct TabStripView: View {
     private var pinnedColumns: [GridItem] {
         Array(
             repeating: GridItem(.flexible(), spacing: 6),
-            count: max(1, min(3, Int((railWidth - 6) / 48)))
+            count: isCompact ? 1 : max(1, min(3, Int((railWidth - 6) / 50)))
         )
     }
 
@@ -1468,14 +1488,6 @@ struct TabStripView: View {
                 groupDropID = target
             } else if tabs.canGroup(target) { groupDropID = target }
         }
-        .onChange(of: tabs.editingGroup) { _, group in groupName = group?.name ?? "" }
-        .alert("Name Tab Group", isPresented: Binding(
-            get: { tabs.editingGroup != nil }, set: { if !$0 { tabs.editingGroup = nil } }
-        ), presenting: tabs.editingGroup) { group in
-            TextField("Group name", text: $groupName)
-            Button("Keep Name", role: .cancel) {}
-            Button("Save") { tabs.editGroup(group.id, name: groupName) }
-        }
         .fontDesign(.default)
         .animation(reduceMotion ? nil : .snappy(duration: 0.20), value: tabs.tabs.map(\.id))
         .sheet(isPresented: $isAddingPin) {
@@ -1517,6 +1529,7 @@ struct TabStripView: View {
                 .help("Stop the agent task on its original tab")
                 .accessibilityLabel("Stop background agent task")
             }
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
             if !pinnedTabs.isEmpty {
@@ -1588,6 +1601,11 @@ struct TabStripView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .onChange(of: tabs.selectedID, initial: true) { _, id in
+                guard draggedTabID == nil else { return }
+                proxy.scrollTo(tabs.split?.id ?? id)
+            }
+            }
 
             Spacer(minLength: 0)
 

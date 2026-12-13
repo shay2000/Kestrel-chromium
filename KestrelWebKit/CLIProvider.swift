@@ -64,6 +64,9 @@ struct CLIProvider: AIProvider {
     }
 
     func respond(to request: AIRequest) async throws -> AIResponse {
+        guard BrowserProfile.activeID == nil else {
+            throw AIProviderError.notConfigured("Mac account connections are available only in the Personal profile.")
+        }
         try Task.checkCancellation()
         let prompt = request.flattenedPrompt()
         let workBuddyInstructions = Self.workBuddyInstructions(for: request)

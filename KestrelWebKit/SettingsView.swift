@@ -252,8 +252,12 @@ struct SettingsView: View {
             operatorSection
             passkeysSection
         case .connections:
-            agentMCPSection
-            SettingsCard("MCP activity") { MCPActivityView(activity: mcpServer.activity) }
+            if BrowserProfile.activeID == nil {
+                agentMCPSection
+                SettingsCard("MCP activity") { MCPActivityView(activity: mcpServer.activity) }
+            } else {
+                Text("MCP and Mac account connections are available only in Personal.").settingsSupportingCopy()
+            }
             exaSection
         case .extensions:
             extensionsSection
@@ -592,7 +596,9 @@ struct SettingsView: View {
                     provider: settings.ai.selectedProvider,
                     style: .regular
                 )
-                if settings.ai.selectedProvider == .codexCLI {
+                if BrowserProfile.activeID != nil && [.codexCLI, .workBuddyCLI].contains(settings.ai.selectedProvider) {
+                    Text("Mac account connections are available only in Personal.").settingsSupportingCopy()
+                } else if settings.ai.selectedProvider == .codexCLI {
                     codexAccountSection
                 } else if settings.ai.selectedProvider == .workBuddyCLI {
                     Text("WorkBuddy uses the opt-in Mac CLI helper to run your configured CodeBuddy executable with its existing sign-in. Only this signed Kestrel build can request it; tools and MCP remain disabled.").settingsSupportingCopy()

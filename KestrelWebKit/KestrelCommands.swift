@@ -76,6 +76,7 @@ struct KestrelCommands: Commands {
                 }
             }
             Divider()
+            ProfileMenu(tabs: tabs)
             Menu("Workspaces") { WorkspaceActions(tabs: tabs) }.disabled(!tabs.canSwitchWorkspace)
             Button("Group with Neighbour…") {
                 if let target = tabs.neighbourForGroup(tabs.selectedID) { tabs.groupTab(tabs.selectedID, with: target) }

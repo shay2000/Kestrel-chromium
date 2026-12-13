@@ -80,6 +80,7 @@ final class KestrelMCPServer: ObservableObject {
     }
 
     func start(allowKeychainInteraction: Bool = true) {
+        guard BrowserProfile.activeID == nil else { return }
         guard listener == nil else { return }
         // Keychain ACL password dialogues are not reliably suppressed by
         // kSecUseAuthenticationUIFail on every macOS build. Passive startup

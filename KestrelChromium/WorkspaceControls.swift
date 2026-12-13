@@ -54,7 +54,7 @@ struct WorkspacePicker: View {
             HStack(spacing: 7) {
                 Image(systemName: "square.stack.3d.up.fill").foregroundStyle(tabs.currentWorkspace.tint.color)
                 if !compact {
-                    Text(tabs.currentWorkspace.name).lineLimit(1)
+                    Text((BrowserProfile.activeID == nil ? "" : BrowserProfile.label + " · ") + tabs.currentWorkspace.name).lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
@@ -67,13 +67,10 @@ struct WorkspacePicker: View {
         .disabled(!tabs.canSwitchWorkspace)
         .accessibilityLabel("Workspace: " + tabs.currentWorkspace.name)
         .padding(.horizontal, 6)
-        .sheet(item: $tabs.workspaceEditor) { item in
-            WorkspaceEditor(tabs: tabs, draft: item)
-        }
     }
 }
 
-private struct WorkspaceEditor: View {
+struct WorkspaceEditor: View {
     @ObservedObject var tabs: TabStore
     @State var draft: BrowserWorkspace
     @Environment(\.dismiss) private var dismiss

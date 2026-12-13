@@ -113,6 +113,7 @@ enum Secrets {
     /// environment is consulted.
     static func defaultProvider() -> SecretProviding {
         #if canImport(Security)
+        if BrowserProfile.activeID != nil { return KeychainSecretStore() }
         return CompositeSecretProvider([KeychainSecretStore(), EnvironmentSecretProvider()])
         #else
         return EnvironmentSecretProvider()
@@ -146,7 +147,7 @@ enum APIKeyHygiene {
 /// only inside the system store; Kestrel reads them on demand and keeps the
 /// result in memory for the lifetime of a request.
 struct KeychainSecretStore: SecretProviding, KeychainLookupDiagnosing {
-    static let service = "com.shayprasad.Kestrel.ai"
+    static let service = "com.shayprasad.Kestrel.ai" + BrowserProfile.suffix
 
     let service: String
 
