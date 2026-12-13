@@ -494,9 +494,10 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.choose_package(path, True)
         self.click("Bookmarks · 1 new · 1 duplicate")
         self.click("Pins · 1 new · 0 duplicates")
+        self.wait(lambda: self.enabled("Import selected"), "selected import enabled")
         self.click("Import selected")
         self.wait(lambda: self.count("Undo last import") == 1, "receipt available")
-        self.click("Undo last import")
+        self.probe("click", "Undo last import")
         self.wait(lambda: self.count("Undo last import") == 0, "receipt cleared")
         if path.read_text() != contents:
             raise RuntimeError("Source changed")
@@ -519,6 +520,25 @@ chrome.storage.local.set({importAudit:true}, () => {
                 self.snapshot("recovered")
             finally:
                 server.shutdown()
+
+    def test_disabled(self):
+        self.key(43, "command")
+        self.wait(lambda: self.has_text("Kestrel Settings", "Extensions"), "open settings after relaunch")
+        if not self.has_text("Allow WebExtension imports"):
+            image = self.snapshot("extensions-reopen")
+            self.probe("pointer-settings-category", "Extensions", str(image))
+        self.wait(lambda: self.count("Disable") == 1, "disable available")
+        self.probe("click", "Disable")
+        self.wait(lambda: self.count("Enable") == 1, "disabled in settings")
+        self.probe("scroll-article")
+        self.snapshot("disabled-extension")
+        self.quit()
+        self.launch()
+        self.open_fixture()
+        time.sleep(2)
+        self.snapshot("disabled-after-restart", "Local browser check")
+        if self.has_text("Origin active"):
+            raise RuntimeError("Disabled content script was still active after restart")
 
     def test_import(self):
         path = self.package()
@@ -573,21 +593,25 @@ def main():
                       f"http://127.0.0.1:{server.server_port}/")
         failures = []
         audit.launch()
-        for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
+        checks = [("motion", audit.test_motion), ("pins", audit.test_pins),
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
                                 ("search", audit.test_search), ("google", audit.inspect_results),
                                 ("migration", audit.test_transfer), ("local-import", audit.test_import), ("split", audit.test_split),
                                 ("site-scope", audit.test_site_scope), ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
                                 ("preview", audit.test_preview), ("dashboard-preview", audit.test_dashboard_preview),
-                                ("recovery", audit.test_recovery)]:
+                                ("recovery", audit.test_recovery)]
+        if os.environ.get("KESTREL_MIGRATION_ONLY") == "true":
+            audit.open_fixture()
+            checks = [("migration", audit.test_transfer), ("local-import", audit.test_import),
+                      ("disabled", audit.test_disabled), ("recovery", audit.test_recovery)]
+        for name, operation in checks:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
                 detail = getattr(error, "stderr", "") or str(error)
                 failures.append({"phase": name, "error": detail})
                 if name == "migration":
-                    self_recovery = audit.process_id() == audit.pid
-                    if self_recovery:
+                    if audit.process_id() == audit.pid:
                         audit.snapshot("migration-failure")
                         (args.out / "migration-ax.json").write_text(json.dumps(audit.probe("dump"), indent=2))
                         audit.key(53)

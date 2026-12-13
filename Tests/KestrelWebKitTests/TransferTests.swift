@@ -18,6 +18,28 @@ final class TransferTests: XCTestCase {
         XCTAssertEqual(full.pages[.tabs], [])
     }
 
+    @MainActor
+    func testUndoProtectsChangedPinAndPreexistingTab() async throws {
+        let store = TabStore(initialAddress: "https://example.org/original")
+        let initial = store.selectedID
+        let items = [BrowserTab(urlString: "https://example.org/keep", isPinned: true),
+                     BrowserTab(urlString: "https://example.org/remove")]
+        store.applyTransfer(items)
+        XCTAssertEqual(store.selectedID, initial)
+        store.renameTab(id: items[0].id, to: "Renamed")
+        XCTAssertEqual(store.undoTransfer(items), 1)
+        XCTAssertTrue(store.tabs.contains { $0.id == items[0].id && $0.displayTitle == "Renamed" })
+        XCTAssertTrue(store.tabs.contains { $0.id == initial })
+    }
+
+    func testBookmarkReviewCountsRawDuplicates() throws {
+        let data = Data(#"<a href="https://example.org/a">A</a><a href="https://EXAMPLE.org/a#hash">B</a>"#.utf8)
+        let source = try BrowserTransfer.parse(data, filename: "links.html")
+        let review = source.review(bookmarks: [], history: [], tabs: [], selected: [.bookmarks])
+        XCTAssertEqual(review.conflicts[.bookmarks], 1)
+        XCTAssertEqual(try BrowserBookmarkImporter.parse(data: data, filename: "links.html").count, 1)
+    }
+
     func testReadOnlyExportAndCorruption() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: file) }
