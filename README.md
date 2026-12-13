@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.1 extension compatibility](docs/EXTENSIONS_1_1_1.md) · Store installs, Finder ZIPs, signed CRX3 imports and live Manifest V3 checks.
+
 [1.1.0 development guide](docs/CONTROL_1_1_0.md) · Reconnect each agent with a new URL, approve one tab, pause access and review related tabs locally. [Client verification matrix](docs/CONNECT_AGENTS.md) includes separate results for WorkBuddy Desktop and CodeBuddy CLI.
 
 [MacBook sizing report](docs/MACBOOK_LAYOUT.md) · Verified 2× laptop window sizes, split dragging and dark appearance.

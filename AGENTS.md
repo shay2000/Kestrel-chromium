@@ -1,5 +1,7 @@
 # Kestrel project guidance
 
+For 1.1.1 see [extension acceptance](docs/EXTENSIONS_1_1_1.md). Keep the Store matrix separate from signed local imports. Verify live worker identity and runtime popup context before expanding claims.
+
 For 1.1.0 preserve Personal-only MCP. Derive client URLs from a fresh versioned Keychain secret. Only use fixed setup labels in activity. A grant covers the selected document, including its generation, and expires on reload. Recheck after asynchronous reads and before approving. Keep group review on-device. See [the scope and test guide](docs/CONTROL_1_1_0.md).
 
 For 1.0.8, only process user-selected, bounded HTTP(S) link exports with per-category opt-in. Keep imported history links separate from Chromium visits. Never inspect source profiles, databases, credentials or cookies. Do not match extension updates by name or unsigned manifest key. See [the migration checks](docs/MOVE_IN_1_0_8.md).
