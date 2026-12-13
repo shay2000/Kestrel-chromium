@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**Cookie acceptance** · [The initial Mac check](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026) verified opt-in, necessary-only submission, disabling and Chromium’s third-party cookie controls. A follow-up run covers the new direct category button.
+
 **1.1.3 development** · [Privacy controls, license and test procedure](docs/COOKIES_1_1_3.md). The built-in Consent-O-Matic copy is opt-in. Kestrel opens its own options page for category choices. Existing Store installations remain under Chromium management.
 
 **First 1.1.2 site sample** · Both controls worked on a disposable Mac. [Measurements, screenshots and known issues](docs/BLOCKING_1_1_2.md#first-public-site-sample-on-13-december-2026). The first navigation check missed a Wikipedia link in both modes. See the test at `0c45695` for the expanded article and Back checks.

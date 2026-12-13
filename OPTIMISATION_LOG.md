@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**13 December 2026 · 1.1.3** · [Cookie evidence](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026). Consent-O-Matic is copied and loaded only on opt-in. Its 88,188-byte release ZIP is checked during packaging. User consent preferences and Chromium cookie enforcement remain separate.
+
 **13 December 2026 · 1.1.2** · [Live-site methodology](docs/BLOCKING_1_1_2.md). The pinned extension contains 1,037 archive entries and approximately 34 MB uncompressed. Its profile copy keeps the signed application clean. The browsing probe records aggregate counts only.
 
 **13 December 2026 · 1.1.1** · [Extension acceptance](docs/EXTENSIONS_1_1_1.md). Replaced the fixed 100 ms action lookup with up to 12 checks at 50 ms intervals. Stop on dismissal, changed page or duplicate names. Only one successful action press is intended. The Store matrix uses a fresh Swift build against pinned CEF.
