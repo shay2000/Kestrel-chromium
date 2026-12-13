@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      cookie_banners:
+        description: Exercise Consent-O-Matic opt-in, optional cookie rejection and disable on a disposable Mac
+        type: boolean
+        default: false
       adblock_sites:
         description: Test bundled uBO Lite and browse public sites with blocking enabled and disabled
         type: boolean
@@ -70,7 +74,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -84,7 +88,7 @@ jobs:
           persist-credentials: false
       - run: bash scripts/check-workbuddy-desktop.sh
   extensions:
-    if: ${{ inputs.extension_matrix || inputs.adblock_sites }}
+    if: ${{ inputs.extension_matrix || inputs.adblock_sites || inputs.cookie_banners }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -111,7 +115,10 @@ jobs:
           set -euo pipefail
           ./build.sh release
           swiftc scripts/macos-accessibility.swift -o "$KESTREL_STORE_MENU_DRIVER"
-          if [[ "${{ inputs.adblock_sites }}" == true ]]; then
+          if [[ "${{ inputs.cookie_banners }}" == true ]]; then
+            swiftc -D KESTREL_LIFECYCLE_HARNESS -swift-version 5 -parse-as-library \
+              scripts/test-chrome-web-store-macos.swift scripts/test-consent-macos.swift -o "$RUNNER_TEMP/store"
+          elif [[ "${{ inputs.adblock_sites }}" == true ]]; then
             swiftc -D KESTREL_LIFECYCLE_HARNESS -swift-version 5 -parse-as-library \
               scripts/test-chrome-web-store-macos.swift scripts/test-blocker-macos.swift -o "$RUNNER_TEMP/store"
           else
@@ -125,6 +132,7 @@ jobs:
           for file in control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js pogoadkit.js anymanagerrecover.js adframe.js advertising.js ads/advertisement.js adserver/banner.js; do
             echo 'document.currentScript.dataset.ran = "yes";' > "$fixture/$file"
           done
+          cp scripts/fixtures/consent-banner.html "$fixture/consent.html"
           python3 -m http.server 18743 --bind 127.0.0.1 --directory "$fixture" &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -136,7 +144,7 @@ jobs:
           path: ${{ runner.temp }}/matrix
           retention-days: 14
   desktop:
-    if: ${{ !inputs.workbuddy_desktop && !inputs.extension_matrix && !inputs.adblock_sites }}
+    if: ${{ !inputs.workbuddy_desktop && !inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:

@@ -1,0 +1,76 @@
+import AppKit
+import Foundation
+
+@main @MainActor
+struct CookieAcceptance {
+    typealias Probe = ChromeWebStoreAcceptance
+    static func main() async {
+        do {
+            Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
+            Probe.output = URL(fileURLWithPath: CommandLine.arguments[2])
+            try FileManager.default.createDirectory(at: Probe.output, withIntermediateDirectories: true)
+            let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"]!
+            for mode in ["initial","enabled","disabled"] {
+                try await Probe.launch()
+                await Probe.widenRunnerWindow()
+                let pid = String(Probe.testedPID!)
+                try Probe.command(driver,[pid,"resize","1440,900"])
+                await Probe.pause(2)
+                let fixture = "http://127.0.0.1:18743/consent.html?mode=" + mode
+                let page = try await Probe.open(fixture)
+                await Probe.pause(4)
+                if mode == "enabled" {
+                    for _ in 0..<40 {
+                        if try await Probe.evaluate(page,"document.querySelector('#result')?.innerText") as? String == "Necessary only" { break }
+                        await Probe.pause(1)
+                    }
+                }
+                try Probe.capture("banner-" + mode)
+                // Read only booleans for the four disposable fixture values.
+                let expression = """
+                (() => {
+                  if (location.origin !== 'http://127.0.0.1:18743') return false;
+                  const saved = document.querySelector('#result')?.innerText;
+                  const has = k => document.cookie.split('; ').includes('test_'+k+'=1');
+                  return saved === '\(mode == "enabled" ? "Necessary only" : "Awaiting choices")' &&
+                    has('essential') && !['preferences','marketing','statistics'].some(has);
+                })()
+                """
+                guard try await Probe.evaluate(page, expression) as? Bool == true else {
+                    throw StoreProbeError(message:"Unexpected cookie choice in " + mode)
+                }
+                Probe.record("cookie_choice", ["mode":mode,"essential":true,"optional":false])
+                if mode == "disabled" { break }
+                try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
+                await Probe.pause(2)
+                let name = "settings-" + mode
+                try Probe.capture(name)
+                try Probe.command(driver,[pid,"pointer-settings-category","Privacy",Probe.output.appendingPathComponent(name + ".png").path])
+                await Probe.pause(1)
+                try Probe.capture("privacy-" + mode)
+                try Probe.command(driver,[pid,"pointer","Handle cookie banners with Consent-O-Matic"])
+                await Probe.pause(1)
+                try Probe.capture("pending-" + mode)
+                if mode == "enabled" {
+                    try Probe.command(driver,[pid,"pointer","Third-party cookies…"])
+                    await Probe.pause(3)
+                    try Probe.capture("cookie-controls")
+                    guard try await Probe.targets().contains(where: { ($0["url"] as? String)?.hasPrefix("chrome://settings/") == true }) else {
+                        throw StoreProbeError(message:"Chromium cookie settings did not open")
+                    }
+                }
+            }
+            let listing = try await Probe.open("https://chromewebstore.google.com/detail/consent-o-matic/mdjildafknihdffpkfmmpnpoiajfjnjd")
+            await Probe.pause(8)
+            try Probe.capture("listing")
+            try Probe.save("listing.json", try await Probe.evaluate(listing,Probe.storeState))
+            guard !Probe.collectCrashReports() else { throw StoreProbeError(message:"Crash in cookie checks") }
+            try Probe.save("result.json",["passed":true])
+        } catch {
+            try? Probe.capture("failure")
+            try? Probe.save("result.json", ["passed":false,"error":error.localizedDescription])
+            print(error.localizedDescription)
+            exit(1)
+        }
+    }
+}

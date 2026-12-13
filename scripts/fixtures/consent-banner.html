@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cookie preference test</title>
+<style>body{font:20px system-ui;margin:4em;color:#242044}section{padding:2em;background:#f0effc}label{display:block;margin:1em}button{font:inherit}</style>
+<h1>Cookie preference test</h1>
+<section id="CybotCookiebotDialog">
+<h2>Cookie choices</h2>
+<label><input type="checkbox" checked disabled>Necessary</label>
+<label><input type="checkbox" id="CybotCookiebotDialogBodyLevelButtonPreferences" name="preferences" checked>Preferences</label>
+<label><input type="checkbox" id="CybotCookiebotDialogBodyLevelButtonStatistics" name="statistics" checked>Statistics</label>
+<label><input type="checkbox" id="CybotCookiebotDialogBodyLevelButtonMarketing" name="marketing" checked>Marketing</label>
+<button id="CybotCookiebotDialogBodyButtonAcceptSelected">Save choices</button>
+</section>
+<p id="result">Awaiting choices</p>
+<script>
+document.cookie = 'test_essential=1; SameSite=Strict';
+document.querySelector('button').onclick = () => {
+  const optional = [...document.querySelectorAll('input[name]:checked')].map(input => input.name);
+  for (const name of optional) document.cookie = 'test_'+name+'=1; SameSite=Strict';
+  document.getElementById('result').innerText = optional.length ? 'Allowed '+optional.join(', ') : 'Necessary only';
+  document.querySelector('section').remove();
+};
+</script></html>
