@@ -1640,6 +1640,7 @@ struct TabStripView: View {
                     }.allowsHitTesting(false)
                 }
             }
+            MCPRailControl(compact: isCompact)
             WorkspacePicker(tabs: tabs, compact: isCompact)
             chatsRow
         }

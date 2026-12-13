@@ -17,8 +17,12 @@ final class MCPClientAcceptance: XCTestCase {
         server.start()
         defer { server.stop() }
         for _ in 0..<100 where !server.isRunning { try await Task.sleep(nanoseconds: 20_000_000) }
-        let endpoint = try XCTUnwrap(server.endpointURL)
-        for name in ["codex", "claude", "kilo", "codebuddy"] {
+        let page = MCPControl.Page(context: .init(tabID: UUID(), pageURL: "https://example.org"), document: UUID())
+        server.control.current = { page }
+        let clients: [(String, MCPClientSetup)] = [("codex", .codex), ("claude", .claudeCode), ("kilo", .kilo), ("codebuddy", .workBuddy)]
+        for (name, setup) in clients {
+            let endpoint = try XCTUnwrap(server.endpoint(for: setup))
+            server.control.authorise(setup, page: page)
             let before = server.toolListCount
             let initBefore = server.initializeCount
             let pipe = Pipe()

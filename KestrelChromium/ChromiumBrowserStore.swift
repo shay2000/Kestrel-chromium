@@ -45,6 +45,8 @@ final class BrowserStore: ObservableObject {
     private var navigationWaiter: (id: UUID, continuation: CheckedContinuation<Bool, Never>)?
     private var navigationTimeoutTask: Task<Void, Never>?
     private var retryURL: URL?
+    private(set) var documentID = UUID()
+    func invalidateDocument() { documentID = UUID() }
     private var navigationDidStart = false
     private var navigationStartWaiterID: UUID?
     private var passkeyWatcherGeneration = 0
@@ -248,6 +250,7 @@ final class BrowserStore: ObservableObject {
     }
 
     private func beginNavigation(_ command: (CefWebViewModel) -> Void) {
+        invalidateDocument()
         guard let engine else { return }
         if navigationWaiter?.id != navigationStartWaiterID {
             finishNavigationWait(success: false)

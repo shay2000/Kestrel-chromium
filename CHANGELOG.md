@@ -1,5 +1,10 @@
 # Kestrel Chromium changelog
 
+## 1.1.0 — In development
+
+- Copy a separate MCP URL for each client and approve one page in Personal. Pause or take over from the sidebar. Revoke all client URLs in Connections. Existing setups need a new URL.
+- Search activity by client, action and previous outcomes. Clearing activity does not interrupt an approval.
+
 ## 1.0.8 — Unreleased
 
 - Review exported links before importing. Choose bookmarks, local history suggestions, background tabs and pins separately. Undo the last import in General.

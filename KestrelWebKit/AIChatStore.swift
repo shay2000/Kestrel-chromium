@@ -150,6 +150,14 @@ final class AIChatStore: ObservableObject {
 
     func externalActionStatus(_ id: UUID) -> String? { externalActionStatuses[id] }
 
+    var externalApprovalAllowed: () -> Bool = { true }
+
+    func cancelExternalControl() {
+        if executingExternalActionID != nil || pendingProposal.map({ externalActionStatuses[$0.id] != nil }) == true {
+            cancel()
+        }
+    }
+
     private func cancelExternalActions() {
         if let id = pendingProposal?.id, externalActionStatuses[id] != nil {
             updateExternalStatus(id, "cancelled")
@@ -588,6 +596,7 @@ final class AIChatStore: ObservableObject {
                   currentBrowserContextProvider() == preview.context else { cancel(); return }
         }
         if externalActionStatuses[proposal.id] != nil {
+            guard externalApprovalAllowed() else { cancel(); return }
             executingExternalActionID = proposal.id
             updateExternalStatus(proposal.id, "running")
         }

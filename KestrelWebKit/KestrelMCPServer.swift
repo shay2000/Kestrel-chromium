@@ -28,7 +28,7 @@ final class KestrelMCPServer: ObservableObject {
     nonisolated static let portValue: UInt16 = 52768
     nonisolated static let configurationName = "kestrel"
     nonisolated static let tokenService = "com.shayprasad.Kestrel.mcp"
-    nonisolated static let tokenAccount = "loopback-access-token"
+    nonisolated static let tokenAccount = "loopback-access-token-v2"
     private static let supportedProtocolVersions = ["2025-11-25", "2025-03-26", "2024-11-05"]
 
     @Published private(set) var isRunning = false
@@ -36,6 +36,22 @@ final class KestrelMCPServer: ObservableObject {
     @Published private(set) var endpointURL: String?
 
     let activity = MCPActivity()
+    let control = MCPControl()
+    private var paths: [String: MCPClientSetup] = [:]
+    private var actionOwners: [(UUID, MCPClientSetup)] = []
+
+    func endpoint(for client: MCPClientSetup) -> String? {
+        guard isRunning, let port = boundPort,
+              let path = paths.first(where: { $0.value == client })?.key else { return nil }
+        return "http://127.0.0.1:\(port)" + path
+    }
+
+    func revokeURLs() -> Bool {
+        stop()
+        let replacement = (UUID().uuidString + UUID().uuidString).lowercased().replacingOccurrences(of: "-", with: "")
+        return tokenWriter(replacement)
+    }
+
     // Aggregate transport diagnostics only. Never store agent names, arguments or headers.
     private(set) var initializeCount = 0
     private(set) var toolListCount = 0
@@ -105,14 +121,16 @@ final class KestrelMCPServer: ObservableObject {
             // requiredLocalEndpoint already supplies the loopback address and
             // port. Supplying a second non-zero port produces EINVAL.
             let listener = try NWListener(using: parameters)
+            paths = Dictionary(uniqueKeysWithValues: MCPClientSetup.allCases.map { (MCPControl.path($0, secret: token), $0) })
             activeEndpointPath = "/mcp/\(token)/mcp"
             if requestedPort != 0 {
                 endpointURL = "http://127.0.0.1:\(requestedPort)\(activeEndpointPath)"
             }
             statusMessage = "Starting local MCP server…"
-            listener.stateUpdateHandler = { [weak self] state in
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
                 Task { @MainActor in
-                    self?.handle(listenerState: state)
+                    guard let self, let listener, self.listener === listener else { return }
+                    self.handle(listenerState: state)
                 }
             }
             listener.newConnectionHandler = { [weak self] connection in
@@ -140,6 +158,9 @@ final class KestrelMCPServer: ObservableObject {
     }
 
     func stop() {
+        control.takeOver()
+        paths.removeAll()
+        actionOwners.removeAll()
         listener?.cancel()
         listener = nil
         isRunning = false
@@ -280,9 +301,8 @@ final class KestrelMCPServer: ObservableObject {
             statusMessage = "Running locally on this Mac."
         case .failed(let error):
             isRunning = false
+            stop()
             statusMessage = "The local MCP server stopped: \(error.localizedDescription)"
-            listener?.cancel()
-            listener = nil
         case .cancelled:
             isRunning = false
         case .setup, .waiting:
@@ -305,7 +325,8 @@ final class KestrelMCPServer: ObservableObject {
             guard allowedOrigins.contains(origin.lowercased()) else { return .forbidden }
         }
 
-        guard request.path == activeEndpointPath else { return .notFound }
+        let client = paths[request.path]
+        guard isRunning, client != nil || request.path == activeEndpointPath else { return .notFound }
         guard request.method == "POST" else { return .methodNotAllowed }
         guard request.headers["content-type"]?.lowercased().hasPrefix("application/json") == true else {
             return .unsupportedMediaType
@@ -368,8 +389,30 @@ final class KestrelMCPServer: ObservableObject {
                 maxCharacters: arguments["maxCharacters"] as? Int,
                 requestID: arguments["requestID"] as? String
             )
-            let entry = activity.begin(call)
-            let reply = await toolHandler(call)
+            let entry = activity.begin(call, client: client)
+            let generation = control.generation
+            let scoped = control.current != nil
+            let status = call.name == "kestrel_get_action_status"
+            func permitted() -> Bool {
+                guard scoped else { return true } // Standalone transport fixtures have no browser.
+                guard let client else { return false }
+                if status {
+                    return control.grant?.client == client && !control.paused && actionOwners.contains { $0.0.uuidString == call.requestID && $0.1 == client }
+                }
+                return control.grant?.client == client && control.valid
+            }
+            let denied = KestrelMCPToolReply(text: "No access. Check this client and page in Kestrel Connections.", isError: true)
+            var reply = denied
+            if permitted() {
+                reply = await toolHandler(call)
+                if generation != control.generation || !permitted()
+                    || (scoped && name == "kestrel_read_active_page" && !settingsProvider().allowsPageReads) {
+                    reply = denied
+                } else if let id = reply.actionID, let client {
+                    actionOwners.append((id, client))
+                    if actionOwners.count > 16 { actionOwners.removeFirst() }
+                }
+            }
             activity.finish(entry, error: reply.isError, actionID: reply.actionID)
             return rpcResult(id: identifier, result: [
                 "content": [["type": "text", "text": reply.text]],

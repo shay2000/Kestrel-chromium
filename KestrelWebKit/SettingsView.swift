@@ -108,6 +108,7 @@ struct SettingsView: View {
     @State private var mcpConnectionMessage: String?
     @State private var isTestingMCP = false
     @State private var isConnectingCodex = false
+    @State private var confirmRevoke = false
     @State private var isCodexRegistered = false
     @StateObject private var codexAccount = CodexAccountController()
 
@@ -961,8 +962,15 @@ struct SettingsView: View {
                 Divider()
                 SettingsToggle("Share the active tab title and address", isOn: activeTabMetadataBinding)
                 SettingsToggle("Allow agents to read visible page text", isOn: mcpPageReadsBinding)
-                Text("These permissions apply to all connected clients. Page changes require your approval. Test server checks Kestrel only.")
-                    .settingsSupportingCopy()
+                MCPControlView(control: mcpServer.control, client: mcpClient)
+                Button("Revoke all client URLs…", role: .destructive) { confirmRevoke = true }
+                    .confirmationDialog("Stop MCP and invalidate all existing client URLs?", isPresented: $confirmRevoke) {
+                        Button("Revoke URLs", role: .destructive) {
+                            let revoked = mcpServer.revokeURLs()
+                            settings.agentMCP.isEnabled = false
+                            mcpConnectionMessage = revoked ? "URLs revoked. Reconnect clients with new setup details." : "Server stopped. Keychain update failed. Old URLs still work after restart."
+                        }
+                    }
                 Button("Copy test prompt") {
                     copyMCP(MCPClientSetup.example, message: "Paste this prompt into your agent after enabling tab details.")
                 }
@@ -990,13 +998,13 @@ struct SettingsView: View {
             }
             if mcpClient != .claudeDesktop {
                 Button("Copy server URL") {
-                    guard let endpoint = mcpServer.endpointURL else { return }
-                    copyMCP(endpoint, message: "Server URL copied. Paste it only into your trusted client.")
+                    guard let endpoint = mcpServer.endpoint(for: mcpClient) else { return }
+                    copyMCP(endpoint, message: "Client URL copied. Use it only in this client. Grant tab access below.")
                 }.disabled(!mcpServer.isRunning)
             }
             if ![MCPClientSetup.codex, .claudeCode, .manual].contains(mcpClient) {
                 Button("Copy JSON") {
-                    guard let endpoint = mcpServer.endpointURL,
+                    guard let endpoint = mcpServer.endpoint(for: mcpClient),
                           let config = mcpClient.configuration(endpoint: endpoint) else {
                         mcpConnectionMessage = "Restart the server to create a valid local configuration."
                         return
@@ -1007,7 +1015,7 @@ struct SettingsView: View {
                 .disabled(!mcpServer.isRunning)
             }
         }
-        if mcpClient == .codex, let endpoint = mcpServer.endpointURL {
+        if mcpClient == .codex, let endpoint = mcpServer.endpoint(for: mcpClient) {
             DisclosureGroup("Manual Codex setup") {
                 Button("Copy CLI command") {
                     copyMCP(KestrelMCPServer.codexSetupCommand(endpointURL: endpoint),
@@ -1049,7 +1057,7 @@ struct SettingsView: View {
             for _ in 0..<100 where !mcpServer.isRunning {
                 try? await Task.sleep(nanoseconds: 20_000_000)
             }
-            guard mcpServer.isRunning, let endpoint = mcpServer.endpointURL else {
+            guard mcpServer.isRunning, let endpoint = mcpServer.endpoint(for: .codex) else {
                 if !serverWasEnabled {
                     settings.agentMCP.isEnabled = false
                     mcpServer.stop()

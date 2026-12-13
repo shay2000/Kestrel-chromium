@@ -22,6 +22,7 @@ final class MCPActivity: ObservableObject {
     struct Entry: Identifiable {
         let id = UUID()
         let title: String
+        let client: MCPClientSetup?
         let start = Date()
         var actionID: UUID?
         var events = [Event(state: .received)]
@@ -32,7 +33,7 @@ final class MCPActivity: ObservableObject {
     @Published private(set) var entries: [Entry] = []
 
     @discardableResult
-    func begin(_ call: KestrelMCPToolCall) -> UUID {
+    func begin(_ call: KestrelMCPToolCall, client: MCPClientSetup? = nil) -> UUID {
         let title: String
         switch call.name {
         case "kestrel_get_active_tab": title = "Read tab details"
@@ -51,7 +52,7 @@ final class MCPActivity: ObservableObject {
             }
         default: title = "Unknown tool"
         }
-        let entry = Entry(title: title)
+        let entry = Entry(title: title, client: client)
         if entries.count >= 16 {
             // Frequent polling must not evict the action it is checking.
             entries.remove(at: entries.lastIndex { !$0.state.active } ?? entries.count - 1)
@@ -76,6 +77,13 @@ final class MCPActivity: ObservableObject {
     }
 
     func clear() { entries.removeAll() }
+
+    func matches(_ entry: Entry, query: String) -> Bool {
+        let labels = [entry.title, entry.client?.rawValue ?? ""] + entry.events.map { $0.state.label }
+        return query.split(whereSeparator: { $0.isWhitespace }).allSatisfy { term in
+            labels.contains { $0.localizedCaseInsensitiveContains(String(term)) }
+        }
+    }
 }
 
 struct MCPActivityView: View {
@@ -98,14 +106,13 @@ struct MCPActivityView: View {
 
     private var results: [MCPActivity.Entry] {
         activity.entries.filter { entry in
-            filter.matches(entry.state) && (query.isEmpty || entry.title.localizedCaseInsensitiveContains(query)
-                || entry.state.label.localizedCaseInsensitiveContains(query))
+            filter.matches(entry.state) && activity.matches(entry, query: query)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("The last 16 tool calls this launch. Only action names, timing and outcomes are shown. Clearing the list leaves pending approvals unchanged.")
+            Text("The last 16 tool calls this launch. Only setup labels, action names, timing and outcomes are shown. Clearing the list leaves pending approvals unchanged.")
                 .font(.callout).foregroundStyle(.secondary)
             if activity.entries.isEmpty {
                 Label("No MCP calls yet", systemImage: "clock")
@@ -132,7 +139,7 @@ struct MCPActivityView: View {
                         }
                     } label: {
                         HStack {
-                            Text(entry.title)
+                            Text([entry.client?.rawValue, entry.title].compactMap { $0 }.joined(separator: " · "))
                             Spacer()
                             Text(entry.state.label)
                                 .foregroundStyle(entry.state.active ? Color.accentColor : Color.secondary)

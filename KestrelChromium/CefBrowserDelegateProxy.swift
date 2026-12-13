@@ -28,6 +28,7 @@ final class CefBrowserDelegateProxy: CefBrowserDelegate {
     }
 
     func browser(_ browser: CefBrowser, didChangeLoading isLoading: Bool, canGoBack: Bool, canGoForward: Bool) {
+        if isLoading { store?.invalidateDocument() }
         model?.browser(browser, didChangeLoading: isLoading, canGoBack: canGoBack, canGoForward: canGoForward)
     }
 

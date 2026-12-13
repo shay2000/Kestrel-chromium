@@ -200,6 +200,15 @@ struct KestrelChromiumApp: CefSwiftApp {
         chat.externalActionDidChange = { [weak mcpServer] id, status in
             mcpServer?.activity.update(id, status: status)
         }
+        let control = mcpServer.control
+        control.current = { [weak windows] in
+            guard BrowserProfile.activeID == nil, let tabs = windows?.active,
+                  let context = tabs.currentActionContext, !tabs.selectedBrowser.isLoading,
+                  tabs.selectedBrowser.navigationFailure == nil else { return nil }
+            return MCPControl.Page(context: context, document: tabs.selectedBrowser.documentID)
+        }
+        control.cancel = { [weak chat] in chat?.cancelExternalControl() }
+        chat.externalApprovalAllowed = { [weak control] in control?.valid == true }
         mcpServer.configure(
             settingsProvider: { [weak settings] in settings?.agentMCP ?? .default },
             toolHandler: { [weak settings, weak windows, weak chat] call in
@@ -293,6 +302,7 @@ struct KestrelChromiumApp: CefSwiftApp {
     var body: some Scene {
         WindowGroup("Kestrel", id: "browser") {
             BrowserDocument(windows: windows, chat: chat, settings: settings)
+                .environmentObject(mcpServer.control)
                 .frame(minWidth: 700, minHeight: 520)
                 .preferredColorScheme(branding.colorScheme)
                 .animation(.easeInOut(duration: 0.22), value: settings.appearanceMode)
