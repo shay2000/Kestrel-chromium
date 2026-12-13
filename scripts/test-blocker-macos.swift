@@ -58,28 +58,54 @@ struct BlockerAcceptance {
               (state["links"] as? Int ?? 0) > 5 else {
             throw StoreProbeError(message: "Inspect the rendered page for " + site)
         }
-        if site == "wikipedia" {
-            let point = try await Probe.evaluate(page, """
-            (()=>{const a=document.querySelector('a[href="/wiki/World_Wide_Web"]');
-              if(!a)return null; a.scrollIntoView({block:'center',behavior:'instant'});
-              const r=a.getClientRects()[0];return {x:r.x+r.width/2,y:r.y+r.height/2}})()
-            """) as? [String:Double]
-            guard let point, let x = point["x"], let y = point["y"] else {
-                throw StoreProbeError(message: "Article link missing")
-            }
-            try await Probe.nativePageClick(page,x:x,y:y)
-            await Probe.pause(4)
-            try Probe.capture(mode + "-article")
-            guard try await Probe.evaluate(page, "location.pathname") as? String == "/wiki/World_Wide_Web" else {
-                throw StoreProbeError(message: "Article link did not navigate")
-            }
-            _ = try await Probe.evaluate(page,"history.back(); true")
-            await Probe.pause(2)
-            guard try await Probe.evaluate(page,"location.pathname") as? String == "/wiki/Web_browser" else {
-                throw StoreProbeError(message: "Back did not return to Web browser")
-            }
-            Probe.record("article_and_back", ["mode":mode])
+        guard ["wikipedia","ars","mdn"].contains(site) else { return }
+        // Resolve relative and rewritten links as the browser does. Restrict
+        // clicks to visible same-origin article links, excluding account UI.
+        let point = try await Probe.evaluate(page, """
+        (() => {
+          const options = {
+            wikipedia: ['#mw-content-text p a', '/wiki/'],
+            ars: ['h2 a, h3 a, article a', '/'],
+            mdn: ['main p a, main li a', '/en-US/docs/']
+          };
+          const [selector,prefix] = options['\(site)'];
+          for (const a of document.querySelectorAll(selector)) {
+            if (a.origin !== location.origin || !a.pathname.startsWith(prefix) ||
+                a.pathname === location.pathname || a.pathname.includes(':') || a.hash ||
+                a.search || a.target === '_blank' || a.innerText.trim().length < 5) continue;
+            if ('\(site)' === 'ars' && !a.pathname.includes('/2026/')) continue;
+            a.scrollIntoView({block:'center',behavior:'instant'});
+            const r = a.getClientRects()[0];
+            if (!r || r.width < 15) continue;
+            const x = r.x + r.width/2, y = r.y + r.height/2;
+            if (a.contains(document.elementFromPoint(x,y))) return {x,y,path:a.pathname,from:location.pathname};
+          }
+          return null;
+        })()
+        """) as? [String:Any]
+        guard let point, let x = point["x"] as? Double, let y = point["y"] as? Double,
+              let path = point["path"] as? String, let from = point["from"] as? String else {
+            throw StoreProbeError(message: "No visible article link")
         }
+        await Probe.pause(0.35)
+        try await Probe.nativePageClick(page,x:x,y:y)
+        await Probe.pause(5)
+        try Probe.capture(mode + "-" + site + "-article")
+        guard try await Probe.evaluate(page, "location.pathname") as? String == path,
+              try await Probe.evaluate(page, "document.body.innerText.length > 300") as? Bool == true else {
+            throw StoreProbeError(message: "Article did not render at the selected path")
+        }
+        for down in [true,false] {
+            let key = CGEvent(keyboardEventSource:nil, virtualKey:33, keyDown:down)
+            key?.flags = .maskCommand
+            key?.post(tap:.cghidEventTap)
+        }
+        await Probe.pause(3)
+        guard try await Probe.evaluate(page,"location.pathname") as? String == from else {
+            try Probe.capture(mode + "-" + site + "-back-failure")
+            throw StoreProbeError(message: "Command-[ did not return to the original page")
+        }
+        Probe.record("article_and_back", ["mode":mode,"site":site])
     }
 
     static func main() async {
@@ -92,6 +118,8 @@ struct BlockerAcceptance {
             for mode in ["on","off","restored"] {
                 try await Probe.launch()
                 await Probe.widenRunnerWindow()
+                try Probe.command(driver,[String(Probe.testedPID!),"resize","1440,900"])
+                await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
                 if mode == "restored" { break }
                 for (site,url) in sites {
