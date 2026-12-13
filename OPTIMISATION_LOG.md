@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**Final package** · [1.1.3 at aff0d26](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438) passed 635 of 640 Swift cases with five opt-in skips. The initial directory URL comparison varied with a trailing slash. Setting `isDirectory` explicitly fixed it. The desktop harness now uses Chromium’s Command-bracket shortcuts while retaining WebKit’s original Control-Command bindings.
+
 **13 December 2026 · final 1.1.3 site sample** · [Five-site run](docs/BLOCKING_1_1_2.md#final-live-site-run) observed 6.73 MB versus 16.46 MB over the same sampling windows. Back advanced one history entry at a time. Cold-load timing remained mixed.
 
 **13 December 2026 · 1.1.3** · [Cookie evidence](docs/COOKIES_1_1_3.md#mac-evidence-on-13-december-2026). Consent-O-Matic is copied and loaded only on opt-in. Its 88,188-byte release ZIP is checked during packaging. User consent preferences and Chromium cookie enforcement remain separate.

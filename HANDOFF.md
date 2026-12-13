@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**Latest verified package · 1.1.3** · [Apple Silicon DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438/artifacts/16692166614) built from `aff0d26` on `audit/motion-and-extension-install`. [Final build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438) passed 635 Swift tests with five opt-in skips, zero failures, native Store installs, actions, cold restart, popup quit and the WebKit desktop comparison. This is an ad-hoc-signed review artifact. No release tag. Later changes cover the history probe and documentation only.
+
 **Final site comparison** · [Navigation and network measurements](docs/BLOCKING_1_1_2.md#final-live-site-run) passed in the same app sources as `35b321f`. Ars created multiple article history entries. The Guardian retained an empty ad slot. [Cookie category persistence](https://github.com/shay2000/Kestrel-chromium/actions/runs/49147857182) also passed.
 
 **Desktop navigation** · [Full interaction retest](docs/BLOCKING_1_1_2.md#navigation-follow-up) passed with the built-in blocker active. The live article comparison also identified a history shortcut mismatch. The default Back and Forward keys were corrected in `c72fc0b`.
