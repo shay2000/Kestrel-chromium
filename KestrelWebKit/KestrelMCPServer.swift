@@ -55,6 +55,7 @@ final class KestrelMCPServer: ObservableObject {
     // Aggregate transport diagnostics only. Never store agent names, arguments or headers.
     private(set) var initializeCount = 0
     private(set) var toolListCount = 0
+    private(set) var rejectedEndpointCount = 0
     private let requestedPort: UInt16
     private let credentialService: String
     private let credentialAccount: String
@@ -326,7 +327,10 @@ final class KestrelMCPServer: ObservableObject {
         }
 
         let client = paths[request.path]
-        guard isRunning, client != nil || request.path == activeEndpointPath else { return .notFound }
+        guard isRunning, client != nil || request.path == activeEndpointPath else {
+            rejectedEndpointCount &+= 1
+            return .notFound
+        }
         guard request.method == "POST" else { return .methodNotAllowed }
         guard request.headers["content-type"]?.lowercased().hasPrefix("application/json") == true else {
             return .unsupportedMediaType

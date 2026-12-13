@@ -22,7 +22,7 @@ final class MCPControlTests: XCTestCase {
             for _ in 0..<120 where !server.isRunning { try await Task.sleep(nanoseconds: 20_000_000) }
             XCTAssertTrue(server.isRunning)
         }
-        func invoke(_ url: URL) async throws -> Int {
+        @Sendable func invoke(_ url: URL) async throws -> Int {
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
