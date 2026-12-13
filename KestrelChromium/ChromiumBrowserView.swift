@@ -115,7 +115,7 @@ private struct PersistentChromeHost: NSViewRepresentable {
 
     func updateNSView(_ nsView: PersistentChromeHostView, context: Context) {
         configure(nsView)
-        nsView.updateOverlay()
+        nsView.updateOverlay(contentChanged: true)
     }
 
     // Apply the entire SwiftUI snapshot before touching either hosting view.
@@ -206,7 +206,8 @@ private final class PersistentChromeHostView: NSView {
         updateOverlay()
     }
 
-    func updateOverlay() {
+    func updateOverlay(contentChanged: Bool = false) {
+        if contentChanged { headerNeedsUpdate = true }
         guard let browser, Self.hosts.object(forKey: browser) === self else { return }
         guard let overlay = browser.nsWindow else { return }
         let visible = isVisible && window != nil && !isHiddenOrHasHiddenAncestor
@@ -254,7 +255,12 @@ private final class PersistentChromeHostView: NSView {
             if let root = browser.rootView {
                 CefBrowserRegistry.setPageLayout(for: browser.browser, root: root, headerHeight: headerHeight)
                 updateNativeOverlay()
-                updateNativeHeader(root: root, owner: window)
+                // Width-only layouts already resize the header through its
+                // autoresizing mask. Keep its live SwiftUI menu and field editor.
+                if headerNeedsUpdate || nativeHeader?.superview !== root ||
+                    nativeHeader !== root.subviews.last || headerViewportHeight != root.bounds.height {
+                    updateNativeHeader(root: root, owner: window)
+                }
                 for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
                     overlay.standardWindowButton(type)?.isHidden = true
                 }
@@ -334,7 +340,12 @@ private final class PersistentChromeHostView: NSView {
         ChromiumNativeOverlays.update(root: root, header: nativeHeader, pageOverlay: host)
     }
 
+    private var headerNeedsUpdate = true
+    private var headerViewportHeight: CGFloat?
+
     private func updateNativeHeader(root: NSView, owner: NSWindow) {
+        headerNeedsUpdate = false
+        headerViewportHeight = root.bounds.height
         guard let header, headerHeight > 0 else {
             detachNativeHeader()
             return

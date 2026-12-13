@@ -129,10 +129,8 @@ struct ContentView: View {
     @FocusState private var findFieldFocused: Bool
     @State private var isFindBarPresented = false
     @State private var findQuery = ""
-    @State private var railProgress: CGFloat = 1
     @State private var groupName = ""
     @State private var profileName = ""
-    @State private var assistantProgress: CGFloat = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -176,7 +174,7 @@ struct ContentView: View {
             let useRailAddress = tabs.isSidebarVisible && tabRailWidth >= 150
 
             HStack(spacing: 0) {
-                SlidingChrome(progress: railProgress, width: tabRailWidth, alignment: .trailing) {
+                SlidingChrome(open: tabs.isSidebarVisible, reduceMotion: reduceMotion, width: tabRailWidth, alignment: .trailing) {
                     TabStripView(
                         tabs: tabs,
                         chat: chat,
@@ -358,7 +356,7 @@ struct ContentView: View {
                     .transition(.opacity)
 
                 }
-                SlidingChrome(progress: assistantProgress, width: assistantWidth, alignment: .leading) {
+                SlidingChrome(open: showsAssistantSidecar, reduceMotion: reduceMotion, width: assistantWidth, alignment: .leading) {
                     AISidebar(
                         chat: chat,
                         settings: settings,
@@ -416,12 +414,6 @@ struct ContentView: View {
             if !$0 { tabs.requestCleanup(for: nil) }
         })) {
             if let anchor = tabs.cleanupAnchor { TabCleanupReview(tabs: tabs, anchor: anchor) }
-        }
-        .task(id: tabs.isSidebarVisible) {
-            await slide($railProgress, open: tabs.isSidebarVisible)
-        }
-        .task(id: showsAssistantSidecar) {
-            await slide($assistantProgress, open: showsAssistantSidecar)
         }
         .onChange(of: tabs.selectedID) { _, id in
             if activeAddressField == .toolbar { activeAddressField = nil }
@@ -498,32 +490,6 @@ struct ContentView: View {
                 maximumAttachmentCharacters: maximumAttachmentCharacters,
                 allowsWebSearch: settings.assistantWebSearchEnabled
             )
-        }
-    }
-
-    /// Change layout itself so the native page follows the panel. The parent
-    /// cancels and restarts from the current width on a quick reversal.
-    @MainActor
-    private func slide(_ progress: Binding<CGFloat>, open: Bool) async {
-        let target: CGFloat = open ? 1 : 0
-        let start = progress.wrappedValue
-        guard start != target else { return }
-        if reduceMotion {
-            progress.wrappedValue = target
-            return
-        }
-        // Base travel on elapsed time so expensive Chromium resizes don't
-        // accumulate twelve full render delays. Keep intermediate positions
-        // even if the first layout consumes the entire animation budget.
-        let began = ProcessInfo.processInfo.systemUptime
-        let duration = 0.18 * Double(abs(start - target))
-        var t = 0.0
-        while !Task.isCancelled {
-            let elapsed = ProcessInfo.processInfo.systemUptime - began
-            t = min(1, t + 0.35, (elapsed + 0.012) / duration)
-            progress.wrappedValue = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
-            if t == 1 { break }
-            try? await Task.sleep(for: .milliseconds(12))
         }
     }
 
@@ -917,12 +883,17 @@ struct ContentView: View {
 /// Recompute the space reserved for a panel on each animation frame so
 /// the native Chromium window follows the SwiftUI layout.
 private struct SlidingChrome<Panel: View>: View {
-    let progress: CGFloat
+    // Keep frame updates local. Rebuilding ContentView here also refreshes
+    // every native page, toolbar, and menu while the panel is moving.
+    @State private var progress: CGFloat?
+    let open: Bool
+    let reduceMotion: Bool
     let width: CGFloat
     let alignment: Alignment
     let panel: () -> Panel
 
     var body: some View {
+        let progress = self.progress ?? (open ? 1 : 0)
         ZStack {
             if progress > 0 {
                 panel().frame(width: width).transition(.identity)
@@ -931,6 +902,32 @@ private struct SlidingChrome<Panel: View>: View {
         .frame(width: width * progress, alignment: alignment)
         .clipped()
         .allowsHitTesting(progress == 1)
+        .task(id: open) { await slide() }
+    }
+
+    /// A reversal cancels the previous task and starts at the current width.
+    @MainActor
+    private func slide() async {
+        let target: CGFloat = open ? 1 : 0
+        guard let start = progress else { progress = target; return }
+        guard start != target else { return }
+        if reduceMotion {
+            progress = target
+            return
+        }
+        // Base travel on elapsed time so expensive Chromium resizes don't
+        // accumulate twelve full render delays. Keep intermediate positions
+        // even if the first layout consumes the entire animation budget.
+        let began = ProcessInfo.processInfo.systemUptime
+        let duration = 0.18 * Double(abs(start - target))
+        var t = 0.0
+        while !Task.isCancelled {
+            let elapsed = ProcessInfo.processInfo.systemUptime - began
+            t = min(1, t + 0.35, (elapsed + 0.012) / duration)
+            progress = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
+            if t == 1 { break }
+            try? await Task.sleep(for: .milliseconds(12))
+        }
     }
 }
 

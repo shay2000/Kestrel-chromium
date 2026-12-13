@@ -4,6 +4,7 @@
 
 - Reopening Kestrel after closing the last window restores saved profile pins, including their order and custom names. Removing every pin still leaves the sidebar empty.
 - Apply native page and toolbar updates together when opening menus, and avoid repeated window ordering during layout.
+- Keep sidebar motion local to each panel so resizing the page can reuse its toolbar.
 - Remove duplicate split outlines and match the floating preview backing to the page corners.
 
 ## 1.1.3
