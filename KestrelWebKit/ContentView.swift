@@ -1417,6 +1417,7 @@ struct TabStripView: View {
     @State private var previewLabelID: UUID?
     @State private var dragTargetID: UUID?
     @State private var groupDropID: UUID?
+    @State private var groupingAnchor: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     /// Opens a chat on the assistant page. nil asks for a fresh conversation.
@@ -1477,9 +1478,9 @@ struct TabStripView: View {
             do { try await Task.sleep(nanoseconds: 650_000_000) } catch { return }
             if hoverID == id && draggedTabID == nil { previewLabelID = id }
         }
-        .task(id: dragTargetID) {
+        .task(id: groupingAnchor) {
             groupDropID = nil
-            guard let source = draggedTabID, let target = dragTargetID, source != target,
+            guard groupingAnchor != nil, let source = draggedTabID, let target = dragTargetID, source != target,
                   tabs.canGroup(source) else { return }
             do { try await Task.sleep(nanoseconds: 700_000_000) } catch { return }
             guard draggedTabID == source, dragTargetID == target else { return }
@@ -1963,7 +1964,8 @@ struct TabStripView: View {
 
     private func tabDragTarget(for tab: BrowserTab) -> TabDragTarget {
         TabDragTarget(tab: tab, tabs: tabs, reduceMotion: reduceMotion, frames: tabFrames,
-                      draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: $groupDropID)
+                      draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: $groupDropID,
+                      groupingAnchor: $groupingAnchor)
     }
 
 }
@@ -2098,6 +2100,7 @@ private struct TabDragTarget: ViewModifier {
     @Binding var draggedID: UUID?
     @Binding var targetID: UUID?
     @Binding var groupDropID: UUID?
+    @Binding var groupingAnchor: CGPoint?
     @GestureState private var translation = CGSize.zero
 
     // Shift the artwork only. The original slot frames stay fixed while the
@@ -2149,9 +2152,18 @@ private struct TabDragTarget: ViewModifier {
                 .updating($translation) { value, state, _ in state = value.translation }
                 .onChanged { value in
                     draggedID = tab.id
-                    targetID = destination(at: value.location)
+                    // Count only time at rest. Slow passes through a row are reorders.
+                    let point = value.location
+                    let candidate = destination(at: point)
+                    let moved = groupingAnchor.map { hypot(point.x - $0.x, point.y - $0.y) >= 4 } ?? true
+                    if candidate != targetID || moved {
+                        groupDropID = nil
+                        groupingAnchor = candidate != nil && candidate != tab.id && !tab.isPinned ? point : nil
+                    }
+                    targetID = candidate
                 }
                 .onEnded { value in
+                    defer { groupingAnchor = nil; groupDropID = nil }
                     if let destination = destination(at: value.location) {
                         // Neighbours already occupy their new slots. Commit without
                         // animating the underlying grid a second time.
@@ -2173,6 +2185,8 @@ private struct TabDragTarget: ViewModifier {
                 })
             .onChange(of: translation) { _, current in
                 if current == .zero && draggedID == tab.id {
+                    groupingAnchor = nil
+                    groupDropID = nil
                     draggedID = nil
                     targetID = nil
                 }
