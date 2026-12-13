@@ -1360,6 +1360,21 @@ class MenuAudit:
                 screen("filter", "Connections", "MCP activity")
                 self.key(13, "command")
 
+            def recent():
+                load("/forest")
+                load("/meadow")
+                screen("before-close", "Wildflowers")
+                menu("File|Close Tab")
+                screen("after-close", "Cedar canopy")
+                payload = helper_call(self.helper, self.pid, "menu_open_path", "File|Recently Closed")
+                rows, _ = displayed_rows(row_occurrences(payload.get("rows", [])))
+                meadow = next((row for row in rows if row.get("enabled") and
+                               row.get("title", "").startswith("Meadow")), None)
+                if not meadow:
+                    raise RuntimeError("Recently Closed did not offer the closed Meadow tab")
+                menu("File|Recently Closed|" + path_token(meadow))
+                screen("reopened", "Wildflowers")
+
             def panes():
                 load("/forest")
                 load("/meadow")
@@ -1394,7 +1409,7 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                for check in [search, reader, panes, compact]:
+                for check in [search, reader, panes, compact, recent]:
                     self.close()
                     visits.clear()
                     self.start()
