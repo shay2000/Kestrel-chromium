@@ -91,7 +91,12 @@ struct NativeExtensionActionAcceptance {
     }
     static func settingsSidebar(_ enabled: Bool) async throws {
         key(43,.maskCommand);await ActionProbe.pause(0.8)
-        let rows=try ActionProbe.capture("native-settings-navigation")
+        var rows=try ActionProbe.capture("native-settings-navigation")
+        for _ in 0..<5 {
+            if rows.contains(where: { ($0.text == "Extensions" || $0.text.hasSuffix(" Extensions")) && $0.box.maxY < 0.94 }) { break }
+            await ActionProbe.pause(0.4)
+            rows = try ActionProbe.capture("native-settings-navigation")
+        }
         guard let row=rows.filter({($0.text=="Extensions" || $0.text.hasSuffix(" Extensions")) && $0.box.maxY<0.94}).min(by:{$0.box.minX<$1.box.minX}) else {throw StoreProbeError(message:"No Extensions settings category")}
         let screen=CGDisplayBounds(CGMainDisplayID())
         let point=CGPoint(x:screen.width*row.box.midX,y:screen.height*(1-row.box.midY))

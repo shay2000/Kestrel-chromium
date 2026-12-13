@@ -54,8 +54,8 @@ enum BrowserCommand: String, CaseIterable, Identifiable {
         case .focusAddress: key = "l"
         case .find: key = "f"
         case .reload: key = "r"
-        case .back: key = "["
-        case .forward: key = "]"
+        case .back: key = "["; modifiers = ["command"]
+        case .forward: key = "]"; modifiers = ["command"]
         case .zoomIn: key = "+"
         case .zoomOut: key = "-"
         case .actualSize: key = "0"

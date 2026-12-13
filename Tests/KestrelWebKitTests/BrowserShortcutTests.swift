@@ -6,6 +6,16 @@ import AppKit
 
 @MainActor
 final class BrowserShortcutTests: XCTestCase {
+    func testHistoryUsesStandardBracketsAndKeepsCustomBindings() {
+        withSettings { settings, defaults in
+            XCTAssertEqual(settings.shortcut(for: .back), AssistantSidebarShortcut(key: "[", modifiers: ["command"]))
+            XCTAssertEqual(settings.shortcut(for: .forward), AssistantSidebarShortcut(key: "]", modifiers: ["command"]))
+            let custom = AssistantSidebarShortcut(key: "[", modifiers: ["control", "command"])
+            XCTAssertNil(settings.setShortcut(custom, for: .back))
+            XCTAssertEqual(AppSettings(defaults: defaults).shortcut(for: .back), custom)
+        }
+    }
+
     func testCommandArrowUsesPhysicalArrowBeforeChromiumHistory() throws {
         let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
             modifierFlags: [.command, .function, .numericPad], timestamp: 0, windowNumber: 0,
