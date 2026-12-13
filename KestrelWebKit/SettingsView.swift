@@ -90,6 +90,7 @@ struct SettingsView: View {
     @ObservedObject var windows: BrowserWindows
     @State private var review: BrowserTransfer?
     @State private var receipt: TransferReceipt?
+    @State private var prioritiseImport = false
     @State private var sourceBrowser = "Chrome"
     @ObservedObject private var extensionHost = BrowserExtensionHost.shared
 
@@ -203,6 +204,7 @@ struct SettingsView: View {
             guard show else { return }
             filter = ""
             selectedPage = .general
+            prioritiseImport = true
             settings.showImportSettings = false
         }
         .sheet(item: $review) { source in
@@ -259,10 +261,11 @@ struct SettingsView: View {
     private var pageSections: some View {
         switch currentPage {
         case .general:
+            if prioritiseImport { browserDataSection }
             appearanceSection
             newTabAssistantSection
             searchSection
-            browserDataSection
+            if !prioritiseImport { browserDataSection }
             #if canImport(CefKit)
             SettingsCard("Automatic Picture in Picture") {
                 Text("Float a playing video when you leave its page. Return to the page to bring it back. Some embedded players don’t support this.")
@@ -293,6 +296,14 @@ struct SettingsView: View {
             assistantBehaviourSection
         case .privacy:
             operatorSection
+            SettingsCard("Site permissions") {
+                Text("Review blocked sites and reset access before retrying. macOS Privacy & Security also controls device access.").settingsSupportingCopy()
+                HStack {
+                    Button("Camera") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/camera") }
+                    Button("Microphone") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/microphone") }
+                    Button("All sites") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/all") }
+                }
+            }
             passkeysSection
         case .connections:
             if BrowserProfile.activeID == nil {
@@ -1118,6 +1129,13 @@ struct SettingsView: View {
                 .help("Enable importing unpacked folders, ZIP archives and Chromium CRX packages")
                 .disabled(!ExtensionSupport.supportsUnpackedWebExtensionDirectories)
             extensionImportControls
+            DisclosureGroup("Tested Store extensions") {
+                Text("Each listing opens separately. Review access and confirm in Chromium.").settingsSupportingCopy()
+                HStack {
+                    Button("Dark Reader") { openListing("eimadpbcbfnmbkopoojfekhnkhdbieeh") }
+                    Button("Google Translate") { openListing("aapbdbdomjkkjkaonfhkkikfgjllcleb") }
+                }
+            }
             DisclosureGroup("Compatibility and permissions") {
                 Text("Kestrel runs extensions in Chromium's Chrome runtime. It accepts Manifest V3 extension folders, ZIP archives and CRX packages. Chromium controls extension APIs, site access prompts and extension lifecycle. Extensions are never exposed to the AI operator.")
                     .settingsSupportingCopy()
@@ -1165,6 +1183,10 @@ struct SettingsView: View {
                             }
                         }
                         Spacer(minLength: 8)
+                        Button(item.disabled ? "Enable" : "Disable") {
+                            extensionHost.toggle(item)
+                            extensionStatusMessage = "Restart Kestrel to apply the change."
+                        }.buttonStyle(.borderless)
                         Button("Remove") { removeInstalledExtension(item) }
                             .buttonStyle(.borderless)
                             .help("Remove this extension from Kestrel and stop loading it after restart")
@@ -1174,6 +1196,11 @@ struct SettingsView: View {
                     .font(KestrelTypography.chromeDetail)
                     .foregroundStyle(Color.primary.opacity(0.66))
             }
+    }
+
+    private func openListing(_ id: String) {
+        NSApp.keyWindow?.orderOut(nil)
+        _ = windows.active.newTab(urlString: "https://chromewebstore.google.com/detail/" + id)
     }
 
     private var extensionImportContentTypes: [UTType] {

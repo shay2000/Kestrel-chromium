@@ -3,6 +3,7 @@
 ## 1.0.8 — In development
 
 - Review exported links before importing. Choose bookmarks, local history suggestions, background tabs and pins separately. Undo the last import in General.
+- Compare requested access on signed CRX updates, disable approved local extensions and open tested Store listings individually. Review site permissions under Privacy. Retry failed pages at the original address.
 
 ## 1.0.7 — Unreleased
 

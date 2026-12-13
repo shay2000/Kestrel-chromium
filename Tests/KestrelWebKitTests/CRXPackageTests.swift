@@ -136,6 +136,68 @@ final class CRXPackageTests: XCTestCase {
         XCTAssertThrowsError(try CRXPackage(data: package(signer, extraHeader: field(3, field(1, signer.publicKey)))))
     }
 
+    #if !KESTREL_CRX_TESTS
+    @MainActor
+    func testDisabledAndUpgradedLocalExtension() async throws {
+        let old = Data(#"{"manifest_version":3,"name":"Test","version":"1","permissions":["storage"]}"#.utf8)
+        let new = Data(#"{"manifest_version":3,"name":"Test","version":"2","permissions":["tabs"],"host_permissions":["https://example.org/*"]}"#.utf8)
+        let notes = try BrowserExtensionHost.changes(previous: old, current: new)
+        XCTAssertTrue(notes.contains("Added: tabs"))
+        XCTAssertTrue(notes.contains("Added: https://example.org/*"))
+        XCTAssertTrue(notes.contains("Removed: storage"))
+        XCTAssertThrowsError(try BrowserExtensionHost.changes(previous: old, current: Data()))
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let path = FileManager.default.temporaryDirectory.path
+        defaults.set([path], forKey: BrowserExtensionHost.approvedPathsKey)
+        defaults.set([path], forKey: BrowserExtensionHost.disabledKey)
+        XCTAssertTrue(BrowserExtensionHost.commandLineSwitches(defaults: defaults).isEmpty)
+        defaults.set([], forKey: BrowserExtensionHost.disabledKey)
+        XCTAssertEqual(BrowserExtensionHost.enabledPaths(defaults: defaults), [path])
+
+        // Exercise the actual managed folder only on a fresh hosted runner.
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+              ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" else { return }
+        let host = BrowserExtensionHost.shared
+        let signer = ecSigner()
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        func stage(_ manifest: Data) async throws -> ExtensionInstallPreview {
+            try manifest.write(to: scratch.appendingPathComponent("manifest.json"))
+            let zip = Process()
+            zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+            zip.currentDirectoryURL = scratch
+            let archive = UUID().uuidString + ".zip"
+            zip.arguments = ["-q", archive, "manifest.json"]
+            try zip.run()
+            zip.waitUntilExit()
+            let file = scratch.appendingPathComponent("test.crx")
+            try package(signer, archive: Data(contentsOf: scratch.appendingPathComponent(archive))).write(to: file)
+            guard case .pendingApproval(let preview) = await host.stage(url: file) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return preview
+        }
+        let initial = try await stage(old)
+        try host.approve(id: initial.id, granting: ["storage"], hostPatterns: [])
+        let first = try XCTUnwrap(host.installed.first { $0.path.hasSuffix(initial.id.uuidString) })
+        defer { try? host.removeInstalled(path: first.path) }
+        host.toggle(first)
+        let update = try await stage(new)
+        XCTAssertTrue(update.warnings.contains("Added: tabs"))
+        XCTAssertThrowsError(try host.approve(id: update.id, granting: ["tabs"], hostPatterns: []))
+        try host.approve(id: update.id, granting: ["tabs"], hostPatterns: ["https://example.org/*"])
+        let last = try XCTUnwrap(host.installed.first { $0.path.hasSuffix(update.id.uuidString) })
+        defer { try? host.removeInstalled(path: last.path) }
+        XCTAssertTrue(last.disabled)
+        XCTAssertFalse(host.installed.contains { $0.path == first.path })
+        host.toggle(last)
+        XCTAssertTrue(BrowserExtensionHost.enabledPaths().contains(last.path))
+    }
+    #endif
+
     private func le32(_ value: Int) -> Data {
         Data((0..<4).map { UInt8(truncatingIfNeeded: UInt32(value) >> ($0 * 8)) })
     }

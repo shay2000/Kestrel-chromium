@@ -135,6 +135,7 @@ final class BrowserStore: ObservableObject {
               let failed = URL(string: failedURL),
               failed.absoluteString == engine?.url?.absoluteString else { return }
         guard let failure = BrowserNavigationFailure.chromium(code: code) else { return }
+        retryURL = failed
         navigationFailure = failure
         isLoading = false
         pageTitle = "Kestrel"
@@ -291,7 +292,7 @@ final class BrowserStore: ObservableObject {
                 addressText = url.absoluteString
                 dismissBrowserHandoff()
             }
-            retryURL = url
+            if navigationFailure == nil { retryURL = url }
         }
         if canGoBack != engine.canGoBack { canGoBack = engine.canGoBack }
         if canGoForward != engine.canGoForward { canGoForward = engine.canGoForward }
@@ -302,7 +303,7 @@ final class BrowserStore: ObservableObject {
             decorationURL = nil
             decorationGeneration = UUID()
             navigationDidStart = true
-            if navigationFailure != nil { navigationFailure = nil }
+            if navigationFailure != nil, retryURL != engine.url { navigationFailure = nil }
         } else {
             if navigationDidStart {
                 navigationDidStart = false

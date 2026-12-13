@@ -10,6 +10,7 @@ struct InstalledChromiumExtension: Identifiable, Equatable {
     let path: String
     let displayName: String
     let version: String?
+    let disabled: Bool
     var id: String { path }
 }
 
@@ -19,7 +20,41 @@ final class BrowserExtensionHost: ObservableObject {
     static let shared = BrowserExtensionHost()
     static let approvedPathsKey = "kestrel.chromium.approved-extension-paths.v1"
 
+    static let disabledKey = "kestrel.extensions.disabled.v1"
+    private static let signedKey = "kestrel.extensions.signed.v1"
+
+    static func enabledPaths(defaults: UserDefaults = BrowserProfile.defaults) -> [String] {
+        let disabled = Set(defaults.stringArray(forKey: disabledKey) ?? [])
+        return approvedExtensionPaths(defaults: defaults).filter { !disabled.contains($0) }
+    }
+
+    func toggle(_ item: InstalledChromiumExtension) {
+        let defaults = BrowserProfile.defaults
+        var disabled = Set(defaults.stringArray(forKey: Self.disabledKey) ?? [])
+        if item.disabled { disabled.remove(item.path) } else { disabled.insert(item.path) }
+        defaults.set(Array(disabled), forKey: Self.disabledKey)
+        refreshInstalled()
+    }
+
+    private static func previous(_ id: String?) -> String? {
+        guard let id, let path = BrowserProfile.defaults.dictionary(forKey: signedKey)?[id] as? String,
+              approvedExtensionPaths().contains(path) else { return nil }
+        return path
+    }
+
+    static func changes(previous data: Data, current: Data) throws -> [String] {
+        let old = try JSONDecoder().decode(ChromiumExtensionManifest.self, from: data)
+        let next = try JSONDecoder().decode(ChromiumExtensionManifest.self, from: current)
+        let before = Set(old.permissions + old.hostPermissions + old.contentScriptMatches)
+        let after = Set(next.permissions + next.hostPermissions + next.contentScriptMatches)
+        var notes = ["Replaces version " + (old.version ?? "unknown") + " on restart."]
+        for change in after.subtracting(before).sorted() { notes.append("Added: " + change) }
+        for change in before.subtracting(after).sorted() { notes.append("Removed: " + change) }
+        return notes
+    }
+
     private struct Staged {
+        let replaces: String?
         let snapshotURL: URL
         let fingerprint: Data
         let preview: ExtensionInstallPreview
@@ -39,16 +74,18 @@ final class BrowserExtensionHost: ObservableObject {
     }
 
     static func commandLineSwitches(defaults: UserDefaults = BrowserProfile.defaults) -> [String: String?] {
-        let paths = approvedExtensionPaths(defaults: defaults)
+        let paths = enabledPaths(defaults: defaults)
         return paths.isEmpty ? [:] : ["load-extension": paths.joined(separator: ",")]
     }
 
     func refreshInstalled() {
         installed = Self.approvedExtensionPaths().compactMap { path in
             let manifestURL = URL(fileURLWithPath: path).appendingPathComponent("manifest.json")
-            guard let data = try? Data(contentsOf: manifestURL),
-                  let manifest = try? JSONDecoder().decode(ChromiumExtensionManifest.self, from: data) else { return nil }
-            return InstalledChromiumExtension(path: path, displayName: manifest.name, version: manifest.version)
+            let manifest = (try? Data(contentsOf: manifestURL)).flatMap {
+                try? JSONDecoder().decode(ChromiumExtensionManifest.self, from: $0)
+            }
+            return InstalledChromiumExtension(path: path, displayName: manifest?.name ?? "Unreadable extension",
+                version: manifest?.version, disabled: (BrowserProfile.defaults.stringArray(forKey: Self.disabledKey) ?? []).contains(path))
         }
     }
 
@@ -101,6 +138,10 @@ final class BrowserExtensionHost: ObservableObject {
                 throw BrowserExtensionHostError.invalidPackage("This Chromium build accepts Manifest V3 extensions. Manifest V2 is no longer supported by current Chromium releases.")
             }
             let fingerprint = try Self.directoryFingerprint(at: snapshot)
+            let old = Self.previous(signedExtensionID)
+            let changes = try old.map { path in
+                try Self.changes(previous: Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("manifest.json")), current: data)
+            } ?? []
             let preview = ExtensionInstallPreview(
                 id: snapshotID,
                 displayName: String(manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)),
@@ -110,14 +151,14 @@ final class BrowserExtensionHost: ObservableObject {
                     permissions: manifest.permissions.sorted(),
                     hostPatterns: Set(manifest.hostPermissions + manifest.contentScriptMatches).sorted()
                 ),
-                warnings: (signedExtensionID == nil
+                warnings: changes + (signedExtensionID == nil
                     ? ["This unpacked or ZIP extension has no verified package signature."]
                     : ["The CRX3 signature and extension ID were verified. This does not verify Chrome Web Store provenance."])
                     + (manifest.optionalPermissions.isEmpty ? []
                        : ["Optional permissions are requested later through Chromium's permission prompt."]),
                 signedExtensionID: signedExtensionID
             )
-            staged[preview.id] = Staged(snapshotURL: snapshot, fingerprint: fingerprint, preview: preview)
+            staged[preview.id] = Staged(replaces: old, snapshotURL: snapshot, fingerprint: fingerprint, preview: preview)
             return .pendingApproval(preview)
         } catch {
             if let snapshotURL { try? FileManager.default.removeItem(at: snapshotURL) }
@@ -146,7 +187,21 @@ final class BrowserExtensionHost: ObservableObject {
                 try? FileManager.default.removeItem(at: item.snapshotURL)
                 throw BrowserExtensionHostError.installFailed("The extension changed after review. Stage it again before approving it.")
             }
-            let paths = Self.approvedExtensionPaths() + [destination.path]
+            guard item.replaces == Self.previous(item.preview.signedExtensionID) else {
+                throw BrowserExtensionHostError.installFailed("An approved version changed. Review the package again.")
+            }
+            let paths = Self.approvedExtensionPaths().filter { $0 != item.replaces } + [destination.path]
+            if let identity = item.preview.signedExtensionID {
+                let defaults = BrowserProfile.defaults
+                var signed = defaults.dictionary(forKey: Self.signedKey) as? [String: String] ?? [:]
+                signed[identity] = destination.path
+                defaults.set(signed, forKey: Self.signedKey)
+                var disabled = Set(defaults.stringArray(forKey: Self.disabledKey) ?? [])
+                if let old = item.replaces, disabled.remove(old) != nil {
+                    disabled.insert(destination.path)
+                    defaults.set(Array(disabled), forKey: Self.disabledKey)
+                }
+            }
             BrowserProfile.defaults.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
             staged[id] = nil
             try? FileManager.default.removeItem(at: item.snapshotURL)

@@ -39,7 +39,19 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
                     document.querySelector('main').append("Page unchanged");
                 }
             }, 1800);</script>"""
+        if self.path == "/denied":
+            page += b"""<script>
+            Promise.all(["video","audio"].map(async kind => {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({[kind]:true});
+                    stream.getTracks().forEach(t => t.stop());
+                    return "Unexpected access";
+                } catch (e) { return kind + " " + e.name; }
+            })).then(result=>document.querySelector("main").textContent=result.join(" and "))
+            </script>"""
         self.send_response(200)
+        if self.path == "/denied":
+            self.send_header("Permissions-Policy", "camera=(), microphone=()")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
@@ -451,8 +463,8 @@ chrome.storage.local.set({importAudit:true}, () => {
 """)
         return path
 
-    def choose_package(self, path):
-        self.click("Import WebExtension…")
+    def choose_package(self, path, browser=False):
+        self.click("Choose file…" if browser else "Import WebExtension…")
         self.wait(lambda: self.count("Open") == 1, "native package picker opened")
         self.key(5, "command,shift")
         self.wait(lambda: self.probe("focused_text")["count"] > 0, "Go to Folder field focused")
@@ -460,7 +472,53 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.key(36)
         self.wait(lambda: self.enabled("Open"), "fixture ZIP selected")
         self.click("Open")
-        self.wait(lambda: self.count("Approve Import") == 1, "permission review opened")
+        action = "Import selected" if browser else "Approve Import"
+        self.wait(lambda: self.count(action) == 1, "permission review opened")
+
+    def test_transfer(self):
+        path = self.out.parent / "review.json"
+        contents = json.dumps({"kestrelLinks": 1, "bookmarks": [{"url": "https://example.org/forest"}] * 2,
+                               "pins": [{"url": "https://example.org/trees"}]})
+        path.write_text(contents)
+        self.key(43, "command")
+        self.wait(lambda: self.has_text("Kestrel Settings", "General"), "Settings open")
+        if not self.has_text("Choose file"):
+            self.probe("scroll-article")
+        self.wait(lambda: self.has_text("Choose file"), "file review visible")
+        self.choose_package(path, True)
+        self.snapshot("migration-preview", "Review import", "duplicates")
+        if self.enabled("Import selected"):
+            raise RuntimeError("Selection already enabled")
+        self.click("Cancel")
+        self.wait(lambda: self.count("Import selected") == 0, "review cancelled")
+        self.choose_package(path, True)
+        self.click("Bookmarks · 1 new · 1 duplicates")
+        self.click("Pins · 1 new · 0 duplicates")
+        self.click("Import selected")
+        self.wait(lambda: self.count("Undo last import") == 1, "receipt available")
+        self.click("Undo last import")
+        self.wait(lambda: self.count("Undo last import") == 0, "receipt cleared")
+        if path.read_text() != contents:
+            raise RuntimeError("Source changed")
+        self.key(13, "command")
+
+    def test_recovery(self):
+        self.live_page(self.url + "denied", "device-denial", "video NotAllowedError", "audio NotAllowedError")
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture, bind_and_activate=False) as server:
+            server.server_bind()
+            url = f"http://127.0.0.1:{server.server_port}/"
+            run("open", "-a", str(self.app), url)
+            self.wait(lambda: self.count("Try Again") == 1, "failed navigation recovery visible")
+            self.snapshot("offline-retry")
+            server.server_activate()
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                self.click("Try Again")
+                self.wait(lambda: self.has_text("Local browser check") and self.count("Try Again") == 0,
+                          "same URL succeeded after retry")
+                self.snapshot("recovered")
+            finally:
+                server.shutdown()
 
     def test_import(self):
         path = self.package()
@@ -518,14 +576,25 @@ def main():
         for name, operation in [("motion", audit.test_motion), ("pins", audit.test_pins),
                                 ("resize", audit.test_resize), ("assistant-drag", audit.test_assistant_drag),
                                 ("search", audit.test_search), ("google", audit.inspect_results),
-                                ("local-import", audit.test_import), ("split", audit.test_split),
+                                ("migration", audit.test_transfer), ("local-import", audit.test_import), ("split", audit.test_split),
                                 ("site-scope", audit.test_site_scope), ("wiki", audit.test_live_pages), ("mdn", audit.test_documentation),
-                                ("preview", audit.test_preview), ("dashboard-preview", audit.test_dashboard_preview)]:
+                                ("preview", audit.test_preview), ("dashboard-preview", audit.test_dashboard_preview),
+                                ("recovery", audit.test_recovery)]:
             try:
                 operation()
             except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
                 detail = getattr(error, "stderr", "") or str(error)
                 failures.append({"phase": name, "error": detail})
+                if name == "migration":
+                    self_recovery = audit.process_id() == audit.pid
+                    if self_recovery:
+                        audit.snapshot("migration-failure")
+                        (args.out / "migration-ax.json").write_text(json.dumps(audit.probe("dump"), indent=2))
+                        audit.key(53)
+                        audit.quit()
+                        audit.launch()
+                        audit.open_fixture()
+                        continue
                 audit.record(name + " failed", error=detail)
                 audit.snapshot(name + "-failure")
                 (args.out / (name + "-ax.json")).write_text(json.dumps(audit.probe("dump"), indent=2))
