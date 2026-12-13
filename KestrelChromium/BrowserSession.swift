@@ -16,6 +16,8 @@ struct BrowserSession: Codable {
         let left: UUID
         let right: UUID
         let fraction: Double
+        var stacked: Bool? = nil
+        var third: UUID? = nil
     }
     let pages: [Page]
     let selected: UUID?
@@ -42,7 +44,8 @@ struct BrowserSession: Codable {
         }.prefix(limit).map { Page(id: $0.id, address: $0.urlString, group: $0.group) }
         let valid = Set(pages.map(\.id) + collection.pinnedTabs.map(\.id))
         let pairs = splits.filter { valid.contains($0.leftTabID) && valid.contains($0.rightTabID) }
-            .map { Pair(left: $0.leftTabID, right: $0.rightTabID, fraction: $0.leadingFraction) }
+            .map { Pair(left: $0.leftTabID, right: $0.rightTabID, fraction: $0.leadingFraction,
+                        stacked: $0.stacked, third: $0.thirdTabID.flatMap { valid.contains($0) ? $0 : nil }) }
         let selected = collection.selectedID.flatMap { valid.contains($0) ? $0 : nil }
         guard !pages.isEmpty || selected != nil || !pairs.isEmpty else { return nil }
         let archive = BrowserSession(pages: Array(pages), selected: selected, pairs: pairs, sidebar: sidebar)
@@ -73,8 +76,10 @@ struct BrowserSession: Codable {
                   !occupied.contains(pair.left), !occupied.contains(pair.right) else { continue }
             var split = BrowserSplit(leftTabID: pair.left, rightTabID: pair.right)
             split.resize(to: pair.fraction)
+            split.stacked = pair.stacked ?? false
+            if let id = pair.third, ids.contains(id), !occupied.contains(id) { split.addThird(id) }
             splits.append(split)
-            occupied.formUnion([pair.left, pair.right])
+            occupied.formUnion(split.members)
         }
         var collection = TabCollection(tabs: tabs, selectedID: selected)
         for id in occupied { collection.leaveGroup(id) }

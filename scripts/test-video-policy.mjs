@@ -110,3 +110,20 @@ test('a user pause in the floating player survives returning and quickly switchi
   p.hide()
   assert.equal(await p.enter(), false)
 })
+
+test('PiP leaves native subtitle and caption preferences intact', async () => {
+  const p = player()
+  p.v.textTracks = [{kind: 'subtitles', mode: 'showing'}, {kind: 'captions', mode: 'hidden'}]
+  p.watch()
+  assert.equal(await p.enter(), true)
+  await p.leave()
+  assert.deepEqual(p.v.textTracks.map(t => t.mode), ['showing', 'hidden'])
+})
+
+test('a player in another frame cannot be claimed by the parent', async () => {
+  const p = player()
+  p.videos.length = 0
+  Object.defineProperty(p.document, 'frames', {get() { throw Error('cross-frame read') }})
+  assert.equal(p.watch(), false)
+  assert.equal(await p.enter(), false)
+})

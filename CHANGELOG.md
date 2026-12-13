@@ -5,6 +5,7 @@
 - Type `>` in either search field for local commands and workspaces, or `= (12 + 3) * 4` to copy an arithmetic result. Local commands stay out of search suggestions.
 - Search eligible Chromium history alongside tabs and bookmarks. Manage tags in General → Browser data and filter Settings by keyword.
 - Copy Clean Link strips common tracking fields. Copy Link keeps the original URL. Recognised signed links stay intact.
+- Open Reader Mode from Navigate. Use Tabs to stack panes, add a third open page or move the current page to a compact window. Drag the divider near one third, one half or two thirds to snap.
 
 ## 1.0.6 — Unreleased
 

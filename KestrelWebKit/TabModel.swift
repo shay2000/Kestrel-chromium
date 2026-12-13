@@ -89,19 +89,31 @@ struct BrowserTab: BrowserTabModel, Equatable, Sendable {
 enum BrowserSplitSide: Equatable, Sendable {
     case left
     case right
+    case third
 
     var opposite: BrowserSplitSide {
         self == .left ? .right : .left
     }
 }
 
-/// The two tab identities currently displayed side by side. A tab can occupy
+/// The tab identities in a split. A tab can occupy
 /// only one pane; moving the opposite pane's tab across swaps the two panes.
 struct BrowserSplit: Identifiable, Equatable, Sendable {
     let id = UUID()
     private(set) var leftTabID: UUID
     private(set) var rightTabID: UUID
     private(set) var leadingFraction = 0.5
+    var stacked = false
+    private(set) var thirdTabID: UUID?
+    var members: [UUID] { [leftTabID, rightTabID] + (thirdTabID.map { [$0] } ?? []) }
+
+    mutating func addThird(_ id: UUID) {
+        if !members.contains(id), thirdTabID == nil { thirdTabID = id }
+    }
+
+    static func snapped(_ value: Double) -> Double {
+        [1.0 / 3, 0.5, 2.0 / 3].first(where: { abs(value - $0) < 0.025 }) ?? value
+    }
 
     init(leftTabID: UUID, rightTabID: UUID) {
         precondition(leftTabID != rightTabID, "A split view requires two distinct tabs")
@@ -110,12 +122,14 @@ struct BrowserSplit: Identifiable, Equatable, Sendable {
     }
 
     func tabID(for side: BrowserSplitSide) -> UUID {
-        side == .left ? leftTabID : rightTabID
+        if side == .third, let thirdTabID { return thirdTabID }
+        return side == .left ? leftTabID : rightTabID
     }
 
     func side(containing tabID: UUID) -> BrowserSplitSide? {
         if leftTabID == tabID { return .left }
         if rightTabID == tabID { return .right }
+        if thirdTabID == tabID { return .third }
         return nil
     }
 
@@ -132,8 +146,8 @@ struct BrowserSplit: Identifiable, Equatable, Sendable {
     }
 
     mutating func place(_ tabID: UUID, on side: BrowserSplitSide) {
-        let otherSide = side.opposite
-        if self.tabID(for: otherSide) == tabID {
+        if side == .third && thirdTabID == nil { addThird(tabID); return }
+        if let otherSide = self.side(containing: tabID), otherSide != side {
             let displacedTabID = self.tabID(for: side)
             set(displacedTabID, on: otherSide)
         }
@@ -141,7 +155,8 @@ struct BrowserSplit: Identifiable, Equatable, Sendable {
     }
 
     private mutating func set(_ tabID: UUID, on side: BrowserSplitSide) {
-        if side == .left {
+        if side == .third { thirdTabID = tabID }
+        else if side == .left {
             leftTabID = tabID
         } else {
             rightTabID = tabID

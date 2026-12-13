@@ -41,20 +41,41 @@ final class TabStore: ObservableObject {
     }
 
     private func saveSplit(_ split: BrowserSplit) {
-        collection.leaveGroup(split.leftTabID)
-        collection.leaveGroup(split.rightTabID)
+        for id in split.members { collection.leaveGroup(id) }
         let index = splits.firstIndex { $0.id == split.id } ?? splits.count
         splits.removeAll {
-            $0.id == split.id || $0.side(containing: split.leftTabID) != nil
-                || $0.side(containing: split.rightTabID) != nil
+            $0.id == split.id || !Set($0.members).isDisjoint(with: split.members)
         }
         splits.insert(split, at: min(index, splits.count))
-        wake(split.leftTabID)
-        wake(split.rightTabID)
+        for id in split.members { wake(id) }
     }
 
     func separateSplit(containing tabID: UUID) {
         splits.removeAll { $0.side(containing: tabID) != nil }
+    }
+
+    func toggleStack() {
+        guard let split, let i = splits.firstIndex(where: { $0.id == split.id }) else { return }
+        splits[i].stacked.toggle()
+    }
+
+    var thirdCandidates: [BrowserTab] {
+        guard let split, split.thirdTabID == nil else { return [] }
+        return tabs.filter { !$0.isAssistant && !$0.isPinned && $0.id != previewID && $0.id != compactPage?.id
+            && self.split(containing: $0.id) == nil && !$0.urlString.isEmpty }
+    }
+
+    func addThirdPane(_ id: UUID) {
+        guard var split, thirdCandidates.contains(where: { $0.id == id }) else { return }
+        split.addThird(id)
+        saveSplit(split)
+        select(id: id)
+    }
+
+    func focusNextPane() {
+        guard let ids = split?.members, let i = ids.firstIndex(of: selectedID) else { return }
+        select(id: ids[(i+1) % ids.count])
+        chromeBrowser(for: selectedID)?.browser.setFocus(true)
     }
 
     func resizeSplit(to fraction: Double) {
@@ -105,8 +126,9 @@ final class TabStore: ObservableObject {
 
     var visibleIDs: Set<UUID> {
         guard let id = collection.selectedID else { return [] }
-        if let split = split(containing: id) { return [split.leftTabID, split.rightTabID] }
-        return [id]
+        var visible = Set(split(containing: id)?.members ?? [id])
+        if let compactPage { visible.insert(compactPage.id) }
+        return visible
     }
 
     var onDocumentFocus: (() -> Void)?
@@ -114,6 +136,7 @@ final class TabStore: ObservableObject {
     private var windowRelease: ((Bool) -> Void)?
 
     func releaseWindowPages(_ completion: @escaping (Bool) -> Void) {
+        compactPage?.window.close()
         stopAutomaticVideo()
         documentActive = false
         mediaTask?.cancel()
@@ -195,7 +218,7 @@ final class TabStore: ObservableObject {
     }
 
     private func requestAutomaticVideo(_ id: UUID, reason: VideoSwitch) {
-        guard let preferences, reason == .tab ? preferences.pipOnTab : preferences.pipOnWindow,
+        guard compactPage?.id != id, let preferences, reason == .tab ? preferences.pipOnTab : preferences.pipOnWindow,
               automaticVideoID == nil, attemptingVideo == nil, pendingPageCloses[id] == nil,
               let browser = chromeBrowsers[id]?.browser, let model = webViews[id],
               !sleepingIDs.contains(id), !CefRuntime.shared.isTerminationRequested else { return }
@@ -322,6 +345,8 @@ final class TabStore: ObservableObject {
     @Published private(set) var workspaceID = BrowserWorkspace.primary.id
     @Published var profiles = BrowserProfile.profiles
     @Published var creatingProfile = false
+    @Published var reader: ReaderDocument?
+    @Published var compactPage: CompactPage?
     @Published var workspaceEditor: BrowserWorkspace?
     private var parked: [UUID: WorkspacePages] = [:]
     private var switchingWorkspace = false
@@ -350,7 +375,7 @@ final class TabStore: ObservableObject {
 
     var canSwitchWorkspace: Bool {
         !cleanupInProgress && pendingPageCloses.isEmpty && backgroundAgentTabID == nil &&
-        previewID == nil && !switchingWorkspace && windowRelease == nil
+        previewID == nil && compactPage == nil && !switchingWorkspace && windowRelease == nil
     }
 
     func saveWorkspace(_ draft: BrowserWorkspace) {
@@ -705,6 +730,7 @@ final class TabStore: ObservableObject {
 
     /// Releases app ownership only after confirmed native closure (or a browser-free tab).
     private func discardPage(for id: UUID) {
+        if compactPage?.id == id { compactPage?.window.close() }
         if let model = webViews[id] {
             browserStores[id]?.stopLoading()
             model.kestrelDetach()
@@ -1048,7 +1074,8 @@ final class TabStore: ObservableObject {
         if let id = automaticVideoID { excluded.insert(id) }
         excluded.insert(selectedID)
         if let previewID { excluded.insert(previewID) }
-        for split in splits { excluded.formUnion([split.leftTabID, split.rightTabID]) }
+        if let compactPage { excluded.insert(compactPage.id) }
+        for split in splits { excluded.formUnion(split.members) }
         return mode.candidates(in: tabs, keeping: anchor, protected: excluded, lastUsed: lastUsed)
     }
 

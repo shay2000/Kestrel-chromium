@@ -233,20 +233,7 @@ struct ContentView: View {
 
                     ZStack(alignment: .top) {
                         if let split = tabs.split {
-                            GeometryReader { geometry in
-                                let available = max(0, geometry.size.width - BrowserChromeLayout.splitGap)
-                                let leftWidth = split.leadingWidth(availableWidth: available)
-                                HStack(spacing: 0) {
-                                    splitPane(tabID: split.leftTabID, side: .left, width: leftWidth)
-                                        .frame(width: leftWidth)
-                                    SplitPaneDivider(
-                                        fraction: leftWidth / max(1, available),
-                                        availableWidth: available,
-                                        resize: tabs.resizeSplit
-                                    )
-                                    splitPane(tabID: split.rightTabID, side: .right, width: available - leftWidth)
-                                }
-                            }
+                            splitLayout(split)
                             .transition(.opacity)
                         } else {
                             browserPage(tabID: tabs.selectedID, side: nil, compact: isCompact, useRailAddress: useRailAddress,
@@ -406,6 +393,11 @@ struct ContentView: View {
             TextField("Group name", text: $groupName)
             Button("Keep Name", role: .cancel) {}
             Button("Save") { tabs.editGroup(group.id, name: groupName) }
+        }
+        .sheet(item: $tabs.reader, onDismiss: {
+            tabs.chromeBrowser(for: tabs.selectedID)?.browser.setFocus(true)
+        }) { document in
+            ReadingSheet(document: document)
         }
         .sheet(item: $tabs.workspaceEditor) { item in
             WorkspaceEditor(tabs: tabs, draft: item)
@@ -689,7 +681,13 @@ struct ContentView: View {
     @ViewBuilder
     private func browserPage(tabID: UUID, side: BrowserSplitSide?, paneWidth: CGFloat = 1000,
                              compact: Bool = true, useRailAddress: Bool = false, trafficLightsInset: CGFloat = 8) -> some View {
-        if tabs.isAssistantTab(tabID) {
+        if tabs.compactPage?.id == tabID {
+            VStack(spacing: 12) {
+                Image(systemName: "macwindow.on.rectangle").font(.largeTitle)
+                Text("This page is in a compact window")
+                Button("Bring Page Back") { tabs.toggleCompactPage() }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if tabs.isAssistantTab(tabID) {
             assistantPage(composerNamespace: side == nil ? assistantComposerHandoff : nil)
         } else {
             webPage(tabID: tabID, side: side, paneWidth: paneWidth, compact: compact, useRailAddress: useRailAddress, trafficLightsInset: trafficLightsInset)
@@ -697,7 +695,7 @@ struct ContentView: View {
     }
 
     private func needsNativeHeader(_ id: UUID) -> Bool {
-        !tabs.isAssistantTab(id) && !tabs.browser(for: id).addressText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        tabs.compactPage?.id != id && !tabs.isAssistantTab(id) && !tabs.browser(for: id).addressText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @ViewBuilder
@@ -724,6 +722,36 @@ struct ContentView: View {
     }
 
     /// The toolbar and page form one card, with the focus ring around both.
+    private func splitLayout(_ split: BrowserSplit) -> some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let gap = BrowserChromeLayout.splitGap
+            let vertical = split.stacked || size.width < 560 + gap
+            let available = max(1, (vertical ? size.height : size.width) - gap)
+            let minimum = min(available / 2, vertical ? 160.0 : 280.0)
+            let leading = min(available - minimum, max(minimum, available * split.leadingFraction))
+            let axis = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            let rest = vertical ? size.width : available - leading
+            axis {
+                splitPane(tabID: split.leftTabID, side: .left, width: vertical ? size.width : leading)
+                    .frame(width: vertical ? nil : leading, height: vertical ? leading : nil)
+                SplitPaneDivider(fraction: leading / available, availableWidth: available,
+                                 resize: tabs.resizeSplit, vertical: vertical)
+                if let third = split.thirdTabID {
+                    let sideBySide = vertical && rest >= 560 + gap
+                    let tail = sideBySide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
+                    let width = sideBySide ? (rest - gap) / 2 : rest
+                    tail {
+                        splitPane(tabID: split.rightTabID, side: .right, width: width)
+                        splitPane(tabID: third, side: .third, width: width)
+                    }
+                } else {
+                    splitPane(tabID: split.rightTabID, side: .right, width: rest)
+                }
+            }
+        }
+    }
+
     private func splitPane(tabID: UUID, side: BrowserSplitSide, width: CGFloat) -> some View {
         let isActive = tabs.selectedID == tabID
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -1363,24 +1391,26 @@ private struct SplitPaneDivider: View {
     let fraction: Double
     let availableWidth: CGFloat
     let resize: (Double) -> Void
+    var vertical = false
     @State private var dragStart: Double?
     @State private var isHovering = false
 
     var body: some View {
         Rectangle()
             .fill(Color.primary.opacity(isHovering ? 0.06 : 0.001))
-            .frame(width: BrowserChromeLayout.splitGap)
+            .frame(width: vertical ? nil : BrowserChromeLayout.splitGap, height: vertical ? BrowserChromeLayout.splitGap : nil)
             .contentShape(Rectangle())
             .onHover { hovering in
                 isHovering = hovering
-                if hovering { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                if hovering { (vertical ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight).push() } else { NSCursor.pop() }
             }
             .onDisappear { if isHovering { NSCursor.pop() } }
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .onChanged { value in
                     guard availableWidth > 0 else { return }
                     if dragStart == nil { dragStart = fraction }
-                    resize((dragStart ?? fraction) + value.translation.width / availableWidth)
+                    let delta = vertical ? value.translation.height : value.translation.width
+                    resize(BrowserSplit.snapped((dragStart ?? fraction) + delta / availableWidth))
                 }
                 .onEnded { _ in dragStart = nil })
             .onTapGesture(count: 2) { resize(0.5) }
@@ -1803,6 +1833,7 @@ struct TabStripView: View {
         return HStack(spacing: 0) {
             splitMember(split.leftTabID, side: .left)
             splitMember(split.rightTabID, side: .right)
+            if let third = split.thirdTabID { splitMember(third, side: .third) }
         }
         .frame(height: 34)
         .modifier(TabSelectionSurface(isSelected: isSelected, cornerRadius: 10))
@@ -1841,7 +1872,7 @@ struct TabStripView: View {
             }
             .buttonStyle(.plain)
             .help(tab.displayTitle)
-            .accessibilityLabel("\(side == .left ? "Left" : "Right") pane: \(tab.displayTitle)")
+            .accessibilityLabel("\(side == .third ? "Third" : (side == .left ? "Left" : "Right")) pane: \(tab.displayTitle)")
             .accessibilityAddTraits(tab.id == tabs.selectedID ? [.isSelected] : [])
             .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
             .accessibilityValue(tabStatus(tab.id))

@@ -105,6 +105,19 @@ struct KestrelCommands: Commands {
             Button("Move Tab to Right Split") { splitAction(on: .right) }
                 .help("Place the selected tab in the right side of a split view")
                 .kestrelShortcut(.splitRight, settings: settings)
+            Button(tabs.split?.stacked == true ? "Side by Side" : "Stack Panes") { tabs.toggleStack() }
+                .disabled(tabs.split == nil)
+            Menu("Add Third Pane") {
+                ForEach(tabs.thirdCandidates) { tab in
+                    Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+                }
+            }.disabled(tabs.thirdCandidates.isEmpty)
+            Button("Focus Next Pane") { tabs.focusNextPane() }
+                .keyboardShortcut("]", modifiers: [.command, .option])
+                .disabled(tabs.split == nil)
+            Button(tabs.compactPage == nil ? "Move to Compact Window" : "Return Compact Page") {
+                tabs.toggleCompactPage()
+            }.disabled(tabs.compactPage == nil && (tabs.split != nil || !tabs.canSwitchWorkspace || tabs.actionContext(for: tabs.selectedID) == nil))
             Button("Separate Split View") {
                 tabs.separateSplit(containing: tabs.selectedID)
             }
@@ -125,6 +138,9 @@ struct KestrelCommands: Commands {
                 .help("Find text in the current web page")
                 .kestrelShortcut(.find, settings: settings)
                 .disabled(tabs.isAssistantTab(tabs.selectedID) || tabs.selectedTabHasNoPage)
+            Button("Reader Mode") { tabs.showReader() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(tabs.actionContext(for: tabs.selectedID) == nil || tabs.compactPage?.id == tabs.selectedID)
             Button("Reload Page") { tabs.selectedBrowser.reload() }
                 .help("Reload the current web page")
                 .kestrelShortcut(.reload, settings: settings)
