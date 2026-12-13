@@ -1,0 +1,36 @@
+# 1.1.0 · Control agents and review tabs
+
+## Reconnect local clients
+
+After upgrading, open the New Tab notice or Settings → Connections. Use Personal, choose a client and start the local server. Replace the earlier Kestrel registration with the new setup for that client. Codex can update a managed registration through Connect Codex. Use the [client guide](CONNECT_AGENTS.md) for other clients. Each setup has a different secret URL. A client label identifies which URL was presented. It cannot prove which application used a copied URL.
+
+Test server exercises the local protocol. A successful handshake or tool list does not grant page access. Open the intended page, wait for it to load and choose **Allow … on this tab** in Connections. Check the site and profile first. Turn on metadata or visible text only when needed. Both switches remain independent. Even an approved client must request confirmation in Kestrel for every change.
+
+Only one client URL can own a page at a time. Switching clients in the picker alone leaves ownership unchanged. Granting a new client cancels existing external work. An inactive tab is inaccessible. Returning to the same document allows the grant to work again. Reloads and navigations invalidate access, including a reload at the same URL. The rail shows the current owner and state.
+
+- **Pause** blocks calls and cancels a pending external proposal. Resume on the same document.
+- **Take over** ends the grant. It cannot undo a completed page action.
+- **Stop server** ends the grant and closes the listener. Restarting still requires a new grant.
+- **Revoke all client URLs** stops the server and replaces the shared Keychain secret used to derive setup URLs. Re-register each trusted client after revocation. If Keychain reports failure, keep the server off until rotation succeeds.
+
+## Recall
+
+In Connections, search the last 16 calls using setup labels, operation names or any recorded transition, for example `Codex declined` or `approval`. Filters narrow results by current state. An acknowledged proposal is waiting for approval. A successful status lookup only confirms the lookup succeeded. Expand the action to see its outcome. Clear removes the displayed history. It leaves the separate bounded request-status table and outstanding approvals intact. Quit to discard session state. Activity labels are fixed by Kestrel. They contain no tool arguments, responses, page text, URLs or user-supplied client names.
+
+## Local review
+
+Choose **Review Group…** from a group menu or **Review Workspace Tabs…** from a tab menu. The summary counts included pages and hosts and extracts frequent title terms. Uncheck a page to leave it out. Clear search to see excluded pages again. This exclusion is local to the current review.
+
+Exact title and host matches come first. When an English sentence embedding is available locally, the next results include related titles. The lookup examines at most 200 nonliteral candidates and drops stale replies. If the model is missing, title, site and keyword matching remain available. No model download, page read, agent call or provider prompt occurs. The provider evidence for this feature is empty across all providers.
+
+Suggested cleanup offers exact duplicate addresses and pages inactive for 24 hours. Choose up to 20. Active pages, pins, split panes, active downloads and other protected pages are excluded. Kestrel checks eligibility again before each close. Tabs → Undo Cleanup restores addresses. It cannot restore discarded form edits.
+
+## Code and verification
+
+| Area | Implementation | Regression checks |
+| --- | --- | --- |
+| Client identity and page access | MCPControl.swift, KestrelMCPServer.swift, KestrelChromiumApp.swift, ChromiumBrowserStore.swift | MCPControlTests, MCPClientAcceptance |
+| Cancellation and visible history | AIChatStore.swift, MCPActivity.swift, SettingsView.swift | OperatorReliabilityTests, MCPActivityTests |
+| Local review and cleanup | TopicReview.swift, TabCleanup.swift, ChromiumTabStore.swift | TopicReviewTests, TabCleanupTests, organisation_checks in test-menu-hierarchy-macos.py |
+
+The [first scoped client run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49116003274) used macOS 26.7.3 and Xcode 26.6. All four installed CLIs initialized and listed tools. Codex called a synthetic tab handler. A separate transport test attempted simultaneous calls with two different URLs, verified pause, changed the document at the same address, took over and retried an invalidated path against a running listener. See the [connection matrix](CONNECT_AGENTS.md) for remaining UI and account checks.

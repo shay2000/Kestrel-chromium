@@ -1,5 +1,11 @@
 # Connect an agent to Kestrel on this Mac
 
+## 1.1.0 development
+
+Each client now has its own URL. Replace any earlier registration. Open a web page in Personal, start the server and choose the client before copying setup details. Approve the page in Connections, then enable only the sharing required. The client table below still describes how to register each setup. Follow the [1.1.0 permission and revocation guide](CONTROL_1_1_0.md) for access.
+
+## Earlier releases
+
 **1.0.3 Preview 1** has a manual route for HTTP clients. Open Settings → Connections, enable local MCP connections, then expand Manual setup and other MCP clients and copy the server URL. If the server is paused, switch it off and on. Claude Desktop's bundled bridge requires 1.0.4 or later.
 
 ## 1.0.4 Preview 1
@@ -24,7 +30,7 @@
 
 These are external clients. Selecting WorkBuddy or Codex as Kestrel’s built-in assistant is separate. Never paste the URL into a conversation to teach a model how to connect.
 
-Permissions apply to every connected client. An agent may send returned data to its provider. Browser actions still require Kestrel approval. **Stop server** pauses access for all clients. Remove individual registrations in each client's settings.
+In 1.0.4 permissions apply to every connected client. An agent may send returned data to its provider. Browser actions still require Kestrel approval. **Stop server** pauses access for all clients. Remove individual registrations in each client's settings.
 
 ## Verification boundaries
 
