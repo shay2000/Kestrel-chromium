@@ -289,6 +289,10 @@ enum BrowserBookmarkImporter {
     /// Imports bookmark records only. Passwords, cookies, browsing history and
     /// other profile databases are deliberately not read or copied.
     static func parse(data: Data, filename: String) throws -> [BrowserBookmark] {
+        deduplicated(try records(data: data, filename: filename))
+    }
+
+    static func records(data: Data, filename: String) throws -> [BrowserBookmark] {
         guard data.count <= maximumFileBytes else { throw ImportError.fileTooLarge }
         let trimmed = String(decoding: data.prefix(256), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -315,7 +319,7 @@ enum BrowserBookmarkImporter {
         for key in ["bookmark_bar", "other", "synced"] {
             if let node = roots[key] as? [String: Any] { appendChromiumNode(node, to: &result) }
         }
-        return deduplicated(result)
+        return result
     }
 
     private static func appendChromiumNode(_ node: [String: Any], to result: inout [BrowserBookmark], depth: Int = 0) {
@@ -357,7 +361,7 @@ enum BrowserBookmarkImporter {
             }
         }
         walk(root, depth: 0)
-        return deduplicated(result)
+        return result
     }
 
     private static func parseNetscapeHTML(_ html: String) -> [BrowserBookmark] {
@@ -383,7 +387,7 @@ enum BrowserBookmarkImporter {
                 urlString: address.absoluteString
             ))
         }
-        return deduplicated(result)
+        return result
     }
 
     private static func validBookmarkURL(_ address: String) -> URL? {

@@ -492,7 +492,7 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.click("Cancel")
         self.wait(lambda: self.count("Import selected") == 0, "review cancelled")
         self.choose_package(path, True)
-        self.click("Bookmarks · 1 new · 1 duplicates")
+        self.click("Bookmarks · 1 new · 1 duplicate")
         self.click("Pins · 1 new · 0 duplicates")
         self.click("Import selected")
         self.wait(lambda: self.count("Undo last import") == 1, "receipt available")

@@ -46,7 +46,10 @@ struct BrowserTransfer: Identifiable {
                 result.pages[field] = links.map { BrowserBookmark(title: $0.title ?? "", urlString: $0.url) }
             }
         } else {
-            result.pages[.bookmarks] = try BrowserBookmarkImporter.parse(data: data, filename: filename)
+            result.pages[.bookmarks] = try BrowserBookmarkImporter.records(data: data, filename: filename)
+        }
+        guard result.pages.values.contains(where: { !$0.isEmpty }) else {
+            throw BrowserBookmarkImporter.ImportError.malformedFile
         }
         for field in Field.allCases {
             guard let pages = result.pages[field] else { continue }

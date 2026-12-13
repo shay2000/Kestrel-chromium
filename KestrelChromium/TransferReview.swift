@@ -36,7 +36,7 @@ struct TransferReview: View {
                     ForEach(BrowserTransfer.Field.allCases, id: \.self) { field in
                         let pages = plan.pages[field] ?? []
                         let duplicates = plan.conflicts[field] ?? 0
-                        Toggle("\(field.label) · \(pages.count) new · \(duplicates) duplicates", isOn: Binding(
+                        Toggle("\(field.label) · \(pages.count) new · \(duplicates) duplicate\(duplicates == 1 ? "" : "s")", isOn: Binding(
                             get: { selected.contains(field) },
                             set: { enabled in
                                 if enabled { selected.insert(field) } else { selected.remove(field) }
