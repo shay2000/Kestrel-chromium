@@ -1274,6 +1274,126 @@ class MenuAudit:
                 write_json(self.out / "sleep.json", report)
                 server.shutdown()
 
+    def reading_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+
+        visits = []
+
+        class Article(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                visits.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                pages = {
+                    "/meadow": "<title>Meadow</title><h1>Meadow</h1><article><p>Wildflowers bloom in the meadow at sunrise.</p><p hidden>Hidden content</p></article>",
+                    "/river": "<title>River</title><h1>River</h1>",
+                    "/forest": "<title>Forest</title><h1>Forest</h1>",
+                    "/draft": """<title>Notes</title><textarea style="width:96vw;height:90vh;font-size:24px"></textarea>
+                    <script>let f=document.querySelector('textarea'); f.onclick=()=>{f.value='Marigold draft';fetch('/edit')}</script>"""
+                }
+                self.wfile.write(pages.get(self.path, "").encode())
+
+        def screen(stage, *expected):
+            time.sleep(0.9)
+            path = capture_screenshot(self.out / f"screens/kestrel-settings-reading-{stage}.jpg", quality=90)
+            if expected:
+                run([str(self.ocr_helper), str(path), *expected], timeout=30)
+
+        def menu(path):
+            helper_call(self.helper, self.pid, "menu_click_path", path)
+            time.sleep(0.5)
+
+        def type_text(value):
+            helper_call(self.helper, self.pid, "native-key", value)
+
+        with LoopbackServer(("127.0.0.1", 0), Article) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{server.server_port}"
+
+            def load(path):
+                run(["open", "-a", str(self.app), base + path])
+                self.wait(lambda: path in visits, path)
+                time.sleep(1)
+
+            def reader():
+                load("/meadow")
+                menu("Navigate|Reader Mode")
+                screen("article", "Wildflowers", "Reader")
+                self.key(53)
+                time.sleep(0.7)
+                load("/river")
+                menu("Navigate|Reader Mode")
+                screen("empty", "No readable article")
+                self.key(53)
+
+            def search():
+                load("/meadow")
+                self.key(37, "command,control")
+                time.sleep(0.5)
+                self.key(0, "command")
+                type_text("= (12 + 3) * 4")
+                screen("math", "Copy result")
+                self.key(36)
+                time.sleep(0.5)
+                if run(["pbpaste"]).strip() != "60":
+                    raise RuntimeError("Keyboard arithmetic did not copy 60")
+                self.key(17, "command")
+                time.sleep(0.7)
+                type_text("> set")
+                screen("command", "Settings")
+                self.key(36)
+                screen("settings", "General", "Search settings")
+                self.key(13, "command")
+
+            def panes():
+                load("/forest")
+                load("/meadow")
+                self.key(17, "command")
+                time.sleep(0.6)
+                type_text(base + "/river")
+                self.key(124, "command")
+                self.wait(lambda: "/river" in visits, "split opened River")
+                time.sleep(0.9)
+                menu("Tabs|Stack Panes")
+                screen("stacked", "Meadow", "River")
+                menu("Tabs|Add Third Pane|Forest")
+                screen("three", "Meadow", "Forest", "River")
+                self.key(30, "command,option")
+                time.sleep(0.6)
+                menu("Tabs|Separate Split View")
+                screen("focused", "Wildflowers")
+                if any(visits.count(path) != 1 for path in ["/meadow", "/river", "/forest"]):
+                    raise RuntimeError("Layout change reloaded an existing page")
+
+            def compact():
+                load("/draft")
+                helper_call(self.helper, self.pid, "fixture-click")
+                self.wait(lambda: "/edit" in visits, "edit note")
+                menu("Tabs|Move to Compact Window")
+                screen("compact", "Marigold draft", "Compact")
+                self.key(13, "command")
+                screen("returned", "Marigold draft")
+                if visits.count("/draft") != 1:
+                    raise RuntimeError("Compact move reloaded the draft")
+
+            try:
+                for check in [search, reader, panes, compact]:
+                    self.close()
+                    visits.clear()
+                    self.start()
+                    time.sleep(0.8)
+                    try:
+                        check()
+                        record(self.out, self.events, "reading_passed", check=check.__name__)
+                    except Exception as error:
+                        screen("error-"+check.__name__)
+                        self.errors.append(f"reading/{check.__name__}: {error}")
+            finally:
+                server.shutdown()
+
     def organisation_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -1513,7 +1633,10 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
+                if os.getenv("KESTREL_READING_ONLY") == "true":
+                    checks = [self.reading_checks]
+                elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
+                    checks.append(self.reading_checks)
                     self.capture_settings(focused=True)
                     checks = [self.session_checks, self.download_checks, self.media_checks, self.window_checks,
                               self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks] + checks

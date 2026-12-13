@@ -24,6 +24,10 @@ on:
         description: With audit_settings, run only groups, workspaces, profiles and crowded rail
         type: boolean
         default: false
+      reading_only:
+        description: With audit_settings, run search, reader, split and compact-window checks
+        type: boolean
+        default: false
       baseline_run:
         description: Successful macOS build run containing the Kestrel-Chromium-macOS artifact
         type: string
@@ -266,7 +270,7 @@ jobs:
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Verify the published 1.0.4 preview for the upgrade and rollback test
-        if: inputs.audit_settings && !inputs.organisation_only
+        if: inputs.audit_settings && !inputs.organisation_only && !inputs.reading_only
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -295,6 +299,7 @@ jobs:
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
         env:
+          KESTREL_READING_ONLY: ${{ inputs.reading_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}
         if: inputs.audit_full_menus || inputs.audit_settings
         continue-on-error: true
