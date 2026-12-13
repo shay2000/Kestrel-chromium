@@ -393,7 +393,7 @@ struct ContentView: View {
             Button("Save") { tabs.editGroup(group.id, name: groupName) }
         }
         .sheet(item: $tabs.reader, onDismiss: {
-            tabs.chromeBrowser(for: tabs.selectedID)?.browser.setFocus(true)
+            tabs.focusSelectedPage()
         }) { document in
             ReadingSheet(document: document)
         }

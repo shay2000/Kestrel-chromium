@@ -76,7 +76,28 @@ final class TabStore: ObservableObject {
     func focusNextPane() {
         guard let ids = split?.members, let i = ids.firstIndex(of: selectedID) else { return }
         select(id: ids[(i+1) % ids.count])
-        chromeBrowser(for: selectedID)?.browser.setFocus(true)
+        focusSelectedPage()
+    }
+
+    /// The SwiftUI sheet belongs to the document. Its Chromium child must
+    /// become key before the renderer can receive normal keyboard events.
+    func focusSelectedPage() {
+        let id = selectedID
+        Task { @MainActor [weak self] in
+            for _ in 0..<10 {
+                try? await Task.sleep(nanoseconds: 30_000_000)
+                guard let self, self.selectedID == id, self.reader == nil, NSApp.isActive,
+                      let chrome = self.chromeBrowsers[id], let page = chrome.nsWindow,
+                      let owner = page.parent, page.isVisible, owner.isVisible else { return }
+                if owner.attachedSheet != nil || NSApp.modalWindow != nil { continue }
+                guard NSApp.keyWindow == nil || NSApp.keyWindow === owner ||
+                      NSApp.keyWindow?.parent === owner else { return }
+                page.makeKey()
+                owner.makeMain()
+                chrome.browser.setFocus(true)
+                return
+            }
+        }
     }
 
     func resizeSplit(to fraction: Double) {

@@ -647,7 +647,7 @@ struct ChromeWebStoreAcceptance {
     static func verifyDarkReader(stage: String) async throws {
         let page = try await open("https://example.com/")
         for _ in 0..<30 {
-            let value = try await evaluate(page, "({styles:document.querySelectorAll('style.darkreader').length,meta:!!document.querySelector('meta[name=darkreader]'),background:getComputedStyle(document.documentElement).backgroundColor,url:location.href})") as? [String: Any] ?? [:]
+            let value = try await evaluate(page, "({styles:document.querySelectorAll('style.darkreader').length,meta:!!document.querySelector('meta[name=darkreader]'),background:document.documentElement ? getComputedStyle(document.documentElement).backgroundColor : null,url:location.href})") as? [String: Any] ?? [:]
             if (value["styles"] as? Int ?? 0) > 0 || value["meta"] as? Bool == true {
                 record("dark_reader_runtime", ["stage": stage, "state": value]); try capture("dark-reader-\(stage)"); return
             }
