@@ -2,7 +2,10 @@
 
 ## 1.0.6 — In development
 
-- Tab groups keep related pages together in the sidebar and in opt-in session restore.
+- Drag briefly to reorder or hold over another row to group tabs. ⌘⌥G groups with a neighbour. Rename, collapse, expand or ungroup from the rail.
+- Create coloured workspaces with their own tabs, pins, splits and selected page. Move a tab from its context menu. Ordinary web pages follow the existing restore preference.
+- Create a profile from Tabs → Profiles for separate Chromium storage, extensions, history and chats. Mac CLI sign-ins and MCP connections stay in Personal.
+- The rail follows keyboard selection and shows delayed title and host previews. [Controls and limits](docs/ORGANISATION_1_0_6.md).
 
 ## 1.0.5 — Unreleased
 

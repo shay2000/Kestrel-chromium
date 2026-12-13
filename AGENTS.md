@@ -1,5 +1,9 @@
 # Kestrel project guidance
 
+## Chromium organisation and isolation
+
+Keep workspace snapshots in the owning TabStore. Reuse live page IDs, apply BrowserSession exclusions to each archive and keep secondary windows in memory. BrowserProfile selects the Chromium root before CEF starts. Use its preferences, network session and credential namespace for profile data. Keep legacy import, Mac CLI accounts and MCP access in Personal. See [the organisation checks](docs/ORGANISATION_1_0_6.md).
+
 This file is the working contract for AI agents and developers changing Kestrel. This repository keeps the original `KestrelWebKit` sources while building the `Kestrel` app product through the Chromium Embedded Framework and pinned CefSwift package. Shared assistant/settings UI and Chromium-specific browser, operator, extension, and bridge implementations live in `KestrelChromium/` and the active `KestrelWebKit/` files listed in `Package.swift`. `./build.sh` builds the CEF app.
 
 ## Project constraints

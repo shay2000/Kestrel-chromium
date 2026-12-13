@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.0.6 development guide](docs/ORGANISATION_1_0_6.md) · Hold a dragged tab to group it. Use the rail for named workspaces or Tabs → Profiles for a separate website login.
+
 [Download 1.0.3 Preview 1](#download-the-preview) · [Changelog](CHANGELOG.md) · [Native testing report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md)
 
 [Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. The tab rail and Assistant slide in from opposite sides. The address bar sits above the pins and neighboring tabs move during a drag. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
