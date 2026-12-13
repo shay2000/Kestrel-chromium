@@ -1,5 +1,7 @@
 # Kestrel project guidance
 
+For search and reading changes, keep profile history read-only, bind asynchronous suggestions to the engine and current text, and keep local commands out of remote requests. SplitGeometry defines both native pane positions and floating editor bounds. Verify rehosting with one HTTP request and intact form state. See [Mac checks](docs/FIND_AND_READ_1_0_7.md).
+
 ## Chromium organisation and isolation
 
 Keep workspace snapshots in the owning TabStore. Reuse live page IDs, apply BrowserSession exclusions to each archive and keep secondary windows in memory. BrowserProfile selects the Chromium root before CEF starts. Use its preferences, network session and credential namespace for profile data. Keep legacy import, Mac CLI accounts and MCP access in Personal. See [the organisation checks](docs/ORGANISATION_1_0_6.md).

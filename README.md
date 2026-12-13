@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.0.7 development guide](docs/FIND_AND_READ_1_0_7.md) · Search with local commands, read an article, add a third pane or move a live page to a compact window.
+
 [1.0.6 development guide](docs/ORGANISATION_1_0_6.md) · Hold a dragged tab to group it. Use the rail for named workspaces or Tabs → Profiles for a separate website login.
 
 [Download 1.0.3 Preview 1](#download-the-preview) · [Changelog](CHANGELOG.md) · [Native testing report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md)
