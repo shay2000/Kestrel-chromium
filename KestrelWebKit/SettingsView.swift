@@ -1164,7 +1164,12 @@ struct SettingsView: View {
                     NSApp.keyWindow?.orderOut(nil)
                     windows.active.openChromiumPage("chrome://settings/cookies")
                 }
-                if BundledBlocker.consent.directory != nil || BundledBlocker.consent == .managed {
+                if let url = BundledBlocker.consentOptions {
+                    Button("Customize cookie categories…") {
+                        NSApp.keyWindow?.orderOut(nil)
+                        _ = windows.active.newTab(urlString: url.absoluteString)
+                    }
+                } else if BundledBlocker.consent == .managed {
                     Button("Manage extensions…") {
                         NSApp.keyWindow?.orderOut(nil)
                         windows.active.openChromiumExtensions()

@@ -3,6 +3,13 @@ import XCTest
 @testable import KestrelWebKit
 
 final class BundledBlockerTests: XCTestCase {
+    #if canImport(CryptoKit)
+    func testUnpackedIDMatchesObservedChromiumWorker() {
+        let url = URL(fileURLWithPath: "/Users/runner/Library/Application Support/com.shayprasad.Kestrel/Bundled-uBOLite")
+        XCTAssertEqual(BundledBlocker.unpackedID(for: url), "alafcbppclinhiohcigojiedjmiodedh")
+    }
+    #endif
+
     func testProfileDefaultAndOptOut() {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

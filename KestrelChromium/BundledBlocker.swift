@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 /// A separate, profile-local unpacked extension. Chromium writes indexed
 /// rules into _metadata, so never load it inside the signed application.
@@ -22,6 +25,23 @@ enum BundledBlocker {
     static let launch = load("uBOLite", id: storeID, enabled: requested(BrowserProfile.defaults))
     static let consent = load("Consent-O-Matic", id: consentID,
                               enabled: BrowserProfile.defaults.bool(forKey: consentKey))
+    // Both pinned upstream manifests omit a key. On macOS Chromium derives
+    // unpacked IDs from the first 128 bits of SHA-256 of the absolute path.
+    #if canImport(CryptoKit)
+    static func unpackedID(for directory: URL) -> String {
+        let hash = SHA256.hash(data: Data(directory.path.utf8))
+        let letters: [UInt8] = hash.prefix(16).flatMap { byte -> [UInt8] in
+            [97 + (byte >> 4), 97 + (byte & 15)]
+        }
+        return String(decoding: letters, as: UTF8.self)
+    }
+
+    static var consentOptions: URL? {
+        guard let directory = consent.directory else { return nil }
+        return URL(string: "chrome-extension://\(unpackedID(for: directory))/options.html")
+    }
+    #endif
+
     static var directories: [URL] { [launch.directory, consent.directory].compactMap { $0 } }
 
     private static func load(_ resource: String, id: String, enabled: Bool) -> State {
