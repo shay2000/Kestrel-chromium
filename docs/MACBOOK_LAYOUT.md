@@ -20,3 +20,7 @@ This simulates window space. A physical laptop also has a camera housing, screen
 ## Log
 
 The [initial audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/49113267227) demonstrated why requested sizes are insufficient. A 1024 × 768 runner at 1× constrained both large windows to 944 × 647. Its built-in modes included 1600 × 1200 and 1920 × 1080. Neither can contain the larger target plus desktop margins. The minimum outer height measured 552 points.
+
+[HiDPI run fe92eaf](https://github.com/shay2000/Kestrel-chromium/actions/runs/49113848520) passed on 13 December 2026. macOS reported a 1920 × 1280 desktop at 2×. The PNGs are 3840 × 2560 pixels. Both large window bounds matched the requests exactly. At both sizes, the New tab row measured 178 × 28, the rail resize handle was 6 points wide and the assistant field was 326 × 51 points. Its right inset was 22 points at both sizes. The search attachment control moved 108 points horizontally when the window grew by 216. All inspected control frames were inside the window.
+
+With the assistant visible at 700 × 552 the New tab row switched to a 42 × 28 icon and the assistant field narrowed to 262 × 51. The local fixture heading wrapped within the remaining column. The captures show the search popover above the live page and General opening over the largest window. This run used standard motion.

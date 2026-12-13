@@ -1,6 +1,6 @@
 # Kestrel Chromium changelog
 
-## 1.0.8 — In development
+## 1.0.8 — Unreleased
 
 - Review exported links before importing. Choose bookmarks, local history suggestions, background tabs and pins separately. Undo the last import in General.
 - Compare requested access on signed CRX updates, disable approved local extensions and open tested Store listings individually. Review site permissions under Privacy. Retry failed pages at the original address.
