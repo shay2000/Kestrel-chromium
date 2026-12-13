@@ -1713,7 +1713,9 @@ struct TabStripView: View {
                         Text(String(tabs.tabs.filter { $0.group?.id == group.id }.count))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                }.contentShape(Rectangle())
+                }
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(group.collapsed ? "Expand" : "Collapse") group \(group.name)")

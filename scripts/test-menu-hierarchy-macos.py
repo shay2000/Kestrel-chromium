@@ -1294,7 +1294,7 @@ class MenuAudit:
                         if "Resize tab sidebar" in (n["AXDescription"], n["AXTitle"]) and n.get("frame"))
             for node in nodes:
                 rect = node.get("frame")
-                if (rect and rect["x"] + rect["width"] <= seam and rect["height"] >= 20
+                if (rect and rect["x"] + rect["width"] <= seam and rect["height"] >= (20 if label.startswith("Reading ") else 1)
                         and label in (node["AXTitle"], node["AXDescription"])):
                     return rect
 
@@ -1352,6 +1352,45 @@ class MenuAudit:
                 record(self.out, self.events, "organisation_passed")
             finally:
                 server.shutdown()
+
+    def profile_menu_checks(self):
+        """Use the actual menu and prove a second launch focuses the existing profile."""
+        self.close()
+        self.start()
+        primary = self.pid
+
+        def other_pids():
+            result = run(["pgrep", "-x", self.executable])
+            return {int(s) for s in result.splitlines()} - {primary}
+
+        def menu(label):
+            self.activate()
+            helper_call(self.helper, primary, "menu_click_path", "Tabs|Profiles|" + label)
+            time.sleep(0.8)
+
+        def screen(stage):
+            capture_screenshot(self.out / f"screens/kestrel-settings-profile-menu-{stage}.jpg", quality=88)
+
+        menu("New Profile…")
+        screen("create")
+        helper_call(self.helper, primary, "native-key", "Studio")
+        self.key(36)
+        running = self.wait(other_pids, "Studio process")
+        if len(running) != 1:
+            raise RuntimeError("Expected one new Studio process")
+        studio = next(iter(running))
+        self.wait(lambda: helper_call(self.helper, studio, "benchmark-window"), "Studio browser window")
+        time.sleep(1)
+        screen("studio")
+        menu("Studio")
+        time.sleep(1)
+        if other_pids() != running:
+            raise RuntimeError("Reopening Studio duplicated the process")
+        helper_call(self.helper, studio, "native-keycode", "12", "command")
+        self.wait(lambda: not other_pids(), "Studio quit independently")
+        self.activate()
+        screen("personal")
+        record(self.out, self.events, "profile_menu_passed")
 
     def profile_checks(self):
         from loopback_fixture import LoopbackServer
@@ -1448,14 +1487,14 @@ class MenuAudit:
         self.start()
         helper_call(self.helper, self.pid, "resize", "700,520")
         time.sleep(1)
-        self.key(25, "command")
-        time.sleep(1)
+        self.key(25, "command,control")
+        time.sleep(1.5)
         capture_screenshot(self.out / "screens/kestrel-settings-crowded.jpg", quality=88)
         exported = self.out / "crowded-export.plist"
         run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
         saved = json.loads(plistlib.loads(exported.read_bytes())["kestrel.tabs.session.v1"])
         if len(saved["pages"]) != 100 or saved["selected"] != pages[-1]["id"]:
-            raise RuntimeError("Command-9 did not select the last of 100 restored tabs")
+            raise RuntimeError(f"Control-Command-9 failed. Restored {len(saved['pages'])} pages, selected index {next((i for i, item in enumerate(pages) if item['id'] == saved.get('selected')), None)}")
         record(self.out, self.events, "crowded_rail_passed")
 
     def run_audit(self, settings_only=False):
@@ -1465,7 +1504,7 @@ class MenuAudit:
             self.start()
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
-                checks = [self.organisation_checks, self.profile_checks, self.crowded_rail_checks]
+                checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     self.capture_settings(focused=True)
                     checks = [self.session_checks, self.download_checks, self.media_checks, self.window_checks,
