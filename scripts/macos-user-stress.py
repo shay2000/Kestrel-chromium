@@ -155,10 +155,11 @@ def pointer_click(label):
 def invoke(group, item):
     # Use the real command bindings; AX menu selection on hosted macOS can
     # leave tracking menus open without committing the selected command.
+    history_modifiers = ["command", "control"] if ENGINE == "webkit" else ["command"]
     shortcuts = {
         "Focus Address Bar": ("l", ["command", "control"]),
-        "Go Back": ("[", ["command", "control"]),
-        "Go Forward": ("]", ["command", "control"]),
+        "Go Back": ("[", history_modifiers),
+        "Go Forward": ("]", history_modifiers),
         "Separate Split View": ("s", ["command", "control", "option"]),
         "Equal Split Widths": ("0", ["command", "control", "option"]),
         "Close Tab": ("w", ["command"]),
