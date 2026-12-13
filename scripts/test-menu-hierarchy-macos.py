@@ -1647,7 +1647,10 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_READING_ONLY") == "true":
+                if os.getenv("KESTREL_PANELS_ONLY") == "true":
+                    self.capture_settings(focused=True)
+                    checks = []
+                elif os.getenv("KESTREL_READING_ONLY") == "true":
                     checks = [self.crowded_rail_checks, self.reading_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     checks.append(self.reading_checks)

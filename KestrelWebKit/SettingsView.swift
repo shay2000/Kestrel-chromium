@@ -160,9 +160,18 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 pageHeader
 
+                ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         pageSections
+                            .onPreferenceChange(ExtensionDetailAnchor.self) { target in
+                                guard let target else { return }
+                                DispatchQueue.main.async {
+                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                                        scroll.scrollTo(target, anchor: .bottom)
+                                    }
+                                }
+                            }
                     }
                     .frame(maxWidth: 720, alignment: .leading)
                     .frame(maxWidth: .infinity)
@@ -174,6 +183,7 @@ struct SettingsView: View {
                 // category's scroll offset or with a field still recording.
                 .id(currentPage)
                 .transition(.opacity)
+                }
             }
             .background(Color(nsColor: .windowBackgroundColor))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: currentPage)
@@ -1111,6 +1121,13 @@ struct SettingsView: View {
 
     // MARK: - Extensions
 
+    private struct ExtensionDetailAnchor: PreferenceKey {
+        static let defaultValue: String? = nil
+        static func reduce(value: inout String?, nextValue: () -> String?) {
+            if let next = nextValue() { value = next }
+        }
+    }
+
     private var extensionsSection: some View {
         SettingsCard("WebExtensions") {
             Label(ExtensionSupport.statusDescription, systemImage: "puzzlepiece.extension")
@@ -1137,10 +1154,13 @@ struct SettingsView: View {
                 }
             }
             DisclosureGroup("Compatibility and permissions") {
-                Text("Kestrel runs extensions in Chromium's Chrome runtime. It accepts Manifest V3 extension folders, ZIP archives and CRX packages. Chromium controls extension APIs, site access prompts and extension lifecycle. Extensions are never exposed to the AI operator.")
+                Text("Imports are staged first. Review each permission and site before approving. Restart to load an approved package.")
                     .settingsSupportingCopy()
-                Text("Imports are staged first. Every requested API permission and site pattern starts unselected. Approval stores the extension locally; restart Kestrel to load it into Chromium.")
+                Text("Chromium controls site access. The assistant cannot operate extensions.")
                     .settingsSupportingCopy()
+                    .padding(.bottom, 8)
+                    .id("permission-detail")
+                    .preference(key: ExtensionDetailAnchor.self, value: "permission-detail")
             }
         }
     }
