@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[MacBook sizing report](docs/MACBOOK_LAYOUT.md) · Verified 2× laptop window sizes, split dragging and dark appearance.
+
 [1.0.8 migration guide](docs/MOVE_IN_1_0_8.md) · Review selected exports, undo an import, compare signed extension access and retry failed pages.
 
 [1.0.7 development guide](docs/FIND_AND_READ_1_0_7.md) · Search with local commands, read an article, add a third pane or move a live page to a compact window.
