@@ -127,7 +127,7 @@ struct ChromeWebStoreAcceptance {
         let page = try await open("http://localhost:18743/index.html?stage=" + stage)
         await pause(1)
         let expression = """
-        Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js','adsbygoogle.js','banner_ad.js','adframe.js','advertising.js','ads/advertisement.js','adserver/banner.js']
+        Promise.all(['control.js','ads.js','ads/ads.js','pagead/show_ads.js','adserver/ad.js','ads/banner.js','pogoadkit.js','anymanagerrecover.js','adframe.js','advertising.js','ads/advertisement.js','adserver/banner.js']
           .map(path => new Promise(resolve => {
             const s = document.createElement('script');
             s.src = 'http://127.0.0.1:18743/' + path + '?stage=\(stage)';
