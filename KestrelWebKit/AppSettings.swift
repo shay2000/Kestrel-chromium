@@ -194,7 +194,8 @@ final class AppSettings: ObservableObject {
     var isCapturingShortcut: Bool { recordingShortcut != nil }
 
     @Published var welcome: String?
-    @Published var showImportSettings = false
+    private(set) var isUpgrade = false
+    @Published var showWelcomeSettings = false
     @Published private(set) var importedHistory: [BrowserBookmark] {
         didSet { persist(importedHistory, key: Self.historyLinksKey) }
     }
@@ -245,8 +246,9 @@ final class AppSettings: ObservableObject {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
         let previous = defaults.string(forKey: "kestrel.seenVersion")
         if previous != version {
-            self.welcome = previous == nil && defaults.object(forKey: Self.bookmarksKey) == nil
-                ? "Bring your links to Kestrel" : "New in \(version) · Review imports and extension changes"
+            let upgrade = previous != nil || defaults.object(forKey: Self.bookmarksKey) != nil
+            self.isUpgrade = upgrade
+            self.welcome = upgrade ? "New in \(version) · Reconnect agents for per-tab access" : "Bring your links to Kestrel"
         }
         self.pipOnTab = defaults.bool(forKey: "kestrel.video.tab")
         self.pipOnWindow = defaults.bool(forKey: "kestrel.video.window")

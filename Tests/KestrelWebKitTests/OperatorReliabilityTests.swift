@@ -280,6 +280,25 @@ final class OperatorReliabilityTests: XCTestCase {
         XCTAssertEqual(AssistantIntentRouter.followUpSearchQuery(previousUserPrompt: "iPhone Pro price", currentPrompt: "price"), "iPhone Pro price")
     }
 
+    func testPageChangeOrTakeoverCancelsOnlyExternalProposals() async throws {
+        let chat = makeChat(OperatorFixtureProvider(replies: ["Unused"]))
+        let context = try XCTUnwrap(chat.currentBrowserContextProvider())
+        var executions = 0
+        chat.actionExecutor = { action, _ in
+            executions += 1
+            return .init(kind: action.kind, status: .succeeded, summary: "Unexpected", detail: nil)
+        }
+        let first = try XCTUnwrap(chat.requestExternalAction(.reload, context: context))
+        chat.externalApprovalAllowed = { false }
+        chat.approvePendingProposal()
+        XCTAssertEqual(chat.externalActionStatus(first), "cancelled")
+        let second = try XCTUnwrap(chat.requestExternalAction(.reload, context: context))
+        chat.cancelExternalControl()
+        XCTAssertNil(chat.pendingProposal)
+        XCTAssertEqual(chat.externalActionStatus(second), "cancelled")
+        XCTAssertEqual(executions, 0)
+    }
+
     func testExternalActionStatusTracksApprovalOutcomeWithoutPageEvidence() async throws {
         let chat = makeChat(OperatorFixtureProvider(replies: ["Unused"]))
         let context = chat.currentBrowserContextProvider()!

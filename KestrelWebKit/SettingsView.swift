@@ -162,28 +162,28 @@ struct SettingsView: View {
                 pageHeader
 
                 ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        pageSections
-                            .onPreferenceChange(ExtensionDetailAnchor.self) { target in
-                                guard let target else { return }
-                                DispatchQueue.main.async {
-                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
-                                        scroll.scrollTo(target, anchor: .bottom)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            pageSections
+                                .onPreferenceChange(ExtensionDetailAnchor.self) { target in
+                                    guard let target else { return }
+                                    DispatchQueue.main.async {
+                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                                            scroll.scrollTo(target, anchor: .bottom)
+                                        }
                                     }
                                 }
-                            }
+                        }
+                        .frame(maxWidth: 720, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                        .padding(.bottom, 24)
                     }
-                    .frame(maxWidth: 720, alignment: .leading)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 4)
-                    .padding(.bottom, 24)
-                }
-                // Each category opens at its own top, never at the previous
-                // category's scroll offset or with a field still recording.
-                .id(currentPage)
-                .transition(.opacity)
+                    // Each category opens at its own top, never at the previous
+                    // category's scroll offset or with a field still recording.
+                    .id(currentPage)
+                    .transition(.opacity)
                 }
             }
             .background(Color(nsColor: .windowBackgroundColor))
@@ -211,12 +211,12 @@ struct SettingsView: View {
         .onDisappear { settings.recordingShortcut = nil }
         .onChange(of: selectedPage) { _, _ in settings.recordingShortcut = nil }
         .onChange(of: shortcutQuery) { _, _ in settings.recordingShortcut = nil }
-        .onChange(of: settings.showImportSettings, initial: true) { _, show in
+        .onChange(of: settings.showWelcomeSettings, initial: true) { _, show in
             guard show else { return }
             filter = ""
-            selectedPage = .general
-            prioritiseImport = true
-            settings.showImportSettings = false
+            selectedPage = settings.isUpgrade ? .connections : .general
+            prioritiseImport = !settings.isUpgrade
+            settings.showWelcomeSettings = false
         }
         .sheet(item: $review) { source in
             TransferReview(source: source, settings: settings, store: windows.active) { imported in

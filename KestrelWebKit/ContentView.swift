@@ -2849,7 +2849,7 @@ private struct FloatingNewTabSearch: View {
                 if let note = settings.welcome, query.isEmpty {
                     HStack(spacing: 10) {
                         Button(note) {
-                            settings.showImportSettings = true
+                            settings.showWelcomeSettings = true
                             settings.dismissWelcome()
                             openSettings()
                         }
