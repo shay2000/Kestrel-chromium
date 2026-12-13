@@ -63,6 +63,7 @@ final class TabStore: ObservableObject {
         guard let split, split.thirdTabID == nil else { return [] }
         return tabs.filter { !$0.isAssistant && !$0.isPinned && $0.id != previewID && $0.id != compactPage?.id
             && self.split(containing: $0.id) == nil && !$0.urlString.isEmpty }
+            .sorted { (lastUsed[$0.id] ?? $0.createdAt) > (lastUsed[$1.id] ?? $1.createdAt) }
     }
 
     func addThirdPane(_ id: UUID) {

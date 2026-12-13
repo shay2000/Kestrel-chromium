@@ -1298,7 +1298,7 @@ class MenuAudit:
                 pages = {
                     "/meadow": "<title>Meadow</title><h1>Meadow</h1><article><p>Wildflowers bloom in the meadow at sunrise.</p><p hidden>Hidden content</p></article><script>document.onkeydown=e=>{if(e.key==='x')fetch('/focused')}</script>",
                     "/river": "<title>River</title><h1>River</h1>",
-                    "/forest": "<title>Forest</title><h1>Forest</h1>",
+                    "/forest": "<title>Forest</title><h1>Forest</h1><p>Cedar canopy</p>",
                     "/draft": """<title>Notes</title><textarea style="width:96vw;height:90vh;font-size:24px"></textarea>
                     <script>let f=document.querySelector('textarea'); f.onclick=()=>{f.value='Marigold draft';fetch('/edit')}</script>"""
                 }
@@ -1372,7 +1372,9 @@ class MenuAudit:
                 menu("Tabs|Stack Panes")
                 screen("stacked", "Meadow", "River")
                 menu("Tabs|Add Third Pane|Forest")
-                screen("three", "Meadow", "Forest", "River")
+                screen("three", "Meadow", "Cedar canopy", "River")
+                self.wait(lambda: helper_call(self.helper, self.pid, "count", "Third pane: Forest")["count"] == 1,
+                          "third pane membership", timeout=5)
                 self.key(30, "command,option")
                 time.sleep(0.6)
                 menu("Tabs|Separate Split View")

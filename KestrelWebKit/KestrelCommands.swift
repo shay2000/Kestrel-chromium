@@ -108,8 +108,17 @@ struct KestrelCommands: Commands {
             Button(tabs.split?.stacked == true ? "Side by Side" : "Stack Panes") { tabs.toggleStack() }
                 .disabled(tabs.split == nil)
             Menu("Add Third Pane") {
-                ForEach(tabs.thirdCandidates) { tab in
+                let choices = tabs.thirdCandidates
+                ForEach(choices.prefix(10)) { tab in
                     Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+                }
+                ForEach(Array(stride(from: 10, to: choices.count, by: 20)), id: \.self) { start in
+                    let end = min(choices.count, start + 20)
+                    Menu("Tabs \(start + 1)–\(end)") {
+                        ForEach(choices[start..<end]) { tab in
+                            Button(tab.displayTitle) { tabs.addThirdPane(tab.id) }
+                        }
+                    }
                 }
             }.disabled(tabs.thirdCandidates.isEmpty)
             Button("Focus Next Pane") { tabs.focusNextPane() }
