@@ -4,6 +4,35 @@ import Foundation
 @main @MainActor
 struct CookieAcceptance {
     typealias Probe = ChromeWebStoreAcceptance
+    // Exercise one switch on the actual extension page in this disposable
+    // profile. Restore it before navigating to any external site.
+    static func checkCategory(_ page: [String:Any]) async throws {
+        let state = """
+        (() => {
+          const controls = [...document.querySelectorAll('.categorylist .knob')];
+          const first = controls[0]?.getBoundingClientRect();
+          return {count:controls.length, active:controls.filter(c=>c.getAttribute('aria-checked')==='true').length,
+                  first:controls[0]?.getAttribute('aria-checked'), x:first?.x+first?.width/2, y:first?.y+first?.height/2};
+        })()
+        """
+        for (index, expected) in [0,1,0].enumerated() {
+            guard let values = try await Probe.evaluate(page,state) as? [String:Any],
+                  let count = values["count"] as? Int, count > 1,
+                  values["active"] as? Int == expected,
+                  values["first"] as? String == (expected == 1 ? "true" : "false"),
+                  let x = values["x"] as? Double, let y = values["y"] as? Double else {
+                throw StoreProbeError(message:"Unexpected consent choices after reload")
+            }
+            Probe.record("category_selection", ["active":expected, "count":count])
+            if expected == 1 { try Probe.capture("one-category") }
+            if index == 2 { return }
+            try await Probe.nativePageClick(page,x:x,y:y)
+            await Probe.pause(1)
+            _ = try await Probe.cdp(page,"Page.reload")
+            await Probe.pause(2)
+        }
+    }
+
     static func main() async {
         do {
             Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -60,6 +89,7 @@ struct CookieAcceptance {
                         "location.protocol === 'chrome-extension:' && chrome.runtime.getManifest().name === 'Consent-O-Matic' && document.body.innerText.length > 100") as? Bool == true else {
                         throw StoreProbeError(message:"Category options did not render in the extension origin")
                     }
+                    try await checkCategory(options)
                     try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                     await Probe.pause(2)
                     try Probe.capture("return-settings")
