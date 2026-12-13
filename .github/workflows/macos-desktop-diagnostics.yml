@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      extension_matrix:
+        description: Clean build and verify four Store installs across restart
+        type: boolean
+        default: false
       audit_interactions:
         description: Capture animations and test both extension install routes
         type: boolean
@@ -58,7 +62,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -71,8 +75,44 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/check-workbuddy-desktop.sh
+  extensions:
+    if: ${{ inputs.extension_matrix }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode and report the runner
+        shell: bash
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort | tail -1)"
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build from clean checkout and exercise native Store installs
+        env:
+          KESTREL_EXTENSION_MATRIX: '1'
+          KESTREL_NATIVE_MOUSE_INPUT: '1'
+          KESTREL_STORE_MENU_DRIVER: ${{ runner.temp }}/macos-accessibility
+        run: |
+          set -euo pipefail
+          ./build.sh release
+          swiftc scripts/macos-accessibility.swift -o "$KESTREL_STORE_MENU_DRIVER"
+          swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
+          "$RUNNER_TEMP/store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/matrix"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Kestrel-extension-matrix
+          path: ${{ runner.temp }}/matrix
+          retention-days: 14
   desktop:
-    if: ${{ !inputs.workbuddy_desktop }}
+    if: ${{ !inputs.workbuddy_desktop && !inputs.extension_matrix }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:

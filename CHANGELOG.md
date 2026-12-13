@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.1.1 — In development
+
+- Added a clean Mac build check for Google Translate, Dark Reader, uBlock Origin Lite and Bitwarden, including Chromium’s enabled state after restart.
+
 ## 1.1.0 — In development
 
 - Copy a separate MCP URL for each client and approve one page in Personal. Pause or take over from the sidebar. Revoke all client URLs in Connections. Existing setups need a new URL.

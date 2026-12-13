@@ -27,10 +27,14 @@ struct ChromeWebStoreAcceptance {
     static var additionalLaunchArguments: [String] = []
     static var capturesNativeOutput = false
     static var forcesRendererAccessibility = true
+    static let expanded = ProcessInfo.processInfo.environment["KESTREL_EXTENSION_MATRIX"] == "1"
     static let items = [
         (id: "aapbdbdomjkkjkaonfhkkikfgjllcleb", slug: "google-translate", name: "Google Translate"),
         (id: "eimadpbcbfnmbkopoojfekhnkhdbieeh", slug: "dark-reader", name: "Dark Reader")
-    ]
+    ] + (expanded ? [
+        (id: "ddkjiahejlhfcafbddmgiahcphecmpfh", slug: "ublock-origin-lite", name: "uBlock Origin Lite"),
+        (id: "nngceckbapebfimnlniiiahkandclblb", slug: "bitwarden-password-manager", name: "Bitwarden")
+    ] : [])
 
     static func main() async {
         do {
@@ -88,6 +92,7 @@ struct ChromeWebStoreAcceptance {
             }
             if installed.contains(items[1].id) { try await verifyDarkReader(stage: "after-restart") }
             try await inspectWindowSurfaces(stage: "after-restart")
+            if expanded { try await verifyEnabled(installed) }
             if !failures.isEmpty { throw StoreProbeError(message: failures.joined(separator: "; ")) }
             await pause(15)
             guard !collectCrashReports() else { throw StoreProbeError(message: "A tested Kestrel process crashed during quit/restart") }
@@ -105,6 +110,28 @@ struct ChromeWebStoreAcceptance {
             fputs("Chrome Web Store acceptance failed: \(error.localizedDescription)\n", stderr)
             exit(1)
         }
+    }
+
+    static func verifyEnabled(_ ids: Set<String>) async throws {
+        let page = try await open("https://example.org/?kestrel-extension-status")
+        _ = try await cdp(page, "Page.navigate", ["url": "chrome://extensions/"])
+        let expression = """
+        new Promise(resolve => chrome.developerPrivate.getExtensionsInfo(
+          {includeDisabled:true, includeTerminated:true},
+          items => resolve(items.map(({id,state,version}) => ({id,state,version})))))
+        """
+        for _ in 0..<15 {
+            await pause(1)
+            guard let response = try? await cdp(page, "Runtime.evaluate",
+                ["expression": expression, "awaitPromise": true, "returnByValue": true]),
+                let result = response["result"] as? [String: Any],
+                let rows = result["value"] as? [[String: Any]] else { continue }
+            let tested = rows.filter { ids.contains($0["id"] as? String ?? "") }
+            try save("enabled.json", tested)
+            record("runtime_status", ["extensions": tested])
+            if tested.count == ids.count && tested.allSatisfy({ $0["state"] as? String == "ENABLED" }) { return }
+        }
+        throw StoreProbeError(message: "Could not confirm every installed extension is enabled after restart")
     }
 
     static func widenRunnerWindow() async {
