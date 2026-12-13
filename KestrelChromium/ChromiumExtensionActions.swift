@@ -44,7 +44,7 @@ enum ChromiumExtensionActions {
                 let pinned = unique(nativeActionControls(in: chrome).filter {
                     label($0).components(separatedBy: "\n").first == name
                 })
-                if pinned.count == 1 { _ = pinned[0].accessibilityPerformPress(); return }
+                if pinned.count == 1, pinned[0].accessibilityPerformPress() { return }
             }
             let existingSurfaces = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
             var button = menuButton(in: chrome)
@@ -55,20 +55,29 @@ enum ChromiumExtensionActions {
             }
             guard let button, button.accessibilityPerformPress() else { unavailable(owner: owner); return }
             guard let name else { return }
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            guard isCurrent(), chrome.isWindowAlive, page.parent === owner else { return }
-            // Native Views bubbles are separate transient surfaces owned by the
-            // existing page. Exclude all renderer web areas during traversal.
-            let surfaces = NSApp.windows.filter {
-                $0.isVisible && $0 !== owner && ($0 === page || !existingSurfaces.contains(ObjectIdentifier($0)))
+            // Chrome populates the native bubble asynchronously. Retry lookup
+            // only, never the press. Stop on dismissal or a changed page.
+            var sawBubble = false
+            for _ in 0..<12 {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                guard isCurrent(), chrome.isWindowAlive, page.parent === owner,
+                      page.isVisible, owner.isVisible, owner.attachedSheet == nil,
+                      page.attachedSheet == nil, NSApp.modalWindow == nil else { return }
+                let surfaces = NSApp.windows.filter {
+                    $0.isVisible && $0 !== owner && ($0 === page || !existingSurfaces.contains(ObjectIdentifier($0)))
+                }
+                let hasBubble = surfaces.contains { $0 !== page }
+                if sawBubble && !hasBubble { return }
+                sawBubble = hasBubble
+                let actions = unique(nodes(in: surfaces.compactMap(\.contentView)).filter {
+                    $0.accessibilityRole() == .button && label($0) == name
+                })
+                // Never disambiguate duplicate names by position.
+                if actions.isEmpty { continue }
+                guard actions.count == 1 else { return }
+                _ = actions[0].accessibilityPerformPress()
+                return
             }
-            let actions = unique(nodes(in: surfaces.compactMap(\.contentView)).filter {
-                $0.accessibilityRole() == .button && label($0) == name
-            })
-            // Duplicate names never choose an arbitrary action. Leave the real
-            // Extensions menu open so the user can select the intended item.
-            guard actions.count == 1 else { return }
-            _ = actions[0].accessibilityPerformPress()
         }
     }
 

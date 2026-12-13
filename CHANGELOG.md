@@ -3,6 +3,7 @@
 ## 1.1.1 — In development
 
 - Open Extensions → Extension Settings and Imports… directly. Wrapped Finder ZIPs now ignore Mac metadata. Review localized names and optional site access before installing or updating.
+- Give Chromium time to populate its native action menu and fall back to the menu if a pinned control declines the press.
 - Added a clean Mac build check for Google Translate, Dark Reader, uBlock Origin Lite and Bitwarden, including Chromium’s enabled state after restart.
 
 ## 1.1.0 — In development
