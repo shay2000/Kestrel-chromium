@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      adblock_sites:
+        description: Test bundled uBO Lite and browse public sites with blocking enabled and disabled
+        type: boolean
+        default: false
       extension_matrix:
         description: Clean build and verify four Store installs across restart
         type: boolean
@@ -66,7 +70,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -80,7 +84,7 @@ jobs:
           persist-credentials: false
       - run: bash scripts/check-workbuddy-desktop.sh
   extensions:
-    if: ${{ inputs.extension_matrix }}
+    if: ${{ inputs.extension_matrix || inputs.adblock_sites }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -107,9 +111,14 @@ jobs:
           set -euo pipefail
           ./build.sh release
           swiftc scripts/macos-accessibility.swift -o "$KESTREL_STORE_MENU_DRIVER"
-          swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
-          # Exercise the Store copy in isolation, without the default blocker.
-          defaults write com.shayprasad.Kestrel kestrel.extensions.ubol.enabled -bool false
+          if [[ "${{ inputs.adblock_sites }}" == true ]]; then
+            swiftc -D KESTREL_LIFECYCLE_HARNESS -swift-version 5 -parse-as-library \
+              scripts/test-chrome-web-store-macos.swift scripts/test-blocker-macos.swift -o "$RUNNER_TEMP/store"
+          else
+            swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
+            # Exercise the Store copy in isolation, without the default blocker.
+            defaults write com.shayprasad.Kestrel kestrel.extensions.ubol.enabled -bool false
+          fi
           fixture="$RUNNER_TEMP/network-fixture"
           mkdir -p "$fixture/ads" "$fixture/pagead" "$fixture/adserver"
           echo '<!doctype html><title>Local extension network test</title>' > "$fixture/index.html"
@@ -127,7 +136,7 @@ jobs:
           path: ${{ runner.temp }}/matrix
           retention-days: 14
   desktop:
-    if: ${{ !inputs.workbuddy_desktop && !inputs.extension_matrix }}
+    if: ${{ !inputs.workbuddy_desktop && !inputs.extension_matrix && !inputs.adblock_sites }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:

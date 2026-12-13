@@ -21,6 +21,7 @@ struct ChromeWebStoreAcceptance {
     static var testedPID: pid_t?
     static var testedPIDs = Set<Int>()
     static var sockets: [String: URLSessionWebSocketTask] = [:]
+    static var observeNetwork: (([String: Any]) -> Void)?
     static var nextCommandID = 0
     static let port = 9333
     static var uaProbe = false
@@ -411,7 +412,9 @@ struct ChromeWebStoreAcceptance {
             let message = try await socket.receive()
             let bytes: Data
             switch message { case .data(let value): bytes = value; case .string(let value): bytes = Data(value.utf8); @unknown default: continue }
-            guard let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any], object["id"] as? Int == commandID else { continue }
+            guard let object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { continue }
+            if object["method"] != nil { observeNetwork?(object) }
+            guard object["id"] as? Int == commandID else { continue }
             if let error = object["error"] { throw StoreProbeError(message: "CDP \(method): \(error)") }
             return object["result"] as? [String: Any] ?? [:]
         }
