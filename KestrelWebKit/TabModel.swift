@@ -174,6 +174,7 @@ enum BrowserTabRailItem: Identifiable, Equatable {
 }
 
 struct BrowserBookmark: Identifiable, Codable, Equatable, Sendable {
+    var tags: [String]? = nil
     let id: UUID
     var title: String
     var urlString: String

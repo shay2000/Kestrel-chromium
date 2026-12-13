@@ -446,7 +446,7 @@ enum SearchSuggestions {
 
     static func endpoint(for query: String, engine: SearchEngine = .default) -> URL? {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.count >= 2,
+        guard !LocalSearch.isLocal(value), value.count >= 2,
               value.count <= maximumQueryLength,
               URLNormalisation.explicitHTTPURL(from: value) == nil,
               URLNormalisation.schemePrefix(in: value) == nil,

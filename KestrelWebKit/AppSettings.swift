@@ -291,6 +291,15 @@ final class AppSettings: ObservableObject {
         return true
     }
 
+    func tagBookmark(_ id: UUID, text: String) {
+        guard let i = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        var seen = Set<String>()
+        let tags = text.split(separator: ",").map {
+            String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(36))
+        }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        bookmarks[i].tags = tags.isEmpty ? nil : Array(tags.prefix(10))
+    }
+
     func removeBookmark(id: UUID) {
         bookmarks.removeAll { $0.id == id }
     }

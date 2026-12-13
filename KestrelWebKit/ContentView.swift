@@ -588,7 +588,7 @@ struct ContentView: View {
             onRemoveBookmark: settings.removeBookmark,
             tabSnapshot: { tab in await tabs.captureTabSnapshot(for: tab.id) },
             onPreview: tabs.previewPage,
-            showsLabel: showsLabel
+            localTabs: tabs, showsLabel: showsLabel
         )
     }
 
@@ -1894,6 +1894,13 @@ struct TabStripView: View {
         }
         .help(tab.isPinned ? "Remove this tab from the pinned section" : "Keep this website in the pinned section")
         .disabled(!tab.isPinned && (!tab.canPin || pinnedTabs.count >= PinnedTabArchive.maximumCount))
+        if let url = tabs.pageURL(for: tab.id), LocalSearch.clean(url) != url {
+            Button("Copy Clean Link") {
+                let board = NSPasteboard.general
+                board.clearContents()
+                if board.setString(LocalSearch.clean(url).absoluteString, forType: .string) { copyConfirmation = UUID() }
+            }
+        }
         Button("Copy Link") {
             guard let url = tabs.pageURL(for: tab.id) else { return }
             let board = NSPasteboard.general
@@ -2492,7 +2499,7 @@ private struct BrowserToolbar: View {
                         activeAddressField: $activeAddressField,
                         focusTarget: paneID.map(BrowserAddressFocus.pane) ?? .toolbar,
                         focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil,
-                        committedAddress: browser.addressText
+                        localTabs: tabs, committedAddress: browser.addressText
                     )
                     .id(ObjectIdentifier(browser))
                 }
@@ -2751,6 +2758,7 @@ private struct FloatingNewTabSearch: View {
     let onPreview: (String) -> Void
     /// Whether to caption the field. True on the new tab page, false when the
     /// field is floating over a real page.
+    @ObservedObject var localTabs: TabStore
     var showsLabel: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -2837,7 +2845,7 @@ private struct FloatingNewTabSearch: View {
                     activeAddressField: $activeAddressField,
                     focusTarget: .newTab,
                     focusRequest: nil,
-                    assistantOnly: isAssistantOnly,
+                    localTabs: localTabs, assistantOnly: isAssistantOnly,
                     onPreview: onPreview
                 )
                 // Switching into or out of file context changes the legal
@@ -3289,6 +3297,10 @@ private struct AddressEntry: View {
     @Binding var activeAddressField: BrowserAddressFocus?
     let focusTarget: BrowserAddressFocus
     let focusRequest: UUID?
+    @ObservedObject var localTabs: TabStore
+    @Environment(\.openSettings) private var openSettings
+    @State private var visits: [BrowserBookmark] = []
+    @State private var resultKey = ""
     var assistantOnly = false
     var committedAddress: String? = nil
     var onPreview: ((String) -> Void)?
@@ -3367,7 +3379,8 @@ private struct AddressEntry: View {
             screenHeight: panelScreenHeight, offsetFromTop: panelTopAllowance)
         return SuggestionRows(query: assistantOnly ? "" : completionQuery, capacity: capacity,
                               bookmarks: bookmarks, recent: recentSearches, tabs: openTabs,
-                              remote: assistantOnly ? [] : suggestions)
+                              remote: assistantOnly || resultKey != suggestionTaskID ? [] : suggestions,
+                              history: assistantOnly || resultKey != suggestionTaskID ? [] : visits)
     }
 
     /// How many fixed rows sit above the local matches.
@@ -3378,6 +3391,28 @@ private struct AddressEntry: View {
     /// question that would be sent with a maps URL attached. Tab therefore
     /// removes it, and every row below shifts up by one — which is why the
     /// offsets are derived from this rather than written as a literal 2.
+    private var localMode: Bool { !assistantOnly && activeShortcut == nil && LocalSearch.isLocal(completionQuery) }
+    private var commands: [LocalSearch.Match] {
+        LocalSearch.matches(completionQuery, workspaces: localTabs.canSwitchWorkspace ? localTabs.workspaces : [])
+    }
+
+    private func runLocal(_ match: LocalSearch.Match) {
+        activeAddressField = nil
+        if style.isFloating { localTabs.dismissNewTabSearch() }
+        else { text = committedAddress ?? "" }
+        switch match.action {
+        case .history: localTabs.openChromiumPage("chrome://history")
+        case .downloads: localTabs.openChromiumPage("chrome://downloads")
+        case .settings: openSettings()
+        case .workspace(let id): localTabs.switchWorkspace(id)
+        case .newTab: _ = localTabs.openNewTabDashboard()
+        case .answer(let value):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+            if style.isFloating { text = value }
+        }
+    }
+
     private var routeRowCount: Int { assistantOnly ? 1 : (activeShortcut == nil ? 2 : 1) }
 
     /// The height the overlay needs so pointer hits reach every visible row.
@@ -3430,9 +3465,9 @@ private struct AddressEntry: View {
                     fontSize: style.isFloating ? 18 : KestrelTypography.chromeLabelSize,
                     selectAllOnFocus: style == .toolbar,
                     completion: { prefix in
-                        guard !assistantOnly, activeShortcut == nil else { return nil }
+                        guard !assistantOnly, activeShortcut == nil, !LocalSearch.isLocal(prefix) else { return nil }
                         return InlineAddressCompletion.complete(prefix, recentSearches: recentSearches,
-                            bookmarks: bookmarks, openTabs: openTabs, suggestions: suggestions)
+                            bookmarks: bookmarks, openTabs: openTabs, suggestions: resultKey == suggestionTaskID ? suggestions : [])
                     },
                     onSubmit: { value in
                         text = value
@@ -3446,7 +3481,7 @@ private struct AddressEntry: View {
                     onMove: { direction in
                         guard isSuggestionPanelVisible else { return false }
                         let rows = matches
-                        let lastIndex = rows.localCount + rows.remote.count + routeRowCount - 1
+                        let lastIndex = localMode ? max(0, commands.count - 1) : rows.localCount + rows.remote.count + routeRowCount - 1
                         highlightedSuggestion = min(max(highlightedSuggestion + direction, 0), lastIndex)
                         return true
                     },
@@ -3574,20 +3609,23 @@ private struct AddressEntry: View {
         .onHover { isHovering = $0 }
         .animation(suggestionPanelAnimation, value: isSuggestionPanelVisible)
         .task(id: suggestionTaskID) {
-            guard !suggestionQuery.isEmpty else {
-                suggestions = []
-                highlightedSuggestion = 0
-                return
-            }
-
+            let key = suggestionTaskID
+            let query = completionQuery
+            visits = []
             suggestions = []
             highlightedSuggestion = 0
             // Keep the first rows immediate and the network debounce short
             // enough that suggestions feel like they unfold with typing.
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled else { return }
+            guard !assistantOnly, !query.isEmpty, !LocalSearch.isLocal(query) else { return }
+            let found = await Task.detached(priority: .utility) { ProfileHistory.search(query) }.value
+            guard !Task.isCancelled, key == suggestionTaskID else { return }
+            resultKey = key
+            visits = found
+            guard !suggestionQuery.isEmpty else { return }
             let results = await SearchSuggestions.fetch(for: suggestionQuery, engine: searchEngine)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, key == suggestionTaskID else { return }
             suggestions = results
         }
         .onAppear {
@@ -3664,7 +3702,14 @@ private struct AddressEntry: View {
     private var suggestionRows: some View {
         let rows = matches
         return VStack(spacing: 5) {
-            if assistantOnly {
+            if localMode {
+                if commands.isEmpty { Text("No local result").foregroundStyle(.secondary).padding(10) }
+                ForEach(Array(commands.enumerated()), id: \.offset) { index, command in
+                    let math = !completionQuery.hasPrefix(">")
+                    localCompletionSuggestion(title: command.title, subtitle: math ? "Copy result" : "Kestrel",
+                        symbol: math ? "equal.circle" : "command", index: index) { runLocal(command) }
+                }
+            } else if assistantOnly {
                 routeSuggestion(
                     index: 0,
                     symbol: "bubble.left",
@@ -3755,6 +3800,16 @@ private struct AddressEntry: View {
                         ) {
                             onSelectTab(tab)
                         }
+                    }
+                }
+            }
+
+            if !rows.history.isEmpty {
+                suggestionSection("History")
+                ForEach(Array(rows.history.enumerated()), id: \.element.urlString) { offset, page in
+                    localCompletionSuggestion(title: page.displayTitle, subtitle: page.urlString,
+                        symbol: "clock", index: routeRowCount + rows.localCount - rows.history.count + offset) {
+                        onOpenBookmark(page)
                     }
                 }
             }
@@ -3943,6 +3998,10 @@ private struct AddressEntry: View {
     }
 
     private func chooseSuggestion(at index: Int, submittedText: String? = nil) {
+        if localMode {
+            if commands.indices.contains(index) { runLocal(commands[index]) }
+            return
+        }
         if assistantOnly, index == 0 {
             searchWithAssistant(submittedText ?? text)
             return
@@ -3977,7 +4036,12 @@ private struct AddressEntry: View {
             onSelectTab(rows.tabs[tabIndex])
             return
         }
-        let remoteIndex = tabIndex - rows.tabs.count
+        let visitIndex = tabIndex - rows.tabs.count
+        if rows.history.indices.contains(visitIndex) {
+            onOpenBookmark(rows.history[visitIndex])
+            return
+        }
+        let remoteIndex = visitIndex - rows.history.count
         guard rows.remote.indices.contains(remoteIndex) else { return }
         text = rows.remote[remoteIndex]
         submitAddress()
@@ -4006,6 +4070,10 @@ private struct AddressEntry: View {
     }
 
     private func submitAddress(_ value: String) {
+        if !assistantOnly, activeShortcut == nil, LocalSearch.isLocal(value) {
+            if let match = LocalSearch.matches(value, workspaces: localTabs.workspaces).first { runLocal(match) }
+            return
+        }
         if assistantOnly {
             searchWithAssistant(value)
             return
@@ -4021,6 +4089,7 @@ private struct AddressEntry: View {
     }
 
     private func searchWithAssistant(_ value: String) {
+        guard assistantOnly || !LocalSearch.isLocal(value) else { return }
         guard let query = preparedQuery(value) else { return }
         suggestions = []
         activeAddressField = nil

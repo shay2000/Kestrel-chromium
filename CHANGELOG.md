@@ -1,5 +1,11 @@
 # Kestrel Chromium changelog
 
+## 1.0.7 — In development
+
+- Type `>` in either search field for local commands and workspaces, or `= (12 + 3) * 4` to copy an arithmetic result. Local commands stay out of search suggestions.
+- Search eligible Chromium history alongside tabs and bookmarks. Manage tags in General → Browser data and filter Settings by keyword.
+- Copy Clean Link strips common tracking fields. Copy Link keeps the original URL. Recognised signed links stay intact.
+
 ## 1.0.6 — Unreleased
 
 - Drag briefly to reorder or hold over another row to group tabs. ⌘⌥G groups with a neighbour. Rename, collapse, expand or ungroup from the rail.

@@ -60,6 +60,26 @@ struct SettingsView: View {
         }
     }
 
+    @State private var filter = ""
+    @State private var bookmarkFilter = ""
+    @State private var tagging: BrowserBookmark?
+    @State private var draftTags = ""
+
+    private var filteredPages: [Page] {
+        let terms: [Page: String] = [
+            .general: "theme appearance bookmarks tags search engine restore history video picture pip sleep",
+            .personalisation: "profile address name filling",
+            .shortcuts: "keyboard bindings",
+            .assistant: "models provider cli keys codex workbuddy",
+            .privacy: "passkeys permissions page sharing",
+            .connections: "exa mcp claude codex kilo workbuddy server",
+            .extensions: "manifest toolbar sidebar import"
+        ]
+        return Page.allCases.filter { page in
+            filter.isEmpty || (page.title + " " + page.subtitle + " " + (terms[page] ?? "")).localizedCaseInsensitiveContains(filter)
+        }
+    }
+
     private enum FileImportPurpose: Equatable {
         case browserBookmarks
         case webExtension
@@ -101,7 +121,14 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            List(Page.allCases, selection: $selectedPage) { page in
+            VStack(spacing: 3) {
+            TextField("Search settings", text: $filter)
+                .textFieldStyle(.roundedBorder).padding(.horizontal, 10).padding(.top, 14)
+                .onChange(of: filter) { _, _ in
+                    if let page = filteredPages.first, !filteredPages.contains(currentPage) { selectedPage = page }
+                }
+            if filteredPages.isEmpty { Text("No settings found").font(.caption).foregroundStyle(.secondary) }
+            List(filteredPages, selection: $selectedPage) { page in
                 HStack(spacing: 10) {
                     Image(systemName: page.symbol)
                         .foregroundStyle(.primary)
@@ -120,7 +147,7 @@ struct SettingsView: View {
             .listStyle(.sidebar)
             .accentColor(ComposerAccessoryPalette.lavenderInk)
             .scrollContentBackground(.hidden)
-            .padding(.top, 12)
+            }
             .frame(width: 190)
 
             Divider()
@@ -399,6 +426,30 @@ struct SettingsView: View {
                     isImportingFile = true
                 }
                 .help("Choose an exported bookmarks file to add safe HTTP or HTTPS links to Kestrel")
+            }
+            if !settings.bookmarks.isEmpty {
+                DisclosureGroup("Manage bookmark tags") {
+                    TextField("Filter bookmarks", text: $bookmarkFilter)
+                    ForEach(settings.bookmarks.filter { item in
+                        bookmarkFilter.isEmpty || (item.displayTitle + " " + item.urlString + " " +
+                            (item.tags ?? []).joined(separator: " ")).localizedCaseInsensitiveContains(bookmarkFilter)
+                    }.prefix(30)) { item in
+                        HStack {
+                            Text(item.displayTitle).lineLimit(1)
+                            Spacer()
+                            Button(item.tags?.joined(separator: ", ") ?? "Add tags…") {
+                                draftTags = (item.tags ?? []).joined(separator: ", ")
+                                tagging = item
+                            }.lineLimit(1)
+                        }
+                    }
+                }
+                .alert("Bookmark tags", isPresented: Binding(get: { tagging != nil }, set: { if !$0 { tagging = nil } }),
+                       presenting: tagging) { item in
+                    TextField("Separate tags with commas", text: $draftTags)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Save") { settings.tagBookmark(item.id, text: draftTags) }
+                } message: { _ in Text("Use up to ten comma-separated tags. Leave blank to remove them.") }
             }
             Text("Only HTTP(S) bookmarks are added. Passwords, cookies and browsing history are not imported.")
                 .settingsSupportingCopy()

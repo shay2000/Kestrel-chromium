@@ -125,10 +125,11 @@ struct SuggestionRows {
     let recent: [String]
     let tabs: [BrowserTab]
     let remote: [String]
-    var localCount: Int { bookmarks.count + recent.count + tabs.count }
+    let history: [BrowserBookmark]
+    var localCount: Int { bookmarks.count + recent.count + tabs.count + history.count }
 
     init(query: String, capacity: Int, bookmarks: [BrowserBookmark],
-         recent: [String], tabs: [BrowserTab], remote: [String]) {
+         recent: [String], tabs: [BrowserTab], remote: [String], history: [BrowserBookmark] = []) {
         let limit = min(capacity, SuggestionPanelLayout.localSectionLimit)
         func firstMatches<T>(_ items: [T], matches: (T) -> Bool) -> [T] {
             guard limit > 0, !query.isEmpty else { return [] }
@@ -140,12 +141,18 @@ struct SuggestionRows {
             return found
         }
         func contains(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(query) }
-        let saved = firstMatches(bookmarks) { contains($0.displayTitle) || contains($0.urlString) }
+        let saved = firstMatches(bookmarks) { contains($0.displayTitle) || contains($0.urlString) || $0.tags?.contains(where: contains) == true }
         let searches = firstMatches(recent, matches: contains)
         let pages = firstMatches(tabs) {
             !$0.urlString.isEmpty && (contains($0.displayTitle) || contains($0.urlString))
         }
-        let budget = SuggestionPanelLayout.allocate(capacity: capacity, bookmarkMatches: saved.count,
+        var seen = Set(saved.map(\.urlString) + pages.map(\.urlString))
+        let visits = firstMatches(history) {
+            (contains($0.displayTitle) || contains($0.urlString)) && seen.insert($0.urlString).inserted
+        }
+        let reserved = min(visits.count, max(0, capacity - [saved.isEmpty, searches.isEmpty, pages.isEmpty, remote.isEmpty].filter { !$0 }.count))
+        self.history = Array(visits.prefix(reserved))
+        let budget = SuggestionPanelLayout.allocate(capacity: capacity - reserved, bookmarkMatches: saved.count,
             recentMatches: searches.count, tabMatches: pages.count, remoteMatches: remote.count)
         self.bookmarks = Array(saved.prefix(budget.bookmarks))
         self.recent = Array(searches.prefix(budget.recentSearches))
