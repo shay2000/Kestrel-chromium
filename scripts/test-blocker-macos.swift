@@ -95,17 +95,39 @@ struct BlockerAcceptance {
               try await Probe.evaluate(page, "document.body.innerText.length > 300") as? Bool == true else {
             throw StoreProbeError(message: "Article did not render at the selected path")
         }
+        func history(_ stage: String) async throws {
+            let state = try await Probe.cdp(page, "Page.getNavigationHistory")
+            let entries = state["entries"] as? [[String:Any]] ?? []
+            let steps = entries.map { row -> String in
+                let value = URL(string:row["url"] as? String ?? "")?.path
+                if value == from { return "index" }
+                if value == path { return "article" }
+                return "other"
+            }
+            Probe.record("history", ["stage":stage,"mode":mode,"site":site,"steps":steps,
+                                     "index":state["currentIndex"] as? Int ?? -1])
+        }
+        try await history("before-back")
         for down in [true,false] {
             let key = CGEvent(keyboardEventSource:nil, virtualKey:33, keyDown:down)
             key?.flags = .maskCommand
             key?.post(tap:.cghidEventTap)
         }
-        await Probe.pause(3)
-        guard try await Probe.evaluate(page,"location.pathname") as? String == from else {
-            try Probe.capture(mode + "-" + site + "-back-failure")
-            throw StoreProbeError(message: "Command-[ did not return to the original page")
+        // Wait for the original body after the one keypress. A cold page
+        // can outlive the old three-second delay, especially with ads.
+        for attempt in 1...40 {
+            await Probe.pause(0.5)
+            if let result = try? await Probe.evaluate(page,
+                "({path:location.pathname,ready:document.body?.innerText.length > 300})") as? [String: Any],
+                result["path"] as? String == from, result["ready"] as? Bool == true {
+                try await history("returned")
+                Probe.record("article_and_back", ["mode":mode,"site":site,"polls":attempt])
+                return
+            }
         }
-        Probe.record("article_and_back", ["mode":mode,"site":site])
+        try await history("back-failure")
+        try Probe.capture(mode + "-" + site + "-back-failure")
+        throw StoreProbeError(message: "Command-[ did not return to the original page")
     }
 
     static func main() async {
