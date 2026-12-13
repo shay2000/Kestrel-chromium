@@ -1289,9 +1289,14 @@ class MenuAudit:
             return helper_call(self.helper, self.pid, kind, arg)
 
         def row(label):
-            for node in helper_call(self.helper, self.pid, "layout"):
-                if node.get("onscreen") and label in [node.get("AXTitle"), node.get("AXDescription")]:
-                    return node.get("frame")
+            nodes = helper_call(self.helper, self.pid, "layout")
+            seam = next(n["frame"]["x"] + n["frame"]["width"]/2 for n in nodes
+                        if "Resize tab sidebar" in (n["AXDescription"], n["AXTitle"]) and n.get("frame"))
+            for node in nodes:
+                rect = node.get("frame")
+                if (rect and rect["x"] + rect["width"] <= seam and rect["height"] >= 20
+                        and label in (node["AXTitle"], node["AXDescription"])):
+                    return rect
 
         def screen(stage):
             time.sleep(0.6)
@@ -1402,11 +1407,10 @@ class MenuAudit:
                 for stage in ["primary", "secondary", "return"]:
                     self.close()
                     self.start(["--kestrel-profile="+profile] if stage == "secondary" else [])
-                    self.key(37, "command")
-                    time.sleep(0.5)
-                    self.key(0, "command")
-                    helper_call(self.helper, self.pid, "native-key", f"http://127.0.0.1:{server.server_port}/{marker}/{stage}")
-                    self.key(36)
+                    time.sleep(1)
+                    run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{marker}/{stage}"])
+                    time.sleep(1)
+                    capture_screenshot(self.out / f"screens/kestrel-settings-profile-{stage}.jpg", quality=88)
                     self.wait(lambda: any(entry.startswith(stage+"-") for entry in seen), stage+" page")
                     time.sleep(2)
                     self.key(12, "command")
@@ -1442,7 +1446,7 @@ class MenuAudit:
                                            "kestrel.tabs.session.v1": json.dumps(session).encode()}))
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
         self.start()
-        helper_call(self.helper, self.pid, "resize", "600,400")
+        helper_call(self.helper, self.pid, "resize", "700,520")
         time.sleep(1)
         self.key(25, "command")
         time.sleep(1)
@@ -1461,11 +1465,16 @@ class MenuAudit:
             self.start()
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
-                self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks, self.organisation_checks, self.profile_checks, self.crowded_rail_checks]:
+                checks = [self.organisation_checks, self.profile_checks, self.crowded_rail_checks]
+                if os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
+                    self.capture_settings(focused=True)
+                    checks = [self.session_checks, self.download_checks, self.media_checks, self.window_checks,
+                              self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks] + checks
+                for check in checks:
                     try:
                         check()
                     except Exception as error:
+                        capture_screenshot(self.out / f"screens/kestrel-settings-error-{check.__name__}.jpg", quality=88)
                         self.errors.append(f"{check.__name__}: {error}")
                         if process_id(self.executable):
                             self.key(53)

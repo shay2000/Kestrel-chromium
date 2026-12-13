@@ -1963,7 +1963,7 @@ struct TabStripView: View {
 
     private func tabDragTarget(for tab: BrowserTab) -> TabDragTarget {
         TabDragTarget(tab: tab, tabs: tabs, reduceMotion: reduceMotion, frames: tabFrames,
-                      draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: groupDropID)
+                      draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: $groupDropID)
     }
 
 }
@@ -2097,7 +2097,7 @@ private struct TabDragTarget: ViewModifier {
     let frames: [UUID: CGRect]
     @Binding var draggedID: UUID?
     @Binding var targetID: UUID?
-    let groupDropID: UUID?
+    @Binding var groupDropID: UUID?
     @GestureState private var translation = CGSize.zero
 
     // Shift the artwork only. The original slot frames stay fixed while the
