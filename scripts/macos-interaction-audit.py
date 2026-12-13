@@ -18,10 +18,16 @@ def run(*args):
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    blocked_requests = 0
+    control_requests = 0
     preview_requests = 0
     offline = True
 
     def do_GET(self):
+        if self.path == "/audit-blocked":
+            Fixture.blocked_requests += 1
+        if self.path == "/audit-control":
+            Fixture.control_requests += 1
         page = b"""<!doctype html><meta charset="utf-8"><title>Kestrel Motion Fixture</title>
 <style>body{margin:0;background:#e8f2f8;color:#173447;font:22px system-ui}
 header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</style>
@@ -518,19 +524,51 @@ class Audit:
         path = self.out.parent / "kestrel-audit-extension.zip"
         manifest = {
             "manifest_version": 3, "name": "Kestrel Local Import Audit", "version": "1.0.0",
-            "permissions": ["storage"],
+            "permissions": ["storage", "scripting", "declarativeNetRequestWithHostAccess"],
+            "host_permissions": ["http://127.0.0.1/*"],
+            "background": {"service_worker": "worker.js"},
             "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
         }
         with zipfile.ZipFile(path, "w") as package:
             package.writestr("manifest.json", json.dumps(manifest))
-            package.writestr("content.js", """
-chrome.storage.local.set({importAudit:true}, () => {
-    if (chrome.runtime.lastError) return;
-    const marker = document.createElement('h2');
-    marker.textContent = location.pathname === '/popup' ? 'Popup active' :
-        location.pathname === '/preview' ? 'Preview active' : 'Origin active';
-    document.querySelector('main')?.append(marker);
+            package.writestr("worker.js", """
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message !== "probe" || !sender.tab) return false;
+    (async () => {
+        const tab = await chrome.tabs.get(sender.tab.id);
+        const win = await chrome.windows.get(tab.windowId);
+        if (win.id !== sender.tab.windowId) throw Error("window");
+        await chrome.storage.local.set({importAudit:true});
+        if (!(await chrome.storage.local.get("importAudit")).importAudit) throw Error("storage");
+        const [result] = await chrome.scripting.executeScript({
+            target: {tabId: tab.id}, func: () => location.origin
+        });
+        if (result.result !== new URL(sender.url).origin) throw Error("scripting");
+        await chrome.declarativeNetRequest.updateSessionRules({
+            removeRuleIds: [1],
+            addRules: [{id:1, action:{type:"block"}, condition:{
+                urlFilter:"|" + result.result + "/audit-blocked|", resourceTypes:["xmlhttprequest"]
+            }}]
+        });
+        return "ready";
+    })().then(reply, error => reply(error.message));
+    return true;
 });
+""")
+            package.writestr("content.js", """
+(async () => {
+    const marker = document.createElement('h2');
+    try {
+        const result = await chrome.runtime.sendMessage("probe");
+        if (result !== "ready") throw Error(result);
+        await fetch("/audit-control", {cache:"no-store"});
+        const blocked = await fetch("/audit-blocked", {cache:"no-store"}).then(()=>false, ()=>true);
+        if (!blocked) throw Error("rule inactive");
+        marker.textContent = location.pathname === '/popup' ? 'Popup active' :
+            location.pathname === '/preview' ? 'Preview active' : 'Origin active';
+    } catch (error) { marker.textContent = "Probe failed " + error.message; }
+    document.querySelector('main')?.append(marker);
+})();
 """)
         return path
 
@@ -638,6 +676,8 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.wait(lambda: self.count("Approve Import") == 0, "cancelling closes the permission review")
         self.snapshot("import-cancel", "Discarded Kestrel Local Import Audit")
         self.choose_package(path)
+        self.click("declarativeNetRequestWithHostAccess")
+        self.click("scripting")
         self.click("storage")
         if self.enabled("Approve Import"):
             raise RuntimeError("Import approval became enabled without the required site access")
@@ -651,6 +691,9 @@ chrome.storage.local.set({importAudit:true}, () => {
         self.launch()
         self.open_fixture()
         self.wait(lambda: self.has_text("Origin active"), "imported extension used its storage permission and ran after restart")
+        if not Fixture.control_requests or Fixture.blocked_requests:
+            raise RuntimeError("Expected the control request alone to reach the fixture")
+        self.record("MV3 worker, messaging, tab, window, storage, scripting and network filtering passed")
         self.snapshot("import-active", "Origin active")
 
 
