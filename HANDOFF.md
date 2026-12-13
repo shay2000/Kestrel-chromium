@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**First 1.1.2 site sample** · Both controls worked on a disposable Mac. [Measurements, screenshots and known issues](docs/BLOCKING_1_1_2.md#first-public-site-sample-on-13-december-2026). The first navigation check missed a Wikipedia link in both modes. See the test at `0c45695` for the expanded article and Back checks.
+
 **1.1.2 development** · [Bundled blocker, build and test steps](docs/BLOCKING_1_1_2.md). Use the official Chromium MV3 build. Keep the built-in blocker disabled for the independent Store matrix.
 
 **1.1.1 development** · [Extension tests and reproduction](docs/EXTENSIONS_1_1_1.md). Four Store installs survived restart. Wrapped ZIP and signed CRX3 fixtures passed the native review and live MV3 checks. No signed-in provider flows were attempted.

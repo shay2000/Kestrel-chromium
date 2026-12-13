@@ -14,3 +14,19 @@ If a Chrome Web Store copy is already installed in the profile, Kestrel leaves i
 ## Reading the results
 
 A local HTTP server serves identical inert scripts. EasyList in the pinned build contains block rules 214 and 279 for `/pogoadkit.js` and `/anymanagerrecover.js`. Check the ordinary control, both matching paths and the other paths before and after toggling. The public-site run visits the same five URLs, measures one seven-second window per visit with Chromium's network cache disabled, then scrolls and captures navigation evidence. Counts are per page target. A client-blocked request is distinct from another network failure. Response sizes, consent screens, advertising auctions, cookies, geography and warm connections can vary. Do not interpret two sequential visits as a controlled speed benchmark.
+
+## First public-site sample on 13 December 2026
+
+[Run at 2485301](https://github.com/shay2000/Kestrel-chromium/actions/runs/49145021207) · [Screenshots and aggregate events](https://github.com/shay2000/Kestrel-chromium/actions/runs/49145021207/artifacts/16689635971). Blocking started enabled. The Extensions menu disabled it and Settings re-enabled it. Each change was followed by a normal relaunch. The two EasyList paths failed to load only in the enabled runs, with all ten controls still working. All five home or documentation pages returned HTTP 200 in both modes.
+
+| Page | Requests on / off | Client blocks on / off | Encoded MB on / off | DOM ready ms on / off |
+| --- | ---: | ---: | ---: | ---: |
+| Wikipedia Web browser | 42 / 34 | 1 / 0 | 0.53 / 0.31 | 340 / 321 |
+| Ars Technica | 46 / 255 | 8 / 0 | 1.44 / 5.00 | 2,011 / 1,145 |
+| Guardian International | 183 / 308 | 45 / 0 | 1.78 / 3.82 | 463 / 952 |
+| The Verge | 186 / 406 | 13 / 0 | 2.52 / 6.47 | 737 / 1,968 |
+| MDN CSS | 67 / 73 | 4 / 0 | 0.31 / 0.45 | 578 / 416 |
+
+Across these visits, 524 versus 1,076 requests and 6.59 versus 16.05 MB finished transferring in the sample window. Preventing a script from running can avoid additional requests. The 71 explicit client blocks do not account for every difference. DOM readiness was slower on three pages with blocking on. The network totals include two other failures with blocking on and 71 with it off. No enabled page reported a broken completed image. The Verge reported two with blocking off.
+
+The visual review showed the top ad absent on Ars and MDN and the Guardian retaining an empty ad slot above its fundraising panel. The Verge retained a privacy notice. No consent or purchase controls were selected. A hard-coded Wikipedia link selector failed in both modes, making this run red despite the working blocker. The subsequent test selects a visible same-origin article, verifies the clicked path and sends Command-[ to return.
