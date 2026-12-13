@@ -14,6 +14,22 @@ final class BundledBlockerTests: XCTestCase {
         XCTAssertTrue(BundledBlocker.requested(defaults))
     }
 
+    @MainActor
+    func testCookieChoicesAreOptInAndIndependent() async {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertFalse(settings.consentEnabled)
+        settings.consentEnabled = true
+        settings.bundledBlockerEnabled = false
+        let restored = AppSettings(defaults: defaults)
+        XCTAssertTrue(restored.consentEnabled)
+        XCTAssertFalse(restored.bundledBlockerEnabled)
+        restored.consentEnabled = false
+        XCTAssertFalse(defaults.bool(forKey: BundledBlocker.consentKey))
+    }
+
     func testStableProfilePathRefreshAndStorePriority() throws {
         let fm = FileManager.default
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -37,5 +53,9 @@ final class BundledBlockerTests: XCTestCase {
         try fm.createDirectory(at: root.appendingPathComponent("Default/Extensions/" + BundledBlocker.storeID),
                                withIntermediateDirectories: true)
         XCTAssertEqual(prepare(true), .managed)
+        let consent = BundledBlocker.prepare(source: source, root: root, enabled: true, id: BundledBlocker.consentID)
+        XCTAssertNotNil(consent.directory)
+        XCTAssertNotEqual(consent.directory, copy)
+        XCTAssertEqual(BundledBlocker.prepare(source: source, root: root, enabled: false, id: BundledBlocker.consentID), .off)
     }
 }
