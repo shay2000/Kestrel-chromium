@@ -41,6 +41,8 @@ final class TabStore: ObservableObject {
     }
 
     private func saveSplit(_ split: BrowserSplit) {
+        collection.leaveGroup(split.leftTabID)
+        collection.leaveGroup(split.rightTabID)
         let index = splits.firstIndex { $0.id == split.id } ?? splits.count
         splits.removeAll {
             $0.id == split.id || $0.side(containing: split.leftTabID) != nil
@@ -178,6 +180,7 @@ final class TabStore: ObservableObject {
     }
 
     private func selectionChanged(from previous: UUID?) {
+        if let group = selectedTab?.group, group.collapsed { collection.editGroup(group.id, collapsed: false) }
         for id in visibleIDs {
             lastUsed[id] = Date()
             wake(id)
@@ -849,6 +852,53 @@ final class TabStore: ObservableObject {
             _ = newTab()
             presentNewTabSearch()
         }
+    }
+
+    @Published var editingGroup: TabGroup?
+
+    func canGroup(_ id: UUID) -> Bool {
+        id != previewID && split(containing: id) == nil &&
+            tabs.contains { $0.id == id && !$0.isPinned && !$0.isAssistant }
+    }
+
+    func neighbourForGroup(_ id: UUID) -> UUID? {
+        guard canGroup(id), let i = tabs.firstIndex(where: { $0.id == id }) else { return nil }
+        let own = tabs[i].group?.id
+        let candidates = Array(tabs[..<i].reversed()) + Array(tabs.dropFirst(i + 1))
+        return candidates.first { canGroup($0.id) && (own == nil || $0.group?.id != own) }?.id
+    }
+
+    func groupTab(_ id: UUID, with destination: UUID) {
+        guard canGroup(id), canGroup(destination) else { return }
+        let newGroup = tabs.first { $0.id == destination }?.group == nil
+        if let group = collection.join(id, to: destination), newGroup { editingGroup = group }
+    }
+
+    func editGroup(_ id: UUID, name: String? = nil, collapsed: Bool? = nil) {
+        collection.editGroup(id, name: name, collapsed: collapsed)
+    }
+
+    func ungroup(_ id: UUID) { collection.ungroup(id) }
+    func removeFromGroup(_ id: UUID) { collection.leaveGroup(id) }
+
+    func canCloseGroup(_ id: UUID) -> Bool {
+        let pages = tabs.filter { $0.group?.id == id }
+        let protected = downloads.protectedTabs.union(audibleIDs).union(pendingPageCloses.keys)
+        return !cleanupInProgress && !pages.isEmpty && pages.count <= 20 && pages.allSatisfy {
+            !protected.contains($0.id) && $0.id != backgroundAgentTabID && $0.id != automaticVideoID &&
+            URLNormalisation.explicitHTTPURL(from: $0.urlString) != nil
+        }
+    }
+
+    func closeGroup(_ id: UUID) {
+        guard canCloseGroup(id) else { return }
+        let approved = tabs.filter { $0.group?.id == id }
+        if selectedTab?.group?.id == id {
+            if let next = tabs.first(where: { $0.group?.id != id && !$0.isPinned }) { select(id: next.id) }
+            else { _ = newTab() }
+        }
+        guard selectedTab?.group?.id != id else { return }
+        cleanUp(approved)
     }
 
     func toggleMute(_ id: UUID) {

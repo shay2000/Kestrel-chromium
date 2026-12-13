@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## 1.0.6 — In development
+
+- Tab groups keep related pages together in the sidebar and in opt-in session restore.
+
 ## 1.0.5 — Unreleased
 
 - Choose automatic Picture in Picture separately for tab changes and window or app changes in General. Both are off by default. Eligible inactive tabs can also sleep in memory after 15, 30 or 60 minutes.

@@ -20,6 +20,7 @@ struct BrowserTab: BrowserTabModel, Equatable, Sendable {
     var isPinned: Bool
     var createdAt: Date
     var customTitle: String?
+    var group: TabGroup? = nil
     /// The shortcut stays anchored while its live page navigates elsewhere.
     var pinnedPage: BrowserBookmark?
     /// True when this tab holds the assistant conversation rather than a web
@@ -442,6 +443,7 @@ struct TabCollection: Equatable, Sendable {
         } else {
             tabs.append(tab)
         }
+        if tab.group != nil { coalesceGroups() }
         if select {
             selectedID = tab.id
         }
@@ -488,6 +490,7 @@ struct TabCollection: Equatable, Sendable {
         guard let index = tabs.firstIndex(where: { $0.id == id }),
               tabs[index].isPinned != pinned else { return }
         var tab = tabs.remove(at: index)
+        tab.group = nil
         tab.isPinned = pinned
         tab.pinnedPage = pinned ? BrowserBookmark(id: id, title: tab.title, urlString: tab.urlString, faviconURL: tab.faviconURL) : nil
         if pinned {
@@ -511,7 +514,16 @@ struct TabCollection: Equatable, Sendable {
               let source = tabs.firstIndex(where: { $0.id == id }),
               let target = tabs.firstIndex(where: { $0.id == targetID }),
               tabs[source].isPinned == tabs[target].isPinned else { return false }
-        let tab = tabs.remove(at: source)
+        let destination = tabs[target].group
+        var tab = tabs.remove(at: source)
+        if tab.group?.id != destination?.id {
+            tab.group = nil
+            if let destination {
+                let indices = tabs.indices.filter { tabs[$0].group?.id == destination.id }
+                tabs.insert(tab, at: source < target ? indices.last! + 1 : indices.first!)
+                return true
+            }
+        }
         tabs.insert(tab, at: target)
         return true
     }
@@ -538,11 +550,90 @@ struct TabCollection: Equatable, Sendable {
     /// alternative — adding a tab and leaving the empty one behind — puts a
     /// blank row in the rail beside every chat started from the new tab page.
     mutating func makeAssistant(id: UUID, title: String = "Assistant") {
+        leaveGroup(id)
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         tabs[index].isAssistant = true
         tabs[index].title = title
         tabs[index].urlString = ""
         tabs[index].faviconURL = nil
+    }
+}
+
+/// Group membership travels with the tab through close/undo. Keep a group's
+/// rows contiguous so keyboard traversal and the rail always agree.
+struct TabGroup: Codable, Equatable, Sendable, Identifiable {
+    let id: UUID
+    var name: String
+    var collapsed: Bool
+
+    init(id: UUID = UUID(), name: String, collapsed: Bool = false) {
+        self.id = id
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.name = trimmed.isEmpty ? "Tab group" : String(trimmed.prefix(48))
+        self.collapsed = collapsed
+    }
+}
+
+extension TabCollection {
+    var groups: [TabGroup] {
+        var seen = Set<UUID>()
+        return tabs.compactMap { tab in
+            guard let group = tab.group, seen.insert(group.id).inserted else { return nil }
+            return group
+        }
+    }
+
+    mutating func coalesceGroups() {
+        var members: [UUID: [BrowserTab]] = [:]
+        for tab in tabs {
+            if let id = tab.group?.id { members[id, default: []].append(tab) }
+        }
+        guard !members.isEmpty else { return }
+        var ordered: [BrowserTab] = []
+        for tab in tabs {
+            guard let group = tab.group else { ordered.append(tab); continue }
+            for var member in members.removeValue(forKey: group.id) ?? [] {
+                member.group = group
+                ordered.append(member)
+            }
+        }
+        tabs = ordered
+    }
+
+    @discardableResult
+    mutating func join(_ source: UUID, to target: UUID) -> TabGroup? {
+        guard source != target, let i = tabs.firstIndex(where: { $0.id == source }),
+              let j = tabs.firstIndex(where: { $0.id == target }),
+              !tabs[i].isPinned, !tabs[j].isPinned, !tabs[i].isAssistant, !tabs[j].isAssistant else { return nil }
+        let host = URL(string: tabs[j].urlString)?.host ?? "Tab group"
+        var group = tabs[j].group ?? TabGroup(name: host)
+        group.collapsed = false
+        tabs[j].group = group
+        var moved = tabs.remove(at: i)
+        moved.group = group
+        let end = tabs.lastIndex { $0.group?.id == group.id }!
+        tabs.insert(moved, at: end + 1)
+        editGroup(group.id, collapsed: false)
+        return group
+    }
+
+    mutating func editGroup(_ id: UUID, name: String? = nil, collapsed: Bool? = nil) {
+        for i in tabs.indices where tabs[i].group?.id == id {
+            if let name { tabs[i].group?.name = TabGroup(name: name).name }
+            if let collapsed { tabs[i].group?.collapsed = collapsed }
+        }
+    }
+
+    mutating func ungroup(_ id: UUID) {
+        for i in tabs.indices where tabs[i].group?.id == id { tabs[i].group = nil }
+    }
+
+    mutating func leaveGroup(_ id: UUID) {
+        guard let i = tabs.firstIndex(where: { $0.id == id }), let group = tabs[i].group else { return }
+        var tab = tabs.remove(at: i)
+        tab.group = nil
+        let next = tabs.lastIndex { $0.group?.id == group.id }.map { $0 + 1 } ?? i
+        tabs.insert(tab, at: next)
     }
 }
 

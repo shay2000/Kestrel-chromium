@@ -10,6 +10,7 @@ struct BrowserSession: Codable {
     struct Page: Codable {
         let id: UUID
         let address: String
+        var group: TabGroup? = nil
     }
     struct Pair: Codable {
         let left: UUID
@@ -38,7 +39,7 @@ struct BrowserSession: Codable {
                        preview: UUID?) -> Data? {
         let pages = collection.tabs.filter {
             !$0.isPinned && !$0.isAssistant && $0.id != preview && destination($0.urlString) != nil
-        }.prefix(limit).map { Page(id: $0.id, address: $0.urlString) }
+        }.prefix(limit).map { Page(id: $0.id, address: $0.urlString, group: $0.group) }
         let valid = Set(pages.map(\.id) + collection.pinnedTabs.map(\.id))
         let pairs = splits.filter { valid.contains($0.leftTabID) && valid.contains($0.rightTabID) }
             .map { Pair(left: $0.leftTabID, right: $0.rightTabID, fraction: $0.leadingFraction) }
@@ -57,7 +58,11 @@ struct BrowserSession: Codable {
         var ids = Set(pins.map(\.id))
         for page in session.pages {
             guard let url = destination(page.address), ids.insert(page.id).inserted else { continue }
-            tabs.append(BrowserTab(id: page.id, title: url.host ?? "Tab", urlString: url.absoluteString))
+            var tab = BrowserTab(id: page.id, title: url.host ?? "Tab", urlString: url.absoluteString)
+            if let group = page.group {
+                tab.group = TabGroup(id: group.id, name: group.name, collapsed: group.collapsed)
+            }
+            tabs.append(tab)
         }
         guard let selected = session.selected.flatMap({ ids.contains($0) ? $0 : nil })
                 ?? tabs.first(where: { !$0.isPinned })?.id else { return nil }
@@ -71,6 +76,9 @@ struct BrowserSession: Codable {
             splits.append(split)
             occupied.formUnion([pair.left, pair.right])
         }
-        return (TabCollection(tabs: tabs, selectedID: selected), splits, session.sidebar)
+        var collection = TabCollection(tabs: tabs, selectedID: selected)
+        for id in occupied { collection.leaveGroup(id) }
+        collection.coalesceGroups()
+        return (collection, splits, session.sidebar)
     }
 }

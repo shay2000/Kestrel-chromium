@@ -1393,6 +1393,8 @@ struct TabStripView: View {
     @State private var tabFrames: [UUID: CGRect] = [:]
     @State private var draggedTabID: UUID?
     @State private var dragTargetID: UUID?
+    @State private var groupDropID: UUID?
+    @State private var groupName = ""
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
     /// Opens a chat on the assistant page. nil asks for a fresh conversation.
@@ -1447,6 +1449,25 @@ struct TabStripView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
         .coordinateSpace(name: "tab-rail")
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+        .task(id: dragTargetID) {
+            groupDropID = nil
+            guard let source = draggedTabID, let target = dragTargetID, source != target,
+                  tabs.canGroup(source) else { return }
+            do { try await Task.sleep(nanoseconds: 700_000_000) } catch { return }
+            guard draggedTabID == source, dragTargetID == target else { return }
+            if let folder = tabs.collection.groups.first(where: { $0.id == target }) {
+                if folder.collapsed { tabs.editGroup(target, collapsed: false) }
+                groupDropID = target
+            } else if tabs.canGroup(target) { groupDropID = target }
+        }
+        .onChange(of: tabs.editingGroup) { _, group in groupName = group?.name ?? "" }
+        .alert("Name Tab Group", isPresented: Binding(
+            get: { tabs.editingGroup != nil }, set: { if !$0 { tabs.editingGroup = nil } }
+        ), presenting: tabs.editingGroup) { group in
+            TextField("Group name", text: $groupName)
+            Button("Keep Name", role: .cancel) {}
+            Button("Save") { tabs.editGroup(group.id, name: groupName) }
+        }
         .fontDesign(.default)
         .animation(reduceMotion ? nil : .snappy(duration: 0.20), value: tabs.tabs.map(\.id))
         .sheet(isPresented: $isAddingPin) {
@@ -1544,7 +1565,7 @@ struct TabStripView: View {
                 LazyVStack(alignment: .leading, spacing: 3) {
                     ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
                         switch item {
-                        case .tab(let tab): row(for: tab)
+                        case .tab(let tab): groupedRow(tab)
                         case .split(let split): splitRow(split)
                         }
                     }
@@ -1621,6 +1642,67 @@ struct TabStripView: View {
                     .padding(.trailing, 8)
             }
             }
+        }
+    }
+
+    private func groupHeader(_ group: TabGroup) -> some View {
+        HStack(spacing: 5) {
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
+                    tabs.editGroup(group.id, collapsed: !group.collapsed)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: group.collapsed ? "folder.fill" : "folder")
+                        .foregroundStyle(Color.accentColor)
+                    if !isCompact {
+                        Text(group.name).lineLimit(1).font(KestrelTypography.chromeLabel.weight(.medium))
+                        Spacer(minLength: 0)
+                        Text(String(tabs.tabs.filter { $0.group?.id == group.id }.count))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(group.collapsed ? "Expand" : "Collapse") group \(group.name)")
+            if !isCompact {
+                Menu {
+                    groupActions(group)
+                } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel("Manage group \(group.name)")
+            }
+        }
+        .padding(.horizontal, 7).frame(height: 30)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .contextMenu { groupActions(group) }
+        .help(group.name)
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: TabFramePreference.self,
+                    value: [group.id: geometry.frame(in: .named("tab-rail"))])
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func groupActions(_ group: TabGroup) -> some View {
+        Button("Rename Group…") { tabs.editingGroup = group }
+        Button("Ungroup Tabs") { tabs.ungroup(group.id) }
+        Divider()
+        Button("Close Group", role: .destructive) { tabs.closeGroup(group.id) }
+            .disabled(!tabs.canCloseGroup(group.id))
+    }
+
+    @ViewBuilder
+    private func groupedRow(_ tab: BrowserTab) -> some View {
+        if let group = tab.group {
+            if tabs.tabs.first(where: { $0.group?.id == group.id })?.id == tab.id {
+                groupHeader(group)
+            }
+            if !group.collapsed { row(for: tab).padding(.leading, isCompact ? 0 : 9) }
+        } else {
+            row(for: tab)
         }
     }
 
@@ -1714,6 +1796,24 @@ struct TabStripView: View {
 
     @ViewBuilder
     private func tabMenu(for tab: BrowserTab) -> some View {
+        if tabs.canGroup(tab.id) {
+            Menu("Tab Group") {
+                if let neighbour = tabs.neighbourForGroup(tab.id) {
+                    Button("Group with Neighbour…") { tabs.groupTab(tab.id, with: neighbour) }
+                }
+                ForEach(tabs.collection.groups.filter { $0.id != tab.group?.id }) { group in
+                    Button("Move to " + group.name) {
+                        if let target = tabs.tabs.first(where: { $0.group?.id == group.id }) {
+                            tabs.groupTab(tab.id, with: target.id)
+                        }
+                    }
+                }
+                if let group = tab.group {
+                    Button("Remove from Group") { tabs.removeFromGroup(tab.id) }
+                    groupActions(group)
+                }
+            }
+        }
         Button("Add Pinned Website…") { isAddingPin = true }
             .help("Add a website shortcut to the pinned section")
         Divider()
@@ -1804,7 +1904,7 @@ struct TabStripView: View {
 
     private func tabDragTarget(for tab: BrowserTab) -> TabDragTarget {
         TabDragTarget(tab: tab, tabs: tabs, reduceMotion: reduceMotion, frames: tabFrames,
-                      draggedID: $draggedTabID, targetID: $dragTargetID)
+                      draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: groupDropID)
     }
 
 }
@@ -1938,12 +2038,13 @@ private struct TabDragTarget: ViewModifier {
     let frames: [UUID: CGRect]
     @Binding var draggedID: UUID?
     @Binding var targetID: UUID?
+    let groupDropID: UUID?
     @GestureState private var translation = CGSize.zero
 
     // Shift the artwork only. The original slot frames stay fixed while the
     // pointer crosses a row or wraps from one grid column to the next.
     private var previewOffset: CGSize {
-        guard let draggedID, let targetID, draggedID != tab.id,
+        guard groupDropID == nil, let draggedID, let targetID, draggedID != tab.id,
               let here = frames[tab.id] else { return .zero }
         let group = tabs.tabs.filter { $0.isPinned == tab.isPinned && frames[$0.id] != nil }
         guard let from = group.firstIndex(where: { $0.id == draggedID }),
@@ -1973,6 +2074,10 @@ private struct TabDragTarget: ViewModifier {
                         .offset(translation)
                         .allowsHitTesting(false)
                 }
+                if groupDropID == tab.id {
+                    Label("Group", systemImage: "folder.badge.plus").font(.caption)
+                        .padding(5).background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
+                }
                 RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(Color.accentColor.opacity(targetID == tab.id && draggedID != tab.id ? 0.65 : 0), lineWidth: 1.5)
                     .allowsHitTesting(false)
@@ -1985,9 +2090,7 @@ private struct TabDragTarget: ViewModifier {
                 .updating($translation) { value, state, _ in state = value.translation }
                 .onChanged { value in
                     draggedID = tab.id
-                    if let destination = destination(at: value.location) {
-                        targetID = destination
-                    }
+                    targetID = destination(at: value.location)
                 }
                 .onEnded { value in
                     if let destination = destination(at: value.location) {
@@ -1996,7 +2099,11 @@ private struct TabDragTarget: ViewModifier {
                         var transaction = Transaction(animation: nil)
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
-                            _ = tabs.moveTab(id: tab.id, to: destination)
+                            if let member = tabs.tabs.first(where: { $0.group?.id == destination }) {
+                                tabs.groupTab(tab.id, with: member.id)
+                            } else if destination == groupDropID {
+                                tabs.groupTab(tab.id, with: destination)
+                            } else { _ = tabs.moveTab(id: tab.id, to: destination) }
                             draggedID = nil
                             targetID = nil
                         }
@@ -2018,7 +2125,8 @@ private struct TabDragTarget: ViewModifier {
     private func destination(at point: CGPoint) -> UUID? {
         frames.first { id, frame in
             frame.insetBy(dx: -3, dy: -3).contains(point)
-                && tabs.tabs.contains { $0.id == id && $0.isPinned == tab.isPinned }
+                && (tabs.tabs.contains { $0.id == id && $0.isPinned == tab.isPinned }
+                    || (!tab.isPinned && tabs.collection.groups.contains { $0.id == id }))
         }?.key
     }
 }

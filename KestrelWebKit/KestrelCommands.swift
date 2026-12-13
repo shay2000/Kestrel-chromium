@@ -76,6 +76,14 @@ struct KestrelCommands: Commands {
                 }
             }
             Divider()
+            Button("Group with Neighbour…") {
+                if let target = tabs.neighbourForGroup(tabs.selectedID) { tabs.groupTab(tabs.selectedID, with: target) }
+            }
+            .keyboardShortcut("g", modifiers: [.command, .option])
+            .disabled(tabs.neighbourForGroup(tabs.selectedID) == nil)
+            if let group = tabs.selectedTab?.group {
+                Button("Ungroup Tabs") { tabs.ungroup(group.id) }
+            }
             Button("Sleep Inactive Tabs") { tabs.sleepInactiveTabs() }
             Button("Clean Up Tabs…") { tabs.requestCleanup(for: tabs.selectedID) }
                 .disabled(tabs.cleanupInProgress)
