@@ -1296,7 +1296,7 @@ class MenuAudit:
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.end_headers()
                 pages = {
-                    "/meadow": "<title>Meadow</title><h1>Meadow</h1><article><p>Wildflowers bloom in the meadow at sunrise.</p><p hidden>Hidden content</p></article>",
+                    "/meadow": "<title>Meadow</title><h1>Meadow</h1><article><p>Wildflowers bloom in the meadow at sunrise.</p><p hidden>Hidden content</p></article><script>document.onkeydown=e=>{if(e.key==='x')fetch('/focused')}</script>",
                     "/river": "<title>River</title><h1>River</h1>",
                     "/forest": "<title>Forest</title><h1>Forest</h1>",
                     "/draft": """<title>Notes</title><textarea style="width:96vw;height:90vh;font-size:24px"></textarea>
@@ -1332,6 +1332,8 @@ class MenuAudit:
                 screen("article", "Wildflowers", "Reader")
                 self.key(53)
                 time.sleep(0.7)
+                self.key(7)
+                self.wait(lambda: "/focused" in visits, "return keyboard focus to the original article", timeout=5)
                 load("/river")
                 menu("Navigate|Reader Mode")
                 screen("empty", "No readable article")
@@ -1354,6 +1356,8 @@ class MenuAudit:
                 screen("command", "Settings")
                 self.key(36)
                 screen("settings", "General", "Search settings")
+                type_text("mcp")
+                screen("filter", "Connections", "MCP activity")
                 self.key(13, "command")
 
             def panes():
