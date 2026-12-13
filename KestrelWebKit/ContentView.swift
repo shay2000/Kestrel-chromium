@@ -50,6 +50,10 @@ enum BrowserChromeLayout {
     static let toolbarHeight: CGFloat = 40
     static let outerInset: CGFloat = 6
     static let splitGap: CGFloat = 6
+    static var pageWindowRadius: CGFloat {
+        if #available(macOS 26, *) { return 20 }
+        return 16
+    }
 }
 
 private let kestrelDarkChrome = Color(red: 25.0 / 255, green: 25.0 / 255, blue: 25.0 / 255)
@@ -739,7 +743,8 @@ struct ContentView: View {
 
     private func splitPane(tabID: UUID, side: BrowserSplitSide, width: CGFloat) -> some View {
         let isActive = tabs.selectedID == tabID
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let native = needsNativeHeader(tabID)
+        let shape = RoundedRectangle(cornerRadius: native ? BrowserChromeLayout.pageWindowRadius : 10, style: .continuous)
         return VStack(spacing: 0) {
             if tabs.isAssistantTab(tabID) {
                 AssistantPageHeader(
@@ -748,7 +753,7 @@ struct ContentView: View {
                     onNewChat: { chat.clearConversation() },
                     onClose: { tabs.closeTab(id: tabID) }
                 )
-            } else if needsNativeHeader(tabID) {
+            } else if native {
                 Color.clear.frame(height: BrowserChromeLayout.toolbarHeight)
             } else {
                 pageToolbar(tabID: tabID, side: side, paneWidth: width).zIndex(2)
@@ -760,10 +765,14 @@ struct ContentView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .clipShape(shape)
         .overlay {
-            shape.strokeBorder(Color.primary.opacity(isActive ? 0.25 : 0.06), lineWidth: isActive ? 1 : 0.5)
-                .allowsHitTesting(false)
+            // The native header already paints the focus ring over the page.
+            // A second outline underneath peeks through the window corners.
+            if !native {
+                shape.strokeBorder(Color.primary.opacity(isActive ? 0.25 : 0.06), lineWidth: isActive ? 1 : 0.5)
+                    .allowsHitTesting(false)
+            }
         }
-        .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
+        .shadow(color: native ? .clear : .black.opacity(0.07), radius: 2, y: 1)
         .simultaneousGesture(TapGesture().onEnded { tabs.focusSplitPane(side) })
         .accessibilityElement(children: .contain)
         .accessibilityLabel(side == .left ? "Left split pane" : "Right split pane")
@@ -1343,7 +1352,8 @@ private struct WebpagePreview: View {
                             header: AnyView(header(browser)), headerHeight: 44,
                             isOverlayVisible: false)
                     .padding(.top, 44)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(
+                        cornerRadius: BrowserChromeLayout.pageWindowRadius, style: .continuous))
                     .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
                     .frame(maxWidth: 960, maxHeight: 720)
                     .padding(24)

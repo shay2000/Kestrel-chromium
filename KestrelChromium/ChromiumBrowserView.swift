@@ -109,22 +109,17 @@ private struct PersistentChromeHost: NSViewRepresentable {
 
     func makeNSView(context: Context) -> PersistentChromeHostView {
         let view = PersistentChromeHostView()
-        view.browser = browser
-        view.pageOverlay = pageOverlay
-        view.header = header
-        view.headerHeight = headerHeight
-        view.showsWindowControls = showsWindowControls
-        view.isSelectedPane = isSelectedPane
-        view.isOverlayVisible = isOverlayVisible
-        view.isVisible = isVisible
-        view.interactiveOverlayHeight = interactiveOverlayHeight
-        view.overlayCoversPage = overlayCoversPage
-        view.overlayLabel = overlayLabel
-        view.onFocus = onFocus
+        configure(view)
         return view
     }
 
     func updateNSView(_ nsView: PersistentChromeHostView, context: Context) {
+        configure(nsView)
+        nsView.updateOverlay()
+    }
+
+    // Apply the entire SwiftUI snapshot before touching either hosting view.
+    private func configure(_ nsView: PersistentChromeHostView) {
         nsView.browser = browser
         nsView.pageOverlay = pageOverlay
         nsView.header = header
@@ -137,7 +132,6 @@ private struct PersistentChromeHost: NSViewRepresentable {
         nsView.overlayCoversPage = overlayCoversPage
         nsView.overlayLabel = overlayLabel
         nsView.onFocus = onFocus
-        nsView.updateOverlay()
     }
 
     static func dismantleNSView(_ nsView: PersistentChromeHostView, coordinator: ()) {
@@ -161,21 +155,12 @@ private final class PersistentChromeHostView: NSView {
                 insetHeight = nil
                 rebindWindowObservers()
             }
-            updateOverlay()
         }
     }
-    var isVisible = true {
-        didSet { updateOverlay() }
-    }
-    var pageOverlay: AnyView? {
-        didSet { updateNativeOverlay() }
-    }
-    var isOverlayVisible = true {
-        didSet { updateNativeOverlay() }
-    }
-    var interactiveOverlayHeight: CGFloat = 0 {
-        didSet { updateNativeOverlay() }
-    }
+    var isVisible = true
+    var pageOverlay: AnyView?
+    var isOverlayVisible = true
+    var interactiveOverlayHeight: CGFloat = 0
     var overlayCoversPage = false
     var overlayLabel = "Floating New Tab Search"
     var onFocus: (() -> Void)?
@@ -188,6 +173,7 @@ private final class PersistentChromeHostView: NSView {
     private var nativeOverlay: ClickThroughHostingView?
     private var nativeHeader: HeaderHostingView?
     private weak var headerAccessibilityWindow: NSWindow?
+    private weak var configuredWindow: NSWindow?
     private var insetHeight: CGFloat?
     private let attachment = ChromiumWindowAttachment()
     private var loggedWindowGeometry = false
@@ -222,14 +208,14 @@ private final class PersistentChromeHostView: NSView {
 
     func updateOverlay() {
         guard let browser, Self.hosts.object(forKey: browser) === self else { return }
-        updateNativeOverlay()
         guard let overlay = browser.nsWindow else { return }
         let visible = isVisible && window != nil && !isHiddenOrHasHiddenAncestor
             && (window?.isVisible ?? false) && !(window?.isMiniaturized ?? true)
             && bounds.width > 1 && bounds.height > 1
 
         if visible, let window {
-            if overlay.parent !== window {
+            let attaching = overlay.parent !== window
+            if attaching {
                 overlay.parent?.removeChildWindow(overlay)
                 window.addChildWindow(overlay, ordered: .above)
             }
@@ -248,20 +234,23 @@ private final class PersistentChromeHostView: NSView {
                 browser.setContentInsets(top: Double(headerHeight))
                 insetHeight = headerHeight
             }
-            overlay.titlebarAppearsTransparent = true
-            overlay.titleVisibility = .hidden
-            if !overlay.styleMask.contains(.fullSizeContentView) { overlay.styleMask.insert(.fullSizeContentView) }
+            if attaching || configuredWindow !== overlay {
+                configuredWindow = overlay
+                overlay.titlebarAppearsTransparent = true
+                overlay.titleVisibility = .hidden
+                if !overlay.styleMask.contains(.fullSizeContentView) { overlay.styleMask.insert(.fullSizeContentView) }
+                overlay.isExcludedFromWindowsMenu = true
+                if !overlay.collectionBehavior.contains(.fullScreenAuxiliary) { overlay.collectionBehavior.insert(.fullScreenAuxiliary) }
+                overlay.isMovable = false
+                overlay.hasShadow = false
+                overlay.isOpaque = false
+                overlay.backgroundColor = .windowBackgroundColor.withAlphaComponent(0.001)
+            }
             if overlay.appearance !== window.effectiveAppearance { overlay.appearance = window.effectiveAppearance }
-            overlay.isExcludedFromWindowsMenu = true
-            if !overlay.collectionBehavior.contains(.fullScreenAuxiliary) { overlay.collectionBehavior.insert(.fullScreenAuxiliary) }
-            overlay.isMovable = false
-            overlay.hasShadow = false
-            overlay.isOpaque = false
-            overlay.backgroundColor = .windowBackgroundColor.withAlphaComponent(0.001)
             var card = window.convertToScreen(convert(bounds, to: nil))
             card.size.height += headerHeight
             let target = BrowserPageGeometry.coveringFrame(card, scale: window.backingScaleFactor)
-            if overlay.frame != target { overlay.setFrame(target, display: true) }
+            if overlay.frame != target { overlay.setFrame(target, display: false) }
             if let root = browser.rootView {
                 CefBrowserRegistry.setPageLayout(for: browser.browser, root: root, headerHeight: headerHeight)
                 updateNativeOverlay()
@@ -275,7 +264,8 @@ private final class PersistentChromeHostView: NSView {
                     try? FileHandle.standardError.write(contentsOf: Data((diagnostic + "\n").utf8))
                 }
             }
-            if ChromiumWindowAttachment.shouldOrderPageFront(owner: window, page: overlay, keyWindow: NSApp.keyWindow) {
+            if attaching || !overlay.isVisible,
+               ChromiumWindowAttachment.shouldOrderPageFront(owner: window, page: overlay, keyWindow: NSApp.keyWindow) {
                 overlay.orderFront(nil)
             }
         } else {
@@ -354,8 +344,7 @@ private final class PersistentChromeHostView: NSView {
         // titlebar inset so drawing, native hit testing and AX use one origin.
         host.safeAreaRegions = []
         host.headerHeight = headerHeight
-        let radius: CGFloat
-        if #available(macOS 26, *) { radius = 20 } else { radius = 16 }
+        let radius = BrowserChromeLayout.pageWindowRadius
         host.rootView = AnyView(ZStack {
             VStack(spacing: 0) {
                 header.frame(height: headerHeight)
