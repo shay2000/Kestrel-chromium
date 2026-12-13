@@ -1,5 +1,7 @@
 # Kestrel project guidance
 
+For 1.1.2 preserve [the blocker opt-out and release verification](docs/BLOCKING_1_1_2.md). Never write generated Chromium extension metadata inside the signed app or combine Store and bundled filtering results.
+
 For 1.1.1 see [extension acceptance](docs/EXTENSIONS_1_1_1.md). Keep the Store matrix separate from signed local imports. Verify live worker identity and runtime popup context before expanding claims.
 
 For 1.1.0 preserve Personal-only MCP. Derive client URLs from a fresh versioned Keychain secret. Only use fixed setup labels in activity. A grant covers the selected document, including its generation, and expires on reload. Recheck after asynchronous reads and before approving. Keep group review on-device. See [the scope and test guide](docs/CONTROL_1_1_0.md).

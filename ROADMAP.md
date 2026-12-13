@@ -63,6 +63,15 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 - [x] Offer group summaries, semantic lookup and suggested cleanup with preview and undo. Keep excluded tabs out of prompts. Verify the exact evidence sent to each provider.
 - [x] Extend recall with searchable outcomes and user-controlled clearing. Preserve bounded session-only activity and never record credentials, content or raw arguments. Test redaction, eviction, reset and approval transitions.
 
+## 1.1.1 · Extension compatibility
+
+- [x] Verify [native Store popups and local MV3 execution](docs/EXTENSIONS_1_1_1.md), including signed identity and restart.
+
+## 1.1.2 · Default blocking
+
+- [x] Bundle [uBlock Origin Lite](docs/BLOCKING_1_1_2.md) and add a per-profile preference to both the menu and Settings.
+- [ ] Verify effective blocking, opt-out, reactivation and live navigation in a clean Mac build.
+
 ## Follow-up research
 
 [Proposed designs, offline behaviour and acceptance tests](docs/FOLLOW_UP_RESEARCH.md)
