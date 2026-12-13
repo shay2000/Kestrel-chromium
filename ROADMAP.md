@@ -47,6 +47,8 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 ## 1.0.8 · Move in confidently
 
+[Supported exports, privacy and test procedure](docs/MOVE_IN_1_0_8.md)
+
 - [ ] Build first-run import preview for Chrome, Safari, Arc, Dia, Edge and Firefox. Show supported fields per source, counts, conflicts and explicit consent. Start with bookmarks, history, tabs and pins. Use approved OS flows for credentials or mark unsupported.
 - [ ] Make imports cancellable, deduplicated and reversible. Verify locked and corrupt source profiles, repeated imports and zero source changes.
 - [ ] Suggest compatible extensions with per-item approval. Show permission changes, installation progress and restart state. Test disabled, rejected, broken and upgraded extensions plus toolbar placement.

@@ -1,5 +1,7 @@
 # Application cleanup and optimisation
 
+**13 December 2026** · [1.0.8 migration](docs/MOVE_IN_1_0_8.md). The picker reads a bounded snapshot, checks the size again and retains no path. The preview reserves pins ahead of ordinary tabs. Background imports change the collection in one batch without creating a renderer for every record.
+
 **13 December 2026** · [1.0.7 verification log](docs/FIND_AND_READ_1_0_7.md). The history query runs off the main actor and returns up to twelve candidate visits. Compact mode reuses a live Chromium page. The three-pane test now checks document content and membership separately.
 
 **13 December 2026 · 1.0.6** · [Organisation guide and Mac evidence](docs/ORGANISATION_1_0_6.md). The reorder regression is fixed. Profile isolation, concurrent profile reuse, workspace moves, cleanup undo and minimum-size keyboard selection passed. The branch is `audit/motion-and-extension-install`.

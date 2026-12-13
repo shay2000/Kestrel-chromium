@@ -1,5 +1,7 @@
 # Current implementation handoff
 
+**1.0.8 development · 13 December 2026.** [Import, upgrade and recovery checks](docs/MOVE_IN_1_0_8.md). The previous [1.0.7 Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49064438248) passed with 617 successful tests and five opt-in skips.
+
 **1.0.7 development · 13 December 2026.** [Search and reading evidence](docs/FIND_AND_READ_1_0_7.md) includes the profile history boundary, minimum window geometry and Reader keyboard test. See ROADMAP.md for the outstanding release gates.
 
 **13 December 2026 · 1.0.6** · [Organisation guide and Mac evidence](docs/ORGANISATION_1_0_6.md). The reorder regression is fixed. Profile isolation, concurrent profile reuse, workspace moves, cleanup undo and minimum-size keyboard selection passed. The branch is `audit/motion-and-extension-install`.
