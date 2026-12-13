@@ -36,6 +36,9 @@ final class KestrelMCPServer: ObservableObject {
     @Published private(set) var endpointURL: String?
 
     let activity = MCPActivity()
+    // Aggregate transport diagnostics only. Never store agent names, arguments or headers.
+    private(set) var initializeCount = 0
+    private(set) var toolListCount = 0
     private let requestedPort: UInt16
     private let credentialService: String
     private let credentialAccount: String
@@ -334,6 +337,7 @@ final class KestrelMCPServer: ObservableObject {
 
         switch method {
         case "initialize":
+            initializeCount &+= 1
             let requestedVersion = parameters["protocolVersion"] as? String
             let version = Self.supportedProtocolVersions.contains(requestedVersion ?? "")
                 ? requestedVersion!
@@ -348,6 +352,7 @@ final class KestrelMCPServer: ObservableObject {
             return rpcResult(id: identifier, result: [String: String]())
 
         case "tools/list":
+            toolListCount &+= 1
             return rpcResult(id: identifier, result: ["tools": toolDefinitions()])
 
         case "tools/call":
