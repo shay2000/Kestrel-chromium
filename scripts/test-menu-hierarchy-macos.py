@@ -225,7 +225,7 @@ class MenuAudit:
         self.key(45, "command")  # A fresh browser window after window/close commands.
         self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "browser window after menu action")
 
-    def start(self):
+    def start(self, extra_args=()):
         if process_id(self.executable):
             subprocess.run(["pkill", "-TERM", "-x", self.executable], capture_output=True)
             time.sleep(0.4)
@@ -240,7 +240,7 @@ class MenuAudit:
             finally:
                 subprocess.run(["launchctl", "unsetenv", "ARDIA_DATA_DIR"], capture_output=True)
         else:
-            run(["open", "-n", "-a", str(self.app), "--args", "--kestrel-desktop-audit", "--use-mock-keychain"])
+            run(["open", "-n", "-a", str(self.app), "--args", "--kestrel-desktop-audit", "--use-mock-keychain", *extra_args])
             self.pid = self.wait(lambda: process_id(self.executable), "Kestrel process")
         self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "first browser window", timeout=45)
         self.activate()
@@ -1274,6 +1274,163 @@ class MenuAudit:
                 write_json(self.out / "sleep.json", report)
                 server.shutdown()
 
+    def organisation_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(("<title>Reading " + self.path[1:] + "</title><p>Reading</p>").encode())
+
+        def action(kind, arg):
+            return helper_call(self.helper, self.pid, kind, arg)
+
+        def row(label):
+            for node in helper_call(self.helper, self.pid, "layout"):
+                if node.get("onscreen") and label in [node.get("AXTitle"), node.get("AXDescription")]:
+                    return node.get("frame")
+
+        def screen(stage):
+            time.sleep(0.6)
+            capture_screenshot(self.out / f"screens/kestrel-settings-organisation-{stage}.jpg", quality=88)
+
+        def centre(label):
+            rect = self.wait(lambda: row(label), label)
+            return f"{rect['x']+rect['width']/2},{rect['y']+rect['height']/2}"
+
+        self.close()
+        self.start()
+        action("resize", "1200,800")
+        with LoopbackServer(("127.0.0.1", 0), Page) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for page in ["Alpha", "Beta"]:
+                    run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{page}"])
+                    self.wait(lambda: row("Reading " + page), page)
+                screen("start")
+                target = centre("Reading Alpha")
+                source = centre("Reading Beta")
+                action("drag", source + "," + str(float(target.split(",")[0])+300) + "," + target.split(",")[1])
+                screen("cancel")
+                if not row("Reading Alpha") or not row("Reading Beta"):
+                    raise RuntimeError("Cancelled drag lost a row")
+                action("group-drag", source + "," + target)
+                screen("name")
+                self.key(0, "command")
+                action("native-key", "Study")
+                self.key(36)
+                screen("expanded")
+                self.wait(lambda: row("Collapse group Study"), "renamed group")
+                action("pointer", "Collapse group Study")
+                screen("collapsed")
+                self.wait(lambda: row("Expand group Study"), "collapsed group")
+                action("pointer", "Expand group Study")
+                time.sleep(0.5)
+                action("menu_click_path", "Tabs|Ungroup Tabs")
+                self.key(5, "command,option")
+                screen("keyboard")
+                self.key(53)
+                action("menu_click_path", "Tabs|Ungroup Tabs")
+                action("menu_click_path", "Tabs|Workspaces|New Workspace…")
+                screen("editor")
+                action("native-key", "Projects")
+                self.key(36)
+                screen("workspace")
+                if row("Reading Beta"):
+                    raise RuntimeError("Original page visible in new workspace")
+                self.key(33, "command,shift,option")
+                screen("returned")
+                self.wait(lambda: row("Reading Beta"), "workspace keyboard switch")
+                record(self.out, self.events, "organisation_passed")
+            finally:
+                server.shutdown()
+
+    def profile_checks(self):
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        import sqlite3
+
+        seen = []
+        profile = str(uuid.uuid4()).upper()
+        marker = uuid.uuid4().hex
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                if self.path.startswith("/seen/"):
+                    seen.append(self.path[6:])
+                    return
+                self.wfile.write(("""<title>Profile test</title><script>
+                const key = 'testMARKER', stage = location.pathname.split('/').pop();
+                const cookie = document.cookie.split('; ').find(x=>x.startsWith(key+'='))?.split('=')[1];
+                const previous = localStorage.getItem(key);
+                if (stage !== 'return') {
+                    document.cookie = key+'='+stage+'; Max-Age=600; Path=/';
+                    localStorage.setItem(key, stage);
+                }
+                fetch('/seen/'+stage+'-'+(cookie || 'none')+'-'+(previous || 'none'));
+                </script>""".replace("MARKER", marker)).encode())
+
+        with LoopbackServer(("127.0.0.1", 0), Site) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for stage in ["primary", "secondary", "return"]:
+                    self.close()
+                    self.start(["--kestrel-profile="+profile] if stage == "secondary" else [])
+                    self.key(37, "command")
+                    time.sleep(0.5)
+                    self.key(0, "command")
+                    helper_call(self.helper, self.pid, "native-key", f"http://127.0.0.1:{server.server_port}/{marker}/{stage}")
+                    self.key(36)
+                    self.wait(lambda: any(entry.startswith(stage+"-") for entry in seen), stage+" page")
+                    time.sleep(2)
+                    self.key(12, "command")
+                    self.wait(lambda: not process_id(self.executable), "profile quit")
+                if seen != ["primary-none-none", "secondary-none-none", "return-primary-primary"]:
+                    raise RuntimeError(f"Profile cookie or storage mismatch {seen}")
+                bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+                base = Path.home() / "Library/Application Support" / bundle
+                for root, expected in [(base, {"primary", "return"}), (base/"Profiles"/profile, {"secondary"})]:
+                    history = root / "CefSwift/Default/History"
+                    with sqlite3.connect(history.as_uri()+"?mode=ro", uri=True) as db:
+                        paths = {url.rsplit("/", 1)[-1] for url, in db.execute(
+                            "SELECT url FROM urls WHERE url LIKE ?", ("%/"+marker+"/%",))}
+                        if paths != expected:
+                            raise RuntimeError(f"Profile history mismatch {paths} vs {expected}")
+                record(self.out, self.events, "profiles_passed", checks=seen)
+            finally:
+                server.shutdown()
+
+    def crowded_rail_checks(self):
+        self.close()
+        prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
+        bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        pages = [{"id": str(uuid.uuid4()).upper(), "address": "https://example.org/" + ("long-title-"*15) + str(i)}
+                 for i in range(100)]
+        session = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
+        fixture = self.out / "crowded.plist"
+        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True, "Kestrel.tabs.pinned.v1": b"[]",
+                                           "kestrel.tabs.session.v1": json.dumps(session).encode()}))
+        run(["swift", prefs, bundle, str(fixture)], timeout=60)
+        self.start()
+        helper_call(self.helper, self.pid, "resize", "600,400")
+        time.sleep(1)
+        self.key(25, "command")
+        time.sleep(1)
+        capture_screenshot(self.out / "screens/kestrel-settings-crowded.jpg", quality=88)
+        exported = self.out / "crowded-export.plist"
+        run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
+        saved = json.loads(plistlib.loads(exported.read_bytes())["kestrel.tabs.session.v1"])
+        if len(saved["pages"]) != 100 or saved["selected"] != pages[-1]["id"]:
+            raise RuntimeError("Command-9 did not select the last of 100 restored tabs")
+        record(self.out, self.events, "crowded_rail_passed")
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -1282,7 +1439,7 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 self.capture_settings(focused=True)
-                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks]:
+                for check in [self.session_checks, self.download_checks, self.media_checks, self.window_checks, self.sleep_checks, self.draft_checks, self.audio_checks, self.upgrade_checks, self.organisation_checks, self.profile_checks, self.crowded_rail_checks]:
                     try:
                         check()
                     except Exception as error:

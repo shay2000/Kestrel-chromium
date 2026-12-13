@@ -476,7 +476,7 @@ case "scroll-article":
     event.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.45)
     output = ["scroll": -320]
-case "drag", "drop-file":
+case "drag", "group-drag", "drop-file":
     let start: CGPoint, end: CGPoint
     if arguments[2] == "drop-file" {
         if let node = nodes.first(where: { text($0, "AXIdentifier") == "download-file-drag" || labels($0).contains("Drag this file") }),
@@ -514,7 +514,7 @@ case "drag", "drop-file":
                                                 y: start.y + (end.y - start.y) * t))
     }
     // Hold the destination so the capture includes any pre-drop rearrangement.
-    Thread.sleep(forTimeInterval: 0.35)
+    Thread.sleep(forTimeInterval: arguments[2] == "group-drag" ? 1.1 : 0.35)
     sendDragEvent(.leftMouseUp, end)
     output = ["dragged": true]
 case "choose-stay":
