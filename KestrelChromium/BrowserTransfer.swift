@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Only link records from a file explicitly selected for review. No source profile access.
@@ -13,16 +14,29 @@ struct BrowserTransfer: Identifiable {
     var excluded = 0
 
     static func read(_ url: URL) throws -> BrowserTransfer {
-        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard info.isRegularFile == true, info.isSymbolicLink != true else {
+        // A picker URL can cache the size of an earlier, corrupt export. Check the
+        // opened descriptor and take a nonblocking shared lock for this read only.
+        guard url.isFileURL else { throw BrowserBookmarkImporter.ImportError.unsupportedFormat }
+        let fd = Darwin.open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC | O_SHLOCK)
+        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG) else {
             throw BrowserBookmarkImporter.ImportError.unsupportedFormat
         }
         let limit = BrowserBookmarkImporter.maximumFileBytes
-        guard let size = info.fileSize, size <= limit else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: limit + 1) ?? Data()
-        guard data.count == size else { throw BrowserBookmarkImporter.ImportError.malformedFile }
+        guard info.st_size <= limit else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
+        var data = Data()
+        while data.count <= limit, let bytes = try handle.read(upToCount: limit + 1 - data.count), !bytes.isEmpty {
+            data.append(bytes)
+        }
+        var after = stat()
+        guard data.count == info.st_size, fstat(fd, &after) == 0, after.st_size == info.st_size,
+              after.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec,
+              after.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec else {
+            throw BrowserBookmarkImporter.ImportError.malformedFile
+        }
         return try parse(data, filename: url.lastPathComponent)
     }
 

@@ -1,3 +1,4 @@
+import Darwin
 import XCTest
 @testable import KestrelWebKit
 
@@ -47,6 +48,10 @@ final class TransferTests: XCTestCase {
         XCTAssertThrowsError(try BrowserTransfer.read(file))
         let data = Data(#"{"Browser History":[{"title":"Trees","url":"https://example.org/trees"}]}"#.utf8)
         try data.write(to: file)
+        let writer = try FileHandle(forWritingTo: file)
+        XCTAssertEqual(flock(writer.fileDescriptor, LOCK_EX | LOCK_NB), 0)
+        XCTAssertThrowsError(try BrowserTransfer.read(file))
+        try writer.close()
         try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
         XCTAssertEqual(try BrowserTransfer.read(file).pages[.history]?.first?.title, "Trees")
         XCTAssertEqual(try Data(contentsOf: file), data)
