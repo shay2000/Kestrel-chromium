@@ -2,6 +2,21 @@
 
 **1.1.4 · Native layout** · Previously, assigning the browser and visibility could each trigger a window update before the representable finished copying its properties. Three overlay setters also refreshed the hosted view individually. The representable now applies its entire snapshot in one pass. AppKit handles display after frame changes. Only a newly attached or hidden page requests front ordering, subject to the existing focus guard. This reduces repeated work during menu changes. The hosted runner’s screen capture samples visible changes and cannot establish the display refresh rate on a particular Mac.
 
+### 1.1.4 sidebar timing samples
+
+Measured with `python3 scripts/measure-macos-motion.py` from the first changed page edge to its final position. Both macOS 26.7.3 runners had system Reduce Motion on. The standard-motion audit flag enabled motion for these captures. Each cell represents a single gesture, excluding shortcut latency.
+
+| Gesture | [Batched updates, ac79f3b](https://github.com/shay2000/Kestrel-chromium/actions/runs/49177900089/artifacts/16703018340) | [Panel-local state, 73c6adb](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179071289/artifacts/16703084767) |
+| --- | ---: | ---: |
+| Show Assistant | 747 ms | 350 ms |
+| Hide Assistant | 400 ms | 200 ms |
+| Show tab rail | 250 ms | 233 ms |
+| Hide tab rail | 233 ms | 150 ms |
+
+The second run showed intermediate positions in both directions. Opening still exceeded the 180 ms target. For physical Mac acceptance record ten cycles, measuring input to first motion separately. Check native menus over a busy page as well. These timings describe the sidebars only.
+
+[Drag frames](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179071289/artifacts/16703682699) showed Gmail moving aside during the YouTube drag. Tile centers exchanged x positions 33.5 and 95 at y 140, then returned. Popup destination moved above Rail destination while the page remained selected. [Laptop captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179147753/artifacts/16703961708) used the regular launch with Reduce Motion on. Check the two lower corners of the left pane in `laptop-split.png` after resizing, then compare `laptop-dark-split.png` and inspect `laptop-pins-reopened.png`.
+
 **Final package** · [1.1.3 at aff0d26](https://github.com/shay2000/Kestrel-chromium/actions/runs/49149177438) passed 635 of 640 Swift cases with five opt-in skips. The initial directory URL comparison varied with a trailing slash. Setting `isDirectory` explicitly fixed it. The desktop harness now uses Chromium’s Command-bracket shortcuts while retaining WebKit’s original Control-Command bindings.
 
 **13 December 2026 · final 1.1.3 site sample** · [Five-site run](docs/BLOCKING_1_1_2.md#final-live-site-run) observed 6.73 MB versus 16.46 MB over the same sampling windows. Back advanced one history entry at a time. Cold-load timing remained mixed.
