@@ -95,39 +95,61 @@ struct BlockerAcceptance {
               try await Probe.evaluate(page, "document.body.innerText.length > 300") as? Bool == true else {
             throw StoreProbeError(message: "Article did not render at the selected path")
         }
-        func history(_ stage: String) async throws {
+        func history(_ stage: String) async throws -> (index: Int, steps: [String]) {
             let state = try await Probe.cdp(page, "Page.getNavigationHistory")
             let entries = state["entries"] as? [[String:Any]] ?? []
             let steps = entries.map { row -> String in
-                let value = URL(string:row["url"] as? String ?? "")?.path
+                let value = URLComponents(string:row["url"] as? String ?? "")?.percentEncodedPath
                 if value == from { return "index" }
                 if value == path { return "article" }
                 return "other"
             }
-            Probe.record("history", ["stage":stage,"mode":mode,"site":site,"steps":steps,
-                                     "index":state["currentIndex"] as? Int ?? -1])
+            let index = state["currentIndex"] as? Int ?? -1
+            Probe.record("history", ["stage":stage,"mode":mode,"site":site,"steps":steps,"index":index])
+            return (index, steps)
         }
-        try await history("before-back")
-        for down in [true,false] {
-            let key = CGEvent(keyboardEventSource:nil, virtualKey:33, keyDown:down)
-            key?.flags = .maskCommand
-            key?.post(tap:.cghidEventTap)
+        var current = try await history("before-back")
+        guard let original = current.steps.lastIndex(of: "index"), current.index > original,
+              current.index - original <= 8 else {
+            throw StoreProbeError(message:"Unexpected history before Back")
         }
-        // Wait for the original body after the one keypress. A cold page
-        // can outlive the old three-second delay, especially with ads.
-        for attempt in 1...40 {
-            await Probe.pause(0.5)
-            if let result = try? await Probe.evaluate(page,
-                "({path:location.pathname,ready:document.body?.innerText.length > 300})") as? [String: Any],
-                result["path"] as? String == from, result["ready"] as? Bool == true {
-                try await history("returned")
-                Probe.record("article_and_back", ["mode":mode,"site":site,"polls":attempt])
-                return
+        // An article may create several same-path entries (including frames).
+        // Verify each keypress moves history. Never repeat a missed key or
+        // continue past the measured index of the original page.
+        for press in 1...(current.index - original) {
+            for down in [true,false] {
+                let key = CGEvent(keyboardEventSource:nil, virtualKey:33, keyDown:down)
+                key?.flags = .maskCommand
+                key?.post(tap:.cghidEventTap)
             }
+            var advanced = false
+            for _ in 0..<30 {
+                await Probe.pause(0.5)
+                let state = try await Probe.cdp(page,"Page.getNavigationHistory")
+                if let position = state["currentIndex"] as? Int, position < current.index {
+                    advanced = true
+                    break
+                }
+            }
+            let next = try await history("after-back")
+            guard advanced, next.index < current.index, next.index >= original else { break }
+            current = next
+            if next.index == original {
+                for _ in 0..<30 {
+                    if let result = try? await Probe.evaluate(page,
+                        "({path:location.pathname,ready:document.body?.innerText.length > 300})") as? [String: Any],
+                        result["path"] as? String == from, result["ready"] as? Bool == true {
+                        Probe.record("article_and_back", ["mode":mode,"site":site,"presses":press])
+                        return
+                    }
+                    await Probe.pause(0.5)
+                }
+                break
+            }
+            guard next.steps.indices.contains(next.index), next.steps[next.index] == "article" else { break }
         }
-        try await history("back-failure")
         try Probe.capture(mode + "-" + site + "-back-failure")
-        throw StoreProbeError(message: "Command-[ did not return to the original page")
+        throw StoreProbeError(message: "Back did not traverse article history to the original page")
     }
 
     static func main() async {
