@@ -246,16 +246,14 @@ struct ContentView: View {
                             // middle: the suggestion dropdown opens downwards and
                             // needs the room below it.
                             GeometryReader { proxy in
-                                let split = tabs.split
-                                let available = max(0, proxy.size.width - BrowserChromeLayout.splitGap)
-                                let leftWidth = split?.leadingWidth(availableWidth: available) ?? proxy.size.width
-                                let isRight = split?.rightTabID == tabs.selectedID
-                                let composerWidth = split == nil ? proxy.size.width : (isRight ? available - leftWidth : leftWidth)
+                                let frame = tabs.split.flatMap {
+                                    SplitGeometry($0, size: proxy.size, gap: BrowserChromeLayout.splitGap).frames[tabs.selectedID]
+                                } ?? CGRect(origin: .zero, size: proxy.size)
                                 newTabSearchComposer(showsLabel: isNewTabPageShowing)
-                                .padding(.horizontal, 20)
-                                .frame(width: composerWidth)
-                                .padding(.top, NewTabPageLayout.topInset(for: proxy.size.height))
-                                .offset(x: isRight ? leftWidth + BrowserChromeLayout.splitGap : 0)
+                                    .padding(.horizontal, 20)
+                                    .frame(width: frame.width)
+                                    .padding(.top, NewTabPageLayout.topInset(for: frame.height))
+                                    .offset(x: frame.minX, y: frame.minY)
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                             // A fade, not a drop. Sliding in from the top edge
@@ -724,31 +722,18 @@ struct ContentView: View {
     /// The toolbar and page form one card, with the focus ring around both.
     private func splitLayout(_ split: BrowserSplit) -> some View {
         GeometryReader { geometry in
-            let size = geometry.size
-            let gap = BrowserChromeLayout.splitGap
-            let vertical = split.stacked || size.width < 560 + gap
-            let available = max(1, (vertical ? size.height : size.width) - gap)
-            let minimum = min(available / 2, vertical ? 160.0 : 280.0)
-            let leading = min(available - minimum, max(minimum, available * split.leadingFraction))
-            let axis = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            let rest = vertical ? size.width : available - leading
-            axis {
-                splitPane(tabID: split.leftTabID, side: .left, width: vertical ? size.width : leading)
-                    .frame(width: vertical ? nil : leading, height: vertical ? leading : nil)
-                SplitPaneDivider(fraction: leading / available, availableWidth: available,
-                                 resize: tabs.resizeSplit, vertical: vertical)
-                if let third = split.thirdTabID {
-                    let sideBySide = vertical && rest >= 560 + gap
-                    let tail = sideBySide ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
-                    let width = sideBySide ? (rest - gap) / 2 : rest
-                    tail {
-                        splitPane(tabID: split.rightTabID, side: .right, width: width)
-                        splitPane(tabID: third, side: .third, width: width)
-                    }
-                } else {
-                    splitPane(tabID: split.rightTabID, side: .right, width: rest)
+            let layout = SplitGeometry(split, size: geometry.size, gap: BrowserChromeLayout.splitGap)
+            ForEach(split.members, id: \.self) { id in
+                if let frame = layout.frames[id], let side = split.side(containing: id) {
+                    splitPane(tabID: id, side: side, width: frame.width)
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
                 }
             }
+            SplitPaneDivider(fraction: layout.leading / layout.available, availableWidth: layout.available,
+                             resize: tabs.resizeSplit, vertical: layout.vertical)
+                .frame(width: layout.divider.width, height: layout.divider.height)
+                .position(x: layout.divider.midX, y: layout.divider.midY)
         }
     }
 

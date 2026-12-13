@@ -22,6 +22,30 @@ final class ReadingLayoutTests: XCTestCase {
         XCTAssertEqual(BrowserSession.restore(excluded, pins: [])?.1.first?.members, [ids[2], ids[1]])
     }
 
+    func testThreePaneMinimumSizesAndNoOverlap() throws {
+        var split = BrowserSplit(leftTabID: UUID(), rightTabID: UUID())
+        split.addThird(UUID())
+        for width in [340.0, 565, 700, 1200] {
+            for stacked in [true, false] {
+                for ratio in [0.2, 0.5, 0.8] {
+                    split.stacked = stacked
+                    split.resize(to: ratio)
+                    let size = CGSize(width: width, height: 500)
+                    let layout = SplitGeometry(split, size: size, gap: 6)
+                    for id in split.members {
+                        let rect = try XCTUnwrap(layout.frames[id])
+                        XCTAssertGreaterThanOrEqual(rect.width, 280)
+                        XCTAssertGreaterThanOrEqual(rect.height, 160)
+                        XCTAssertTrue(CGRect(origin: .zero, size: size).contains(rect))
+                        for (other, frame) in layout.frames where id != other {
+                            XCTAssertFalse(frame.intersects(rect))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testSnapThresholds() {
         XCTAssertEqual(BrowserSplit.snapped(0.49), 0.5)
         XCTAssertEqual(BrowserSplit.snapped(0.32), 1.0 / 3)

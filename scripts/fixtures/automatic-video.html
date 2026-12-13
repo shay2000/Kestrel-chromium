@@ -8,6 +8,11 @@
 <script>
 const v=document.querySelector('video')
 const report=name=>fetch('/event/'+name)
+const captions=v.addTextTrack('captions','English','en')
+captions.addCue(new VTTCue(0,5,'Meadow at sunrise'))
+captions.mode='showing'
+for(const event of ['enterpictureinpicture','leavepictureinpicture'])
+  v.addEventListener(event,()=>report('captions-'+captions.mode))
 for(const name of ['playing','enterpictureinpicture','leavepictureinpicture','pause','error'])
     v.addEventListener(name,()=>report(name))
 const c=document.createElement('canvas')

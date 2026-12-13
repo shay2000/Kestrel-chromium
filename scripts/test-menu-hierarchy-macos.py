@@ -933,6 +933,8 @@ class MenuAudit:
                 if self.path.startswith("/event/"):
                     events.append(self.path.split("/")[-1])
                 content = video if self.path.startswith("/video") else b"<title>Other page</title><h1>Other page</h1>"
+                if self.path == "/embed":
+                    content = b'<iframe src="/video?child" style="position:fixed;inset:0;width:100vw;height:100vh;border:0"></iframe>'
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
@@ -992,6 +994,8 @@ class MenuAudit:
                     expected = pair + ([enter, leave] if window else [])
                     check("active", expected)
                     if tab and window:
+                        if events.count("captions-showing") < 4 or "captions-disabled" in events:
+                            self.errors.append("video: caption state changed during automatic PiP")
                         helper_call(self.helper, self.pid, "fixture-click")
                         self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
                         open_path("/paused")
@@ -1009,6 +1013,10 @@ class MenuAudit:
                         time.sleep(1)
                         command("Tabs|Next Tab")
                         check("split", [enter, leave])
+                        command("Tabs|Separate Split View")
+                        start_video("/embed")
+                        open_path("/away-from-embedded")
+                        check("embedded", [])
             finally:
                 write_json(self.out / "video-events.json", report)
                 server.shutdown()
