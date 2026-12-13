@@ -1,6 +1,10 @@
 # Kestrel Chromium changelog
 
-## 1.1.3 — In development
+## 1.1.4 — In development
+
+- Reopening Kestrel after closing the last window restores saved profile pins, including their order and custom names. Removing every pin still leaves the sidebar empty.
+
+## 1.1.3
 
 - Back and Forward now default to Command-[ and Command-]. Saved keyboard shortcuts remain in effect.
 - Opt into Consent-O-Matic in Settings → Privacy. On supported banners it keeps necessary cookies and declines optional tracking by default. Third-party cookie controls are available separately.

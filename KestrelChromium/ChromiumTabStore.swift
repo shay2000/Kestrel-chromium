@@ -518,6 +518,8 @@ final class TabStore: ObservableObject {
         }
     }
 
+    // A replacement window can save pins without taking over session and workspace writes.
+    let pinArchiveDefaults: UserDefaults?
     private let pinnedTabsDefaults: UserDefaults?
     private var lastUsed: [UUID: Date] = [:]
     private(set) var closedAt: [UUID: Date] = [:]
@@ -596,6 +598,7 @@ final class TabStore: ObservableObject {
         searchEngine: SearchEngine = .default,
         pinnedTabsDefaults: UserDefaults? = nil,
         windowPins: [BrowserTab] = [],
+        replacementPinDefaults: UserDefaults? = nil,
         pauseMediaPlayback: @escaping @MainActor (CefWebViewModel) -> Void = { model in
             model.kestrelBrowser?.isAudioMuted = true
         },
@@ -610,6 +613,7 @@ final class TabStore: ObservableObject {
     ) {
         self.searchEngine = searchEngine
         self.pinnedTabsDefaults = pinnedTabsDefaults
+        pinArchiveDefaults = pinnedTabsDefaults ?? replacementPinDefaults
         self.pauseMediaPlayback = pauseMediaPlayback
         self.openExternalURL = openExternalURL
         for pin in windowPins {
@@ -617,7 +621,7 @@ final class TabStore: ObservableObject {
             collection.addTab(BrowserTab(title: pin.displayTitle, urlString: page.urlString,
                 faviconURL: page.faviconURL, isPinned: true), select: false)
         }
-        if let savedPins = pinnedTabsDefaults?.data(forKey: PinnedTabArchive.key) {
+        if let savedPins = pinArchiveDefaults?.data(forKey: PinnedTabArchive.key) {
             for pin in PinnedTabArchive.decode(savedPins) {
                 collection.addTab(pin, select: false)
             }
@@ -1368,8 +1372,8 @@ final class TabStore: ObservableObject {
 
     private func savePins() {
         if workspaceID != BrowserWorkspace.primary.id { flushSession(); return }
-        guard let pinnedTabsDefaults, let data = PinnedTabArchive.encode(tabs) else { return }
-        pinnedTabsDefaults.set(data, forKey: PinnedTabArchive.key)
+        guard let pinArchiveDefaults, let data = PinnedTabArchive.encode(tabs) else { return }
+        pinArchiveDefaults.set(data, forKey: PinnedTabArchive.key)
     }
 
     // MARK: - Lazily built pages

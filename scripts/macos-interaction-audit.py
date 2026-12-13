@@ -660,6 +660,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.quit()
         self.launch()
         self.open_fixture()
+        self.wait(lambda: self.count("Pinned tab: YouTube") and self.count("Pinned tab: Gmail"),
+                  "pinned tiles returned after full restart")
         time.sleep(2)
         self.snapshot("disabled-after-restart", "Local browser check")
         if self.has_text("Origin active"):
@@ -704,6 +706,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.quit()
         self.launch()
         self.open_fixture()
+        self.wait(lambda: self.count("Pinned tab: YouTube") and self.count("Pinned tab: Gmail"),
+                  "pinned tiles returned after full restart")
         self.wait(lambda: self.has_text("Origin active"), "imported extension used its storage permission and ran after restart")
         if not Fixture.control_requests or Fixture.blocked_requests:
             raise RuntimeError("Expected the control request alone to reach the fixture")

@@ -11,10 +11,12 @@ final class BrowserWindows: ObservableObject {
     private var pending: [TabStore]
     private var live: [TabStore] = []
     private var draining: [TabStore] = []
+    private let pinDefaults: UserDefaults?
     private let settings: AppSettings
     private weak var background: TabStore?
 
     init(first: TabStore, settings: AppSettings) {
+        pinDefaults = first.pinArchiveDefaults
         self.settings = settings
         active = first
         pending = [first]
@@ -25,9 +27,16 @@ final class BrowserWindows: ObservableObject {
         if !pending.isEmpty {
             store = pending.removeFirst()
         } else {
-            store = TabStore(searchEngine: settings.searchEngine, windowPins: active.collection.pinnedTabs)
+            // The last document may still be draining. Its empty stand-in has
+            // no pins and must never become the source for a fresh document.
+            if live.isEmpty {
+                store = TabStore(searchEngine: settings.searchEngine, replacementPinDefaults: pinDefaults)
+            } else {
+                store = TabStore(searchEngine: settings.searchEngine, windowPins: active.collection.pinnedTabs)
+            }
             store.personalProfileProvider = { [weak settings] in settings?.personalProfile ?? PersonalProfile() }
         }
+        if live.isEmpty { active = store }
         live.append(store)
         store.onDocumentFocus = { [weak self, weak store] in
             guard let self, let store, self.live.contains(where: { $0 === store }) else { return }

@@ -36,6 +36,34 @@ final class BrowserWindowsTests: XCTestCase {
     }
 
     @MainActor
+    func testLastWindowReplacementKeepsProfilePinsWithoutReopeningPages() throws {
+        let suite = "WindowPins-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(PinnedTabArchive.encode([]), forKey: PinnedTabArchive.key)
+        let primary = TabStore(pinnedTabsDefaults: defaults)
+        let windows = BrowserWindows(first: primary, settings: AppSettings())
+        _ = windows.claim()
+        let a = try XCTUnwrap(primary.addPinnedTab(title: "A", address: "https://example.org/a"))
+        let b = try XCTUnwrap(primary.addPinnedTab(title: "B", address: "https://example.org/b"))
+        primary.renameTab(id: b, to: "Inbox")
+        XCTAssertTrue(primary.moveTab(id: b, to: a))
+        windows.close(primary) { XCTFail("Unexpected cancellation") }
+
+        let fresh = windows.claim()
+        XCTAssertTrue(windows.active === fresh)
+        XCTAssertNotEqual(fresh.selectedID, primary.selectedID)
+        XCTAssertEqual(fresh.collection.unpinnedTabs.count, 1)
+        XCTAssertEqual(fresh.collection.pinnedTabs.map(\.displayTitle), ["Inbox", "A"])
+        fresh.setPinned(false, for: a)
+        XCTAssertEqual(TabStore(pinnedTabsDefaults: defaults).collection.pinnedTabs.map(\.id), [b])
+        fresh.setPinned(false, for: b)
+        windows.close(fresh) { XCTFail("Unexpected cancellation") }
+        XCTAssertTrue(windows.claim().collection.pinnedTabs.isEmpty)
+        XCTAssertTrue(TabStore(pinnedTabsDefaults: defaults).collection.pinnedTabs.isEmpty)
+    }
+
+    @MainActor
     func testClosedWindowsEvictOldestAndEmptyUndoIsInert() {
         let windows = BrowserWindows(first: TabStore(), settings: AppSettings())
         _ = windows.claim()
