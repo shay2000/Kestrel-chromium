@@ -318,6 +318,106 @@ final class TabStore: ObservableObject {
         }
     }
 
+    @Published private(set) var workspaces = [BrowserWorkspace.primary]
+    @Published private(set) var workspaceID = BrowserWorkspace.primary.id
+    @Published var workspaceEditor: BrowserWorkspace?
+    private var parked: [UUID: WorkspacePages] = [:]
+    private var switchingWorkspace = false
+
+    var currentWorkspace: BrowserWorkspace {
+        workspaces.first { $0.id == workspaceID } ?? .primary
+    }
+
+    private var currentPages: WorkspacePages {
+        WorkspacePages(collection: collection, splits: splits, sidebar: isSidebarVisible)
+    }
+
+    private func restoreWorkspaces() {
+        guard let defaults = pinnedTabsDefaults,
+              let saved = WorkspaceArchive.decode(defaults.data(forKey: BrowserWorkspace.key),
+                home: currentPages, restore: defaults.bool(forKey: AppSettings.restoreKey)) else { return }
+        workspaces = saved.0
+        workspaceID = saved.1
+        parked = saved.2
+        guard let active = parked.removeValue(forKey: workspaceID) else { return }
+        splits = active.splits
+        collection = active.collection
+        isSidebarVisible = active.sidebar
+        isNewTabSearchPresented = selectedTab?.urlString.isEmpty == true
+    }
+
+    var canSwitchWorkspace: Bool {
+        !cleanupInProgress && pendingPageCloses.isEmpty && backgroundAgentTabID == nil &&
+        previewID == nil && !switchingWorkspace && windowRelease == nil
+    }
+
+    func saveWorkspace(_ draft: BrowserWorkspace) {
+        var space = draft
+        space.name = String(space.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(36))
+        guard !space.name.isEmpty, canSwitchWorkspace else { return }
+        if let index = workspaces.firstIndex(where: { $0.id == space.id }) {
+            workspaces[index] = space
+        } else {
+            guard workspaces.count < BrowserWorkspace.limit else { return }
+            parked[space.id] = WorkspacePages()
+            workspaces.append(space)
+            switchWorkspace(space.id)
+        }
+        flushSession()
+    }
+
+    func nextWorkspace(_ step: Int) {
+        guard let index = workspaces.firstIndex(where: { $0.id == workspaceID }) else { return }
+        let total = workspaces.count
+        switchWorkspace(workspaces[(index + (step % total) + total) % total].id)
+    }
+
+    func switchWorkspace(_ id: UUID) {
+        guard canSwitchWorkspace, id != workspaceID, let state = parked.removeValue(forKey: id) else { return }
+        switchingWorkspace = true
+        parked[workspaceID] = currentPages
+        workspaceID = id
+        cleanupClosed.removeAll()
+        cleanupAnchor = nil
+        clearProfileFill()
+        splits = state.splits
+        collection = state.collection
+        isSidebarVisible = state.sidebar
+        switchingWorkspace = false
+        if selectedTabHasNoPage { presentNewTabSearch() }
+        else { materialisePage(for: selectedID) }
+        flushSession()
+    }
+
+    func moveToWorkspace(_ id: UUID, destination: UUID) {
+        guard canSwitchWorkspace, destination != workspaceID, var state = parked[destination],
+              var page = tabs.first(where: { $0.id == id }), !page.isAssistant,
+              !page.isPinned, !downloads.protectedTabs.contains(id) else { return }
+        page.group = nil
+        separateSplit(containing: id)
+        collection.close(id: id)
+        if collection.isEmpty { collection.addTab(BrowserTab()) }
+        if state.collection.tabs.count == 1, let blank = state.collection.selectedTab,
+           blank.urlString.isEmpty, !blank.isAssistant, webViews[blank.id] == nil {
+            state.collection.close(id: blank.id)
+        }
+        state.collection.addTab(page)
+        parked[destination] = state
+        switchWorkspace(destination)
+    }
+
+    func removeEmptyWorkspace() {
+        guard workspaceID != BrowserWorkspace.primary.id, canSwitchWorkspace,
+              tabs.allSatisfy({ !$0.isPinned && !$0.isAssistant && $0.urlString.isEmpty && chromeBrowsers[$0.id] == nil }) else { return }
+        let previous = workspaceID
+        switchWorkspace(BrowserWorkspace.primary.id)
+        guard workspaceID != previous else { return }
+        for tab in parked[previous]?.collection.tabs ?? [] { discardPage(for: tab.id) }
+        parked[previous] = nil
+        workspaces.removeAll { $0.id == previous }
+        flushSession()
+    }
+
     private var sessionPreference: AnyCancellable?
     private var terminationObserver: AnyCancellable?
     private var pendingSessionSave: Task<Void, Never>?
@@ -348,8 +448,19 @@ final class TabStore: ObservableObject {
         pendingSessionSave?.cancel()
         pendingSessionSave = nil
         guard let defaults = pinnedTabsDefaults else { return }
-        guard restoreEnabled, let data = BrowserSession.encode(collection: collection, splits: splits,
-                                                               sidebar: isSidebarVisible, preview: previewID) else {
+        var pages = parked
+        pages[workspaceID] = currentPages
+        if workspaces != [.primary] {
+            if let data = WorkspaceArchive.encode(workspaces, selected: workspaceID,
+                                                   pages: pages, restore: restoreEnabled) {
+                if defaults.data(forKey: BrowserWorkspace.key) != data {
+                    defaults.set(data, forKey: BrowserWorkspace.key)
+                }
+            } else if !restoreEnabled { defaults.removeObject(forKey: BrowserWorkspace.key) }
+        } else { defaults.removeObject(forKey: BrowserWorkspace.key) }
+        guard restoreEnabled, let home = pages[BrowserWorkspace.primary.id],
+              let data = BrowserSession.encode(collection: home.collection, splits: home.splits,
+                                                sidebar: home.sidebar, preview: previewID) else {
             defaults.removeObject(forKey: BrowserSession.key)
             return
         }
@@ -475,6 +586,7 @@ final class TabStore: ObservableObject {
             }
             savePins()
         }
+        defer { if initialAddress.isEmpty { restoreWorkspaces() } }
         let isBlankLaunch = initialAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if let defaults = pinnedTabsDefaults, defaults.bool(forKey: AppSettings.restoreKey),
            let restored = BrowserSession.restore(defaults.data(forKey: BrowserSession.key), pins: collection.pinnedTabs) {
@@ -800,7 +912,18 @@ final class TabStore: ObservableObject {
     }
 
     private func finishClosingTab(id: UUID) {
-        guard let tab = tabs.first(where: { $0.id == id }) else { return }
+        guard let tab = tabs.first(where: { $0.id == id }) else {
+            if let key = parked.first(where: { $0.value.collection.tabs.contains { $0.id == id } })?.key {
+                parked[key]?.splits.removeAll { $0.side(containing: id) != nil }
+                if parked[key]?.collection.tabs.first(where: { $0.id == id })?.isPinned == true {
+                    parked[key]?.collection.resetPinnedPage(id: id)
+                } else { parked[key]?.collection.close(id: id) }
+                if parked[key]?.collection.isEmpty == true { parked[key]?.collection.addTab(BrowserTab()) }
+                discardPage(for: id)
+                scheduleSessionSave()
+            }
+            return
+        }
         if automaticVideoID == id || attemptingVideo == id { stopAutomaticVideo() }
         audibleIDs.remove(id)
         sleepingIDs.remove(id)
@@ -1165,6 +1288,7 @@ final class TabStore: ObservableObject {
     }
 
     private func savePins() {
+        if workspaceID != BrowserWorkspace.primary.id { flushSession(); return }
         guard let pinnedTabsDefaults, let data = PinnedTabArchive.encode(tabs) else { return }
         pinnedTabsDefaults.set(data, forKey: PinnedTabArchive.key)
     }
@@ -1637,6 +1761,12 @@ final class TabStore: ObservableObject {
                 previous.0 == next.0 && previous.1 == next.1 && previous.2 == next.2
             }
             .sink { [weak self] title, address, faviconURL in
+                if let self, !self.tabs.contains(where: { $0.id == id }),
+                   let key = self.parked.first(where: { $0.value.collection.tabs.contains { $0.id == id } })?.key {
+                    self.parked[key]?.collection.update(id: id, title: title, urlString: address, faviconURL: faviconURL)
+                    self.scheduleSessionSave()
+                    return
+                }
                 self?.collection.update(
                     id: id,
                     title: title,

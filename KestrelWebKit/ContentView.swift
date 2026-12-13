@@ -1392,6 +1392,8 @@ struct TabStripView: View {
     @State private var copyConfirmation: UUID?
     @State private var tabFrames: [UUID: CGRect] = [:]
     @State private var draggedTabID: UUID?
+    @State private var hoverID: UUID?
+    @State private var previewLabelID: UUID?
     @State private var dragTargetID: UUID?
     @State private var groupDropID: UUID?
     @State private var groupName = ""
@@ -1449,6 +1451,12 @@ struct TabStripView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
         .coordinateSpace(name: "tab-rail")
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+        .task(id: hoverID) {
+            previewLabelID = nil
+            guard let id = hoverID else { return }
+            do { try await Task.sleep(nanoseconds: 650_000_000) } catch { return }
+            if hoverID == id && draggedTabID == nil { previewLabelID = id }
+        }
         .task(id: dragTargetID) {
             groupDropID = nil
             guard let source = draggedTabID, let target = dragTargetID, source != target,
@@ -1527,6 +1535,7 @@ struct TabStripView: View {
                         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
                         .accessibilityValue(tabStatus(tab.id))
                         .contextMenu { tabMenu(for: tab) }
+                        .onHover { hover($0, tab: tab) }
                         .modifier(tabDragTarget(for: tab))
                     }
                 }
@@ -1563,6 +1572,9 @@ struct TabStripView: View {
             .padding(.bottom, 4)
 
                 LazyVStack(alignment: .leading, spacing: 3) {
+                    if regularTabs.isEmpty && !isCompact {
+                        Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
+                    }
                     ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
                         switch item {
                         case .tab(let tab): groupedRow(tab)
@@ -1579,6 +1591,18 @@ struct TabStripView: View {
 
             Spacer(minLength: 0)
 
+            if !isCompact, draggedTabID == nil, let id = previewLabelID,
+               let tab = tabs.tabs.first(where: { $0.id == id && !$0.isAssistant }),
+               let host = URL(string: tab.urlString)?.host {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
+                    Text(host).lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(9).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                .padding(6).allowsHitTesting(false).transition(reduceMotion ? .identity : .opacity)
+            }
+            WorkspacePicker(tabs: tabs, compact: isCompact)
             chatsRow
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -1643,6 +1667,11 @@ struct TabStripView: View {
             }
             }
         }
+    }
+
+    private func hover(_ inside: Bool, tab: BrowserTab) {
+        if inside { hoverID = tab.id }
+        else if hoverID == tab.id { hoverID = nil }
     }
 
     private func groupHeader(_ group: TabGroup) -> some View {
@@ -1736,6 +1765,7 @@ struct TabStripView: View {
         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
         .accessibilityValue(tabStatus(tab.id))
         .contextMenu { tabMenu(for: tab) }
+        .onHover { hover($0, tab: tab) }
         .modifier(tabDragTarget(for: tab))
         .transition(.asymmetric(
             insertion: .move(edge: .leading).combined(with: .opacity),
@@ -1796,6 +1826,13 @@ struct TabStripView: View {
 
     @ViewBuilder
     private func tabMenu(for tab: BrowserTab) -> some View {
+        if !tab.isPinned && !tab.isAssistant && tabs.workspaces.count > 1 {
+            Menu("Move to Workspace") {
+                ForEach(tabs.workspaces.filter { $0.id != tabs.workspaceID }) { item in
+                    Button(item.name) { tabs.moveToWorkspace(tab.id, destination: item.id) }
+                }
+            }.disabled(!tabs.canSwitchWorkspace || tabs.downloads.protectedTabs.contains(tab.id))
+        }
         if tabs.canGroup(tab.id) {
             Menu("Tab Group") {
                 if let neighbour = tabs.neighbourForGroup(tab.id) {
