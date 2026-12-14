@@ -1434,6 +1434,14 @@ class MenuAudit:
                 for button in ["Cancel", "PDF"]:
                     self.key(35, "command")
                     time.sleep(3)
+                    # Printer discovery can raise a separate macOS consent prompt.
+                    # Never grant access. The existing helper only denies the known prompt.
+                    for _ in range(2):
+                        result = helper_call(self.helper, self.pid, "dismiss-local-network",
+                                             self.out / "screens/kestrel-settings-network-print.png")
+                        if result["dismissed"]:
+                            time.sleep(1)
+                            break
                     stage = "print-" + button.lower()
                     screen(stage, "Print", "Cancel", "PDF")
                     preview = self.out / f"screens/kestrel-settings-reading-{stage}.jpg"
@@ -1441,6 +1449,11 @@ class MenuAudit:
                         self.key(53)
                         time.sleep(1)
                         screen("print-return", "Wildflowers")
+                        closed = self.out / "screens/kestrel-settings-reading-print-return.jpg"
+                        # The page title can also be visible behind the native panel.
+                        if subprocess.run([str(self.ocr_helper), str(closed), "Cancel", "PDF"],
+                                          capture_output=True, timeout=30).returncode == 0:
+                            raise RuntimeError("Print panel still open after Escape")
                         continue
                     helper_call(self.helper, self.pid, "pointer-print", "PDF", str(preview))
                     time.sleep(1.5)
@@ -1451,11 +1464,16 @@ class MenuAudit:
                     type_text(name)
                     screen("save-name")
                     self.key(36)
-                    target = self.wait(lambda: next((directory / (name + ".pdf") for directory in
-                        [Path.home() / item for item in ("Downloads", "Documents", "Desktop", "")] if
-                        (directory / (name + ".pdf")).is_file()), None), "saved PDF", timeout=12)
-                    if not target.read_bytes().startswith(b"%PDF-"):
-                        raise RuntimeError("Save produced no PDF header")
+                    candidates = [Path.home() / folder / (name + ".pdf")
+                                  for folder in ("Downloads", "Documents", "Desktop", "")]
+                    target = self.wait(lambda: next((file for file in candidates
+                                       if file.is_file() and file.stat().st_size > 0), None),
+                                       "saved PDF", timeout=12)
+                    run(["swift", "-e", """
+                        import PDFKit
+                        guard let pdf = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments.last!)),
+                              pdf.pageCount == 1, pdf.string?.contains("Wildflowers") == true else { exit(1) }
+                    """, str(target)], timeout=60)
                     screen("save-return", "Wildflowers")
 
             def pdf():

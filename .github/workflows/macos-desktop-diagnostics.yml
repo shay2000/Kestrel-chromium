@@ -61,7 +61,7 @@ on:
         type: boolean
         default: false
       reading_only:
-        description: With audit_settings, run search, reader, split and compact-window checks
+        description: With audit_settings, run downloads, reading, tab search, history, zoom, print and PDF checks
         type: boolean
         default: false
       baseline_run:
