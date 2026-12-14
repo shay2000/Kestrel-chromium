@@ -1618,7 +1618,6 @@ final class TabStore: ObservableObject {
     }
 
     @discardableResult
-    @discardableResult
     func openExternalNavigation(_ url: URL, userGesture: Bool, isRedirect: Bool) -> Bool {
         guard userGesture, !isRedirect, let scheme = url.scheme?.lowercased(),
               ["mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else { return false }
