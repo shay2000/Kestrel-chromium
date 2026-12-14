@@ -20,7 +20,7 @@ Click the sliders beside the address to review permissions and data for the curr
 
 Open Recent downloads to pause, resume or cancel a transfer. When the server provides a size, Kestrel shows bytes received, total and percentage. Retry an interrupted transfer from the shelf or open Chromium’s manager for more options. **Navigate → Downloads** also shows previous sessions.
 
-Use **Command-P** on a web page to start printing. **File → PDF Settings** controls how Chromium handles PDF links.
+Use **Command-P** on a web page to open the macOS print panel. Use **PDF → Save as PDF** to export a copy. macOS can ask about local printer discovery for Kestrel and Kestrel Helper separately. You can deny discovery and still save a PDF. **File → PDF Settings** controls how Chromium handles PDF links.
 
 ## Web links from other apps
 
