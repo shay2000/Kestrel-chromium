@@ -5,9 +5,9 @@
 - Search tabs across windows, workspaces and recently closed tabs with Shift-Command-A. Filter history by date and title or domain.
 - Remember Reader font, size, spacing and theme per profile. Translate readable page text on macOS 15 or newer.
 - Show downloaded bytes, total size and percentage for transfers of known size.
-
 - Open site permissions from the address bar, print through Chromium with Command-P and manage PDF handling from File.
 - Use browser zoom steps and review saved levels in Navigate. Request default-browser status from Settings → General.
+- Open mail and phone apps only from direct user actions. Ignore automatic redirects.
 
 ## 1.1.6
 

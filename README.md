@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[Everyday browsing in 1.1.7](docs/EVERYDAY_1_1_7.md) · Search tabs with Shift-Command-A, filter history by date and customise Reader.
+
 [1.1.6 legibility pass](CHANGELOG.md) · Search hints and Settings descriptions use stronger contrast. Turn on Increase Contrast in macOS Accessibility → Display for full label contrast on these hints and warnings.
 
 [1.1.5 development notes](CHANGELOG.md) · With a webpage open, use Extensions → Show Extensions in the macOS menu bar to pin or unpin a toolbar action. Choose shortcuts beside Chats separately in Settings → Extensions.
