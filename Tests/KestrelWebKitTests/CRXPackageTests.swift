@@ -158,6 +158,29 @@ final class CRXPackageTests: XCTestCase {
     }
 
     @MainActor
+    func testMissingImportCannotSilentlyReturnOrForgetOtherApprovals() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let other = folder.appendingPathComponent("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = Data(#"{"manifest_version":3,"name":"Test","version":"1"}"#.utf8)
+        try manifest.write(to: other.appendingPathComponent("manifest.json"))
+        defaults.set([folder.path, other.path, other.path], forKey: BrowserExtensionHost.approvedPathsKey)
+        defaults.set([folder.path], forKey: BrowserExtensionHost.disabledKey)
+        XCTAssertEqual(BrowserExtensionHost.enabledPaths(defaults: defaults), [other.path])
+        XCTAssertEqual(defaults.stringArray(forKey: BrowserExtensionHost.unavailableKey), [folder.path])
+        try manifest.write(to: folder.appendingPathComponent("manifest.json"))
+        BrowserExtensionHost.forgetRegistration(folder.path, defaults: defaults)
+        XCTAssertEqual(BrowserExtensionHost.enabledPaths(defaults: defaults), [other.path])
+        XCTAssertEqual(defaults.stringArray(forKey: BrowserExtensionHost.unavailableKey), [])
+        XCTAssertEqual(defaults.stringArray(forKey: BrowserExtensionHost.disabledKey), [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @MainActor
     func testDisabledAndUpgradedLocalExtension() async throws {
         let old = Data(#"{"manifest_version":3,"name":"Test","version":"1","permissions":["storage"]}"#.utf8)
         let new = Data(#"{"manifest_version":3,"name":"Test","version":"2","permissions":["tabs"],"host_permissions":["https://example.org/*"]}"#.utf8)
@@ -169,7 +192,11 @@ final class CRXPackageTests: XCTestCase {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let path = FileManager.default.temporaryDirectory.path
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try old.write(to: folder.appendingPathComponent("manifest.json"))
+        let path = folder.path
         defaults.set([path], forKey: BrowserExtensionHost.approvedPathsKey)
         defaults.set([path], forKey: BrowserExtensionHost.disabledKey)
         XCTAssertTrue(BrowserExtensionHost.commandLineSwitches(defaults: defaults).isEmpty)

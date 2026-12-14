@@ -61,10 +61,16 @@ def seed_kestrel(app, out):
         "sidebarActionsVisible": True,
         "sidebarActionIDs": None,
     }
+    missing = str(out / "MissingPackage")
+    missing_import = {
+        "kestrel.chromium.approved-extension-paths.v1": [missing],
+        "kestrel.extensions.approvedNames.v1": {missing: "Meadow Tools"},
+    } if os.getenv("KESTREL_PANELS_ONLY") == "true" else {}
     fixture = out / "synthetic-menu-preferences.plist"
     fixture.write_bytes(plistlib.dumps({
         "kestrel.assistant.conversations.v1": json.dumps(conversations, ensure_ascii=False).encode(),
         "kestrel.extensions.settings.v1": json.dumps(settings).encode(),
+        **missing_import,
     }))
     run(["swift", str(Path(__file__).resolve().parent / "seed-macos-preferences.swift"),
          bundle_id, str(fixture)], timeout=120)
@@ -377,6 +383,19 @@ class MenuAudit:
             elif category == "Privacy":
                 self.capture_settings_control("Privacy details", "hidden form values")
             elif category == "Extensions":
+                if os.getenv("KESTREL_PANELS_ONLY") == "true":
+                    for _ in range(4):
+                        rows = helper_call(self.helper, self.pid, "layout")
+                        if any(row.get("AXDescription") == "Forget" and row.get("onscreen") and
+                               row.get("insideMainWindow") for row in rows):
+                            break
+                        helper_call(self.helper, self.pid, "scroll-article")
+                    image = capture_screenshot(self.out / "screens/kestrel-settings-unavailable.jpg", quality=90)
+                    run([str(self.ocr_helper), str(image), "Meadow Tools", "Forget"], timeout=30)
+                    helper_call(self.helper, self.pid, "pointer", "Forget")
+                    time.sleep(0.6)
+                    if helper_call(self.helper, self.pid, "count", "Forget")["count"]:
+                        raise RuntimeError("Unavailable extension remained after Forget")
                 # Installed action rows can push this disclosure below the fold.
                 label = "Compatibility and permissions"
                 for _ in range(3):

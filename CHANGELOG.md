@@ -4,6 +4,7 @@
 
 - Preserve saved pin destinations and names when a site supplies oversized icons or titles. Report storage limits before accepting a change that cannot survive a restart.
 - Keep the selected eligible tab and its split partners when a restored session hits the 200-page or 512 KiB limit.
+- Report missing imported extensions in Settings. Require a fresh review before loading a replacement and keep unrelated approvals intact.
 
 ## 1.1.7
 

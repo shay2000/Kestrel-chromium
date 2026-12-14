@@ -21,6 +21,8 @@ final class BrowserExtensionHost: ObservableObject {
     static let approvedPathsKey = "kestrel.chromium.approved-extension-paths.v1"
 
     static let disabledKey = "kestrel.extensions.disabled.v1"
+    static let unavailableKey = "kestrel.extensions.unavailable.v1"
+    private static let namesKey = "kestrel.extensions.approvedNames.v1"
     private static let signedKey = "kestrel.extensions.signed.v1"
 
     static func enabledPaths(defaults: UserDefaults = BrowserProfile.defaults) -> [String] {
@@ -66,6 +68,7 @@ final class BrowserExtensionHost: ObservableObject {
         let preview: ExtensionInstallPreview
     }
     private var staged: [UUID: Staged] = [:]
+    @Published private(set) var unavailable: [String] = []
     @Published private(set) var installed: [InstalledChromiumExtension] = []
     private init() {
         Self.removeAbandonedStaging()
@@ -74,9 +77,55 @@ final class BrowserExtensionHost: ObservableObject {
 
     static func approvedExtensionPaths(defaults: UserDefaults = BrowserProfile.defaults) -> [String] {
         let paths = defaults.stringArray(forKey: approvedPathsKey) ?? []
-        let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !paths.isEmpty else { return [] }
+        let prior = Set(defaults.stringArray(forKey: unavailableKey) ?? [])
+        var missing = prior
+        var seen = Set<String>()
+        var existing = [String]()
+        for path in paths where seen.insert(path).inserted {
+            guard !prior.contains(path), path.hasPrefix("/"), !path.contains(","),
+                  let directory = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  directory.isDirectory == true, directory.isSymbolicLink == false,
+                  let file = try? URL(fileURLWithPath: path).appendingPathComponent("manifest.json")
+                    .resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+                  file.isRegularFile == true, file.isSymbolicLink == false,
+                  let size = file.fileSize, (1...1_000_000).contains(size) else {
+                missing.insert(path)
+                continue
+            }
+            existing.append(path)
+        }
+        // Record loss before revoking the path. A returned folder has not been
+        // reviewed and must never re-enter Chromium's launch arguments.
+        if missing != prior { defaults.set(missing.sorted(), forKey: unavailableKey) }
         if paths != existing { defaults.set(existing, forKey: approvedPathsKey) }
         return existing
+    }
+
+    static func forgetRegistration(_ path: String, defaults: UserDefaults) {
+        for key in [approvedPathsKey, disabledKey, unavailableKey] {
+            if let values = defaults.stringArray(forKey: key), values.contains(path) {
+                defaults.set(values.filter { $0 != path }, forKey: key)
+            }
+        }
+        if var names = defaults.dictionary(forKey: namesKey) as? [String: String] {
+            names.removeValue(forKey: path)
+            defaults.set(names, forKey: namesKey)
+        }
+        if let signed = defaults.dictionary(forKey: signedKey) as? [String: String] {
+            defaults.set(signed.filter { $0.value != path }, forKey: signedKey)
+        }
+    }
+
+    func unavailableName(_ path: String) -> String {
+        let name = BrowserProfile.defaults.dictionary(forKey: Self.namesKey)?[path] as? String
+        return name ?? "Extension " + String(URL(fileURLWithPath: path).lastPathComponent.prefix(8))
+    }
+
+    func forgetUnavailable(_ path: String) {
+        guard unavailable.contains(path) else { return }
+        Self.forgetRegistration(path, defaults: BrowserProfile.defaults)
+        refreshInstalled()
     }
 
     static func commandLineSwitches(defaults: UserDefaults = BrowserProfile.defaults) -> [String: String?] {
@@ -94,6 +143,7 @@ final class BrowserExtensionHost: ObservableObject {
             return InstalledChromiumExtension(path: path, displayName: manifest?.displayName(in: manifestURL.deletingLastPathComponent()) ?? "Unreadable extension",
                 version: manifest?.version, disabled: (BrowserProfile.defaults.stringArray(forKey: Self.disabledKey) ?? []).contains(path))
         }
+        unavailable = BrowserProfile.defaults.stringArray(forKey: Self.unavailableKey) ?? []
     }
 
     func removeInstalled(path: String) throws {
@@ -105,8 +155,7 @@ final class BrowserExtensionHost: ObservableObject {
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
-        let paths = Self.approvedExtensionPaths().filter { URL(fileURLWithPath: $0).standardizedFileURL != url }
-        BrowserProfile.defaults.set(paths, forKey: Self.approvedPathsKey)
+        Self.forgetRegistration(path, defaults: BrowserProfile.defaults)
         refreshInstalled()
     }
 
@@ -209,7 +258,12 @@ final class BrowserExtensionHost: ObservableObject {
                     defaults.set(Array(disabled), forKey: Self.disabledKey)
                 }
             }
-            BrowserProfile.defaults.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
+            let defaults = BrowserProfile.defaults
+            var names = defaults.dictionary(forKey: Self.namesKey) as? [String: String] ?? [:]
+            if let old = item.replaces { names.removeValue(forKey: old) }
+            names[destination.path] = String(item.preview.displayName.prefix(128))
+            defaults.set(names, forKey: Self.namesKey)
+            defaults.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
             staged[id] = nil
             try? FileManager.default.removeItem(at: item.snapshotURL)
             refreshInstalled()

@@ -1243,6 +1243,7 @@ struct SettingsView: View {
                 fileImportPurpose = .webExtension
                 isImportingFile = true
             }
+                .onAppear { extensionHost.refreshInstalled() }
                 .help("Choose an unpacked folder, ZIP archive or Chromium CRX package to review")
                 .disabled(!settings.extensions.allowsUnpackedImports || isStagingExtension)
             if isStagingExtension {
@@ -1258,6 +1259,18 @@ struct SettingsView: View {
         Text("Choose a Manifest V3 extension folder, .zip or .crx file. Kestrel copies approved packages to this Mac and loads them after the next restart.")
             .font(KestrelTypography.chromeDetail)
             .foregroundStyle(ChromeInk.supporting)
+            if !extensionHost.unavailable.isEmpty {
+                Divider()
+                Text("Unavailable extensions").font(KestrelTypography.chromeLabel)
+                Text("Kestrel couldn’t open the approved package. Import it again and review its permissions. Forget removes only this record.").settingsSupportingCopy()
+                ForEach(extensionHost.unavailable, id: \.self) { path in
+                    HStack {
+                        Text(extensionHost.unavailableName(path)).lineLimit(1)
+                        Spacer()
+                        Button("Forget") { extensionHost.forgetUnavailable(path) }.buttonStyle(.borderless)
+                    }
+                }
+            }
             if !extensionHost.installed.isEmpty {
                 Divider()
                 Text("Approved extensions")
