@@ -224,7 +224,17 @@ jobs:
             !${{ runner.temp }}/kestrel-interactions/motion-import/*drag-*/**
             !${{ runner.temp }}/kestrel-interactions/motion-import/rail-*/**
             !${{ runner.temp }}/kestrel-interactions/motion-import/pin-*/**
+            !${{ runner.temp }}/kestrel-interactions/motion-import/*-sidebar-*/**
           if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Retain full-rate sidebar recordings separately
+        if: always() && inputs.audit_interactions && !inputs.laptop_only && !inputs.migration_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-sidebar-frames
+          path: ${{ runner.temp }}/kestrel-interactions/motion-import/*-sidebar-*/**
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Upload native drag recordings
