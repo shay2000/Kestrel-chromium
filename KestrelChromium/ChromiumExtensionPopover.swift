@@ -6,6 +6,19 @@ import AppKit
 @MainActor
 final class ChromiumExtensionPopover {
     private static var active: ChromiumExtensionPopover?
+    // Chromium temporarily exposes an unpinned action in its native
+    // toolbar while its bubble is open. Never mirror that as a user pin.
+    private var temporaryAction: String?
+
+    static func markTemporaryAction(_ name: String, on page: NSWindow) {
+        if active?.page === page { active?.temporaryAction = name }
+    }
+
+    static func temporaryAction(on page: NSWindow?) -> String? {
+        guard let page, active?.page === page else { return nil }
+        return active?.temporaryAction
+    }
+
     private weak var page: NSWindow?
     private weak var owner: NSWindow?
     private let anchorLabel: String?

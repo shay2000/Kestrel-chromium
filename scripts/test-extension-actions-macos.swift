@@ -279,6 +279,12 @@ struct NativeExtensionActionAcceptance {
                   let menuTabs = menuState["tabs"] as? [[String:Any]], menuTabs.count == 1,
                   menuTabs[0]["url"] as? String == "https://example.org/" else { throw StoreProbeError(message: "The macOS menu did not open a fresh popup with the selected Kestrel tab") }
             _ = try await extensionOptionsPoint()
+            // Wait beyond the catalogue's refresh period while the bubble
+            // remains open. Chromium exposes a temporary action at this point.
+            await ActionProbe.pause(2.5)
+            guard !ActionProbe.axNodes().contains(where: {
+                text($0,"AXDescription") == "Open Google Translate toolbar extension"
+            }) else { throw StoreProbeError(message: "The menu popup temporarily repinned its action") }
             try preview("native-cold-macos-menu-popup")
             try await ActionProbe.inspectWindowSurfaces(stage:"cold-native-actions")
             guard let running = NSRunningApplication(processIdentifier: ActionProbe.testedPID!) else {

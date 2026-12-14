@@ -21,7 +21,11 @@ enum ChromiumExtensionActions {
         guard chrome.isWindowAlive, chrome.nsWindow?.isVisible == true else { return [] }
         let labels = nativeActionControls(in: chrome)
             .map { label($0).components(separatedBy: "\n").first ?? "" }
-        return installed.filter { labels.contains($0.name) }.map(\.id)
+        let temporary = ChromiumExtensionPopover.temporaryAction(on: chrome.nsWindow)
+        let names = Dictionary(grouping: installed, by: \.name)
+        return installed.filter {
+            $0.name != temporary && names[$0.name]?.count == 1 && labels.contains($0.name)
+        }.map(\.id)
     }
 
     static func show(in chrome: CefChromeBrowser, name: String? = nil, anchorLabel: String? = nil,
@@ -45,6 +49,7 @@ enum ChromiumExtensionActions {
                     label($0).components(separatedBy: "\n").first == name
                 })
                 if pinned.count == 1, pinned[0].accessibilityPerformPress() { return }
+                if pinned.isEmpty { ChromiumExtensionPopover.markTemporaryAction(name, on: page) }
             }
             let existingSurfaces = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
             var button = menuButton(in: chrome)
