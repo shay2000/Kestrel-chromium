@@ -14,6 +14,8 @@ For 1.0.8, only process user-selected, bounded HTTP(S) link exports with per-cat
 
 For search and reading changes, keep profile history read-only, bind asynchronous suggestions to the engine and current text, and keep local commands out of remote requests. SplitGeometry defines both native pane positions and floating editor bounds. Verify rehosting with one HTTP request and intact form state. See [Mac checks](docs/FIND_AND_READ_1_0_7.md).
 
+For 1.1.8 follow [recovery checks](docs/RECOVERY_1_1_8.md). Keep existing opt-out behaviour, session exclusions and archive bounds. Verify a returned extension folder stays out of launch arguments until a new review.
+
 For 1.1.7, test the browser library and Reader with the macOS desktop diagnostics inputs audit_settings and reading_only. This also exercises transfers. Keep visit queries read-only and profile-scoped. Use Chromium for deletion. Never change the runner’s default browser or require a language download for automatic checks.
 
 ## Chromium organisation and isolation

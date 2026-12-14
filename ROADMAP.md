@@ -77,6 +77,14 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 - [x] Package [Consent-O-Matic](docs/COOKIES_1_1_3.md) with per-profile opt-in and access to third-party cookie controls.
 - [x] Verify necessary-only submission, actual category settings and restart with automation off.
 
+## 1.1.8 · Recovery and local extension reliability
+
+[Implementation notes and acceptance steps](docs/RECOVERY_1_1_8.md)
+
+- [ ] Preserve pin destinations and labels under metadata pressure.
+- [ ] Keep the focused tab and split within the opt-in session budget. Verify recovery across clean and interrupted exits.
+- [ ] Make missing local imports visible and require renewed approval for replacement packages.
+
 ## Follow-up research
 
 [Proposed designs, offline behaviour and acceptance tests](docs/FOLLOW_UP_RESEARCH.md)
