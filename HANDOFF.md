@@ -2,6 +2,10 @@
 
 ## 1.1.6 · Legibility
 
+[Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265167955/artifacts/16741292078) built from `25598ef`. The [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265167955) passed 638 Swift tests with five opt-in skips and zero failures. Later commits changed documentation and the test driver only. No public release tag.
+
+On macOS 26.7.3 with Xcode 26.6, the [Settings retest](https://github.com/shay2000/Kestrel-chromium/actions/runs/49266824387/artifacts/16742050097) passed after scrolling the smaller window to the permissions disclosure. Reviewed the Assistant error, search hints and expanded extension guidance. [Interaction checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265160957/artifacts/16739888187) and [laptop captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265276184/artifacts/16740142254) passed, including split views and light and dark Settings. Increase Contrast was not separately exercised.
+
 The app remains on SwiftUI and CEF. In `25598ef`, `ChromeInk` in AISidebar.swift resolves supporting and warning text against the current appearance. The shared size remains 14 pt for primary controls and 12 pt for supporting text. In narrow address fields the site name gets priority over the path. Check typed search keyboard hints, Settings → Assistant model errors and permission warnings. Preserve the warning symbols when changing colors so Increase Contrast users can distinguish messages without color.
 
 ## 1.1.5 · Display timing and extension pins
