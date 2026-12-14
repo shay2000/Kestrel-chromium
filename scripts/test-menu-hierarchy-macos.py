@@ -1428,20 +1428,23 @@ class MenuAudit:
                 time.sleep(2)
                 screen("permissions", "Permissions", "Camera")
 
+            def deny_discovery(stage):
+                # Both Kestrel and its print helper can trigger a macOS prompt.
+                # Decline only the known discovery request, including after save.
+                for attempt in range(3):
+                    path = self.out / f"screens/kestrel-settings-network-{stage}-{attempt}.png"
+                    result = helper_call(self.helper, self.pid, "dismiss-local-network", path)
+                    if not result["dismissed"]:
+                        break
+                    time.sleep(1)
+
             def printing():
                 helper_call(self.helper, self.pid, "resize", "1200,800")
                 load("/meadow")
                 for button in ["Cancel", "PDF"]:
                     self.key(35, "command")
                     time.sleep(3)
-                    # Printer discovery can raise a separate macOS consent prompt.
-                    # Never grant access. The existing helper only denies the known prompt.
-                    for _ in range(2):
-                        result = helper_call(self.helper, self.pid, "dismiss-local-network",
-                                             self.out / "screens/kestrel-settings-network-print.png")
-                        if result["dismissed"]:
-                            time.sleep(1)
-                            break
+                    deny_discovery(button.lower())
                     stage = "print-" + button.lower()
                     screen(stage, "Print", "Cancel", "PDF")
                     preview = self.out / f"screens/kestrel-settings-reading-{stage}.jpg"
@@ -1474,11 +1477,13 @@ class MenuAudit:
                         guard let pdf = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments.last!)),
                               pdf.pageCount == 1, pdf.string?.contains("Wildflowers") == true else { exit(1) }
                     """, str(target)], timeout=60)
+                    deny_discovery("saved")
                     screen("save-return", "Wildflowers")
 
             def pdf():
                 load("/paper.pdf")
                 time.sleep(2)
+                deny_discovery("viewer")
                 screen("pdf", "Evergreen")
 
             def reader():
