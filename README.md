@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.5 development notes](CHANGELOG.md) · With a webpage open, use Extensions → Show Extensions in the macOS menu bar to pin or unpin a toolbar action. Choose shortcuts beside Chats separately in Settings → Extensions.
+
 [1.1.4 development notes](CHANGELOG.md) · Opening a new window after closing the last one restores your saved profile pins. Use File → Reopen Closed Window to recover the closed tabs as well.
 
 [1.1.3 cookie choices](docs/COOKIES_1_1_3.md) · Opt into Consent-O-Matic in Settings → Privacy or manage third-party cookies separately.

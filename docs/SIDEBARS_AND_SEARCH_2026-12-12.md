@@ -13,7 +13,7 @@ The review branch is `audit/motion-and-extension-install`. Use the default short
 
 [ContentView](../KestrelWebKit/ContentView.swift) keeps the current address above the pinned grid. The default rail width is 190 points. A saved width still takes precedence. Hidden rails and rails narrower than 150 points use the toolbar for editing. Each split pane keeps its address. On the empty New Tab dashboard the rail search button focuses the existing composer.
 
-The panel content stays at its intended width while the visible region changes. The parent changes the allocated width so the native Chromium child window also resizes. A second toggle cancels pending updates and starts from the last width. Normal motion targets 180 ms for a full slide. Delayed updates can skip positions with a cap on each jump. Reduce Motion uses a single update.
+The panel content stays at its intended width while the visible region changes. The parent changes the allocated width so the native Chromium child window also resizes. A second toggle cancels pending updates and starts from the last width. Normal motion targets 180 ms for a full slide. Since 1.1.5 the active window’s display link samples the slide at the next presentation timestamp. A delayed callback skips outdated positions. Reduce Motion uses a single update.
 
 During a drag, TabDragTarget moves adjacent views into their proposed slots. Original slot frames stay fixed for hit testing. Releasing commits one change within the same pin group. The preview avoids a second grid animation on drop.
 
@@ -26,7 +26,7 @@ During a drag, TabDragTarget moves adjacent views into their proposed slots. Ori
 
 ## Reproduction
 
-Run the desktop diagnostics workflow with audit_interactions enabled. Use the motion and drag artifacts together. Inspect result.json, events.json, the before and settled images, and the timestamped frames in each gesture folder. Run `python3 scripts/measure-macos-motion.py EXTRACTED_DIRECTORY` with Pillow to trace the edges of the fixture header. The screen recording excludes the cursor. Capture timing on the hosted desktop is variable. Keyboard response time and physical refresh rate require separate measurements.
+Run the desktop diagnostics workflow with audit_interactions enabled. Use the motion and drag artifacts together. Inspect result.json, events.json, the before and settled images, and the timestamped frames in each gesture folder. Run `python3 scripts/measure-macos-motion.py EXTRACTED_DIRECTORY` with Pillow to trace the edges of the fixture header. The screen recording excludes the cursor. Since 1.1.5 the recorder requests all available frames. The reported intervals measure changes of more than two pixels, excluding input delay. Static frames, small movements and frames dropped during capture do not count as new positions. Capture timing on the hosted desktop is variable. Keyboard response time and physical refresh rate require separate measurements.
 
 ## Final interaction measurements at 9225e65
 
