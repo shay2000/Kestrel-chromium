@@ -2,6 +2,10 @@
 
 ## 1.1.4 · Pin restoration and native chrome
 
+**14 December 2026** · [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179996693/artifacts/16704507736) from `89c0c2c` on `audit/motion-and-extension-install`. Ad-hoc signed, no public release tag. [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179996693) passed 636 Swift tests with zero failures and five opt-in skips for live model and provider checks. Later commits contain only tests and documentation.
+
+[Final Kestrel menu results](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179985544/artifacts/16704291906) passed 11 enabled submenu clicks and 55 command clicks after hiding two empty submenus. This result covers Kestrel only. The [populated menu check](https://github.com/shay2000/Kestrel-chromium/actions/runs/49181013040/artifacts/16704706258) restored Meadow via File → Recently Closed and added Forest to a stacked split. The 100-tab check passed on rerun after a screen capture error. See [timing samples](OPTIMISATION_LOG.md#114-sidebar-timing-samples) for the remaining physical Mac motion check. The sidebar and Retina captures preceded the final command menu change.
+
 - `afa6bbb` fixes last-window close followed by Command-N. The empty stand-in in `BrowserWindows.close` is temporary. When there are no live documents, `claim` reads profile pins directly. Never give a replacement the launch window’s session writer. Ordinary concurrent windows still take a snapshot of the active window’s pins. Reopen Closed Window still recovers a window from the undo stack.
 - `ac79f3b` applies a complete toolbar and overlay snapshot before updating the native page. Keep CEF’s content view, focus checks and accessibility registration intact. The native header owns the split focus outline. The SwiftUI backing underneath must use the same radius without a second stroke or shadow.
 - `ad90f48` adds a same-process Mac check to the laptop audit. Run it alongside the full interaction audit, which now checks for pinned tiles on process restart. The unit test covers custom names, order, removal and an intentionally empty archive.
