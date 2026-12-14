@@ -1,5 +1,9 @@
 # Current implementation handoff
 
+## 1.1.6 · Legibility
+
+The app remains on SwiftUI and CEF. In `25598ef`, `ChromeInk` in AISidebar.swift resolves supporting and warning text against the current appearance. The shared size remains 14 pt for primary controls and 12 pt for supporting text. In narrow address fields the site name gets priority over the path. Check typed search keyboard hints, Settings → Assistant model errors and permission warnings. Preserve the warning symbols when changing colors so Increase Contrast users can distinguish messages without color.
+
 ## 1.1.5 · Display timing and extension pins
 
 **14 December 2026** · [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49187759016/artifacts/16707891263) built from `8257012` on `audit/motion-and-extension-install`. Ad-hoc signed, no public release tag. [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49187759016) passed 638 Swift cases with five opt-in skips and zero failures. [Desktop diagnostics](https://github.com/shay2000/Kestrel-chromium/actions/runs/49187752848) passed on macOS 26.7.3 with Xcode 26.6. System Reduce Motion was on and the standard-motion audit flag exercised the display link.

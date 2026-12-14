@@ -1,5 +1,9 @@
 # Application cleanup and optimisation
 
+### 1.1.6 · Small text and warnings
+
+The 1.1.5 floating search capture showed faint Return and Command-Return glyphs. The Settings captures showed orange error text on white. Replaced tertiary hints and strengthened warning text while retaining native icons and existing row heights. Contrast from sRGB relative luminance for warning ink against solid grayscale samples was 6.89:1 on white, 5.63:1 on #e8e8e8, 11.21:1 on #191919 and 8.42:1 on #303030. These are palette checks. Actual translucency, system rendering and disabled controls require visual inspection.
+
 ### 1.1.5 · Display timing on 14 December 2026
 
 The window display link requests the active screen’s maximum refresh rate. The tests sample the easing curve at 60, 90, 120, 144 and 240 Hz. The Mac desktop runner reported 60 Hz. Both runs below used the standard-motion audit flags and captured the top 320 points without the former 30 fps recording cap. Accessibility polling pauses during the slide. The [separate Retina check](https://github.com/shay2000/Kestrel-chromium/actions/runs/49185048178/artifacts/16704874754) used system Reduce Motion.

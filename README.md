@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[1.1.6 legibility pass](CHANGELOG.md) · Search hints and Settings descriptions use stronger contrast. Turn on Increase Contrast in macOS Accessibility → Display for full label contrast on these hints and warnings.
+
 [1.1.5 development notes](CHANGELOG.md) · With a webpage open, use Extensions → Show Extensions in the macOS menu bar to pin or unpin a toolbar action. Choose shortcuts beside Chats separately in Settings → Extensions.
 
 [1.1.4 development notes](CHANGELOG.md) · Opening a new window after closing the last one restores your saved profile pins. Use File → Reopen Closed Window to recover the closed tabs as well.
