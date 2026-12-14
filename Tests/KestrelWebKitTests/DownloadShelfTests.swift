@@ -11,6 +11,8 @@ final class DownloadShelfTests: XCTestCase {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         var transfer = CefDownload(id: 1, url: nil, receivedBytes: 10, totalBytes: 100,
                                    isComplete: false, isCanceled: false, fullPath: file)
+        shelf.update(transfer, tab: tab)
+        XCTAssertTrue(try XCTUnwrap(shelf.entries.first).status.hasSuffix("10%"))
         transfer.isInterrupted = true
         shelf.update(transfer, tab: tab)
         XCTAssertEqual(shelf.entries.first?.action, "Retry")

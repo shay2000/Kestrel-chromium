@@ -1819,7 +1819,7 @@ class MenuAudit:
                     self.capture_settings(focused=True)
                     checks = []
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
-                    checks = [self.crowded_rail_checks, self.reading_checks]
+                    checks = [self.download_checks, self.crowded_rail_checks, self.reading_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     checks.append(self.reading_checks)
                     self.capture_settings(focused=True)

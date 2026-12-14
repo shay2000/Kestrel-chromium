@@ -4,6 +4,24 @@ import XCTest
 @testable import KestrelWebKit
 
 final class EverydayTests: XCTestCase {
+    @MainActor
+    func testOnlyDirectUserActionsOpenOtherApps() throws {
+        var calls = [URL]()
+        let tabs = TabStore(openExternalURL: { calls.append($0); return true })
+        for address in ["mailto:user@example.org", "tel:123", "sms:123", "maps://?q=station"] {
+            let link = try XCTUnwrap(URL(string: address))
+            XCTAssertFalse(tabs.openExternalNavigation(link, userGesture: false, isRedirect: false))
+            XCTAssertFalse(tabs.openExternalNavigation(link, userGesture: true, isRedirect: true))
+            XCTAssertTrue(tabs.openExternalNavigation(link, userGesture: true, isRedirect: false))
+            XCTAssertEqual(calls.last, link)
+        }
+        for address in ["https://example.org", "file:///tmp/example", "custom://open"] {
+            let link = try XCTUnwrap(URL(string: address))
+            XCTAssertFalse(tabs.openExternalNavigation(link, userGesture: true, isRedirect: false))
+        }
+        XCTAssertEqual(calls.count, 4)
+    }
+
     func testSiteDetailsOnlyReceiveOrigin() throws {
         for (address, expected) in [
             ("https://example.org:443/a?key=private#b", "https://example.org"),

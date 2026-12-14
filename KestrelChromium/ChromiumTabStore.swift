@@ -1618,8 +1618,11 @@ final class TabStore: ObservableObject {
     }
 
     @discardableResult
-    func openExternalNavigation(_ url: URL) -> Bool {
-        openExternalURL(url)
+    @discardableResult
+    func openExternalNavigation(_ url: URL, userGesture: Bool, isRedirect: Bool) -> Bool {
+        guard userGesture, !isRedirect, let scheme = url.scheme?.lowercased(),
+              ["mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else { return false }
+        return openExternalURL(url)
     }
 
     /// The store for the selected tab, used to wire the AI sidebar to the page
