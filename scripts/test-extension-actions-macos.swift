@@ -67,7 +67,8 @@ struct NativeExtensionActionAcceptance {
     static func key(_ code:CGKeyCode,_ flags:CGEventFlags=[]) {
         for down in [true,false] {let event=CGEvent(keyboardEventSource:nil,virtualKey:code,keyDown:down);event?.flags=flags;event?.post(tap:.cghidEventTap)}
     }
-    static func menuAction(_ title: String, item: String) async throws {
+    @discardableResult
+    static func menuAction(_ title: String, item: String) async throws -> AXError {
         let app=AXUIElementCreateApplication(ActionProbe.testedPID!)
         guard let raw=ActionProbe.ax(app,"AXMenuBar") else {throw StoreProbeError(message:"Missing Kestrel menu bar")}
         let bar=unsafeBitCast(raw,to:AXUIElement.self)
@@ -86,8 +87,10 @@ struct NativeExtensionActionAcceptance {
         guard AXUIElementCopyActionNames(found[0], &rawActions) == .success else { throw StoreProbeError(message:"Cannot inspect the installed menu action") }
         let actions = rawActions as? [String] ?? []
         let action = actions.contains("AXPick") ? "AXPick" : "AXPress"
-        guard AXUIElementPerformAction(found[0], action as CFString) == .success else { throw StoreProbeError(message:"Cannot choose the installed menu action") }
+        let result = AXUIElementPerformAction(found[0], action as CFString)
+        guard result == .success else { throw StoreProbeError(message:"Cannot choose the installed menu action") }
         await ActionProbe.pause(1)
+        return result
     }
     static func settingsSidebar(_ enabled: Bool) async throws {
         key(43,.maskCommand);await ActionProbe.pause(0.8)
@@ -149,7 +152,7 @@ struct NativeExtensionActionAcceptance {
             guard !ActionProbe.axNodes().contains(where: {
                 ["Show extensions", "Open Google Translate toolbar extension"].contains(text($0, "AXDescription"))
             }) else { throw StoreProbeError(message: "Unpinned extension controls leaked into the toolbar") }
-            try await menuAction("Extensions", item: "Show Extensions")
+            let menuResult = try await menuAction("Extensions", item: "Show Extensions")
             await ActionProbe.pause(1)
             describeButtons("menu-open");try preview("native-action-menu")
             try ActionProbe.dumpAX("native-action-menu.json")
@@ -227,7 +230,7 @@ struct NativeExtensionActionAcceptance {
             ActionProbe.forcesRendererAccessibility=false
             try await ActionProbe.launch()
             let cold=try await ActionProbe.open("https://example.org/")
-            await ActionProbe.pause(1)
+            await ActionProbe.pause(3)
             let coldBody=try await ActionProbe.nativePageBounds(cold)
             let point=CGPoint(x:coldBody.maxX+button.midX-body.maxX,y:coldBody.minY+button.midY-body.minY)
             for kind in [CGEventType.mouseMoved,.leftMouseDown,.leftMouseUp] {
