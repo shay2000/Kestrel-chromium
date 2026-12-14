@@ -377,7 +377,15 @@ class MenuAudit:
             elif category == "Privacy":
                 self.capture_settings_control("Privacy details", "hidden form values")
             elif category == "Extensions":
-                self.capture_settings_control("Compatibility and permissions", "Imports are staged")
+                # Installed action rows can push this disclosure below the fold.
+                label = "Compatibility and permissions"
+                for _ in range(3):
+                    rows = helper_call(self.helper, self.pid, "layout")
+                    if any(row.get("AXDescription") == label and row.get("insideMainWindow")
+                           and row.get("onscreen") for row in rows):
+                        break
+                    helper_call(self.helper, self.pid, "scroll-article")
+                self.capture_settings_control(label, "Imports are staged")
             elif category == "Connections":
                 self.capture_settings_control("Start server", "Stop server")
                 try:
