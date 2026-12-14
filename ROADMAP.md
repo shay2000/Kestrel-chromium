@@ -81,9 +81,9 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 [Implementation notes and acceptance steps](docs/RECOVERY_1_1_8.md)
 
-- [ ] Preserve pin destinations and labels under metadata pressure.
-- [ ] Keep the focused tab and split within the opt-in session budget. Verify recovery across clean and interrupted exits.
-- [ ] Make missing local imports visible and require renewed approval for replacement packages.
+- [x] Preserve pin destinations and labels under metadata pressure.
+- [x] Keep the focused tab and split within the opt-in session budget. Verify recovery across clean and interrupted exits.
+- [x] Make missing local imports visible and require renewed approval for replacement packages.
 
 ## Follow-up research
 

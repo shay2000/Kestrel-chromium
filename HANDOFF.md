@@ -1,5 +1,17 @@
 # Current implementation handoff
 
+## 1.1.8 · Recovery and local extensions
+
+[Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16816865672) built from `cc2b47d` on `audit/motion-and-extension-install`. Ad-hoc signed development build. No public release tag. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010) on macOS 26.7.3, Xcode 26.6. [Swift results](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16817165489) recorded 647 passes, five opt-in Apple Intelligence, Codex and WorkBuddy skips and zero failures. Reviewed [first launch, open URL, text selection, MV3 and Store](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16816945682).
+
+[Reproduction steps](docs/RECOVERY_1_1_8.md) cover all three changes. Keep these boundaries in future builds.
+
+- `c8e185d` · A pin stays anchored to the saved address. Rebuild decorative metadata when oversized. Test all 48 pins and check [the laptop reopen capture](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404046367/artifacts/16813453923). The archive budget and the secondary-window policy are unchanged.
+- `341d209` · The [session run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404254637/artifacts/16814224715) exercised duplicate cleanup, undo, clean quit, forced termination, and opening a 201st page before restart. A selected eligible page survives within the 200-page budget. Older background entries can still be omitted. No extra copy of browsing data is retained on opt-out.
+- `cc2b47d` · [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404705164/artifacts/16815428955) showed the missing package name and Forget removed it. Local import checks examine path and manifest availability. They do not authenticate every file at startup. A folder observed missing cannot silently return to the launch list. An already running extension may remain active until restart. [Local import](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404761823/artifacts/16814138760) and [real Store actions](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404761823/artifacts/16816461583) passed independently, including Dark Reader and Google Translate after restart.
+
+**Visual follow-up** · Inspect pin-restore in [the drag recording](https://github.com/shay2000/Kestrel-chromium/actions/runs/49406934479/artifacts/16817107373). Gmail briefly displayed the globe placeholder before its icon returned. Check the drag overlay’s favicon loading against the source tile. Preserve the saved pin ID, home URL and drop order. See [the log](OPTIMISATION_LOG.md) for the measured positions.
+
 ## 1.1.7 · Everyday browsing
 
 [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49346324053/artifacts/16791091208) from `0f6c7f7`. The [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49346324053) on macOS 26.7.3 using Xcode 26.6 passed [643 tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/49346324053/artifacts/16792105161) with five live provider checks skipped. Reviewed [the first launch, URL opening, text selection, MV3 and Chrome Web Store screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/49346324053/artifacts/16792115146). Later commits change tests and documentation only.
