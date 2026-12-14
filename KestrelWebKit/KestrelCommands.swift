@@ -65,6 +65,8 @@ struct KestrelCommands: Commands {
         }
 
         CommandMenu("Tabs") {
+            Button("Search Tabs…") { tabs.library = .tabs }
+                .kestrelShortcut(.searchTabs, settings: settings)
             Button("Next Tab") { tabs.selectNext() }
                 .help("Select the next tab")
                 .kestrelShortcut(.nextTab, settings: settings)
@@ -189,6 +191,7 @@ struct KestrelCommands: Commands {
             Button("Site Permissions & Browser Settings…") {
                 tabs.openChromiumPage("chrome://settings/content")
             }
+            Button("History by Date…") { tabs.library = .history }
             Button("Browsing History…") {
                 tabs.openChromiumPage("chrome://history")
             }

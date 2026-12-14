@@ -385,7 +385,7 @@ struct ContentView: View {
         }
         .environment(\.controlActiveState, isBrowserWindowActive ? .active : .inactive)
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
-        .background(WindowChromeAccessor(onClose: { tabs.onWindowClose?() }, onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
+        .background(WindowChromeAccessor(onWindow: { [weak tabs] in tabs?.documentWindow = $0 }, onClose: { tabs.onWindowClose?() }, onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
         .onChange(of: tabs.editingGroup) { _, group in groupName = group?.name ?? "" }
         .alert("Name Tab Group", isPresented: Binding(
             get: { tabs.editingGroup != nil }, set: { if !$0 { tabs.editingGroup = nil } }
@@ -1127,10 +1127,12 @@ private struct AgentPageGlow: View {
 /// Lets the native traffic lights stay in place while the browser toolbar draws
 /// in the title-bar region, like other modern macOS browsers.
 private struct WindowChromeAccessor: NSViewRepresentable {
+    let onWindow: (NSWindow) -> Void
     let onClose: () -> Void
     let onActivityChanged: (Bool) -> Void
     func makeNSView(context: Context) -> WindowChromeProbe {
         let view = WindowChromeProbe()
+        view.onWindow = onWindow
         view.onClose = onClose
         view.onActivityChanged = onActivityChanged
         return view
@@ -1145,6 +1147,7 @@ private struct WindowChromeAccessor: NSViewRepresentable {
 
 @MainActor
 private final class WindowChromeProbe: NSView {
+    var onWindow: ((NSWindow) -> Void)?
     private var windowObservers: [NSObjectProtocol] = []
     var onClose: (() -> Void)?
     var onActivityChanged: ((Bool) -> Void)?
@@ -1156,6 +1159,7 @@ private final class WindowChromeProbe: NSView {
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
         if let window {
+            onWindow?(window)
             BrowserWindowFocus.register(window)
             windowObservers.append(NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main

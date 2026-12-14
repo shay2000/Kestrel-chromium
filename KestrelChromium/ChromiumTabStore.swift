@@ -368,6 +368,13 @@ final class TabStore: ObservableObject {
     @Published var profiles = BrowserProfile.profiles
     @Published var creatingProfile = false
     @Published var reader: ReaderDocument?
+    @Published var library: LibraryMode?
+    weak var documentWindow: NSWindow?
+
+    func tabsInWorkspace(_ id: UUID) -> [BrowserTab] {
+        let pages = id == workspaceID ? tabs : parked[id]?.collection.tabs ?? []
+        return pages.filter { $0.id != previewID }
+    }
     @Published var compactPage: CompactPage?
     @Published var workspaceEditor: BrowserWorkspace?
     private var parked: [UUID: WorkspacePages] = [:]

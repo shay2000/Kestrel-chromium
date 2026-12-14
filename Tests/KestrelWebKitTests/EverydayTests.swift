@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 @testable import KestrelWebKit
 
@@ -24,5 +25,39 @@ final class EverydayTests: XCTestCase {
         XCTAssertEqual(SiteTools.nextZoom(from: larger, larger: false), 0)
         XCTAssertEqual(pow(1.2, SiteTools.nextZoom(from: 20, larger: true)), 5, accuracy: 0.001)
         XCTAssertEqual(pow(1.2, SiteTools.nextZoom(from: -20, larger: false)), 0.25, accuracy: 0.001)
+    }
+
+    func testHistoryFiltersLocalDayAndDomainWithoutWriting() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let today = Calendar.current.startOfDay(for: Date())
+        let start = Int64((today.timeIntervalSince1970 + 11644473600) * 1e6)
+        let sql = """
+        CREATE TABLE urls(id INTEGER, url TEXT, title TEXT, hidden INTEGER);
+        CREATE TABLE visits(id INTEGER, url INTEGER, visit_time INTEGER);
+        INSERT INTO urls VALUES (1,'https://example.org/private','Flowers',0),
+          (2,'https://example.org/hidden','Hidden',1),(3,'file:///tmp/document','Local',0);
+        INSERT INTO visits VALUES (1,1,\(start - 1)),(2,1,\(start)),(3,2,\(start)),(4,3,\(start)),(5,1,\(start + 1));
+        """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        for term in ["", "EXAMPLE", "flower"] {
+            XCTAssertEqual(HistoryVisit.forDay(today, query: term, file: file).map(\.id), [5, 2])
+        }
+        XCTAssertTrue(HistoryVisit.forDay(today, query: "private", file: file).isEmpty)
+    }
+
+    @MainActor
+    func testTabSearchDistinguishesSharedPinsInTwoWindows() throws {
+        let primary = TabStore()
+        let windows = BrowserWindows(first: primary, settings: AppSettings())
+        _ = windows.claim()
+        _ = try XCTUnwrap(primary.addPinnedTab(title: "Inbox", address: "https://mail.example.org/"))
+        _ = windows.claim()
+        let hits = windows.destinations().filter { $0.matches("MAIL.example") }
+        XCTAssertEqual(Set(hits.map(\.id)).count, 2)
+        XCTAssertEqual(hits.filter { $0.matches("Window 2") }.count, 1)
     }
 }

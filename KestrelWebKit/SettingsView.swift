@@ -1638,7 +1638,7 @@ private struct SettingsCard<Content: View>: View {
 private extension BrowserCommand {
     var settingsGroup: String {
         switch self {
-        case .newTab, .closeTab, .reopenTab, .nextTab, .previousTab, .toggleSidebar:
+        case .searchTabs, .newTab, .closeTab, .reopenTab, .nextTab, .previousTab, .toggleSidebar:
             "Tabs"
         case .splitLeft, .splitRight, .separateSplit, .equalSplit:
             "Split view"

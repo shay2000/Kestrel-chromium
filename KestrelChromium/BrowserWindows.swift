@@ -46,6 +46,45 @@ final class BrowserWindows: ObservableObject {
         return store
     }
 
+    func destinations() -> [TabDestination] {
+        var results: [TabDestination] = []
+        for (index, store) in live.enumerated() {
+            for space in store.workspaces {
+                for tab in store.tabsInWorkspace(space.id) {
+                    results.append(TabDestination(owner: ObjectIdentifier(store), number: index + 1,
+                                                  workspace: space, tab: tab))
+                }
+            }
+            for tab in store.recentlyClosedTabs.reversed() {
+                results.append(TabDestination(owner: ObjectIdentifier(store), number: index + 1,
+                                              workspace: nil, tab: tab))
+            }
+        }
+        return results
+    }
+
+    func activate(_ item: TabDestination) -> Bool {
+        guard let store = live.first(where: { ObjectIdentifier($0) == item.owner }),
+              store.previewID == nil else { return false }
+        if let space = item.workspace {
+            guard store.tabsInWorkspace(space.id).contains(where: { $0.id == item.tab.id }) else { return false }
+            if store.workspaceID != space.id { store.switchWorkspace(space.id) }
+            guard store.workspaceID == space.id else { return false }
+            store.dismissNewTabSearch()
+            store.select(id: item.tab.id)
+        } else {
+            guard store.recentlyClosedTabs.contains(where: { $0.id == item.tab.id }) else { return false }
+            store.reopenClosedTab(id: item.tab.id)
+        }
+        DispatchQueue.main.async { [weak store] in
+            guard let store else { return }
+            let window = store.compactPage?.id == item.tab.id ? store.compactPage?.window : store.documentWindow
+            if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+            window?.makeKeyAndOrderFront(nil)
+        }
+        return true
+    }
+
     func bindBackground(_ id: UUID?) {
         background?.backgroundAgentTabID = nil
         background?.clearProfileFill()
@@ -95,6 +134,9 @@ struct BrowserDocument: View {
 
     var body: some View {
         ContentView(tabs: tabs, chat: chat, settings: settings)
+            .sheet(item: $tabs.library) { mode in
+                BrowserLibrary(windows: windows, tabs: tabs, mode: mode)
+            }
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .onOpenURL { tabs.open(url: $0) }
             .onAppear {
