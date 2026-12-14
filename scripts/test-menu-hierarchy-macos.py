@@ -1301,9 +1301,32 @@ class MenuAudit:
             def do_GET(self):
                 visits.append(self.path)
                 self.send_response(200)
+                if self.path == "/paper.pdf":
+                    content = b"BT /F1 30 Tf 50 600 Td (Evergreen) Tj ET"
+                    objects = [
+                        b"<< /Type /Catalog /Pages 2 0 R >>",
+                        b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+                        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 480 680] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+                        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream"]
+                    data = b"%PDF-1.4\n"
+                    refs = b"xref\n0 6\n0000000000 65535 f \n"
+                    for i, obj in enumerate(objects, 1):
+                        refs += b"%010d 00000 n \n" % len(data)
+                        data += b"%d 0 obj\n" % i + obj + b"\nendobj\n"
+                    data += refs + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % len(data)
+                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.end_headers()
                 pages = {
+                    "/scale": """<title>Scale</title><script>
+                    let last; setInterval(()=>{if(last!==devicePixelRatio) {
+                      last=devicePixelRatio; fetch('/scale?value='+last);
+                    }},100)</script>""",
                     "/meadow": "<title>Meadow</title><h1>Meadow</h1><article><p>Wildflowers bloom in the meadow at sunrise.</p><p hidden>Hidden content</p></article><script>document.onkeydown=e=>{if(e.key==='x')fetch('/focused')}</script>",
                     "/river": "<title>River</title><h1>River</h1>",
                     "/forest": "<title>Forest</title><h1>Forest</h1><p>Cedar canopy</p>",
@@ -1333,6 +1356,90 @@ class MenuAudit:
                 run(["open", "-a", str(self.app), base + path])
                 self.wait(lambda: path in visits, path)
                 time.sleep(1)
+
+            def library():
+                load("/meadow")
+                load("/forest")
+                menu("Tabs|Search Tabs…")
+                type_text("meadow")
+                screen("tabs", "Search tabs", "Window")
+                self.key(36)
+                screen("selected", "Wildflowers")
+                menu("File|Close Tab")
+                menu("Tabs|Search Tabs…")
+                type_text("meadow")
+                screen("closed", "Recently closed")
+                self.key(36)
+                screen("recovered", "Wildflowers")
+
+            def restart():
+                self.key(12, "command")
+                self.wait(lambda: process_id(self.executable) is None, "clean quit")
+                self.start()
+                time.sleep(1)
+
+            def history():
+                load("/meadow")
+                restart()
+                menu("Navigate|History by Date…")
+                type_text("meadow")
+                screen("history", "History by date", "127.0.0.1")
+                type_text("absent")
+                screen("filtered", "No matching visits")
+                self.key(53)
+
+            def zoom():
+                def scales():
+                    return [float(p.split("=")[1]) for p in visits if p.startswith("/scale?value=")]
+                load("/scale")
+                self.wait(lambda: scales(), "initial pixel ratio")
+                initial = scales()[-1]
+                menu("Navigate|Zoom In")
+                self.wait(lambda: abs(scales()[-1] / initial - 1.1) < 0.01, "110 percent zoom")
+                time.sleep(2)
+                restart()
+                visits.clear()
+                load("/scale")
+                self.wait(lambda: scales(), "pixel ratio on relaunch")
+                record(self.out, self.events, "zoom_relaunch", initial=initial, restored=scales()[-1])
+                restored = scales()[-1]
+                menu("Navigate|Actual Size")
+                self.wait(lambda: abs(scales()[-1] - initial) < 0.01, "reset zoom")
+                if abs(restored / initial - 1.1) >= 0.01:
+                    raise RuntimeError(f"Zoom changed after quit from {initial * 1.1} to {restored}")
+
+            def translation():
+                load("/meadow")
+                menu("Navigate|Reader Mode")
+                helper_call(self.helper, self.pid, "pointer", "Larger type")
+                screen("larger", "20 pt")
+                self.key(53)
+                time.sleep(0.6)
+                restart()
+                load("/meadow")
+                menu("Navigate|Translate Page…")
+                screen("translate", "Translate", "English", "20 pt")
+                helper_call(self.helper, self.pid, "pointer", "Smaller type")
+                self.key(53)
+
+            def permissions():
+                load("/meadow")
+                helper_call(self.helper, self.pid, "pointer", "Site settings")
+                time.sleep(2)
+                screen("permissions", "Permissions", "Camera")
+
+            def printing():
+                load("/meadow")
+                self.key(35, "command")
+                time.sleep(2)
+                screen("print", "Print", "Cancel")
+                self.key(53)
+                screen("print-return", "Wildflowers")
+
+            def pdf():
+                load("/paper.pdf")
+                time.sleep(2)
+                screen("pdf", "Evergreen")
 
             def reader():
                 load("/meadow")
@@ -1417,7 +1524,8 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                for check in [search, reader, panes, compact, recent]:
+                for check in [search, reader, panes, compact, recent, library, history, zoom,
+                              translation, permissions, printing, pdf]:
                     self.close()
                     visits.clear()
                     self.start()
