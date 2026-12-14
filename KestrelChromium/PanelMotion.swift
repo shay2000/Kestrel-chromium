@@ -1,0 +1,92 @@
+import Foundation
+
+/// Sample the transition at presentation time. Late callbacks skip stale
+/// positions and reversals start at the last rendered width.
+struct PanelMotion {
+    let start: CGFloat
+    let end: CGFloat
+
+    func position(after elapsed: TimeInterval) -> CGFloat {
+        let duration = 0.18 * Double(abs(end - start))
+        guard duration > 0, elapsed < duration else { return end }
+        let t = CGFloat(max(0, elapsed) / duration)
+        return start + (end - start) * t * (2 - t)
+    }
+}
+
+#if canImport(AppKit) && canImport(SwiftUI)
+import AppKit
+import QuartzCore
+import SwiftUI
+
+/// NSWindow keeps the link tied to the correct display even when the
+/// collapsed panel has zero width. No running link while the panel is idle.
+struct PanelFrameClock: NSViewRepresentable {
+    let target: CGFloat
+    @Binding var progress: CGFloat
+
+    func makeNSView(context: Context) -> ClockView { ClockView() }
+
+    func updateNSView(_ view: ClockView, context: Context) {
+        view.configure(target: target, progress: $progress)
+    }
+
+    static func dismantleNSView(_ view: ClockView, coordinator: ()) {
+        view.stop()
+    }
+
+    final class ClockView: NSView {
+        private var link: CADisplayLink?
+        private var progress: Binding<CGFloat>?
+        private var motion = PanelMotion(start: 0, end: 0)
+        private var began: CFTimeInterval?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            if let progress { configure(target: motion.end, progress: progress) }
+        }
+
+        func configure(target: CGFloat, progress: Binding<CGFloat>) {
+            self.progress = progress
+            if link != nil, target == motion.end { return }
+            stop()
+            motion = PanelMotion(start: progress.wrappedValue, end: target)
+            guard let window, motion.start != target else { return }
+            let clock = window.displayLink(target: self, selector: #selector(tick(_:)))
+            requestRefreshRate(clock)
+            self.link = clock
+            clock.add(to: .main, forMode: .common)
+        }
+
+        private func requestRefreshRate(_ clock: CADisplayLink) {
+            guard let hz = window?.screen?.maximumFramesPerSecond, hz > 0 else { return }
+            let peak = Float(hz)
+            if clock.preferredFrameRateRange.preferred != peak {
+                clock.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, peak),
+                    maximum: peak, preferred: peak)
+            }
+        }
+
+        @objc private func tick(_ clock: CADisplayLink) {
+            guard clock === link, let progress else { return }
+            requestRefreshRate(clock)
+            let start = began ?? clock.timestamp
+            began = start
+            let value = motion.position(after: clock.targetTimestamp - start)
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { progress.wrappedValue = value }
+            if value == motion.end { stop() }
+        }
+
+        func stop() {
+            link?.invalidate()
+            link = nil
+            began = nil
+        }
+    }
+}
+#endif

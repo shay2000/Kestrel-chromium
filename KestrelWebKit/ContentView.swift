@@ -885,49 +885,41 @@ struct ContentView: View {
 private struct SlidingChrome<Panel: View>: View {
     // Keep frame updates local. Rebuilding ContentView here also refreshes
     // every native page, toolbar, and menu while the panel is moving.
-    @State private var progress: CGFloat?
+    @State private var progress: CGFloat
     let open: Bool
     let reduceMotion: Bool
     let width: CGFloat
     let alignment: Alignment
-    let panel: () -> Panel
+    let panel: Panel
 
-    var body: some View {
-        let progress = self.progress ?? (open ? 1 : 0)
-        ZStack {
-            if progress > 0 {
-                panel().frame(width: width).transition(.identity)
-            }
-        }
-        .frame(width: width * progress, alignment: alignment)
-        .clipped()
-        .allowsHitTesting(progress == 1)
-        .task(id: open) { await slide() }
+    init(open: Bool, reduceMotion: Bool, width: CGFloat, alignment: Alignment, panel: () -> Panel) {
+        self.open = open
+        self.reduceMotion = reduceMotion
+        self.width = width
+        self.alignment = alignment
+        self.panel = panel()
+        _progress = State(initialValue: open ? 1 : 0)
     }
 
-    /// A reversal cancels the previous task and starts at the current width.
-    @MainActor
-    private func slide() async {
+    var body: some View {
         let target: CGFloat = open ? 1 : 0
-        guard let start = progress else { progress = target; return }
-        guard start != target else { return }
-        if reduceMotion {
-            progress = target
-            return
+        let fraction = reduceMotion ? target : progress
+        ZStack {
+            if fraction > 0 {
+                panel.frame(width: width).transition(.identity)
+            }
         }
-        // Base travel on elapsed time so expensive Chromium resizes don't
-        // accumulate twelve full render delays. Keep intermediate positions
-        // even if the first layout consumes the entire animation budget.
-        let began = ProcessInfo.processInfo.systemUptime
-        let duration = 0.18 * Double(abs(start - target))
-        var t = 0.0
-        while !Task.isCancelled {
-            let elapsed = ProcessInfo.processInfo.systemUptime - began
-            t = min(1, t + 0.35, (elapsed + 0.012) / duration)
-            progress = t == 1 ? target : start + (target - start) * CGFloat(t * (2 - t))
-            if t == 1 { break }
-            try? await Task.sleep(for: .milliseconds(12))
+        .frame(width: width * fraction, alignment: alignment)
+        .clipped()
+        .allowsHitTesting(open && fraction == 1)
+        .background {
+            if !reduceMotion {
+                PanelFrameClock(target: target, progress: $progress)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
+        .onChange(of: reduceMotion) { _, _ in progress = target }
+        .onChange(of: open) { _, _ in if reduceMotion { progress = target } }
     }
 }
 

@@ -38,7 +38,11 @@ def measure(folder):
     for sample in samples:
         if not track or abs(track[-1][1] - sample[side]) > 2:
             track.append((sample[0], sample[side]))
-    return dict(frames=len(times), readable=len(samples), edge="right" if side == 2 else "left",
+    display = folder / "display-hz.json"
+    gaps = [b[0] - a[0] for a, b in zip(track[1:], track[2:])]
+    return dict(display_max_hz=json.loads(display.read_text()) if display.exists() else None,
+                changed_edge_intervals_ms=gaps, longest_gap_ms=max(gaps, default=None),
+                frames=len(times), readable=len(samples), edge="right" if side == 2 else "left",
                 time_ms_and_position_px=track)
 
 

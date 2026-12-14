@@ -2,6 +2,7 @@
 
 ## 1.1.5 — In development
 
+- Schedule tab rail and Assistant movement with the window’s display link and skip outdated animation frames.
 - Open extensions from the macOS Extensions menu. Only pinned actions appear in the toolbar. Sidebar shortcuts require an explicit selection in Settings → Extensions.
 
 ## 1.1.4

@@ -2,6 +2,27 @@ import XCTest
 @testable import KestrelWebKit
 
 final class BrowserPageGeometryTests: XCTestCase {
+    func testPanelMotionSamplesPresentationTimeAcrossDisplays() {
+        let motion = PanelMotion(start: 0, end: 1)
+        for hz in [60, 90, 120, 144, 240] {
+            let frames = (0...Int(ceil(0.18 * Double(hz)))).map { motion.position(after: Double($0) / Double(hz)) }
+            XCTAssertEqual(frames.first, 0)
+            XCTAssertEqual(frames.last, 1)
+            XCTAssertEqual(frames, frames.sorted())
+            XCTAssertEqual(Set(frames).count, frames.count)
+        }
+        XCTAssertEqual(motion.position(after: 0.09), 0.75, accuracy: 0.0001)
+        XCTAssertEqual(motion.position(after: 0.5), 1)
+    }
+
+    func testPanelReversalStartsAtVisibleWidthAndStopsAtTarget() {
+        let reverse = PanelMotion(start: 0.5, end: 0)
+        XCTAssertEqual(reverse.position(after: -0.01), 0.5)
+        XCTAssertEqual(reverse.position(after: 0.045), 0.125, accuracy: 0.0001)
+        XCTAssertEqual(reverse.position(after: 0.09), 0)
+        XCTAssertEqual(PanelMotion(start: 1, end: 1).position(after: 0), 1)
+    }
+
     func testSnapshotsExcludeTheNativeHeaderInEitherViewOrientation() {
         let bounds = CGRect(x: 10, y: 20, width: 700, height: 400)
         XCTAssertEqual(BrowserPageGeometry.contentRect(in: bounds, headerHeight: 40, isFlipped: false),

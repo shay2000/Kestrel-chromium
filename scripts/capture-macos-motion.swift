@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import CoreImage
 import CoreMedia
@@ -14,7 +15,7 @@ final class CaptureFrames: NSObject, SCStreamOutput {
     init(directory: URL) { self.directory = directory }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, times.count < 100, let buffer = sample.imageBuffer else { return }
+        guard type == .screen, times.count < 720, let buffer = sample.imageBuffer else { return }
         let url = directory.appendingPathComponent(String(format: "%03d.jpg", times.count))
         let image = CIImage(cvPixelBuffer: buffer)
         guard let data = context.jpegRepresentation(of: image, colorSpace: colorSpace, options: [:]),
@@ -35,7 +36,11 @@ struct CaptureMotion {
         config.width = display.width
         config.height = display.height
         config.pixelFormat = kCVPixelFormatType_32BGRA
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+        // Do not downsample high-refresh displays to 30 Hz. ScreenCaptureKit
+        // can still skip unchanged frames or drop samples under load.
+        config.minimumFrameInterval = .zero
+        let peak = NSScreen.main?.maximumFramesPerSecond ?? 0
+        try JSONEncoder().encode(peak).write(to: directory.appendingPathComponent("display-hz.json"))
         config.showsCursor = false
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: config, delegate: nil)
