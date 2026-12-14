@@ -243,9 +243,19 @@ jobs:
         with:
           name: Kestrel-drag-recordings
           path: |
-            ${{ runner.temp }}/kestrel-interactions/motion-import/*drag-*/**
-            ${{ runner.temp }}/kestrel-interactions/motion-import/rail-*/**
+            ${{ runner.temp }}/kestrel-interactions/motion-import/tabs-drag-*/**
             ${{ runner.temp }}/kestrel-interactions/motion-import/pin-*/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Keep panel resize recordings separate from tab drag frames
+        if: always() && inputs.audit_interactions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-panel-resize-recordings
+          path: |
+            ${{ runner.temp }}/kestrel-interactions/motion-import/assistant-drag-*/**
+            ${{ runner.temp }}/kestrel-interactions/motion-import/rail-*/**
           if-no-files-found: ignore
           retention-days: 30
 
