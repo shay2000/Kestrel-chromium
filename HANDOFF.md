@@ -1,5 +1,14 @@
 # Current implementation handoff
 
+## 1.1.7 · Everyday browsing
+
+Start with [the controls and limits](docs/EVERYDAY_1_1_7.md). Development branch `audit/motion-and-extension-install`. The app stays on SwiftUI and CEF. No public release tag.
+
+- **Search and history** · `BrowserLibrary.swift` runs a cancellable read-only SQLite query against the active profile's Chromium History database. Local midnight bounds come from Calendar. The visit list is limited to 500 matching HTTP(S) visits. Keep writes in Chromium’s own manager. `BrowserWindows.destinations()` snapshots open and parked pages and the closed-tab stacks. `activate` checks that the owner and tab still exist before switching. Use Shift-Command-A and type a workspace name.
+- **Reader** · `ReadingTools.swift` binds font, theme, spacing and size to the profile. Translation on macOS 15+ extracts bounded visible prose from the main document and asks Apple Translation to translate only when the reader clicks Translate. The live DOM stays untouched. To verify actual translation, install a language pair on a test Mac, open an article, choose a different target, translate and use Show Original. Also decline a pack request and verify the original survives.
+- **Web integration** · `SiteTools.swift` constructs an origin-only settings URL, maps CEF logarithmic levels to common zoom steps and requests the two web schemes through Launch Services. Test Make Default on a Mac where the owner agrees to change the default, open both link types from another app and restore the previous default. Automated tests use explicit Open With and substitute a recorder for mail and telephone dispatch. They do not change defaults or contact anyone.
+- **Print** · `patches/cefswift-print.patch` exposes the CEF browser host’s print action. Apply via the normal patch script after dependency resolution. A first [small-window diagnostic](https://github.com/shay2000/Kestrel-chromium/actions/runs/49340780966/artifacts/16784203864) opened preview with Save as PDF selected. Escape did not dismiss it while the preview was loading. Inspect the print screenshots before assuming a keyboard cancellation worked.
+
 ## 1.1.6 · Legibility
 
 [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265167955/artifacts/16741292078) built from `25598ef`. The [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49265167955) passed 638 Swift tests with five opt-in skips and zero failures. Later commits changed documentation and the test driver only. No public release tag.

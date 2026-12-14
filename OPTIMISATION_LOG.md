@@ -1,5 +1,11 @@
 # Application cleanup and optimisation
 
+### 1.1.7 · Everyday checks on 14 December 2026
+
+The previous zoom command moved by 0.1 CEF levels, or roughly 1.84%. The new command converts percentages with log base 1.2. The [first reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49340780966) measured devicePixelRatio on a loopback page before zoom, after one step, on relaunch and after reset. The 110% step and reset passed. The same run verified a 20 pt Reader preference after relaunch, detected English, opened origin permissions, rendered a generated single-page PDF, filtered visits and recovered a closed tab. Print cancellation failed with Escape.
+
+[General settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/49339527083/artifacts/16783341724) showed Make Default in the existing Browser data card. [Motion and import](https://github.com/shay2000/Kestrel-chromium/actions/runs/49340283759/artifacts/16785061772) and [native extension actions](https://github.com/shay2000/Kestrel-chromium/actions/runs/49340283759/artifacts/16785437117) passed on `9c72afe`. Reviewed MDN, search, promoted preview, the local extension, Dark Reader and the Google Translate menu popup after a cold launch.
+
 ### 1.1.6 · Small text and warnings
 
 The 1.1.5 floating search capture showed faint Return and Command-Return glyphs. The Settings captures showed orange error text on white. Replaced tertiary hints and strengthened warning text while retaining native icons and existing row heights. Contrast from sRGB relative luminance for warning ink against solid grayscale samples was 6.89:1 on white, 5.63:1 on #e8e8e8, 11.21:1 on #191919 and 8.42:1 on #303030. These are palette checks. Actual translucency, system rendering and disabled controls require visual inspection.
