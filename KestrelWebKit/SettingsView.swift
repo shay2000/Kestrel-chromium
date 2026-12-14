@@ -460,6 +460,8 @@ struct SettingsView: View {
     private var browserDataSection: some View {
         SettingsCard("Browser data") {
             #if canImport(CefKit)
+            DefaultBrowserControl()
+            Divider()
             SettingsToggle("Restore web tabs on launch",
                            detail: "Keep up to 200 page addresses and split layouts on this Mac. Links with queries or fragments, previews and form entries are excluded. Turning this off clears the session.",
                            isOn: $settings.restoreSession)
@@ -1640,7 +1642,7 @@ private extension BrowserCommand {
             "Tabs"
         case .splitLeft, .splitRight, .separateSplit, .equalSplit:
             "Split view"
-        case .focusAddress, .find, .reload, .back, .forward, .zoomIn, .zoomOut, .actualSize, .openDefaultBrowser:
+        case .focusAddress, .find, .reload, .back, .forward, .zoomIn, .zoomOut, .actualSize, .printPage, .openDefaultBrowser:
             "Navigation"
         case .assistant, .assistantPage, .clearConversation:
             "Assistant"

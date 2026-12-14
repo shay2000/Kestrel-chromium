@@ -15,3 +15,9 @@ else
   git -C "$CHECKOUT" apply "$PATCH"
   echo "Applied CefSwift browser lifecycle patch at $PIN"
 fi
+
+PRINT_PATCH="$ROOT/patches/cefswift-print.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$PRINT_PATCH" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$PRINT_PATCH"
+  git -C "$CHECKOUT" apply "$PRINT_PATCH"
+fi

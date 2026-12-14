@@ -2493,6 +2493,18 @@ private struct BrowserToolbar: View {
                         )
                             .padding(.leading, 6)
                     }
+                    if let site = browser.currentSiteSettings {
+                        Button {
+                            focusPane()
+                            tabs.openChromiumPage(site.absoluteString)
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                                .frame(width: 24, height: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Site settings")
+                        .help("Permissions and site data for this website")
+                    }
                     AddressEntry(
                         text: $addressDraft,
                         onSubmit: {

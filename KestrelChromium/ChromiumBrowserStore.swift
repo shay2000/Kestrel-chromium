@@ -52,7 +52,12 @@ final class BrowserStore: ObservableObject {
     private var passkeyWatcherGeneration = 0
     private var decorationURL: URL?
     private var decorationGeneration = UUID()
-    private var zoomLevel = 0.0
+    var currentSiteSettings: URL? { engine?.url.flatMap(SiteTools.settingsURL(for:)) }
+
+    func printPage() {
+        guard currentSiteSettings != nil else { return }
+        engine?.kestrelBrowser?.printPage()
+    }
 
     deinit {
         navigationTimeoutTask?.cancel()
@@ -118,12 +123,10 @@ final class BrowserStore: ObservableObject {
 
     func changePageZoom(by amount: Double) {
         guard let browser = engine?.kestrelBrowser else { return }
-        zoomLevel = min(5, max(-4, browser.zoomLevel + amount))
-        browser.zoomLevel = zoomLevel
+        browser.zoomLevel = SiteTools.nextZoom(from: browser.zoomLevel, larger: amount > 0)
     }
 
     func resetPageZoom() {
-        zoomLevel = 0
         engine?.kestrelBrowser?.zoomLevel = 0
     }
 

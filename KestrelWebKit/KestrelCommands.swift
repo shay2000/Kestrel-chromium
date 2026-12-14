@@ -22,6 +22,13 @@ struct KestrelCommands: Commands {
                 .disabled(!updater.canCheckForUpdates)
         }
 
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") { tabs.selectedBrowser.printPage() }
+                .kestrelShortcut(.printPage, settings: settings)
+                .disabled(tabs.selectedBrowser.currentSiteSettings == nil)
+            Button("PDF Settings…") { tabs.openChromiumPage("chrome://settings/content/pdfDocuments") }
+        }
+
         CommandGroup(after: .newItem) {
             Button("New Tab") {
                 withAnimation(.snappy(duration: 0.20)) { tabs.newTabCommand() }
@@ -178,6 +185,7 @@ struct KestrelCommands: Commands {
                 .help("Reset the current web page to its default size")
                 .kestrelShortcut(.actualSize, settings: settings)
             Divider()
+            Button("Saved Zoom Levels…") { tabs.openChromiumPage("chrome://settings/content/zoomLevels") }
             Button("Site Permissions & Browser Settings…") {
                 tabs.openChromiumPage("chrome://settings/content")
             }

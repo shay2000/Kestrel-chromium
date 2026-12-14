@@ -1,0 +1,15 @@
+diff --git a/Sources/CefKit/CefBrowser.swift b/Sources/CefKit/CefBrowser.swift
+--- a/Sources/CefKit/CefBrowser.swift
++++ b/Sources/CefKit/CefBrowser.swift
+@@ -207,6 +207,11 @@
+     /// Module-internal raw `cef_browser_t` accessor for the editing extension
+     /// (used to resolve the focused/main frame for clipboard commands).
+     var rawBrowserPointer: UnsafeMutablePointer<cef_browser_t>? { raw }
++
++    /// Let Chromium own print preview, printer selection and PDF export.
++    public func printPage() {
++        withHostInternal { host in host.pointee.print?(host) }
++    }
+ 
+     /// Calls `try_close_browser` on the host: gives JavaScript
+     /// `onbeforeunload` handlers their say, then proceeds with the close.

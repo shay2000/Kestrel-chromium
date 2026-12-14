@@ -1,6 +1,11 @@
 # Kestrel Chromium changelog
 
-## 1.1.6 — In development
+## 1.1.7 — In development
+
+- Open site permissions from the address bar, print through Chromium with Command-P and manage PDF handling from File.
+- Use browser zoom steps and review saved levels in Navigate. Request default-browser status from Settings → General.
+
+## 1.1.6
 
 - Improve contrast for search shortcuts, Settings descriptions and warnings in light and dark mode. Increase Contrast uses the primary label color.
 - Give website names more room in narrow address bars, use consistent secondary text sizes and let attachment warnings wrap.
