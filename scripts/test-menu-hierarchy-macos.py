@@ -1429,12 +1429,32 @@ class MenuAudit:
                 screen("permissions", "Permissions", "Camera")
 
             def printing():
+                helper_call(self.helper, self.pid, "resize", "1200,800")
                 load("/meadow")
-                self.key(35, "command")
-                time.sleep(2)
-                screen("print", "Print", "Cancel")
-                self.key(53)
-                screen("print-return", "Wildflowers")
+                for button in ["Cancel", "Save"]:
+                    self.key(35, "command")
+                    time.sleep(6)
+                    stage = "print-" + button.lower()
+                    screen(stage, "Print", "Cancel", "Save as PDF")
+                    preview = self.out / f"screens/kestrel-settings-reading-{stage}.jpg"
+                    helper_call(self.helper, self.pid, "pointer-print", button, str(preview))
+                    if button == "Cancel":
+                        screen("print-return", "Wildflowers")
+                        continue
+                    time.sleep(1.5)
+                    screen("save-panel", "Save")
+                    # Use a unique name in the disposable runner’s default save directory.
+                    name = "Kestrel-Test-" + uuid.uuid4().hex
+                    self.key(0, "command")
+                    type_text(name)
+                    screen("save-name")
+                    self.key(36)
+                    target = self.wait(lambda: next((directory / (name + ".pdf") for directory in
+                        [Path.home() / item for item in ("Downloads", "Documents", "Desktop", "")] if
+                        (directory / (name + ".pdf")).is_file()), None), "saved PDF", timeout=12)
+                    if not target.read_bytes().startswith(b"%PDF-"):
+                        raise RuntimeError("Save produced no PDF header")
+                    screen("save-return", "Wildflowers")
 
             def pdf():
                 load("/paper.pdf")

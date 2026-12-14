@@ -633,12 +633,13 @@ case "enabled":
     output = ["enabled": controls.count == 1 && text(controls[0], "AXEnabled") == "1"]
 case "focused_text":
     output = ["count": nodes.filter { ["AXTextField", "AXTextArea", "AXComboBox"].contains(text($0, "AXRole")) && text($0, "AXFocused") == "1" }.count]
-case "pointer-settings-category", "pointer-preview-note", "pointer-retry":
+case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "pointer-print":
+    let printControl = arguments[2] == "pointer-print"
     let retry = arguments[2] == "pointer-retry"
     let previewNote = arguments[2] == "pointer-preview-note"
     guard arguments.count == 5,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let target = (previewNote || retry) ? Optional(window) : windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
+          let target = (previewNote || retry || printControl) ? Optional(window) : windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
           let bounds = frame(target) else { fail("Missing foreground Kestrel window") }
     let capture = URL(fileURLWithPath: arguments[4])
     let request = VNRecognizeTextRequest()
@@ -653,6 +654,7 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry":
                             y: screen.minY + screen.height * (1 - box.midY))
         // Click the HTML label associated with the local preview input.
         guard bounds.contains(point) else { return nil }
+        if printControl { return ["Cancel", "Save"].contains(title) ? point : nil }
         if retry { return title == "Try Again" ? point : nil }
         if previewNote { return title == "Editable note" ? point : nil }
         return point.x < bounds.minX + 190 ? point : nil
