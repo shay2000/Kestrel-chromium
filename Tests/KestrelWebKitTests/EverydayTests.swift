@@ -78,6 +78,12 @@ final class EverydayTests: XCTestCase {
         let hits = windows.destinations().filter { $0.matches("MAIL.example") }
         XCTAssertEqual(Set(hits.map(\.id)).count, 2)
         XCTAssertEqual(hits.filter { $0.matches("Window 2") }.count, 1)
+        primary.saveWorkspace(BrowserWorkspace(id: UUID(), name: "Studies", tint: .teal))
+        XCTAssertEqual(primary.currentWorkspace.name, "Studies")
+        let parked = try XCTUnwrap(windows.destinations().first { $0.number == 1 && $0.matches("mail.example") })
+        XCTAssertTrue(windows.activate(parked))
+        XCTAssertEqual(primary.workspaceID, BrowserWorkspace.primary.id)
+        XCTAssertEqual(primary.selectedID, parked.tab.id)
     }
 }
 #endif

@@ -68,11 +68,26 @@ struct BrowserLibrary: View {
     @State private var visits: [HistoryVisit] = []
     @State private var candidates: [TabDestination] = []
     @State private var error: String?
+    @State private var cursor = 0
+    @State private var loading = false
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
     private var matches: [TabDestination] { candidates.filter { $0.matches(query) } }
 
+    private func move(_ delta: Int) -> KeyPress.Result {
+        let count = mode == .tabs ? matches.count : visits.count
+        guard count > 0 else { return .ignored }
+        cursor = min(count - 1, max(0, cursor + delta))
+        return .handled
+    }
+
+    private func open(_ visit: HistoryVisit) {
+        dismiss()
+        tabs.open(url: visit.url)
+    }
+
     var body: some View {
+        let choices = matches
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(mode == .tabs ? "Search tabs" : "History by date").font(.title2.bold())
@@ -85,25 +100,36 @@ struct BrowserLibrary: View {
             }
             TextField(mode == .tabs ? "Title, address or workspace" : "Title or domain", text: $query)
                 .focused($focused).textFieldStyle(.roundedBorder)
+                .onChange(of: query) { cursor = 0; error = nil }
+                .onKeyPress(.downArrow) { move(1) }
+                .onKeyPress(.upArrow) { move(-1) }
                 .onSubmit {
-                    if mode == .tabs, let first = matches.first { select(first) }
+                    if mode == .tabs, choices.indices.contains(cursor) { select(choices[cursor]) }
+                    if mode == .history, visits.indices.contains(cursor) { open(visits[cursor]) }
                 }
             if let error { Text(error).foregroundStyle(ChromeInk.warning) }
             if mode == .tabs {
-                List(matches) { item in
-                    Button { select(item) } label: {
-                        row(item.tab.displayTitle, detail: item.location, site: URL(string: item.tab.urlString)?.host)
-                    }.buttonStyle(.plain)
-                }.overlay { if matches.isEmpty { Text("No matching tabs") } }
+                ScrollViewReader { proxy in
+                    List(choices) { item in
+                        Button { select(item) } label: {
+                            row(item.tab.displayTitle, detail: item.location, site: URL(string: item.tab.urlString)?.host)
+                        }.buttonStyle(.plain)
+                            .listRowBackground(highlight(choices.indices.contains(cursor) && item.id == choices[cursor].id))
+                    }.overlay { if choices.isEmpty { Text("No matching tabs") } }
+                        .onChange(of: cursor) { if choices.indices.contains(cursor) { proxy.scrollTo(choices[cursor].id) } }
+                }
             } else {
-                List(visits) { visit in
-                    Button {
-                        dismiss()
-                        tabs.open(url: visit.url)
-                    } label: {
-                        row(visit.title, detail: visit.time.formatted(date: .omitted, time: .shortened), site: visit.url.host)
-                    }.buttonStyle(.plain)
-                }.overlay { if visits.isEmpty { Text("No matching visits") } }
+                ScrollViewReader { proxy in
+                    List(visits) { visit in
+                        Button { open(visit) } label: {
+                            row(visit.title, detail: visit.time.formatted(date: .omitted, time: .shortened), site: visit.url.host)
+                        }.buttonStyle(.plain)
+                            .listRowBackground(highlight(visits.indices.contains(cursor) && visit.id == visits[cursor].id))
+                    }.overlay {
+                        if loading { ProgressView().controlSize(.small) }
+                        else if visits.isEmpty { Text("No matching visits") }
+                    }.onChange(of: cursor) { if visits.indices.contains(cursor) { proxy.scrollTo(visits[cursor].id) } }
+                }
                 HStack {
                     Text("Up to 500 visits from this profile.").font(KestrelTypography.chromeDetail)
                     Spacer()
@@ -118,6 +144,8 @@ struct BrowserLibrary: View {
         .onAppear { focused = true; if mode == .tabs { candidates = windows.destinations() } }
         .task(id: Search(day: day, query: query)) {
             guard mode == .history else { return }
+            loading = true
+            cursor = 0
             visits = []
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
@@ -125,11 +153,15 @@ struct BrowserLibrary: View {
                 HistoryVisit.forDay(day, query: query)
             }
             let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
-            if !Task.isCancelled { visits = result }
+            if !Task.isCancelled { visits = result; loading = false }
         }
     }
 
     private struct Search: Equatable { let day: Date; let query: String }
+
+    private func highlight(_ selected: Bool) -> Color {
+        selected && focused ? Color.accentColor.opacity(0.16) : .clear
+    }
 
     private func row(_ title: String, detail: String, site: String?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
