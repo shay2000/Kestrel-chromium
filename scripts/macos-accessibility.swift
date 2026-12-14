@@ -654,7 +654,7 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
                             y: screen.minY + screen.height * (1 - box.midY))
         // Click the HTML label associated with the local preview input.
         guard bounds.contains(point) else { return nil }
-        if printControl { return ["Cancel", "Save"].contains(title) ? point : nil }
+        if printControl { return title == "PDF" ? point : nil }
         if retry { return title == "Try Again" ? point : nil }
         if previewNote { return title == "Editable note" ? point : nil }
         return point.x < bounds.minX + 190 ? point : nil

@@ -25,6 +25,8 @@ struct KestrelChromiumApp: CefSwiftApp {
         configuration.defaultRuntimeStyle = .chrome
         // Match WebKit's page-first chrome without changing macOS scrollbar preferences.
         configuration.extraCommandLineSwitches.updateValue(nil, forKey: "hide-scrollbars")
+        // Chrome’s preview can stall in an embedded child window. Use the macOS print panel.
+        configuration.extraCommandLineSwitches.updateValue(nil, forKey: "disable-print-preview")
         // Retain the pinned Chromium engine identity and matching client hints.
         configuration.extraCommandLineSwitches.merge(BrowserExtensionHost.commandLineSwitches()) { _, new in new }
         return configuration

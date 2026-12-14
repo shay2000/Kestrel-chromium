@@ -1431,16 +1431,18 @@ class MenuAudit:
             def printing():
                 helper_call(self.helper, self.pid, "resize", "1200,800")
                 load("/meadow")
-                for button in ["Cancel", "Save"]:
+                for button in ["Cancel", "PDF"]:
                     self.key(35, "command")
-                    time.sleep(6)
+                    time.sleep(3)
                     stage = "print-" + button.lower()
-                    screen(stage, "Print", "Cancel", "Save as PDF")
+                    screen(stage, "Print", "Cancel", "PDF")
                     preview = self.out / f"screens/kestrel-settings-reading-{stage}.jpg"
-                    helper_call(self.helper, self.pid, "pointer-print", button, str(preview))
                     if button == "Cancel":
+                        self.key(53)
+                        time.sleep(1)
                         screen("print-return", "Wildflowers")
                         continue
+                    helper_call(self.helper, self.pid, "pointer-print", "PDF", str(preview))
                     time.sleep(1.5)
                     screen("save-panel", "Save")
                     # Use a unique name in the disposable runner’s default save directory.
@@ -1490,6 +1492,7 @@ class MenuAudit:
                 type_text("> set")
                 screen("command", "Settings")
                 self.key(36)
+                time.sleep(1.5)
                 screen("settings", "General", "Search settings")
                 type_text("mcp")
                 screen("filter", "Connections", "MCP activity")
