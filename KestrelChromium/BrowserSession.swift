@@ -39,18 +39,56 @@ struct BrowserSession: Codable {
 
     static func encode(collection: TabCollection, splits: [BrowserSplit], sidebar: Bool,
                        preview: UUID?) -> Data? {
-        let pages = collection.tabs.filter {
+        let selected = collection.selectedID
+        let activeSplit = selected.flatMap { id in splits.first { $0.members.contains(id) } }
+        let priority = Set(activeSplit?.members ?? selected.map { [$0] } ?? [])
+        let candidates = collection.tabs.filter {
             !$0.isPinned && !$0.isAssistant && $0.id != preview && destination($0.urlString) != nil
-        }.prefix(limit).map { Page(id: $0.id, address: $0.urlString, group: $0.group) }
-        let valid = Set(pages.map(\.id) + collection.pinnedTabs.map(\.id))
-        let pairs = splits.filter { valid.contains($0.leftTabID) && valid.contains($0.rightTabID) }
-            .map { Pair(left: $0.leftTabID, right: $0.rightTabID, fraction: $0.leadingFraction,
-                        stacked: $0.stacked, third: $0.thirdTabID.flatMap { valid.contains($0) ? $0 : nil }) }
-        let selected = collection.selectedID.flatMap { valid.contains($0) ? $0 : nil }
-        guard !pages.isEmpty || selected != nil || !pairs.isEmpty else { return nil }
-        let archive = BrowserSession(pages: Array(pages), selected: selected, pairs: pairs, sidebar: sidebar)
-        guard let data = try? JSONEncoder().encode(archive), data.count <= byteLimit else { return nil }
-        return data
+        }
+        let reserved = candidates.filter { priority.contains($0.id) }.count
+        let pins = collection.pinnedTabs.map(\.id)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
+
+        // Reserve space for the focused split, then fill in rail order. Always
+        // recompute references after trimming so a split never points off disk.
+        func snapshot(_ count: Int) -> Data? {
+            var remaining = count - reserved
+            var pages = [Page]()
+            for tab in candidates {
+                if !priority.contains(tab.id) {
+                    guard remaining > 0 else { continue }
+                    remaining -= 1
+                }
+                pages.append(Page(id: tab.id, address: tab.urlString, group: tab.group))
+            }
+            let valid = Set(pages.map(\.id) + pins)
+            let pairs = splits.filter { valid.contains($0.leftTabID) && valid.contains($0.rightTabID) }
+                .map { Pair(left: $0.leftTabID, right: $0.rightTabID, fraction: $0.leadingFraction,
+                            stacked: $0.stacked, third: $0.thirdTabID.flatMap { valid.contains($0) ? $0 : nil }) }
+            let focus = selected.flatMap { valid.contains($0) ? $0 : nil }
+            guard !pages.isEmpty || focus != nil || !pairs.isEmpty else { return nil }
+            let archive = Self(pages: pages, selected: focus, pairs: pairs, sidebar: sidebar)
+            guard let data = try? encoder.encode(archive), data.count <= byteLimit else { return nil }
+            return data
+        }
+
+        let full = min(limit, candidates.count)
+        if let data = snapshot(full) { return data }
+        // An unusually large group name or JSON escape expansion can exhaust
+        // the byte budget before the page limit. Keep the largest fitting set.
+        var lower = max(1, reserved), upper = full - 1
+        var best: Data?
+        while lower <= upper {
+            let count = (lower + upper) / 2
+            if let data = snapshot(count) {
+                best = data
+                lower = count + 1
+            } else {
+                upper = count - 1
+            }
+        }
+        return best
     }
 
     static func restore(_ data: Data?, pins: [BrowserTab]) -> (TabCollection, [BrowserSplit], Bool)? {

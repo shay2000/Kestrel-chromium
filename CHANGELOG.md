@@ -3,6 +3,7 @@
 ## 1.1.8 — In development
 
 - Preserve saved pin destinations and names when a site supplies oversized icons or titles. Report storage limits before accepting a change that cannot survive a restart.
+- Keep the selected eligible tab and its split partners when a restored session hits the 200-page or 512 KiB limit.
 
 ## 1.1.7
 

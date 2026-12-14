@@ -811,6 +811,28 @@ class MenuAudit:
         expect_count(2)
         record(self.out, self.events, "session_recovery_passed", restored=2)
 
+        # Open a new destination with a full opt-in session. The 201st
+        # eligible page must displace a background tab, not the user's focus.
+        self.close()
+        pages = [{"id": str(uuid.uuid4()).upper(), "address": f"https://example.org/archive/{i}"}
+                 for i in range(200)]
+        archive = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
+        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                                           "kestrel.tabs.session.v1": json.dumps(archive).encode()}))
+        run(["swift", prefs, bundle, str(fixture)], timeout=60)
+        self.start()
+        run(["open", "-a", str(self.app), "https://example.com/"])
+        time.sleep(3)
+        self.key(12, "command")
+        self.wait(lambda: process_id(self.executable) is None, "quit after reaching the session limit")
+        self.start()
+        screen("full-relaunch")
+        expect_count(200)
+        saved = json.loads(plistlib.loads((self.out / "session-export.plist").read_bytes())["kestrel.tabs.session.v1"])
+        if saved["pages"][-1]["id"] != saved["selected"] or saved["pages"][-1]["address"].rstrip("/") != "https://example.com":
+            raise RuntimeError("Session lost the selected page at the restore limit")
+        record(self.out, self.events, "full_session_recovery_passed", restored=200)
+
     def download_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -1865,7 +1887,7 @@ class MenuAudit:
                     self.capture_settings(focused=True)
                     checks = []
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
-                    checks = [self.download_checks, self.crowded_rail_checks, self.reading_checks]
+                    checks = [self.download_checks, self.session_checks, self.crowded_rail_checks, self.reading_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     checks.append(self.reading_checks)
                     self.capture_settings(focused=True)

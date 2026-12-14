@@ -20,6 +20,41 @@ final class BrowserSessionTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(BrowserSession.restore(data, pins: [])).1.isEmpty)
     }
 
+    func testOverflowKeepsActiveSplitInRailOrderAndExcludesPrivatePages() throws {
+        let tabs = (0..<210).map { BrowserTab(urlString: "https://example.org/\($0)") }
+        var split = BrowserSplit(leftTabID: tabs[209].id, rightTabID: tabs[206].id)
+        split.addThird(tabs[207].id)
+        let hidden = BrowserTab(urlString: "https://example.org/?token=private")
+        let data = try XCTUnwrap(BrowserSession.encode(
+            collection: TabCollection(tabs: [hidden] + tabs, selectedID: tabs[209].id),
+            splits: [split], sidebar: false, preview: tabs[0].id))
+        let (restored, splits, sidebar) = try XCTUnwrap(BrowserSession.restore(data, pins: []))
+        XCTAssertEqual(restored.tabs.count, BrowserSession.limit)
+        XCTAssertEqual(restored.tabs.first?.id, tabs[1].id)
+        XCTAssertEqual(restored.tabs.suffix(3).map(\.id), [tabs[206].id, tabs[207].id, tabs[209].id])
+        XCTAssertEqual(splits.first?.members, split.members)
+        XCTAssertEqual(restored.selectedID, tabs[209].id)
+        XCTAssertFalse(sidebar)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("private"))
+    }
+
+    func testByteBudgetKeepsSelectionInsteadOfLosingEntireSession() throws {
+        let group = TabGroup(name: String(repeating: "👩🏽‍💻", count: 48))
+        let tabs = (0..<200).map { i -> BrowserTab in
+            var tab = BrowserTab(urlString: "https://example.org/\(i)/" + String(repeating: "a", count: 2000))
+            tab.group = group
+            return tab
+        }
+        let data = try XCTUnwrap(BrowserSession.encode(
+            collection: TabCollection(tabs: tabs, selectedID: tabs.last?.id),
+            splits: [], sidebar: true, preview: nil))
+        XCTAssertLessThanOrEqual(data.count, BrowserSession.byteLimit)
+        let restored = try XCTUnwrap(BrowserSession.restore(data, pins: []))
+        XCTAssertGreaterThan(restored.0.tabs.count, 100)
+        XCTAssertLessThan(restored.0.tabs.count, 200)
+        XCTAssertEqual(restored.0.selectedID, tabs.last?.id)
+    }
+
     func testExcludesTransientAndSensitivePages() throws {
         let keep = BrowserTab(title: "secret title", urlString: "https://example.org/article")
         let preview = BrowserTab(urlString: "https://preview.example")
