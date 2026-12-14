@@ -29,7 +29,11 @@ final class DownloadShelf: ObservableObject {
             if transfer.isCanceled { return "Cancelled" }
             if transfer.isComplete { return file == nil ? "File unavailable" : "Complete" }
             if transfer.isPaused { return "Paused" }
-            return ByteCountFormatter.string(fromByteCount: transfer.receivedBytes, countStyle: .file)
+            let received = ByteCountFormatter.string(fromByteCount: transfer.receivedBytes, countStyle: .file)
+            guard transfer.totalBytes > 0 else { return received }
+            let total = ByteCountFormatter.string(fromByteCount: transfer.totalBytes, countStyle: .file)
+            let fraction = min(1, max(0, Double(transfer.receivedBytes) / Double(transfer.totalBytes)))
+            return "\(received) of \(total) · \(Int(fraction * 100))%"
         }
     }
     @Published private(set) var entries: [Entry] = []

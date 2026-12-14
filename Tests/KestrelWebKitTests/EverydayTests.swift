@@ -1,3 +1,4 @@
+#if canImport(CefSwiftUI)
 import SQLite3
 import XCTest
 @testable import KestrelWebKit
@@ -61,3 +62,4 @@ final class EverydayTests: XCTestCase {
         XCTAssertEqual(hits.filter { $0.matches("Window 2") }.count, 1)
     }
 }
+#endif

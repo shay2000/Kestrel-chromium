@@ -164,6 +164,10 @@ struct KestrelCommands: Commands {
             Button("Reader Mode") { tabs.showReader() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(tabs.actionContext(for: tabs.selectedID) == nil || tabs.compactPage?.id == tabs.selectedID)
+            if #available(macOS 15, *) {
+                Button("Translate Page…") { tabs.showReader(translate: true) }
+                    .disabled(tabs.actionContext(for: tabs.selectedID) == nil || tabs.compactPage?.id == tabs.selectedID)
+            }
             Button("Reload Page") { tabs.selectedBrowser.reload() }
                 .help("Reload the current web page")
                 .kestrelShortcut(.reload, settings: settings)
