@@ -1,5 +1,22 @@
 # Application cleanup and optimisation
 
+### 1.1.5 · Display timing on 14 December 2026
+
+The window display link requests the active screen’s maximum refresh rate. The tests sample the easing curve at 60, 90, 120, 144 and 240 Hz. The Mac desktop runner reported 60 Hz. Both runs below used the standard-motion audit flags and captured the top 320 points without the former 30 fps recording cap. Accessibility polling pauses during the slide. The [separate Retina check](https://github.com/shay2000/Kestrel-chromium/actions/runs/49185048178/artifacts/16704874754) used system Reduce Motion.
+
+Visible positions exclude the starting position. Gaps are milliseconds between consecutive captured changes of more than two pixels on the local fixture’s page edge, excluding shortcut latency. The last two pixels of easing can fall below that threshold.
+
+| Panel | [800eea4 positions](https://github.com/shay2000/Kestrel-chromium/actions/runs/49187115056/artifacts/16706699189) | Gaps in ms | [8257012 positions](https://github.com/shay2000/Kestrel-chromium/actions/runs/49187752848/artifacts/16707321556) | Gaps in ms |
+| --- | ---: | --- | ---: | --- |
+| Tab rail opens | 6 | 33, 33, 17, 33, 17 | 5 | 50, 34, 33, 33 |
+| Tab rail closes | 5 | 50, 33, 34, 16 | 4 | 50, 33, 50 |
+| Assistant opens | 4 | 50, 50, 83 | 4 | 100, 162, 304 |
+| Assistant closes | 4 | 33, 84, 16 | 4 | 33, 84, 50 |
+
+The two builds have identical slide code. The second Assistant opening took 566 ms from the first change to the final captured edge. Neither run establishes a steady 16.7 ms cadence. The first display-link-only run showed two to three positions. The later tests also changed recorder load, so their difference cannot be attributed solely to pre-mounting panels or the native width-only layout path.
+
+For the next performance pass, collect Instruments Animation Hitches and Time Profiler traces on a physical Mac at 60 Hz and ProMotion. Compare the same document with and without a live Chromium page. Inspect time under NSWindow.setFrame, native header layout and Assistant editor creation separately. Check ten cycles per configuration and rapid reversals. Keep actual frame intervals separate from the theoretical timing curve and screen refresh setting.
+
 **1.1.4 · Native layout** · Previously, assigning the browser and visibility could each trigger a window update before the representable finished copying its properties. Three overlay setters also refreshed the hosted view individually. The representable now applies its entire snapshot in one pass. AppKit handles display after frame changes. Only a newly attached or hidden page requests front ordering, subject to the existing focus guard. This reduces repeated work during menu changes. The hosted runner’s screen capture samples visible changes and cannot establish the display refresh rate on a particular Mac.
 
 ### 1.1.4 sidebar timing samples
