@@ -1,5 +1,11 @@
 # Current implementation handoff
 
+## 1.1.5 · Display timing and extension pins
+
+- `38631e1` removes the generic puzzle button. On a webpage choose Extensions → Show Extensions, then use Chromium’s pin control. The menu remains available when the toolbar has no pins. An action opened from the menu uses the active page header as the placement fallback. If the Extensions menu is hidden, restore it in Settings → Extensions. Pins beside Chats are independent. An absent selection no longer opts a profile into every new install.
+- `25d100c` replaces the 12 ms sleep loop with an NSWindow display link. It requests the current screen’s maximum rate, uses the target presentation time for the curve and stops on completion or detachment. Reduce Motion bypasses the link. A monitor can schedule frames faster than Chromium and SwiftUI can render them. Verify actual cadence using the sidebar recording, then repeat on physical ProMotion hardware.
+- `c8ca250` splits sidebar frames out of the larger desktop recording. Run `python3 scripts/measure-macos-motion.py EXTRACTED_SIDEBAR_DIRECTORY` with Pillow. `31c042a` fixes the native action probe to record the macOS menu result after the generic button was removed.
+
 ## 1.1.4 · Pin restoration and native chrome
 
 **14 December 2026** · [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179996693/artifacts/16704507736) from `89c0c2c` on `audit/motion-and-extension-install`. Ad-hoc signed, no public release tag. [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49179996693) passed 636 Swift tests with zero failures and five opt-in skips for live model and provider checks. Later commits contain only tests and documentation.

@@ -193,7 +193,31 @@ private final class PersistentChromeHostView: NSView {
 
     override func layout() {
         super.layout()
+        // The child is already attached during a slide. Leave focus, window
+        // style, accessibility and overlay registration alone on width ticks.
+        if let window, let browser, Self.hosts.object(forKey: browser) === self,
+           let page = browser.nsWindow, page === configuredWindow, page.parent === window,
+           isVisible, page.isVisible, window.isVisible, !window.isMiniaturized,
+           !isHiddenOrHasHiddenAncestor, bounds.width > 1, bounds.height > 1,
+           !headerNeedsUpdate, insetHeight == headerHeight,
+           !isOverlayVisible, nativeOverlay == nil,
+           let root = browser.rootView, let nativeHeader,
+           nativeHeader.superview === root, root.subviews.last === nativeHeader,
+           headerViewportHeight == root.bounds.height,
+           page.appearance === window.effectiveAppearance {
+            let target = cardFrame(in: window)
+            if page.frame.height == target.height {
+                if page.frame != target { page.setFrame(target, display: false) }
+                return
+            }
+        }
         updateOverlay()
+    }
+
+    private func cardFrame(in window: NSWindow) -> CGRect {
+        var card = window.convertToScreen(convert(bounds, to: nil))
+        card.size.height += headerHeight
+        return BrowserPageGeometry.coveringFrame(card, scale: window.backingScaleFactor)
     }
 
     override func viewDidHide() {
@@ -248,9 +272,7 @@ private final class PersistentChromeHostView: NSView {
                 overlay.backgroundColor = .windowBackgroundColor.withAlphaComponent(0.001)
             }
             if overlay.appearance !== window.effectiveAppearance { overlay.appearance = window.effectiveAppearance }
-            var card = window.convertToScreen(convert(bounds, to: nil))
-            card.size.height += headerHeight
-            let target = BrowserPageGeometry.coveringFrame(card, scale: window.backingScaleFactor)
+            let target = cardFrame(in: window)
             if overlay.frame != target { overlay.setFrame(target, display: false) }
             if let root = browser.rootView {
                 CefBrowserRegistry.setPageLayout(for: browser.browser, root: root, headerHeight: headerHeight)

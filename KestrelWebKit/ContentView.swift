@@ -905,7 +905,9 @@ private struct SlidingChrome<Panel: View>: View {
         let target: CGFloat = open ? 1 : 0
         let fraction = reduceMotion ? target : progress
         ZStack {
-            if fraction > 0 {
+            // Mount at the full panel width while the viewport is still
+            // clipped. The first display tick can then just move the seam.
+            if open || fraction > 0 {
                 panel.frame(width: width).transition(.identity)
             }
         }

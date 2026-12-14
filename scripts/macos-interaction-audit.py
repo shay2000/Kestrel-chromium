@@ -178,8 +178,12 @@ class Audit:
                 time.sleep(0.5)
                 began = time.monotonic()
                 action()
+                if "-sidebar-" in name:
+                    # Avoid a synchronous AX tree walk on the app's main
+                    # thread during the interval under measurement.
+                    time.sleep(0.65)
                 self.wait(visible, name + " reached its expected state")
-                self.record(name, input_to_readback_ms=round((time.monotonic() - began) * 1000))
+                self.record(name, verification_elapsed_ms=round((time.monotonic() - began) * 1000))
             finally:
                 try:
                     result = capture.wait(timeout=10)

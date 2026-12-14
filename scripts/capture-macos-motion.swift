@@ -35,6 +35,14 @@ struct CaptureMotion {
         let config = SCStreamConfiguration()
         config.width = display.width
         config.height = display.height
+        if directory.lastPathComponent.contains("-sidebar-") {
+            // The fixture header and moving boundary are in the top strip.
+            // Reduce real-time encoding load. Full before/after screens are
+            // saved independently by the interaction driver.
+            let height = min(320, display.height)
+            config.sourceRect = CGRect(x: 0, y: 0, width: display.width, height: height)
+            config.height = height
+        }
         config.pixelFormat = kCVPixelFormatType_32BGRA
         // Do not downsample high-refresh displays to 30 Hz. ScreenCaptureKit
         // can still skip unchanged frames or drop samples under load.
