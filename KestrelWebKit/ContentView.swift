@@ -387,6 +387,11 @@ struct ContentView: View {
         .background(BrowserWindowShortcuts(tabs: tabs, chat: chat, settings: settings).frame(width: 0, height: 0).allowsHitTesting(false))
         .background(WindowChromeAccessor(onWindow: { [weak tabs] in tabs?.documentWindow = $0 }, onClose: { tabs.onWindowClose?() }, onActivityChanged: { isBrowserWindowActive = $0; tabs.documentActivityChanged($0) }).frame(width: 0, height: 0).allowsHitTesting(false))
         .onChange(of: tabs.editingGroup) { _, group in groupName = group?.name ?? "" }
+        .alert("Pinned tab storage is full", isPresented: $tabs.pinStorageFull) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The change wasn’t saved. Unpin a page or use a shorter address or name.")
+        }
         .alert("Name Tab Group", isPresented: Binding(
             get: { tabs.editingGroup != nil }, set: { if !$0 { tabs.editingGroup = nil } }
         ), presenting: tabs.editingGroup) { group in

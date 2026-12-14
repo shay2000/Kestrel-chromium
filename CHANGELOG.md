@@ -1,6 +1,10 @@
 # Kestrel Chromium changelog
 
-## 1.1.7 — In development
+## 1.1.8 — In development
+
+- Preserve saved pin destinations and names when a site supplies oversized icons or titles. Report storage limits before accepting a change that cannot survive a restart.
+
+## 1.1.7
 
 - Search tabs across windows, workspaces and recently closed tabs with Shift-Command-A. Filter history by date and title or domain.
 - Remember Reader font, size, spacing and theme per profile. Translate readable page text on macOS 15 or newer.

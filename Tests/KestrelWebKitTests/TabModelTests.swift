@@ -930,6 +930,24 @@ final class TabOrganisationTests: XCTestCase {
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("temporary"))
     }
 
+    func testLargePinMetadataKeepsAddressesNamesAndOrder() throws {
+        let pins = (0..<48).map { index -> BrowserTab in
+            var tab = BrowserTab(title: String(repeating: "x", count: index == 0 ? 4097 : 4000),
+                                 urlString: "https://example.org/\(index)",
+                                 faviconURL: "https://example.org/" + String(repeating: "a", count: index == 0 ? 9000 : 7000),
+                                 isPinned: true)
+            tab.customTitle = "Shortcut \(index)"
+            return tab
+        }
+        let data = try XCTUnwrap(PinnedTabArchive.encode(pins))
+        XCTAssertLessThanOrEqual(data.count, PinnedTabArchive.maximumBytes)
+        let recovered = PinnedTabArchive.decode(data)
+        XCTAssertEqual(recovered.map(\.id), pins.map(\.id))
+        XCTAssertEqual(recovered.map(\.displayTitle), pins.map(\.displayTitle))
+        XCTAssertEqual(recovered.map(\.urlString), pins.map(\.urlString))
+        XCTAssertFalse(BrowserTab(urlString: "https://example.org/" + String(repeating: "a", count: 8192)).canPin)
+    }
+
     func testPinArchiveRejectsUnsafeURLsDuplicateIdentitiesAndOversizedInput() {
         let safe = BrowserTab(title: "Safe", urlString: "https://example.com", isPinned: true)
         let unsafe = ["file:///tmp/private", "javascript:alert(1)", "https://user:password@example.com"]

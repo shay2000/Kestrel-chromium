@@ -63,7 +63,8 @@ struct BrowserTab: BrowserTabModel, Equatable, Sendable {
     }
 
     var canPin: Bool {
-        !isAssistant && BrowserBookmark(title: title, urlString: urlString).normalizedURLString != nil
+        !isAssistant && urlString.utf8.count <= PinnedTabArchive.addressLimit
+            && BrowserBookmark(title: title, urlString: urlString).normalizedURLString != nil
     }
 
     var faviconSourceURL: URL? {
@@ -663,6 +664,7 @@ enum PinnedTabArchive {
     static let key = "Kestrel.tabs.pinned.v1"
     static let maximumCount = 48
     static let maximumBytes = 256 * 1_024
+    static let addressLimit = 8192
 
     private struct Record: Codable {
         let page: BrowserBookmark
@@ -670,11 +672,25 @@ enum PinnedTabArchive {
     }
 
     static func encode(_ tabs: [BrowserTab]) -> Data? {
-        let records = tabs.filter(\.isPinned).prefix(maximumCount).compactMap { tab -> Record? in
-            guard let page = tab.pinnedPage, valid(page) else { return nil }
+        var records = tabs.filter(\.isPinned).prefix(maximumCount).compactMap { tab -> Record? in
+            guard var page = tab.pinnedPage else { return nil }
+            // Site-provided metadata must never cost the user a saved address.
+            if (page.faviconURL?.utf8.count ?? 0) > 8192 { page.faviconURL = nil }
+            if page.title.utf8.count > 4096 { page.title = String((URL(string: page.urlString)?.host ?? "Website").prefix(255)) }
+            guard valid(page) else { return nil }
             return Record(page: page, customTitle: tab.customTitle.map { String($0.prefix(120)) })
         }
-        guard let data = try? JSONEncoder().encode(records), data.count <= maximumBytes else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
+        if let data = try? encoder.encode(records), data.count <= maximumBytes { return data }
+        // Rebuild optional decoration before considering the archive full.
+        records = records.map { record in
+            var page = record.page
+            page.faviconURL = nil
+            page.title = String(page.title.prefix(120))
+            return Record(page: page, customTitle: record.customTitle)
+        }
+        guard let data = try? encoder.encode(records), data.count <= maximumBytes else { return nil }
         return data
     }
 
@@ -693,7 +709,7 @@ enum PinnedTabArchive {
     }
 
     private static func valid(_ page: BrowserBookmark) -> Bool {
-        page.normalizedURLString != nil && page.urlString.utf8.count <= 8_192
+        page.normalizedURLString != nil && page.urlString.utf8.count <= addressLimit
             && page.title.utf8.count <= 4_096
             && (page.faviconURL?.utf8.count ?? 0) <= 8_192
     }

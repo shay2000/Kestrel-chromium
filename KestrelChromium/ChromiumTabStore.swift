@@ -1282,12 +1282,25 @@ final class TabStore: ObservableObject {
         browser.submitAddress()
     }
 
+    @Published var pinStorageFull = false
+
+    private func fitsPinArchive(_ proposed: TabCollection) -> Bool {
+        guard PinnedTabArchive.encode(proposed.pinnedTabs) != nil else {
+            pinStorageFull = true
+            return false
+        }
+        return true
+    }
+
     func setPinned(_ pinned: Bool, for id: UUID) {
         guard let tab = tabs.first(where: { $0.id == id }), tab.isPinned != pinned else { return }
         if pinned {
             guard tab.canPin, collection.pinnedTabs.count < PinnedTabArchive.maximumCount else { return }
         }
-        collection.setPinned(pinned, for: id)
+        var proposed = collection
+        proposed.setPinned(pinned, for: id)
+        guard !pinned || fitsPinArchive(proposed) else { return }
+        collection = proposed
         savePins()
     }
 
@@ -1300,14 +1313,20 @@ final class TabStore: ObservableObject {
         let tab = BrowserTab(title: name.isEmpty ? (url.host ?? "Website") : name,
                              urlString: url.absoluteString, isPinned: true)
         guard tab.canPin else { return nil }
-        collection.addTab(tab, select: false)
+        var proposed = collection
+        proposed.addTab(tab, select: false)
+        guard fitsPinArchive(proposed) else { return nil }
+        collection = proposed
         savePins()
         return tab.id
     }
 
     func renameTab(id: UUID, to title: String) {
         guard let tab = tabs.first(where: { $0.id == id }) else { return }
-        collection.rename(id: id, to: title)
+        var proposed = collection
+        proposed.rename(id: id, to: title)
+        guard !tab.isPinned || fitsPinArchive(proposed) else { return }
+        collection = proposed
         if tab.isPinned { savePins() }
     }
 
