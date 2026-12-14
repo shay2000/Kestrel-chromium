@@ -1,6 +1,10 @@
 # Kestrel Chromium changelog
 
-## 1.1.4 — In development
+## 1.1.5 — In development
+
+- Open extensions from the macOS Extensions menu. Only pinned actions appear in the toolbar. Sidebar shortcuts require an explicit selection in Settings → Extensions.
+
+## 1.1.4
 
 - Reopening Kestrel after closing the last window restores saved profile pins, including their order and custom names. Removing every pin still leaves the sidebar empty.
 - Apply native page and toolbar updates together when opening menus, and avoid repeated window ordering during layout.

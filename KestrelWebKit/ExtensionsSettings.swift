@@ -17,7 +17,7 @@ struct ExtensionsSettings: Codable, Equatable, Sendable {
     /// Shortcuts for real runtime actions; independent of the macOS menu.
     var toolbarActionsVisible: Bool = true
     var sidebarActionsVisible: Bool = false
-    /// nil follows all available actions; an explicit list keeps the user's selection.
+    /// Only explicit sidebar pins are shown. Older profiles can have no list.
     var sidebarActionIDs: [String]? = nil
 
     private enum CodingKeys: String, CodingKey {
@@ -44,12 +44,12 @@ struct ExtensionsSettings: Codable, Equatable, Sendable {
     }
 
     func showsSidebarAction(_ id: String) -> Bool {
-        sidebarActionIDs?.contains(id) ?? true
+        sidebarActionIDs?.contains(id) ?? false
     }
 
-    mutating func setSidebarAction(_ id: String, visible: Bool, availableIDs: [String]) {
+    mutating func setSidebarAction(_ id: String, visible: Bool) {
         guard Self.validActionIDs([id]) == [id] else { return }
-        var selected = sidebarActionIDs ?? Self.validActionIDs(availableIDs)
+        var selected = sidebarActionIDs ?? []
         selected.removeAll { $0 == id }
         if visible { selected.append(id) }
         sidebarActionIDs = Self.validActionIDs(selected)

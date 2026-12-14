@@ -64,7 +64,10 @@ final class ChromiumExtensionPopover {
         guard isCurrent(), let page, let owner, page.parent === owner, page.isVisible else { stop(); return }
         guard owner.attachedSheet == nil, page.attachedSheet == nil, NSApp.modalWindow == nil else { return }
         let preferred = anchorLabel.flatMap { ChromiumExtensionAnchors.frame(named: $0, in: [page, owner]) }
-        guard let anchor = preferred ?? ChromiumExtensionAnchors.frame(named: "Show extensions", in: [page, owner]) else { return }
+        // A menu-bar action has no persistent button. Anchor its native bubble
+        // below the active page header, including when the page is in a split.
+        let anchor = preferred ?? CGRect(x: page.frame.maxX - 12,
+            y: page.frame.maxY - BrowserChromeLayout.toolbarHeight, width: 0, height: 0)
         for window in NSApp.windows where window.isVisible && window !== page && window !== owner
             && !baseline.contains(window.windowNumber) && window.parent === page
             && window.canBecomeKey && !window.styleMask.contains(.titled)
@@ -80,7 +83,7 @@ final class ChromiumExtensionPopover {
         for value in windows.values {
             guard let window = value.value, window.isVisible else { continue }
             let screen = owner.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? owner.frame
-            let sidebar = (anchorLabel?.hasSuffix(" extension") == true || anchorLabel == "More extensions") && preferred != nil
+            let sidebar = ((anchorLabel?.hasSuffix(" extension") == true && anchorLabel?.hasSuffix(" toolbar extension") != true) || anchorLabel == "More extensions") && preferred != nil
             var x = sidebar ? anchor.maxX + 8 : anchor.maxX - window.frame.width
             var y = anchor.minY - window.frame.height - 4
             if y < screen.minY { y = anchor.maxY + 4 }

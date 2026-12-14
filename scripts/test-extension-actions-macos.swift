@@ -146,19 +146,10 @@ struct NativeExtensionActionAcceptance {
             await ActionProbe.pause(0.5)
             describeButtons("before-menu")
             try preview("native-action-before")
-            let candidates=ActionProbe.axNodes().filter { node in
-                guard ["AXButton","AXMenuButton","AXPopUpButton"].contains(text(node,"AXRole")),let bounds=rect(node) else{return false}
-                let label=text(node,"AXDescription")+" "+text(node,"AXTitle")
-                return label.trimmingCharacters(in:.whitespaces).hasPrefix("Show extensions") && bounds.midX>=body.minX && bounds.midX<=body.maxX && bounds.midY>=body.minY-70 && bounds.midY<body.minY+60
-            }
-            guard candidates.count==1 else{throw StoreProbeError(message:"Expected one native Chromium Extensions button, found \(candidates.count)")}
-            guard let button = rect(candidates[0]) else { throw StoreProbeError(message:"Missing Kestrel extension control bounds") }
-            for kind in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
-                CGEvent(mouseEventSource:nil, mouseType:kind, mouseCursorPosition:CGPoint(x:button.midX,y:button.midY),mouseButton:.left)?.post(tap:.cghidEventTap)
-                await ActionProbe.pause(0.04)
-            }
-            let menuResult=AXError.success
-            ActionProbe.record("native_extensions_menu_pressed",["result":menuResult.rawValue])
+            guard !ActionProbe.axNodes().contains(where: {
+                ["Show extensions", "Open Google Translate toolbar extension"].contains(text($0, "AXDescription"))
+            }) else { throw StoreProbeError(message: "Unpinned extension controls leaked into the toolbar") }
+            try await menuAction("Extensions", item: "Show Extensions")
             await ActionProbe.pause(1)
             describeButtons("menu-open");try preview("native-action-menu")
             try ActionProbe.dumpAX("native-action-menu.json")
@@ -167,7 +158,7 @@ struct NativeExtensionActionAcceptance {
             }
             await ActionProbe.pause(3)
             let pins=ActionProbe.axNodes().filter {text($0,"AXDescription")=="Open Google Translate toolbar extension"}
-            guard !pins.isEmpty else {throw StoreProbeError(message:"Pinning did not expose the extension in Kestrel's own toolbar")}
+            guard let pin = pins.first, let button = rect(pin) else {throw StoreProbeError(message:"Pinning did not expose the extension in Kestrel's own toolbar")}
             let actionNodes=ActionProbe.axNodes().filter { node in
                 return text(node,"AXRole")=="AXButton" && [text(node,"AXDescription"),text(node,"AXTitle")].contains("Google Translate")
             }
@@ -244,11 +235,8 @@ struct NativeExtensionActionAcceptance {
                 event?.flags=[];event?.post(tap:.cghidEventTap);await ActionProbe.pause(0.04)
             }
             await ActionProbe.pause(1)
-            try preview("native-cold-extension-menu")
-            let coldOCR=try String(contentsOf:ActionProbe.output.appendingPathComponent("native-cold-extension-menu.ocr.txt"),encoding:.utf8)
-            guard coldOCR.contains("Google Translate"),coldOCR.contains("Extensions") else {throw StoreProbeError(message:"The native action menu failed without forced accessibility or external AX inspection")}
-            try await click("Google Translate")
-            await ActionProbe.pause(1)
+            // The cold click uses the pinned button's saved relative position
+            // without querying the relaunched toolbar via Accessibility.
             let coldPopup = try await ActionProbe.target(matching: "chrome-extension://\(item.id)/popup.html")
             let coldContext = try await ActionProbe.cdp(coldPopup, "Runtime.evaluate", ["expression":"(async()=>({extensionID:chrome.runtime.id,tabs:(await chrome.tabs.query({active:true,currentWindow:true})).map(t=>({url:t.url}))}))()", "returnByValue":true, "awaitPromise":true])
             ActionProbe.record("genuine_cold_popup_context", coldContext)
@@ -269,6 +257,16 @@ struct NativeExtensionActionAcceptance {
                 await ActionProbe.pause(0.1)
             }
             guard popupClosed else { throw StoreProbeError(message: "Escape did not close the genuine extension popup") }
+            try await menuAction("Extensions", item: "Show Extensions")
+            await ActionProbe.pause(1)
+            try preview("native-cold-extension-menu")
+            try await click("Unpin Google Translate")
+            await ActionProbe.pause(3)
+            key(53)
+            await ActionProbe.pause(0.5)
+            guard !ActionProbe.axNodes().contains(where: {
+                text($0,"AXDescription") == "Open Google Translate toolbar extension"
+            }) else { throw StoreProbeError(message: "Unpinning left the toolbar shortcut visible") }
             try await menuAction("Extensions", item: "Google Translate")
             let coldMenuPopup = try await ActionProbe.target(matching: "chrome-extension://\(item.id)/popup.html")
             let coldMenuContext = try await ActionProbe.cdp(coldMenuPopup, "Runtime.evaluate", ["expression":"(async()=>({extensionID:chrome.runtime.id,tabs:(await chrome.tabs.query({active:true,currentWindow:true})).map(t=>({url:t.url}))}))()", "returnByValue":true, "awaitPromise":true])

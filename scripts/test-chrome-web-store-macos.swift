@@ -614,7 +614,7 @@ struct ChromeWebStoreAcceptance {
                     description.localizedCaseInsensitiveContains("address and search bar") {
                     controls.append(["role": role, "description": description, "title": title])
                 }
-                if description == "Show extensions" { hasKestrelHeader = true }
+                if description == "Kestrel browser controls" || description == "Browser toolbar" { hasKestrelHeader = true }
                 if description.localizedCaseInsensitiveContains("address and search bar") { nativeToolbars += 1 }
                 for child in ax(node, "AXChildren") as? [AXUIElement] ?? [] { visit(child, depth + 1) }
             }
