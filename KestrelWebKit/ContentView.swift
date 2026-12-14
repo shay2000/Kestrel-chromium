@@ -1634,7 +1634,7 @@ struct TabStripView: View {
                         let above = (tabFrames[id]?.midY ?? 0) > midpoint
                         VStack(alignment: .leading, spacing: 3) {
                             Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
-                            Text(host).lineLimit(1).truncationMode(.middle).font(.caption).foregroundStyle(.secondary)
+                            Text(host).lineLimit(1).truncationMode(.middle).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                         }
                         .padding(9).frame(maxWidth: .infinity, alignment: .leading)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
@@ -1730,7 +1730,7 @@ struct TabStripView: View {
                         Text(group.name).lineLimit(1).font(KestrelTypography.chromeLabel.weight(.medium))
                         Spacer(minLength: 0)
                         Text(String(tabs.tabs.filter { $0.group?.id == group.id }.count))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                     }
                 }
                 .frame(minHeight: 28)
@@ -2042,8 +2042,8 @@ private struct BrowserHandoffBanner: View {
                     Text(browser.passkeyHandoffNeeded ? "Passkey sign-in did not finish" : "The other browser could not be opened")
                         .font(.callout.weight(.medium))
                     Text(browser.browserHandoffError ?? "You can try signing in with your default browser.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(KestrelTypography.chromeDetail)
+                        .foregroundStyle(ChromeInk.supporting)
                 }
 
                 Spacer(minLength: 8)
@@ -2168,7 +2168,7 @@ private struct TabDragTarget: ViewModifier {
                         .allowsHitTesting(false)
                 }
                 if groupDropID == tab.id {
-                    Label("Group", systemImage: "folder.badge.plus").font(.caption)
+                    Label("Group", systemImage: "folder.badge.plus").font(KestrelTypography.chromeDetail)
                         .padding(5).background(.regularMaterial, in: Capsule()).allowsHitTesting(false)
                 }
                 RoundedRectangle(cornerRadius: 10)
@@ -2289,7 +2289,8 @@ private struct TabCleanupReview: View {
                         PageFaviconView(tab: tab, isSelected: false, drawsTile: false)
                         VStack(alignment: .leading) {
                             Text(tab.displayTitle).lineLimit(1)
-                            Text(tab.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(tab.urlString).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
+                                .lineLimit(1).truncationMode(.middle).help(tab.urlString)
                         }
                     }
                 }.toggleStyle(.checkbox)
@@ -2471,7 +2472,7 @@ private struct BrowserToolbar: View {
                             .foregroundStyle(.secondary)
                         Text(searchEngine.displayName)
                             .font(KestrelTypography.chromeLabel)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(ChromeInk.supporting)
                         Spacer(minLength: 0)
                     }
                     .padding(.leading, 12)
@@ -2925,11 +2926,10 @@ private struct FloatingNewTabSearch: View {
                         .font(.system(size: 10.5, weight: .semibold))
                     Text(attachmentError)
                         .font(KestrelTypography.chromeDetail)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(ChromeInk.warning)
                 .padding(.horizontal, 8)
                 .transition(.opacity)
             }
@@ -3574,9 +3574,10 @@ private struct AddressEntry: View {
                         if let label = AddressBarPresentation.label(for: text) {
                             Text(label.primary)
                                 .foregroundStyle(.primary)
+                                .layoutPriority(1)
                             if let detail = label.detail {
-                                Text("/").foregroundStyle(.tertiary)
-                                Text(detail).foregroundStyle(.secondary)
+                                Text("/").foregroundStyle(ChromeInk.supporting)
+                                Text(detail).foregroundStyle(ChromeInk.supporting)
                             }
                         } else {
                             Text(text.isEmpty ? "Search or enter address" : text)
@@ -3916,7 +3917,8 @@ private struct AddressEntry: View {
 
                 Text(shortcut)
                     .font(KestrelTypography.chromeDetail.weight(.medium))
-                    .foregroundStyle(.tertiary)
+                    .fixedSize()
+                    .foregroundStyle(ChromeInk.supporting)
                     .padding(.leading, 7)
             }
             .padding(.horizontal, style.isFloating ? 13 : 5)
@@ -3940,7 +3942,7 @@ private struct AddressEntry: View {
         Text(title.uppercased())
             .font(KestrelTypography.chromeDetail.weight(.semibold))
             .tracking(0.8)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(ChromeInk.supporting)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, style.isFloating ? 13 : 5)
             .padding(.top, 5)
@@ -3966,7 +3968,7 @@ private struct AddressEntry: View {
                         .lineLimit(1)
                     Text(subtitle)
                         .font(KestrelTypography.chromeDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ChromeInk.supporting)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,6 +1,11 @@
 # Kestrel Chromium changelog
 
-## 1.1.5 — In development
+## 1.1.6 — In development
+
+- Improve contrast for search shortcuts, Settings descriptions and warnings in light and dark mode. Increase Contrast uses the primary label color.
+- Give website names more room in narrow address bars, use consistent secondary text sizes and let attachment warnings wrap.
+
+## 1.1.5
 
 - Schedule tab rail and Assistant movement with the window’s display link and skip outdated animation frames.
 - Open extensions from the macOS Extensions menu. Only pinned actions appear in the toolbar. Sidebar shortcuts require an explicit selection in Settings → Extensions.

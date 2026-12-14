@@ -48,7 +48,7 @@ struct TransferReview: View {
                                     ForEach(pages) { page in
                                         Text(verbatim: page.urlString).lineLimit(1).truncationMode(.middle)
                                     }
-                                }.font(.caption)
+                                }.font(KestrelTypography.chromeDetail)
                             }
                         }
                     }

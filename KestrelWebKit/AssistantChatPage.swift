@@ -755,20 +755,20 @@ struct ProfileFillApprovalPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Share these details with " + (URL(string: preview.destination)?.host ?? preview.destination)).font(.headline)
-            Text(preview.destination).font(.caption).textSelection(.enabled)
+            Text(preview.destination).font(KestrelTypography.chromeDetail).textSelection(.enabled)
             if preview.fields.count <= 4 && preview.fields.reduce(0, { $0 + $1.value.count }) <= 240 {
                 fieldList
             } else {
                 ScrollView { fieldList }.frame(maxHeight: 190)
             }
-            Text("The website can read these details as soon as they are filled. Kestrel will not submit the form. Decline to edit About me first.").font(.caption)
+            Text("The website can read these details as soon as they are filled. Kestrel will not submit the form. Decline to edit About me first.").font(KestrelTypography.chromeDetail)
         }
     }
     private var fieldList: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(preview.fields.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(preview.fields[index].label).font(.caption).foregroundStyle(.secondary)
+                    Text(preview.fields[index].label).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                     Text(preview.fields[index].value).textSelection(.enabled)
                 }
             }
@@ -863,11 +863,10 @@ struct AssistantComposer: View {
                         .font(.system(size: 10.5, weight: .semibold))
                     Text(attachmentError)
                         .font(KestrelTypography.assistantPageSupporting)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(ChromeInk.warning)
                 .transition(attachmentTransition)
             }
 
@@ -969,7 +968,7 @@ struct AssistantComposer: View {
         if let issue = chat.configurationIssue {
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 12))
-                .foregroundStyle(.orange)
+                .foregroundStyle(ChromeInk.warning)
                 .help(issue)
                 .accessibilityLabel("Assistant setup needs attention")
                 .frame(width: 30, height: 32)
@@ -1230,7 +1229,7 @@ struct AssistantModelSelectionLabel: View {
                     .foregroundStyle(.tertiary)
                 Text(modelName)
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
             }
         }
         .lineLimit(1)

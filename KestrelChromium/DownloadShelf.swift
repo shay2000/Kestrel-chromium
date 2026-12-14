@@ -102,7 +102,7 @@ struct DownloadShelfButton: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.name).lineLimit(1).truncationMode(.middle)
-                Text(entry.status).font(.caption).foregroundStyle(.secondary)
+                Text(entry.status).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                 if entry.active {
                     if entry.transfer.totalBytes > 0 {
                         ProgressView(value: min(1, max(0, Double(entry.transfer.receivedBytes) / Double(entry.transfer.totalBytes))))

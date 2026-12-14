@@ -265,7 +265,7 @@ struct ProviderModelPicker: View {
             if provider != .appleLocalModel {
                 Text(selectedModelID.isEmpty ? "No model selected" : "Using \(selectedDisplayName)")
                     .font(KestrelTypography.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityLabel("Current model: \(selectedModelID.isEmpty ? "none" : selectedDisplayName)")
@@ -273,7 +273,7 @@ struct ProviderModelPicker: View {
             if provider == .codexCLI || provider == .workBuddyCLI {
                 Text("Thinking: \(settings.ai.reasoning.title)")
                     .font(KestrelTypography.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
             }
         }
     }
@@ -289,7 +289,7 @@ struct ProviderModelPicker: View {
                     .font(KestrelTypography.callout)
                 Text("Apple chooses the on-device model.")
                     .font(KestrelTypography.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
             }
             Spacer(minLength: 0)
         }
@@ -344,7 +344,7 @@ struct ProviderModelPicker: View {
                     .truncationMode(.middle)
                 Text(recommendation.tier.blurb)
                     .font(KestrelTypography.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
                     .lineLimit(1)
             }
             .padding(.horizontal, 8)
@@ -455,7 +455,7 @@ struct ProviderModelPicker: View {
                     if visibleModels.isEmpty, !models.isEmpty {
                         Text("No model matches “\(query)”.")
                             .font(KestrelTypography.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ChromeInk.supporting)
                             .padding(.vertical, 6)
                     }
                 }
@@ -510,14 +510,14 @@ struct ProviderModelPicker: View {
                     if model.name != model.id {
                         Text(model.id)
                             .font(KestrelTypography.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ChromeInk.supporting)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     if let detail = model.detail {
                         Text(detail)
                             .font(KestrelTypography.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ChromeInk.supporting)
                             .lineLimit(1)
                     }
                 }
@@ -544,24 +544,24 @@ struct ProviderModelPicker: View {
             VStack(alignment: .leading, spacing: 3) {
                 Label("Couldn’t load models", systemImage: "exclamationmark.triangle")
                     .font(KestrelTypography.chromeDetail.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(ChromeInk.warning)
                 Text(errorText)
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
                     .fixedSize(horizontal: false, vertical: true)
                 if selectedModelID.isEmpty {
                     Text(hasQuickPicks
                          ? "Pick a quick option above, type a model name below, or fix the connection and reload."
                          : "Type a model name below, or fix the connection and reload.")
                         .font(KestrelTypography.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ChromeInk.supporting)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         } else if isLoading, models.isEmpty {
             Text("Loading models from \(provider.displayName)…")
                 .font(KestrelTypography.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ChromeInk.supporting)
         }
     }
 
@@ -605,7 +605,7 @@ struct ProviderModelPicker: View {
 
                 Text(manualEntryHint)
                     .font(KestrelTypography.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ChromeInk.supporting)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

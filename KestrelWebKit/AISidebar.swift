@@ -3,6 +3,23 @@
 import SwiftUI
 import AppKit
 
+/// Use full label contrast for both roles when Increase Contrast is on.
+enum ChromeInk: ShapeStyle {
+    case supporting, warning
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        if environment.colorSchemeContrast == .increased { return .primary }
+        switch self {
+        case .supporting:
+            return Color.primary.opacity(0.78)
+        case .warning:
+            return environment.colorScheme == .dark
+                ? Color(red: 1, green: 0.77, blue: 0.42)
+                : Color(red: 0.58, green: 0.26, blue: 0.02)
+        }
+    }
+}
+
 /// Shared native system type styles for the browser's sidebars.
 enum KestrelTypography {
     static let title = Font.system(.headline, design: .default)
@@ -428,7 +445,7 @@ struct AISidebar: View {
             if let issue = chat.configurationIssue {
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.system(size: 11))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(ChromeInk.warning)
                     .help(issue)
                     .accessibilityLabel("Assistant setup needs attention")
             }
@@ -460,11 +477,10 @@ struct AISidebar: View {
                         .font(.system(size: 10.5, weight: .semibold))
                     Text(attachmentError)
                         .font(KestrelTypography.footnote)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(ChromeInk.warning)
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
                 .transition(.opacity.combined(with: .offset(y: 4)))

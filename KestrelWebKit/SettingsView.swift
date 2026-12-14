@@ -133,7 +133,7 @@ struct SettingsView: View {
                 .onChange(of: filter) { _, _ in
                     if let page = filteredPages.first, !filteredPages.contains(currentPage) { selectedPage = page }
                 }
-            if filteredPages.isEmpty { Text("No settings found").font(.caption).foregroundStyle(.secondary) }
+            if filteredPages.isEmpty { Text("No settings found").font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting) }
             List(filteredPages, selection: $selectedPage) { page in
                 HStack(spacing: 10) {
                     Image(systemName: page.symbol)
@@ -265,7 +265,7 @@ struct SettingsView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(currentPage.subtitle)
                 .font(KestrelTypography.chromeDetail)
-                .foregroundStyle(Color.primary.opacity(0.66))
+                .foregroundStyle(ChromeInk.supporting)
         }
         .frame(maxWidth: 720, alignment: .leading)
         .frame(maxWidth: .infinity)
@@ -354,9 +354,9 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsCard("About me & personalisation") {
                 Text("Keep your contact and delivery details handy for checkout. Fields are optional. Details are stored in Kestrel’s local preferences on this Mac, not in the Keychain or synced by Kestrel.")
-                    .font(KestrelTypography.chromeDetail).foregroundStyle(.secondary)
+                    .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                 Text("Saving keeps these details on this Mac. Ask Agent mode to fill a contact or address form; review the exact values and destination, then approve each fill. Details go to the website, not the model prompt. Nothing is submitted. Do not enter passwords or payment-card details here.")
-                    .font(KestrelTypography.chromeDetail).foregroundStyle(.secondary)
+                    .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
             }
             SettingsCard("Contact details") {
                 profileField("Full name", \.name, prompt: "Your name")
@@ -374,7 +374,7 @@ struct SettingsView: View {
             SettingsCard("Preferences") {
                 profileField("Personal preferences", \.preferences, prompt: "For example, preferred delivery options")
                 Text("A local note for now; preferences are not copied with delivery details or used to personalise model responses automatically.")
-                    .font(KestrelTypography.chromeDetail).foregroundStyle(.secondary)
+                    .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
             }
             HStack {
                 Button("Save details") {
@@ -392,10 +392,10 @@ struct SettingsView: View {
                 Button("Clear details", role: .destructive) { confirmsProfileRemoval = true }
                     .disabled(settings.personalProfile == PersonalProfile() && profileDraft == PersonalProfile())
             }
-            if let profileStatus { Text(profileStatus).font(KestrelTypography.chromeDetail).foregroundStyle(.secondary) }
+            if let profileStatus { Text(profileStatus).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting) }
             if profileDraft.normalised != settings.personalProfile {
                 Text("You have unsaved changes. Copy uses your saved details.")
-                    .font(KestrelTypography.chromeDetail).foregroundStyle(.secondary)
+                    .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
             }
         }
     }
@@ -623,12 +623,12 @@ struct SettingsView: View {
                 }
                 .help("Restore Kestrel's default keyboard shortcuts")
             }
-            Text("Click a binding and press your keys. Use Command, Option or Control; arrow keys work too. Escape cancels. Changes save immediately.")
+            Text("Click a binding and press your keys. Use Command, Option or Control. Arrow keys work too. Escape cancels. Changes save immediately.")
                 .settingsSupportingCopy()
             if let shortcutMessage {
                 Label(shortcutMessage, systemImage: "exclamationmark.circle")
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(ChromeInk.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Shortcut not changed. " + shortcutMessage)
             }
@@ -731,7 +731,7 @@ struct SettingsView: View {
             if let issue = settings.ai.displayConfigurationIssueWithoutReadingSecrets() {
                 Label(issue, systemImage: "exclamationmark.triangle")
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(ChromeInk.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -829,7 +829,7 @@ struct SettingsView: View {
                        ? "Exa is enabled for assistant research searches."
                        : "Exa is selected, but web search is off in Assistant settings."))
                     .font(KestrelTypography.chromeDetail.weight(.medium))
-                    .foregroundStyle(Color.primary.opacity(0.66))
+                    .foregroundStyle(ChromeInk.supporting)
             }
             Divider()
             SettingsField("Exa API key") {
@@ -852,7 +852,7 @@ struct SettingsView: View {
                 .help("Delete the saved Exa key from macOS Keychain")
             }
             if let exaKeyStatus {
-                Text(exaKeyStatus).font(KestrelTypography.chromeDetail).foregroundStyle(Color.primary.opacity(0.66))
+                Text(exaKeyStatus).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
             }
             Text("Result excerpts and source links go to your selected model. The key stays in Keychain; \(ExaSearchProvider.apiKeyEnvironmentVariable) is also supported for development. Exa may charge for searches. Missing keys and failed requests are shown without silently switching services.")
                 .settingsSupportingCopy()
@@ -867,7 +867,7 @@ struct SettingsView: View {
                 let provider = settings.ai.settings(for: settings.ai.selectedProvider)
                 Text("Saved keys are checked only when you send a request. Opening Settings does not unlock Keychain.")
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(Color.primary.opacity(0.66))
+                    .foregroundStyle(ChromeInk.supporting)
 
                 SettingsField("New API key") {
                     SecureField("Paste a new API key", text: $keyDraft)
@@ -887,7 +887,7 @@ struct SettingsView: View {
                 if let keyStatusMessage {
                     Text(keyStatusMessage)
                         .font(KestrelTypography.chromeDetail)
-                        .foregroundStyle(Color.primary.opacity(0.66))
+                        .foregroundStyle(ChromeInk.supporting)
                 }
 
                 Text("The key is written only to the macOS Keychain under the service “\(KeychainSecretStore.service)”. It is never stored in UserDefaults, written to disk by Kestrel, or shown again. Kestrel also reads \(provider.apiKeyEnvironmentVariable) from the environment when no Keychain item exists.")
@@ -1127,10 +1127,10 @@ struct SettingsView: View {
         SettingsCard("Passkeys") {
             Text("The Chromium engine can receive website WebAuthn requests, but passkey registration and sign-in have not been verified in Kestrel. Apple credential-provider access may require browser capabilities in the signed app.")
                 .font(KestrelTypography.chromeDetail)
-                .foregroundStyle(Color.primary.opacity(0.66))
+                .foregroundStyle(ChromeInk.supporting)
             Text("Kestrel does not read or store credentials. If an explicit passkey attempt fails, it can offer to open the page in your default browser.")
                 .font(KestrelTypography.chromeDetail)
-                .foregroundStyle(Color.primary.opacity(0.66))
+                .foregroundStyle(ChromeInk.supporting)
         }
     }
 
@@ -1251,11 +1251,11 @@ struct SettingsView: View {
         if let extensionStatusMessage {
             Text(extensionStatusMessage)
                 .font(KestrelTypography.chromeDetail)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ChromeInk.supporting)
         }
         Text("Choose a Manifest V3 extension folder, .zip or .crx file. Kestrel copies approved packages to this Mac and loads them after the next restart.")
             .font(KestrelTypography.chromeDetail)
-            .foregroundStyle(Color.primary.opacity(0.66))
+            .foregroundStyle(ChromeInk.supporting)
             if !extensionHost.installed.isEmpty {
                 Divider()
                 Text("Approved extensions")
@@ -1267,7 +1267,7 @@ struct SettingsView: View {
                             if let version = item.version {
                                 Text("Version \(version)")
                                     .font(KestrelTypography.chromeDetail)
-                                    .foregroundStyle(Color.primary.opacity(0.58))
+                                    .foregroundStyle(ChromeInk.supporting)
                             }
                         }
                         Spacer(minLength: 8)
@@ -1282,7 +1282,7 @@ struct SettingsView: View {
                 }
                 Text("Extensions removed in Chromium's manager can return after restart. Remove them here to remove the approved local package.")
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(Color.primary.opacity(0.66))
+                    .foregroundStyle(ChromeInk.supporting)
             }
     }
 
@@ -1482,7 +1482,7 @@ struct SettingsView: View {
 private extension View {
     func settingsSupportingCopy() -> some View {
         font(KestrelTypography.chromeDetail)
-            .foregroundStyle(Color.primary.opacity(0.66))
+            .foregroundStyle(ChromeInk.supporting)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1675,7 +1675,7 @@ private struct ExtensionApprovalSheet: View {
                 }
                 Text(preview.version.map { "Version \($0)" } ?? "Version not declared")
                     .font(KestrelTypography.chromeDetail)
-                    .foregroundStyle(Color.primary.opacity(0.66))
+                    .foregroundStyle(ChromeInk.supporting)
             }
 
             ScrollView {
@@ -1688,7 +1688,7 @@ private struct ExtensionApprovalSheet: View {
                                 Text(warning).font(KestrelTypography.chromeDetail)
                             }
                         }
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(ChromeInk.warning)
                     }
 
                     Text("Nothing is loaded until you approve all required permissions and site patterns. Approved extensions load when Kestrel next starts.")

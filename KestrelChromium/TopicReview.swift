@@ -117,11 +117,11 @@ struct TopicReviewSheet: View {
                     Toggle(isOn: Binding(get: { selected[tab.id] == tab.urlString },
                         set: { selected[tab.id] = $0 ? tab.urlString : nil })) {
                         Text(index[tab.id]?.title ?? "").lineLimit(1)
-                        Text(duplicates.contains(tab.id) ? "Duplicate address" : "Inactive for 24 hours").font(.caption)
+                        Text(duplicates.contains(tab.id) ? "Duplicate address" : "Inactive for 24 hours").font(KestrelTypography.chromeDetail)
                     }
                 }
                 .overlay { if suggestions.isEmpty { Text("No cleanup suggestions") } }
-                Text("Review up to 20. Undo Cleanup restores addresses in the Tabs menu.").font(.caption)
+                Text("Review up to 20. Undo Cleanup restores addresses in the Tabs menu.").font(KestrelTypography.chromeDetail)
             } else {
                 TextField(semantic ? "Find by title, site or related meaning" : "Find by title or site", text: $query)
                     .textFieldStyle(.roundedBorder)
@@ -137,12 +137,12 @@ struct TopicReviewSheet: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(page.title).lineLimit(1)
-                                Text(page.host).foregroundStyle(.secondary).font(.caption)
+                                Text(page.host).foregroundStyle(ChromeInk.supporting).font(KestrelTypography.chromeDetail)
                             }
                         }.buttonStyle(.plain)
                     }
                 }
-                Text("Uncheck a page to exclude it from this review. Clear the search to see all pages.").font(.caption)
+                Text("Uncheck a page to exclude it from this review. Clear the search to see all pages.").font(KestrelTypography.chromeDetail)
             }
             HStack {
                 if tabs.canUndoCleanup { Button("Undo Cleanup") { tabs.undoCleanup() } }
