@@ -127,3 +127,49 @@ test('a player in another frame cannot be claimed by the parent', async () => {
   assert.equal(p.watch(), false)
   assert.equal(await p.enter(), false)
 })
+
+// Load the same selection logic and command bodies shipped with the browser.
+const probe = readFileSync(new URL('../KestrelChromium/TabMediaProbe.swift', import.meta.url), 'utf8')
+const target = probe.split('private static let target = """')[1].split('"""')[0]
+const [toggle, seek] = [...probe.matchAll(/action = "(.+)"/g)].map(match => match[1])
+const control = (players, action, pip = null) => {
+  const document = {pictureInPictureElement: pip, querySelectorAll: () => players}
+  runInContext('(() => {' + target + ' if (available) { ' + action + ' } })()', createContext({document}))
+}
+const movie = () => ({
+  paused: false, ended: false, readyState: 4, currentTime: 4, duration: 12, seekable: {length: 1},
+  pause() { this.paused = true }, async play() { this.paused = false }
+})
+test('playback ignores multiple players unless a single playing or PiP target is clear', () => {
+  const a = movie(), b = movie()
+  control([a, b], toggle)
+  assert.equal(a.paused || b.paused, false)
+  control([a, b], toggle, b)
+  assert.equal(b.paused, true)
+  control([a, b], toggle)
+  assert.equal(a.paused, true)
+  control([a, b], toggle)
+  assert.equal(a.paused && b.paused, true)
+  control([a], toggle)
+  assert.equal(a.paused, false)
+})
+test('ten-second skip clamps to both ends and leaves live or unseekable streams alone', () => {
+  const a = movie()
+  const skip = seconds => control([a], seek.replace(String.raw`\(command == .forward ? 10 : -10)`, String(seconds)))
+  skip(-10)
+  assert.equal(a.currentTime, 0)
+  skip(10)
+  assert.equal(a.currentTime, 10)
+  skip(10)
+  assert.equal(a.currentTime, 12)
+  a.duration = Infinity
+  skip(-10)
+  assert.equal(a.currentTime, 12)
+  a.duration = 12
+  a.seekable.length = 0
+  skip(-10)
+  assert.equal(a.currentTime, 12)
+  a.srcObject = {}
+  control([a], toggle)
+  assert.equal(a.paused, false)
+})
