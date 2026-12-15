@@ -1,0 +1,18 @@
+--- a/Sources/CefKit/CefBrowser.swift
++++ b/Sources/CefKit/CefBrowser.swift
+@@ -673,9 +673,12 @@
+     public func usesPrivateProfile(_ profile: CefProfile) -> Bool {
+-        guard profile.kind == .incognito, let expected = profile.makeRequestContext() else { return false }
+-        defer { cefRelease(UnsafeMutableRawPointer(expected)) }
++        guard profile.kind == .incognito else { return false }
+         return withHost { host in
+             guard let actual = host.pointee.get_request_context?(host) else { return false }
+             defer { cefRelease(UnsafeMutableRawPointer(actual)) }
+-            return actual.pointee.is_global?(actual) == 0 && actual.pointee.is_same?(actual, expected) == 1
++            // CEF consumes the +1 argument to is_same. Acquire it only once
++            // the comparison can run. The profile keeps its own reference.
++            guard actual.pointee.is_global?(actual) == 0, let compare = actual.pointee.is_same,
++                  let expected = profile.makeRequestContext() else { return false }
++            return compare(actual, expected) == 1
+         } ?? false
+     }

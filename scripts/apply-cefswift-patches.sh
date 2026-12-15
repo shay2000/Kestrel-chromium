@@ -24,6 +24,12 @@ fi
 
 PRIVATE_PATCH="$ROOT/patches/cefswift-private-context.patch"
 if ! git -C "$CHECKOUT" apply --reverse --check "$PRIVATE_PATCH" 2>/dev/null; then
-  git -C "$CHECKOUT" apply --check "$PRIVATE_PATCH"
-  git -C "$CHECKOUT" apply "$PRIVATE_PATCH"
+  # Existing development checkouts may already contain the earlier method.
+  # Only accept that exact change or the clean pinned source.
+  if ! git -C "$CHECKOUT" apply --check "$PRIVATE_PATCH" 2>/dev/null; then
+    git -C "$CHECKOUT" apply "$ROOT/patches/cefswift-private-upgrade.patch"
+  else
+    git -C "$CHECKOUT" apply "$PRIVATE_PATCH"
+  fi
+  git -C "$CHECKOUT" apply --reverse --check "$PRIVATE_PATCH"
 fi
