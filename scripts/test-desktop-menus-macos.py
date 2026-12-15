@@ -216,19 +216,20 @@ def check_in_window_menus():
         ("new-tab-context", "New tab", "context-pointer", ("Add Pinned Website",)),
         ("pinned-tab-context", "Pinned tab: YouTube", "context-pointer", ("Rename Tab", "Unpin Tab")),
         ("chats", "Chats", "pointer", ("New Chat", "Recent Chats")),
-        ("extensions", "More extensions", "pointer", ("Manage Extensions",)),
+        ("extensions", "Extensions", "menu_open_path", ("Show Extensions", "Manage Extensions")),
         ("attachments", "Attach a file or tab", "pointer", ("Choose a file",)),
     ]
     for name, label, operation, expected in cases:
+        location = "menu bar" if operation == "menu_open_path" else "window control"
         image = OUT / ("in-window-" + name + ".png")
         try:
             command([helper, str(PID), operation, label])
             time.sleep(0.25)
             command(["screencapture", "-x", str(image)])
             command([str(ocr), str(image), *expected])
-            check(True, f"{name} menu opened from its window control")
+            check(True, f"{name} menu opened from the {location}")
         except subprocess.SubprocessError as error:
-            check(False, f"{name} menu opened from its window control", error=getattr(error, "stderr", "") or str(error))
+            check(False, f"{name} menu opened from the {location}", error=getattr(error, "stderr", "") or str(error))
         finally:
             command([helper, str(PID), "native-keycode", "53"])
             command([helper, str(PID), "menu_cancel"])

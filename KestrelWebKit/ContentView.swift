@@ -1438,6 +1438,7 @@ struct TabStripView: View {
     @State private var chatsRowIsHovered = false
     @State private var copyConfirmation: UUID?
     @State private var tabFrames: [UUID: CGRect] = [:]
+    @State private var railViewport = CGRect.zero
     @State private var draggedTabID: UUID?
     @State private var hoverID: UUID?
     @State private var previewLabelID: UUID?
@@ -1629,8 +1630,15 @@ struct TabStripView: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tab-rail")) } action: {
+                    railViewport = $0
+                }
                 .onChange(of: tabs.selectedID, initial: true) { _, id in
                     guard draggedTabID == nil else { return }
+                    // Scrolling a lazy list can force all preceding rows to be
+                    // measured. Keep the user's scroll position for visible tabs.
+                    if tabs.split == nil, let row = tabFrames[id],
+                       railViewport.contains(row), !row.isEmpty { return }
                     proxy.scrollTo(tabs.split?.id ?? id)
                 }
             }
@@ -4168,11 +4176,18 @@ final class RailIconCache {
     static let shared = RailIconCache()
     final class Entry {
         let image: Image
-        let accent: Color
+        let thumbnail: CGImage
+        private var sampledAccent: Color?
         let expires: TimeInterval
-        init(image: Image, accent: Color, now: TimeInterval) {
-            self.image = image
-            self.accent = accent
+        @MainActor var accent: Color {
+            if let sampledAccent { return sampledAccent }
+            let sampled = PageFaviconView.accentColour(for: thumbnail)
+            sampledAccent = sampled
+            return sampled
+        }
+        init(thumbnail: CGImage, now: TimeInterval) {
+            self.thumbnail = thumbnail
+            self.image = Image(decorative: thumbnail, scale: 2)
             expires = now + 600
         }
     }
@@ -4185,13 +4200,12 @@ final class RailIconCache {
         return item
     }
 
-    func store(_ image: Image, for url: URL, accent: Color,
+    func store(_ image: Image, for url: URL,
                now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         let renderer = ImageRenderer(content: image.resizable().scaledToFit().frame(width: 48, height: 48))
         renderer.scale = 1
         guard let thumbnail = renderer.cgImage else { return }
-        icons.setObject(Entry(image: Image(decorative: thumbnail, scale: 2), accent: accent, now: now),
-                        forKey: url as NSURL)
+        icons.setObject(Entry(thumbnail: thumbnail, now: now), forKey: url as NSURL)
     }
 }
 
@@ -4274,9 +4288,8 @@ struct PageFaviconView: View {
                                     onAccentColour?(existing.accent)
                                     return
                                 }
-                                let accent: Color = tab.isPinned ? Self.accentColour(for: image) : .secondary
-                                cache.store(image, for: url, accent: accent)
-                                onAccentColour?(accent)
+                                cache.store(image, for: url)
+                                onAccentColour?(cache.lookup(url)?.accent ?? .secondary)
                             }
                     } else {
                         fallbackIcon
@@ -4291,13 +4304,11 @@ struct PageFaviconView: View {
     /// Samples only the already loaded favicon. Ignore transparent/grey pixels
     /// so a white surround does not turn Reddit's orange or YouTube's red grey.
     @MainActor
-    private static func accentColour(for image: Image) -> Color {
-        let renderer = ImageRenderer(content: image.resizable().frame(width: 24, height: 24))
-        guard let cgImage = renderer.cgImage else { return .secondary }
+    fileprivate static func accentColour(for cgImage: CGImage) -> Color {
         let bitmap = NSBitmapImageRep(cgImage: cgImage)
         var buckets = Array(repeating: (weight: 0.0, red: 0.0, green: 0.0, blue: 0.0), count: 12)
-        for y in 0..<bitmap.pixelsHigh {
-            for x in 0..<bitmap.pixelsWide {
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) {
                 guard let colour = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
                       colour.alphaComponent > 0.5, colour.saturationComponent > 0.35,
                       colour.brightnessComponent > 0.25 else { continue }
