@@ -1871,11 +1871,22 @@ class MenuAudit:
                 server.shutdown()
 
     def crowded_rail_checks(self):
+        import runpy
+        idle = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
+        measurements = {}
+        for count in (50, 100, 200):
+            self.crowded_rail(count)
+            def probe(operation, *args):
+                return run([str(self.helper), str(self.pid), operation, *args])
+            measurements[count] = idle(self.pid, probe, 5)
+            write_json(self.out / "screens/kestrel-settings-crowded.json", measurements)
+
+    def crowded_rail(self, count):
         self.close()
         prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
         pages = [{"id": str(uuid.uuid4()).upper(), "address": "https://example.org/" + ("long-title-"*15) + str(i)}
-                 for i in range(100)]
+                 for i in range(count)]
         session = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
         fixture = self.out / "crowded.plist"
         fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True, "Kestrel.tabs.pinned.v1": b"[]",
@@ -1886,13 +1897,13 @@ class MenuAudit:
         time.sleep(1)
         self.key(25, "command,control")
         time.sleep(1.5)
-        capture_screenshot(self.out / "screens/kestrel-settings-crowded.jpg", quality=88)
+        capture_screenshot(self.out / f"screens/kestrel-settings-crowded-{count}.jpg", quality=88)
         exported = self.out / "crowded-export.plist"
         run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
         saved = json.loads(plistlib.loads(exported.read_bytes())["kestrel.tabs.session.v1"])
-        if len(saved["pages"]) != 100 or saved["selected"] != pages[-1]["id"]:
+        if len(saved["pages"]) != count or saved["selected"] != pages[-1]["id"]:
             raise RuntimeError(f"Control-Command-9 failed. Restored {len(saved['pages'])} pages, selected index {next((i for i, item in enumerate(pages) if item['id'] == saved.get('selected')), None)}")
-        record(self.out, self.events, "crowded_rail_passed")
+        record(self.out, self.events, "crowded_rail_passed", count=count)
 
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
