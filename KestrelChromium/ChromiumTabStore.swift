@@ -313,8 +313,11 @@ final class TabStore: ObservableObject {
         guard let minutes = preferences?.sleepMinutes, minutes > 0,
               Date().timeIntervalSince(lastSleepSweep) > 30 else { return }
         lastSleepSweep = Date()
-        for tab in tabs where canSleep(tab.id) {
-            guard Date().timeIntervalSince(lastUsed[tab.id] ?? tab.createdAt) >= Double(minutes) * 60 else { continue }
+        // A restored tab without a live renderer has nothing to freeze.
+        let live = Set(chromeBrowsers.keys)
+        let cutoff = lastSleepSweep.addingTimeInterval(-Double(minutes) * 60)
+        for tab in tabs where live.contains(tab.id) && (lastUsed[tab.id] ?? tab.createdAt) <= cutoff {
+            guard !Task.isCancelled, preferences?.sleepMinutes == minutes else { return }
             await sleepPage(tab.id, automatic: true)
         }
     }
@@ -1878,7 +1881,9 @@ final class TabStore: ObservableObject {
                     self.scheduleSessionSave()
                     return
                 }
-                self?.collection.update(
+                guard let self, let tab = self.tabs.first(where: { $0.id == id }),
+                      tab.title != title || tab.urlString != address || tab.faviconURL != faviconURL else { return }
+                self.collection.update(
                     id: id,
                     title: title,
                     urlString: address,

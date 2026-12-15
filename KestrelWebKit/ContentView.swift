@@ -4161,6 +4161,40 @@ private struct AddressEntry: View {
     }
 }
 
+/// The drag overlay is a separate SwiftUI tree. Reuse the already rendered
+/// mark on its first frame, without retaining full-resolution site images.
+@MainActor
+final class RailIconCache {
+    static let shared = RailIconCache()
+    final class Entry {
+        let image: Image
+        let accent: Color
+        let expires: TimeInterval
+        init(image: Image, accent: Color, now: TimeInterval) {
+            self.image = image
+            self.accent = accent
+            expires = now + 600
+        }
+    }
+    private let icons = NSCache<NSURL, Entry>()
+
+    init() { icons.countLimit = 256 }
+
+    func lookup(_ url: URL, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Entry? {
+        guard let item = icons.object(forKey: url as NSURL), now < item.expires else { return nil }
+        return item
+    }
+
+    func store(_ image: Image, for url: URL, accent: Color,
+               now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        let renderer = ImageRenderer(content: image.resizable().scaledToFit().frame(width: 48, height: 48))
+        renderer.scale = 1
+        guard let thumbnail = renderer.cgImage else { return }
+        icons.setObject(Entry(image: Image(decorative: thumbnail, scale: 2), accent: accent, now: now),
+                        forKey: url as NSURL)
+    }
+}
+
 struct PageFaviconView: View {
     let tab: BrowserTab
     let isSelected: Bool
@@ -4227,15 +4261,27 @@ struct PageFaviconView: View {
         if tab.isAssistant {
             assistantIcon
         } else if let url = tab.faviconSourceURL {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFit()
-                        .onAppear {
-                            if let onAccentColour { onAccentColour(Self.accentColour(for: image)) }
-                        }
-                } else {
-                    fallbackIcon
-                }
+            if let cached = RailIconCache.shared.lookup(url) {
+                cached.image.resizable().scaledToFit()
+                    .onAppear { onAccentColour?(cached.accent) }
+            } else {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit()
+                            .onAppear {
+                                let cache = RailIconCache.shared
+                                if let existing = cache.lookup(url) {
+                                    onAccentColour?(existing.accent)
+                                    return
+                                }
+                                let accent: Color = tab.isPinned ? Self.accentColour(for: image) : .secondary
+                                cache.store(image, for: url, accent: accent)
+                                onAccentColour?(accent)
+                            }
+                    } else {
+                        fallbackIcon
+                    }
+                }.id(url)
             }
         } else {
             fallbackIcon

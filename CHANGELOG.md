@@ -1,6 +1,10 @@
 # Kestrel Chromium changelog
 
-## 1.1.8 — In development
+## 1.1.9 — In development
+
+- Reuse small in-memory favicons when lifting a tab. Skip redundant tab updates and avoid scanning dormant pages for sleep candidates.
+
+## 1.1.8
 
 - Preserve saved pin destinations and names when a site supplies oversized icons or titles. Report storage limits before accepting a change that cannot survive a restart.
 - Keep the selected eligible tab and its split partners when a restored session hits the 200-page or 512 KiB limit.

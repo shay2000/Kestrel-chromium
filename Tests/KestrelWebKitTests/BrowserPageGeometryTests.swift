@@ -53,3 +53,20 @@ final class BrowserPageGeometryTests: XCTestCase {
         XCTAssertEqual(BrowserPageGeometry.coveringFrame(host, scale: 2), host)
     }
 }
+
+#if canImport(CefSwiftUI)
+import SwiftUI
+
+final class RailIconCacheTests: XCTestCase {
+    @MainActor
+    func testNewOverlayGetsExactIconUntilExpiry() throws {
+        let cache = RailIconCache()
+        let url = try XCTUnwrap(URL(string: "https://example.org/favicon.ico"))
+        cache.store(Image(systemName: "star.fill"), for: url, accent: .red, now: 50)
+        let loaded = try XCTUnwrap(cache.lookup(url, now: 51))
+        XCTAssertTrue(cache.lookup(url, now: 649) === loaded)
+        XCTAssertNil(cache.lookup(url, now: 650))
+        XCTAssertNil(cache.lookup(url.appendingPathComponent("other"), now: 51))
+    }
+}
+#endif
