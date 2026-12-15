@@ -8,6 +8,11 @@
 <script>
 const v=document.querySelector('video')
 const report=name=>fetch('/event/'+name)
+document.addEventListener('freeze',()=>report('frozen'))
+document.addEventListener('fullscreenchange',()=>{
+  report(document.fullscreenElement ? 'fullscreen' : 'inline')
+  if (document.fullscreenElement) setTimeout(()=>document.exitFullscreen(),2500)
+})
 const captions=v.addTextTrack('captions','English','en')
 captions.addCue(new VTTCue(0,5,'Meadow at sunrise'))
 captions.mode='showing'
@@ -38,6 +43,7 @@ recorder.ondataavailable=e=>{
       control.style.opacity=0.01
       control.onclick=()=>v.click()
     } else event.target.remove()
+    if (location.search === '?fullscreen') v.requestFullscreen().catch(()=>report('fullscreen-failed'))
     v.play().catch(()=>report('failed'))
   }
   v.onclick=()=> {

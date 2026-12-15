@@ -1023,6 +1023,25 @@ class MenuAudit:
                 if self.path.startswith("/event/"):
                     events.append(self.path.split("/")[-1])
                 content = video if self.path.startswith("/video") else b"<title>Other page</title><h1>Other page</h1>"
+                if self.path == "/seek":
+                    content = b"""<title>Seek test</title><audio controls preload="auto"></audio>
+                    <script>
+                    const player = document.querySelector('audio');
+                    player.onseeked = () => fetch('/event/position-' + Math.round(player.currentTime));
+                    player.oncanplay = () => fetch('/event/seek-ready');
+                    fetch('/silence.wav').then(r => r.blob()).then(data => player.src = URL.createObjectURL(data));
+                    </script>"""
+                if self.path == "/silence.wav":
+                    import io, wave
+                    audio = io.BytesIO()
+                    with wave.open(audio, "wb") as wav:
+                        wav.setparams((1, 2, 8000, 0, "NONE", ""))
+                        wav.writeframes(bytes(30 * 8000 * 2))
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/wav")
+                    self.end_headers()
+                    self.wfile.write(audio.getvalue())
+                    return
                 if self.path == "/embed":
                     content = b'<iframe src="/video?child" style="position:fixed;inset:0;width:100vw;height:100vh;border:0"></iframe>'
                 self.send_response(200)
@@ -1082,9 +1101,14 @@ class MenuAudit:
                     screen(prefix + "playing")
                     open_path("/second")
                     check("tab", [enter] if tab else [])
+                    if not tab and not window:
+                        command("Tabs|Sleep Inactive Tabs")
+                        time.sleep(2)
                     command("File|Close Tab")
                     pair = [enter, leave] if tab else []
                     check("return", pair)
+                    if not tab and not window and ("frozen" in events or events.count("ready") != 1):
+                        self.errors.append("Playing tab froze or reloaded during Sleep Inactive Tabs")
                     run(["open", "-a", "Finder", str(self.out)])
                     check("window", pair + ([enter] if window else []))
                     self.activate()
@@ -1114,6 +1138,22 @@ class MenuAudit:
                         start_video("/embed")
                         open_path("/away-from-embedded")
                         check("embedded", [])
+                # Use a fixed-duration local clip so that exact seeks are
+                # independent of the short looping MediaRecorder fixture.
+                events.clear()
+                open_path("/seek")
+                self.wait(lambda: "seek-ready" in events, "seekable audio")
+                time.sleep(2.5)
+                for label, position in [("Forward", 10), ("Back", 0)]:
+                    command(f"Navigate|Playback|{label} 10 Seconds")
+                    self.wait(lambda: f"position-{position}" in events, label + " seek")
+                    screen("seek-" + label)
+                report["seek"] = list(events)
+                start_video("/video?fullscreen")
+                self.wait(lambda: "inline" in events, "return from fullscreen")
+                report["fullscreen"] = list(events)
+                if "fullscreen" not in events or enter in events:
+                    self.errors.append("Unexpected fullscreen events " + str(events))
             finally:
                 write_json(self.out / "video-events.json", report)
                 server.shutdown()
@@ -2110,6 +2150,8 @@ class MenuAudit:
                 if os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
+                elif os.getenv("KESTREL_MEDIA_ONLY") == "true":
+                    checks = [self.media_checks]
                 elif os.getenv("KESTREL_WINDOWS_ONLY") == "true":
                     checks = [self.reading_checks]
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
