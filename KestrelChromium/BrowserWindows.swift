@@ -54,20 +54,20 @@ final class BrowserWindows: ObservableObject {
     }
 
     struct MoveDestination: Identifiable {
-        let id: ObjectIdentifier
+        let id: UUID
         let number: Int
     }
 
     var moveDestinations: [MoveDestination] {
         live.enumerated().compactMap { index, store in
-            store === active ? nil : MoveDestination(id: ObjectIdentifier(store), number: index + 1)
+            store === active ? nil : MoveDestination(id: store.windowID, number: index + 1)
         }
     }
 
     @discardableResult
     func movePage(_ id: UUID, from source: TabStore, to destination: MoveDestination) -> Bool {
         guard source === active, source.collection.selectedID == id,
-              let target = live.first(where: { ObjectIdentifier($0) == destination.id }),
+              let target = live.first(where: { $0.windowID == destination.id }),
               source.moveSelectedPage(to: target) else { return false }
         active = target
         target.documentWindow?.deminiaturize(nil)
@@ -80,12 +80,12 @@ final class BrowserWindows: ObservableObject {
         for (index, store) in live.enumerated() {
             for space in store.workspaces {
                 for tab in store.tabsInWorkspace(space.id) {
-                    results.append(TabDestination(owner: ObjectIdentifier(store), number: index + 1,
+                    results.append(TabDestination(owner: store.windowID, number: index + 1,
                                                   workspace: space, tab: tab))
                 }
             }
             for tab in store.recentlyClosedTabs.reversed() {
-                results.append(TabDestination(owner: ObjectIdentifier(store), number: index + 1,
+                results.append(TabDestination(owner: store.windowID, number: index + 1,
                                               workspace: nil, tab: tab))
             }
         }
@@ -93,7 +93,7 @@ final class BrowserWindows: ObservableObject {
     }
 
     func activate(_ item: TabDestination) -> Bool {
-        guard let store = live.first(where: { ObjectIdentifier($0) == item.owner }),
+        guard let store = live.first(where: { $0.windowID == item.owner }),
               store.previewID == nil else { return false }
         if let space = item.workspace {
             guard store.tabsInWorkspace(space.id).contains(where: { $0.id == item.tab.id }) else { return false }

@@ -43,7 +43,15 @@ final class BrowserWindowsTests: XCTestCase {
         windows.close(target) {}
         XCTAssertFalse(windows.movePage(id, from: source, to: destination))
         XCTAssertEqual(source.selectedID, id)
+        let replacement = windows.claim()
+        let current = try XCTUnwrap(windows.moveDestinations.first)
+        XCTAssertEqual(destination.number, current.number)
+        XCTAssertNotEqual(destination.id, current.id)
+        XCTAssertFalse(windows.movePage(id, from: source, to: destination))
+        XCTAssertFalse(replacement.tabs.contains { $0.id == id })
+        XCTAssertTrue(source.webView(for: id) === model)
         source.setPinned(true, for: id)
+        XCTAssertFalse(windows.movePage(id, from: source, to: current))
         XCTAssertFalse(source.canMoveSelectedPage)
     }
 

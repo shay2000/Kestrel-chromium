@@ -1760,6 +1760,12 @@ class MenuAudit:
                 load("/draft")
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "/edit" in visits, "edit note before window move")
+                opened = helper_call(self.helper, self.pid, "menu_open_path", "Tabs|Move Tab to Window")
+                if not any(row["title"] == "Window 1" and row["enabled"] for row in opened["rows"]):
+                    raise RuntimeError("Move destination unavailable before cancellation")
+                self.key(53)
+                self.key(53)
+                screen("window-cancel", "Marigold draft")
                 menu("Tabs|Move Tab to Window|Window 1")
                 screen("window-first", "Marigold draft")
                 menu("Tabs|Move Tab to Window|Window 2")

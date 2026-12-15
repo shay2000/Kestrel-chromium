@@ -8,7 +8,7 @@ enum LibraryMode: String, Identifiable {
 }
 
 struct TabDestination: Identifiable {
-    let owner: ObjectIdentifier
+    let owner: UUID
     let number: Int
     let workspace: BrowserWorkspace?
     let tab: BrowserTab

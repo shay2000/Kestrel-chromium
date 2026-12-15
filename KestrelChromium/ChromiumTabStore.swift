@@ -19,6 +19,10 @@ import AppKit
 /// scroll position and its form state.
 @MainActor
 final class TabStore: ObservableObject {
+    // A menu or search result can outlive its document. A new window may
+    // reuse both the number and the old store's memory address.
+    let windowID = UUID()
+
     @Published private(set) var collection = TabCollection() {
         didSet {
             scheduleSessionSave()
