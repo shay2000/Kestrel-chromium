@@ -1072,7 +1072,15 @@ class MenuAudit:
                 self.wait(lambda: "ready" in events, "video ready")
                 helper_call(self.helper, self.pid, "fixture-click")
                 self.wait(lambda: "playing" in events, "video starts")
-                time.sleep(2.4)
+                if path == "/video":
+                    # Playback can begin before the first two-second probe,
+                    # especially while a cold Chromium process is starting.
+                    self.wait(lambda: any("Playing audio" in row["AXValue"] and
+                                          "Kestrel video" in (row["AXDescription"] + row["AXTitle"])
+                                          for row in helper_call(self.helper, self.pid, "layout")),
+                              "browser detected playback on the video tab", timeout=12)
+                else:
+                    time.sleep(2.4)
 
             def check(stage, expected):
                 screen(prefix + stage)
