@@ -172,7 +172,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          swift test --filter 'TransferTests|CRXPackageTests|MCPControlTests|MCPActivityTests|TopicReviewTests|testPageChangeOrTakeover'
+          swift package resolve
+          bash scripts/apply-cefswift-patches.sh
+          swift test --filter 'BrowserWindowsTests|LocalSearchTests|RailIconCacheTests|TransferTests|CRXPackageTests|MCPControlTests|MCPActivityTests|TopicReviewTests|testPageChangeOrTakeover'
           npm install --prefix "$RUNNER_TEMP/clients" --ignore-scripts --no-audit --no-fund \
             @anthropic-ai/claude-code@2.1.346 @kilocode/cli@7.8.40 @openai/codex@0.177.4 @tencent-ai/codebuddy-code@2.191.0
           KESTREL_CLIENT_MODULES="$RUNNER_TEMP/clients/node_modules" swift test --filter MCPClientAcceptance

@@ -90,6 +90,7 @@ struct MCPActivityView: View {
     @ObservedObject var activity: MCPActivity
     @State private var query = ""
     @State private var filter = Filter.all
+    @State private var client: MCPClientSetup?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Filter: String, CaseIterable {
@@ -106,7 +107,7 @@ struct MCPActivityView: View {
 
     private var results: [MCPActivity.Entry] {
         activity.entries.filter { entry in
-            filter.matches(entry.state) && activity.matches(entry, query: query)
+            (client == nil || entry.client == client) && filter.matches(entry.state) && activity.matches(entry, query: query)
         }
     }
 
@@ -123,8 +124,14 @@ struct MCPActivityView: View {
                     Picker("Status", selection: $filter) {
                         ForEach(Filter.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
                     }.labelsHidden().fixedSize()
-                    Button("Clear") { activity.clear(); query = ""; filter = .all }
+                    Button("Clear") { activity.clear(); query = ""; filter = .all; client = nil }
                 }
+                Picker("Client", selection: $client) {
+                    Text("All clients").tag(nil as MCPClientSetup?)
+                    ForEach(MCPClientSetup.allCases) { item in
+                        Text(item.rawValue).tag(Optional(item))
+                    }
+                }.fixedSize()
                 if results.isEmpty { Text("No matching calls").foregroundStyle(.secondary) }
                 ForEach(results) { entry in
                     Divider()

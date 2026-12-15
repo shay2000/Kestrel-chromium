@@ -40,7 +40,7 @@ struct PrivateBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label("Private", systemImage: "hand.raised.fill").foregroundStyle(.purple)
+                Label("Private", systemImage: "hand.raised.fill").labelStyle(.titleAndIcon).foregroundStyle(.purple)
                 Button("Back", systemImage: "chevron.left", action: model.goBack).disabled(!model.canGoBack)
                 Button("Forward", systemImage: "chevron.right", action: model.goForward).disabled(!model.canGoForward)
                 Button("Reload", systemImage: "arrow.clockwise", action: model.reload)

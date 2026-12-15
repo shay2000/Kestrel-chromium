@@ -312,7 +312,9 @@ final class TabStore: ObservableObject {
         if let id = automaticVideoID { targets.insert(id) }
         for id in targets {
             guard let model = webViews[id], !sleepingIDs.contains(id),
-                  let state = await mediaState(id, model), webViews[id] === model else { continue }
+                  let document = browserStores[id]?.documentID,
+                  let state = await mediaState(id, model), webViews[id] === model,
+                  browserStores[id]?.documentID == document else { continue }
             if id == collection.selectedID && !selectedBrowser.isLoading {
                 let next = state["controls"] == true
                     ? Playback(id: id, document: selectedBrowser.documentID, seekable: state["seekable"] == true)

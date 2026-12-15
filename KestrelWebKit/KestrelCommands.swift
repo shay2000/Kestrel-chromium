@@ -15,7 +15,14 @@ struct KestrelCommands: Commands {
     @ObservedObject var updater: KestrelUpdater
     @ObservedObject private var extensionCatalogue = ChromiumInstalledExtensions.shared
 
+    @FocusedValue(\.isBrowserWindow) private var browserFocus
+
     var body: some Commands {
+        // Private windows opt out of every command targeting the last ordinary document.
+        if browserFocus != false { documentCommands }
+    }
+
+    @CommandsBuilder private var documentCommands: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Kestrel") { KestrelBranding.showAboutPanel() }
             Button("Check for Updates…", action: updater.checkForUpdates)
