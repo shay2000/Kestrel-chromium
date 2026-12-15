@@ -203,6 +203,9 @@ struct KestrelChromiumApp: CefSwiftApp {
             mcpServer?.activity.update(id, status: status)
         }
         let control = mcpServer.control
+        windows.onActivePageChange = { [weak control] in
+            control?.revokeOnSelectionChange()
+        }
         control.current = { [weak windows] in
             guard BrowserProfile.activeID == nil, let tabs = windows?.active,
                   let context = tabs.currentActionContext, !tabs.selectedBrowser.isLoading,

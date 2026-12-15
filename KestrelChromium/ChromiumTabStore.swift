@@ -26,6 +26,7 @@ final class TabStore: ObservableObject {
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
                 // Leaving the source keeps any unfinished preview as a normal tab.
+                onSelectionChange?()
                 selectionChanged(from: oldValue.selectedID)
                 previewID = nil
                 dismissNewTabSearch()
@@ -153,6 +154,7 @@ final class TabStore: ObservableObject {
         return visible
     }
 
+    var onSelectionChange: (() -> Void)?
     var onDocumentFocus: (() -> Void)?
     var onWindowClose: (() -> Void)?
     private var windowRelease: ((Bool) -> Void)?

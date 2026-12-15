@@ -6,7 +6,10 @@ import SwiftUI
 /// on-disk session. Closed windows are a bounded, in-memory undo stack.
 @MainActor
 final class BrowserWindows: ObservableObject {
-    @Published private(set) var active: TabStore
+    var onActivePageChange: (() -> Void)?
+    @Published private(set) var active: TabStore {
+        didSet { if oldValue !== active { onActivePageChange?() } }
+    }
     @Published private(set) var closed: [TabStore] = []
     private var pending: [TabStore]
     private var live: [TabStore] = []
@@ -38,6 +41,10 @@ final class BrowserWindows: ObservableObject {
         }
         if live.isEmpty { active = store }
         live.append(store)
+        store.onSelectionChange = { [weak self, weak store] in
+            guard let self, let store, self.active === store else { return }
+            self.onActivePageChange?()
+        }
         store.onDocumentFocus = { [weak self, weak store] in
             guard let self, let store, self.live.contains(where: { $0 === store }) else { return }
             if self.active !== store { self.active = store }

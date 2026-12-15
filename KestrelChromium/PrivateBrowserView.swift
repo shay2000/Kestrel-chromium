@@ -1,3 +1,4 @@
+import CefKit
 import CefSwiftUI
 import SwiftUI
 

@@ -44,6 +44,13 @@ final class MCPControl: ObservableObject {
         if paused { cancel() }
     }
 
+    // Invalidate synchronously. A quick switch away and back must never
+    // resurrect the old grant or a pending approval from that generation.
+    func revokeOnSelectionChange() {
+        guard grant != nil else { return }
+        takeOver()
+    }
+
     func takeOver() {
         generation = UUID()
         grant = nil
@@ -76,7 +83,7 @@ struct MCPControlView: View {
                 } else {
                     Text("Select a loaded HTTP or HTTPS page in Personal to grant access.")
                 }
-                Text("Only the selected client URL can use this page. A new grant replaces the previous one. Reloading or navigating requires a new grant. Changes still need approval.")
+                Text("Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Changes still need approval.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

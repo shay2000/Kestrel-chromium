@@ -4,6 +4,35 @@ import XCTest
 
 final class MCPControlTests: XCTestCase {
     @MainActor
+    func testReturningToSamePageCannotRestoreGrant() async {
+        let windows = BrowserWindows(first: TabStore(), settings: AppSettings())
+        let tabs = windows.claim()
+        let original = tabs.newTab()
+        let second = windows.claim()
+        let control = MCPControl()
+        let page = MCPControl.Page(context: .init(tabID: original, pageURL: "https://example.org/"), document: UUID())
+        control.current = { page }
+        windows.onActivePageChange = { control.revokeOnSelectionChange() }
+        control.authorise(.codex, page: page)
+        var cancellations = 0
+        control.cancel = { cancellations += 1 }
+        let before = control.generation
+        _ = second.newTab()
+        XCTAssertTrue(control.valid)
+        _ = tabs.newTab()
+        tabs.select(id: original)
+        XCTAssertNil(control.grant)
+        XCTAssertNotEqual(before, control.generation)
+        XCTAssertEqual(cancellations, 1)
+        control.authorise(.kilo, page: page)
+        control.togglePause()
+        second.onDocumentFocus?()
+        tabs.onDocumentFocus?()
+        XCTAssertNil(control.grant)
+        XCTAssertFalse(control.valid)
+    }
+
+    @MainActor
     func testOwnershipPauseNavigationAndRevocation() async throws {
         var token = UUID().uuidString
         let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },
