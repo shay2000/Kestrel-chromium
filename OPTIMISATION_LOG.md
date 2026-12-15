@@ -2,6 +2,10 @@
 
 ### 1.1.9 · 15 December 2026
 
+[Repeat comparison](https://github.com/shay2000/Kestrel-chromium/actions/runs/49583674214/artifacts/16904340358) after avoiding unnecessary rail scrolls and sampling pinned accents from the existing thumbnail. Median switches were 509.1 ms for 1.1.8, 477.4 ms for e18b1f4 and 405.8 ms for Ardia. Launch medians were 3970.8, 4869.8 and 1859.2 ms respectively. Both comparisons showed six-page memory down by about 38 MiB against 1.1.8. Switch and launch differences reversed direction. Three samples on each host cannot establish a speedup.
+
+[Recorded display-link callbacks](https://github.com/shay2000/Kestrel-chromium/actions/runs/49585105405/artifacts/16904576830) and [visible page edges](https://github.com/shay2000/Kestrel-chromium/actions/runs/49585105405/artifacts/16904536847) on 48a0310 after disabling unused intrinsic size measurements. On opening Assistant, the four callbacks were separated by 90, 33 and 140 ms. The page edge showed just two changes 50 ms apart. On closing, the callback gaps were 42, 42, 54, 55 and 87 ms and the visible gaps were 50, 84, 68 and 32 ms. The rail showed gaps up to 50 ms. The hosted Mac misses callbacks as well as visible updates. Check the main thread during page resize on hardware before trying to adjust the easing curve.
+
 [Same-runner benchmark](https://github.com/shay2000/Kestrel-chromium/actions/runs/49578831644/artifacts/16901975657) using three samples per app, medians below. The switch measurement includes shortcut delivery and detecting the previous visible page. A fresh run is needed to establish whether the regression repeats.
 
 | Metric | 1.1.8 | 1.1.9 b83a091 | Ardia 0.2.50 |

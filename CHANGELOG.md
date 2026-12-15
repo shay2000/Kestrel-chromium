@@ -2,11 +2,11 @@
 
 ## Staged for later milestones
 
-- Extensions now list worker and native messaging declarations. Verify a signed worker with a disposable Mac companion.
+- Extensions now list worker and native messaging declarations. A signed worker completed a round trip with a disposable Mac companion.
 - Test isolated CEF windows in desktop diagnostics only.
 - Move a regular tab between open windows, preserving its renderer. Add play, pause and seek commands for supported pages.
-- Edit bookmark names, addresses and tags, filter the whole list and confirm removals.
-- End MCP access when switching tabs or ordinary browser windows.
+- Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
+- End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.
 
 ## 1.1.9 — In development
 

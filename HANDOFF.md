@@ -1,6 +1,13 @@
 # Current implementation handoff
 
-## Current work · 15 December 2026
+## 1.1.9 development build · 15 December 2026
+
+[Apple Silicon DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485/artifacts/16905891679) from b48c221. Ad-hoc signing, no public tag. The [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485) passed with [653 Swift tests passing and five opt-in skips](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485/artifacts/16906120720). The skips cover live on-device decisions, two Codex browser decisions or reads, an isolated Codex runtime launch and a live WorkBuddy proposal.
+
+- [Desktop checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588467375/artifacts/16905723137) reported a single failure on private navigation. The loopback draft made both window moves without another request. Reader, split focus, compact, downloads, session recovery, keyboard search, printing, PDF, playback and all four automatic PiP combinations passed. The first playback attempt had used the embedded model's empty browser reference. Use kestrelExecuteJavaScript for the registered Chrome window.
+- [Settings screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588028727/artifacts/16905117562) show editable name, address and tags plus the plaintext warning in the native save sheet. Wait for the sheet before checking its controls. The local Kestrel Links JSON export excludes credentials, queries, fragments and MCP paths. It omits favicons and internal IDs. Encrypted device sync remains outstanding.
+- [Client acceptance](https://github.com/shay2000/Kestrel-chromium/actions/runs/49586060727) passed client discovery and revoked URL rejection. [Native Store matrix](https://github.com/shay2000/Kestrel-chromium/actions/runs/49580517261/artifacts/16900252639) passed for Google Translate, Dark Reader, uBlock Origin Lite and Bitwarden. This covers installation, popup and restart. No account sign-in or vault use.
+- [Interaction run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49585105405) passed the native Store and local extension flows. Check the timing data below before making any refresh-rate claim.
 
 Keep VERSION at 1.1.9 until the performance gate in ROADMAP.md is reviewed. Findings and the tab-switch regression are in [the measurement log](OPTIMISATION_LOG.md). All following work is staged on audit/motion-and-extension-install. No release tag or password-management changes.
 
