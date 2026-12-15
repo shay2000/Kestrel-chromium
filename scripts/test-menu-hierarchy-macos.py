@@ -1444,6 +1444,11 @@ class MenuAudit:
                         image.onerror = () => fetch('/blocked/' + stage);
                         image.src = '/pixel/' + stage;
                         document.body.appendChild(image);
+                        // A content setting can suppress the request before
+                        // Blink fires either load or error on the element.
+                        window.addEventListener('load', () => setTimeout(() => {
+                            fetch('/width/' + stage + '/' + image.naturalWidth);
+                        }, 1200));
                     </script>""")
                     return
                 if self.path.startswith("/isolation/"):
@@ -1652,16 +1657,23 @@ class MenuAudit:
                 change("block", 11)  # B selects Block in the native dropdown.
                 try:
                     load("/images/restricted")
-                    self.wait(lambda: "/blocked/restricted" in visits, "blocked image error")
-                    if "/pixel/restricted" in visits:
-                        raise RuntimeError("Blocked image reached the server")
+                    self.wait(lambda: any(path.startswith("/width/restricted/") for path in visits),
+                              "restricted document finished loading")
+                    if "/width/restricted/0" not in visits or "/pixel/restricted" in visits:
+                        raise RuntimeError("Image restriction failed " + str([p for p in visits if "restricted" in p]))
                     run(["open", "-a", str(self.app), f"http://localhost:{server.server_port}/images/control"])
                     self.wait(lambda: "/loaded/control" in visits, "different host still loads images")
+                    self.key(13, "command")  # Close control, then the restricted document.
+                    time.sleep(0.7)
+                    self.key(13, "command")
+                    time.sleep(0.7)
                 finally:
                     load("/meadow")
                     change("default", 115)  # Home selects the first entry, Allow (default).
                 load("/images/restored")
                 self.wait(lambda: "/loaded/restored" in visits, "default image loading restored")
+                if "/pixel/restricted" in visits:
+                    raise RuntimeError("Restricted image request arrived late")
 
             def deny_discovery(stage):
                 # Both Kestrel and its print helper can trigger a macOS prompt.
