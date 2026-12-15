@@ -4,10 +4,16 @@ import XCTest
 
 final class MCPControlTests: XCTestCase {
     @MainActor
-    func testReturningToSamePageCannotRestoreGrant() async {
-        let windows = BrowserWindows(first: TabStore(), settings: AppSettings())
+    func testReturningToSamePageCannotRestoreGrant() async throws {
+        // newTab is intentionally a no-op until CEF is running. Seed two
+        // selectable pages so this also exercises a cold SwiftPM process.
+        let pin = BrowserTab(title: "Example", urlString: "https://example.org/", isPinned: true)
+        let windows = BrowserWindows(first: TabStore(windowPins: [pin]), settings: AppSettings())
         let tabs = windows.claim()
-        let original = tabs.newTab()
+        let blank = tabs.selectedID
+        let original = try XCTUnwrap(tabs.collection.pinnedTabs.first?.id)
+        tabs.select(id: original)
+        XCTAssertNotEqual(blank, original)
         let second = windows.claim()
         let control = MCPControl()
         let page = MCPControl.Page(context: .init(tabID: original, pageURL: "https://example.org/"), document: UUID())
@@ -17,10 +23,12 @@ final class MCPControlTests: XCTestCase {
         var cancellations = 0
         control.cancel = { cancellations += 1 }
         let before = control.generation
-        _ = second.newTab()
+        second.select(id: try XCTUnwrap(second.collection.pinnedTabs.first?.id))
         XCTAssertTrue(control.valid)
-        _ = tabs.newTab()
+        tabs.select(id: blank)
+        XCTAssertEqual(tabs.selectedID, blank)
         tabs.select(id: original)
+        XCTAssertEqual(tabs.selectedID, original)
         XCTAssertNil(control.grant)
         XCTAssertNotEqual(before, control.generation)
         XCTAssertEqual(cancellations, 1)
