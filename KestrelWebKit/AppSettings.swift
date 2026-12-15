@@ -334,13 +334,37 @@ final class AppSettings: ObservableObject {
         return true
     }
 
+    func bookmarkProblem(_ item: BrowserBookmark) -> String? {
+        guard bookmarks.contains(where: { $0.id == item.id }) else { return "This bookmark was removed." }
+        guard let normalized = item.normalizedURLString else { return "Enter an HTTP or HTTPS address without credentials." }
+        guard !bookmarks.contains(where: { $0.id != item.id && $0.normalizedURLString == normalized })
+            else { return "This address is already bookmarked." }
+        return nil
+    }
+
+    @discardableResult
+    func editBookmark(_ item: BrowserBookmark, tags: String) -> Bool {
+        guard bookmarkProblem(item) == nil, let i = bookmarks.firstIndex(where: { $0.id == item.id }) else { return false }
+        var updated = item
+        updated.title = updated.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.urlString = updated.urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.faviconURL = bookmarks[i].urlString == updated.urlString ? bookmarks[i].faviconURL : nil
+        updated.tags = Self.bookmarkTags(tags)
+        bookmarks[i] = updated
+        return true
+    }
+
     func tagBookmark(_ id: UUID, text: String) {
         guard let i = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        bookmarks[i].tags = Self.bookmarkTags(text)
+    }
+
+    private static func bookmarkTags(_ text: String) -> [String]? {
         var seen = Set<String>()
         let tags = text.split(separator: ",").map {
             String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(36))
         }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
-        bookmarks[i].tags = tags.isEmpty ? nil : Array(tags.prefix(10))
+        return tags.isEmpty ? nil : Array(tags.prefix(10))
     }
 
     func removeBookmark(id: UUID) {

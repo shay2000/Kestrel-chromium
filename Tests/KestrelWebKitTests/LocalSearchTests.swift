@@ -41,6 +41,30 @@ final class LocalSearchTests: XCTestCase {
     }
 
     @MainActor
+    func testEditingBookmarkRejectsDuplicatesAndKeepsIdentity() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        var page = BrowserBookmark(title: "Old", urlString: "https://a.example/", faviconURL: "https://a.example/icon")
+        _ = settings.importBookmarks([page, BrowserBookmark(title: "B", urlString: "https://b.example/")])
+        for invalid in ["https://B.example:443/#fragment", "file:///tmp/demo", "https://name@site.example"] {
+            page.urlString = invalid
+            XCTAssertFalse(settings.editBookmark(page, tags: "invalid"))
+        }
+        page.urlString = "https://new.example/"
+        page.title = " New "
+        XCTAssertTrue(settings.editBookmark(page, tags: "Maps, maps, route"))
+        let saved = try XCTUnwrap(AppSettings(defaults: defaults).bookmarks.first { $0.id == page.id })
+        XCTAssertEqual(saved.title, "New")
+        XCTAssertEqual(saved.urlString, page.urlString)
+        XCTAssertEqual(saved.tags, ["Maps", "route"])
+        XCTAssertNil(saved.faviconURL)
+        settings.removeBookmark(id: page.id)
+        XCTAssertFalse(settings.editBookmark(page, tags: ""))
+    }
+
+    @MainActor
     func testTagsAndDuplicateHistory() throws {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

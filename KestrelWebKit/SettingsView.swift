@@ -63,7 +63,7 @@ struct SettingsView: View {
     @State private var filter = ""
     @State private var bookmarkFilter = ""
     @State private var tagging: BrowserBookmark?
-    @State private var draftTags = ""
+    @State private var bookmarkLimit = 30
 
     private var filteredPages: [Page] {
         let terms: [Page: String] = [
@@ -478,28 +478,31 @@ struct SettingsView: View {
                 .help("Choose an exported bookmarks file to add safe HTTP or HTTPS links to Kestrel")
             }
             if !settings.bookmarks.isEmpty {
-                DisclosureGroup("Manage bookmark tags") {
+                DisclosureGroup("Manage bookmarks") {
                     TextField("Filter bookmarks", text: $bookmarkFilter)
-                    ForEach(settings.bookmarks.filter { item in
+                        .onChange(of: bookmarkFilter) { bookmarkLimit = 30 }
+                    let matches = settings.bookmarks.filter { item in
                         bookmarkFilter.isEmpty || (item.displayTitle + " " + item.urlString + " " +
                             (item.tags ?? []).joined(separator: " ")).localizedCaseInsensitiveContains(bookmarkFilter)
-                    }.prefix(30)) { item in
+                    }
+                    if matches.isEmpty { Text("No matching bookmarks") }
+                    ForEach(matches.prefix(bookmarkLimit)) { item in
                         HStack {
-                            Text(item.displayTitle).lineLimit(1)
+                            VStack(alignment: .leading) {
+                                Text(item.displayTitle).lineLimit(1)
+                                Text(item.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                             Spacer()
-                            Button(item.tags?.joined(separator: ", ") ?? "Add tags…") {
-                                draftTags = (item.tags ?? []).joined(separator: ", ")
-                                tagging = item
-                            }.lineLimit(1)
+                            Button("Edit…") { tagging = item }.accessibilityLabel("Edit " + item.displayTitle)
                         }
                     }
+                    if matches.count > bookmarkLimit {
+                        Button("Show more bookmarks") { bookmarkLimit += 30 }
+                    }
                 }
-                .alert("Bookmark tags", isPresented: Binding(get: { tagging != nil }, set: { if !$0 { tagging = nil } }),
-                       presenting: tagging) { item in
-                    TextField("Separate tags with commas", text: $draftTags)
-                    Button("Cancel", role: .cancel) {}
-                    Button("Save") { settings.tagBookmark(item.id, text: draftTags) }
-                } message: { _ in Text("Use up to ten comma-separated tags. Leave blank to remove them.") }
+                .sheet(item: $tagging) { item in
+                    BookmarkEditor(settings: settings, draft: item, tags: (item.tags ?? []).joined(separator: ", "))
+                }
             }
             if let receipt {
                 Button("Undo last import") {
@@ -1902,6 +1905,37 @@ final class ShortcutRecorderButton: NSButton {
         }
 
         onKeyDown?(characters, event.modifierFlags)
+    }
+}
+
+private struct BookmarkEditor: View {
+    @ObservedObject var settings: AppSettings
+    @State var draft: BrowserBookmark
+    @State var tags: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Edit bookmark").font(.headline)
+            Form {
+                TextField("Name", text: $draft.title)
+                TextField("Address", text: $draft.urlString)
+                TextField("Tags", text: $tags, prompt: Text("Up to ten, separated by commas"))
+            }
+            if let issue = settings.bookmarkProblem(draft) { Text(issue).foregroundStyle(.red) }
+            HStack {
+                Button("Remove…", role: .destructive) { confirmingRemoval = true }
+                    .confirmationDialog("Remove this bookmark?", isPresented: $confirmingRemoval) {
+                        Button("Remove", role: .destructive) { settings.removeBookmark(id: draft.id); dismiss() }
+                    }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    if settings.editBookmark(draft, tags: tags) { dismiss() }
+                }.keyboardShortcut(.defaultAction).disabled(settings.bookmarkProblem(draft) != nil)
+            }
+        }.padding(24).frame(width: 460)
     }
 }
 
