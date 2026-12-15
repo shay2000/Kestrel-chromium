@@ -1636,6 +1636,20 @@ class MenuAudit:
                 if any(visits.count(path) != 1 for path in ["/meadow", "/river", "/forest"]):
                     raise RuntimeError("Layout change reloaded an existing page")
 
+            def transfer_window():
+                load("/forest")
+                self.key(45, "command")
+                time.sleep(1.2)
+                load("/draft")
+                helper_call(self.helper, self.pid, "fixture-click")
+                self.wait(lambda: "/edit" in visits, "edit note before window move")
+                menu("Tabs|Move Tab to Window|Window 1")
+                screen("window-first", "Marigold draft")
+                menu("Tabs|Move Tab to Window|Window 2")
+                screen("window-return", "Marigold draft")
+                if visits.count("/draft") != 1:
+                    raise RuntimeError("Window move reloaded the draft")
+
             def compact():
                 load("/draft")
                 helper_call(self.helper, self.pid, "fixture-click")
@@ -1648,7 +1662,7 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                for check in [isolation, search, reader, panes, compact, recent, library, history, zoom,
+                for check in [transfer_window, isolation, search, reader, panes, compact, recent, library, history, zoom,
                               translation, permissions, printing, pdf]:
                     self.close()
                     visits.clear()

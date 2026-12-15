@@ -489,6 +489,59 @@ final class TabStore: ObservableObject {
         switchWorkspace(destination)
     }
 
+    var canMoveSelectedPage: Bool {
+        guard canSwitchWorkspace, reader == nil, let page = collection.selectedTab,
+              !page.isPinned, !page.isAssistant, !page.urlString.isEmpty else { return false }
+        let id = page.id
+        return !creatingChromePageIDs.contains(id) && !downloads.protectedTabs.contains(id) &&
+            !retiringDownloads.contains(id) && automaticVideoID != id && attemptingVideo != id &&
+            !sleepingIDs.contains(id) && chromeBrowsers[id]?.nsWindow?.attachedSheet == nil
+    }
+
+    /// Transfer ownership in one main-actor turn. Never close the renderer or
+    /// enqueue a closed-tab record. The destination host adopts the CEF window.
+    func moveSelectedPage(to target: TabStore) -> Bool {
+        guard target !== self, canMoveSelectedPage, target.canSwitchWorkspace,
+              target.reader == nil, var page = collection.selectedTab,
+              !target.tabs.contains(where: { $0.id == page.id }),
+              !target.parked.values.contains(where: { $0.collection.tabs.contains(where: { $0.id == page.id }) }),
+              target.browserStores[page.id] == nil else { return false }
+        let id = page.id
+        page.group = nil
+        separateSplit(containing: id)
+        cancellables[id] = nil
+        if let store = browserStores.removeValue(forKey: id) {
+            target.browserStores[id] = store
+            if let model = webViews.removeValue(forKey: id) {
+                target.webViews[id] = model
+                target.bindPageActions(model, id: id)
+                if let chrome = chromeBrowsers.removeValue(forKey: id) {
+                    let proxy = CefBrowserDelegateProxy(model: model, store: store, tabs: target)
+                    target.browserDelegates[id] = proxy
+                    chrome.browser.delegate = proxy
+                    browserDelegates[id] = nil
+                    target.chromeBrowsers[id] = chrome
+                    target.bindPageClose(chrome, id: id)
+                }
+            }
+        }
+        target.externalCandidates[id] = externalCandidates.removeValue(forKey: id)
+        if mutedIDs.remove(id) != nil { target.mutedIDs.insert(id) }
+        if audibleIDs.remove(id) != nil { target.audibleIDs.insert(id) }
+        observedVideo.remove(id)
+        lastUsed[id] = nil
+        var remaining = collection
+        remaining.close(id: id)
+        if remaining.isEmpty { remaining.addTab(BrowserTab()) }
+        collection = remaining
+        target.dismissNewTabSearch()
+        target.collection.addTab(page)
+        if let store = target.browserStores[id] { target.observe(store, id: id) }
+        flushSession()
+        target.flushSession()
+        return true
+    }
+
     func removeEmptyWorkspace() {
         guard workspaceID != BrowserWorkspace.primary.id, canSwitchWorkspace,
               tabs.allSatisfy({ !$0.isPinned && !$0.isAssistant && $0.urlString.isEmpty && chromeBrowsers[$0.id] == nil }) else { return }
@@ -1458,6 +1511,13 @@ final class TabStore: ObservableObject {
         options.profile = .default
         let initialURL = URLNormalisation.destinationURL(from: store.addressText, searchEngine: searchEngine)
         let view = CefWebViewModel(url: initialURL, options: options)
+        bindPageActions(view, id: id)
+        webViews[id] = view
+        store.attach(to: view, tabID: id)
+        return view
+    }
+
+    private func bindPageActions(_ view: CefWebViewModel, id: UUID) {
         view.onDownloadProgress = { [weak self] download in
             guard let self else { return }
             let direct = self.externalCandidates[id].map { $0 == download.url } ?? false
@@ -1478,9 +1538,6 @@ final class TabStore: ObservableObject {
             }
             return .handled
         }
-        webViews[id] = view
-        store.attach(to: view, tabID: id)
-        return view
     }
 
     /// Returns the persistent Chrome-runtime browser for a tab. The SwiftUI
@@ -1543,6 +1600,11 @@ final class TabStore: ObservableObject {
             let trace = "KESTREL_DESKTOP chromeCreate complete tab=\(id) browser=\(chrome.browser.id) window=\(chrome.nsWindow?.windowNumber ?? -1)\n"
             try? FileHandle.standardError.write(contentsOf: Data(trace.utf8))
         }
+        bindPageClose(chrome, id: id)
+        return chrome
+    }
+
+    private func bindPageClose(_ chrome: CefChromeBrowser, id: UUID) {
         chrome.onWindowDestroyed = { [weak self, weak chrome] in
             guard let self, let chrome, self.chromeBrowsers[id] === chrome else { return }
             let completion = self.pendingPageCloses.removeValue(forKey: id)
@@ -1551,7 +1613,6 @@ final class TabStore: ObservableObject {
             else if !CefRuntime.shared.isTerminationRequested { self.finishClosingTab(id: id) }
             else { self.discardPage(for: id); self.advancePageGeneration(for: id) }
         }
-        return chrome
     }
 
     /// Chromium's post-install notification asks for a normal tabbed browser;

@@ -4,6 +4,38 @@ import XCTest
 
 final class BrowserWindowsTests: XCTestCase {
     @MainActor
+    func testMoveKeepsModelSeparatesSplitAndRejectsClosedDestination() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let pages = ["left", "right"].map { BrowserTab(urlString: "https://example.org/" + $0) }
+        let pair = BrowserSplit(leftTabID: pages[0].id, rightTabID: pages[1].id)
+        defaults.set(true, forKey: AppSettings.restoreKey)
+        defaults.set(BrowserSession.encode(collection: TabCollection(tabs: pages), splits: [pair],
+                                           sidebar: true, preview: nil), forKey: BrowserSession.key)
+        let source = TabStore(pinnedTabsDefaults: defaults)
+        let windows = BrowserWindows(first: source, settings: AppSettings(defaults: defaults))
+        _ = windows.claim()
+        let target = windows.claim()
+        let destination = try XCTUnwrap(windows.moveDestinations.first)
+        let id = source.selectedID
+        let model = source.webView(for: id)
+        XCTAssertFalse(windows.movePage(UUID(), from: source, to: destination))
+        XCTAssertEqual(source.split?.members, pair.members)
+        XCTAssertTrue(windows.movePage(id, from: source, to: destination))
+        XCTAssertNil(source.split)
+        XCTAssertTrue(source.recentlyClosedTabs.isEmpty)
+        XCTAssertTrue(target.webView(for: id) === model)
+        XCTAssertTrue(windows.movePage(id, from: target, to: try XCTUnwrap(windows.moveDestinations.first)))
+        XCTAssertTrue(source.webView(for: id) === model)
+        windows.close(target) {}
+        XCTAssertFalse(windows.movePage(id, from: source, to: destination))
+        XCTAssertEqual(source.selectedID, id)
+        source.setPinned(true, for: id)
+        XCTAssertFalse(source.canMoveSelectedPage)
+    }
+
+    @MainActor
     func testSeparateSelectionBackgroundBindingAndWindowUndo() throws {
         let suite = "WindowUndo-\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

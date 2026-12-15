@@ -93,6 +93,15 @@ struct KestrelCommands: Commands {
             }
             Divider()
             ProfileMenu(tabs: tabs)
+            if !windows.moveDestinations.isEmpty, let id = tabs.collection.selectedID {
+                Menu("Move Tab to Window") {
+                    ForEach(windows.moveDestinations) { destination in
+                        Button("Window \(destination.number)") {
+                            if !windows.movePage(id, from: tabs, to: destination) { NSSound.beep() }
+                        }
+                    }
+                }.disabled(!tabs.canMoveSelectedPage)
+            }
             Menu("Workspaces") { WorkspaceActions(tabs: tabs) }.disabled(!tabs.canSwitchWorkspace)
             Button("Group with Neighbour…") {
                 if let target = tabs.neighbourForGroup(tabs.selectedID) { tabs.groupTab(tabs.selectedID, with: target) }

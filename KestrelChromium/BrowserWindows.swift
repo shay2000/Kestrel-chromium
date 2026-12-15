@@ -12,7 +12,7 @@ final class BrowserWindows: ObservableObject {
     }
     @Published private(set) var closed: [TabStore] = []
     private var pending: [TabStore]
-    private var live: [TabStore] = []
+    @Published private var live: [TabStore] = []
     private var draining: [TabStore] = []
     private let pinDefaults: UserDefaults?
     private let settings: AppSettings
@@ -51,6 +51,28 @@ final class BrowserWindows: ObservableObject {
         }
         store.startMediaObservation(settings)
         return store
+    }
+
+    struct MoveDestination: Identifiable {
+        let id: ObjectIdentifier
+        let number: Int
+    }
+
+    var moveDestinations: [MoveDestination] {
+        live.enumerated().compactMap { index, store in
+            store === active ? nil : MoveDestination(id: ObjectIdentifier(store), number: index + 1)
+        }
+    }
+
+    @discardableResult
+    func movePage(_ id: UUID, from source: TabStore, to destination: MoveDestination) -> Bool {
+        guard source === active, source.collection.selectedID == id,
+              let target = live.first(where: { ObjectIdentifier($0) == destination.id }),
+              source.moveSelectedPage(to: target) else { return false }
+        active = target
+        target.documentWindow?.deminiaturize(nil)
+        target.documentWindow?.makeKeyAndOrderFront(nil)
+        return true
     }
 
     func destinations() -> [TabDestination] {
