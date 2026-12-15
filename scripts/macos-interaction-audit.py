@@ -548,6 +548,8 @@ class Audit:
             "background": {"service_worker": "worker.js"},
             "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
         }
+        if os.environ.get("KESTREL_SIGNED_IMPORT") == "true":
+            manifest["permissions"].append("nativeMessaging")
         with zipfile.ZipFile(path, "w") as package:
             package.writestr("__MACOSX/Audit/._manifest.json", "Finder metadata")
             package.writestr(".DS_Store", "Finder metadata")
@@ -557,6 +559,10 @@ class Audit:
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message !== "probe" || !sender.tab) return false;
     (async () => {
+        if (chrome.runtime.getManifest().permissions.includes("nativeMessaging")) {
+            const answer = await chrome.runtime.sendNativeMessage("org.kestrel.audit", {check:"kestrel-mv3"});
+            if (answer?.ok !== "kestrel-mv3") throw Error("Unexpected companion response");
+        }
         const tab = await chrome.tabs.get(sender.tab.id);
         const win = await chrome.windows.get(tab.windowId);
         if (win.id !== sender.tab.windowId) throw Error("window");
@@ -687,6 +693,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             expected = run("python3", str(Path(__file__).with_name("sign-audit-extension.py")), str(path))
             path = path.with_suffix(".crx")
             self.record("Disposable signed fixture", expected_id=expected)
+            if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+                raise RuntimeError("Native messaging audit requires a disposable hosted runner")
+            directory = Path.home() / "Library/Application Support/com.shayprasad.Kestrel/CefSwift/NativeMessagingHosts"
+            directory.mkdir(parents=True, exist_ok=True)
+            companion = self.out.parent / "native-message-fixture"
+            companion.write_bytes(Path(__file__).with_name("native-message-fixture.py").read_bytes())
+            companion.chmod(0o700)
+            with (directory / "org.kestrel.audit.json").open("x") as registration:
+                json.dump({"name":"org.kestrel.audit", "type":"stdio", "path":str(companion.resolve()),
+                           "description":"Kestrel test only", "allowed_origins":[f"chrome-extension://{expected}/"]},
+                          registration)
         self.probe("menu_select", "Extensions|Extension Settings and Imports…")
         self.wait(lambda: self.has_text("Allow WebExtension imports"), "Extensions settings opened")
         self.snapshot("import-entry", "Import WebExtension")
@@ -706,6 +723,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.choose_package(path)
         self.probe("scroll-article")
         self.click("declarativeNetRequestWithHostAccess")
+        if signed:
+            self.click("nativeMessaging")
         self.click("scripting")
         self.click("storage")
         if self.enabled("Approve Import"):
@@ -725,6 +744,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if not Fixture.control_requests or Fixture.blocked_requests:
             raise RuntimeError("Expected the control request alone to reach the fixture")
         self.record("MV3 worker, messaging, tab, window, storage, scripting and network filtering passed")
+        if signed:
+            self.record("Signed MV3 worker reached its origin-restricted native companion")
         self.snapshot("import-active", "Origin active")
 
 
