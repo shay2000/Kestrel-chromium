@@ -65,6 +65,10 @@ def seed_kestrel(app, out):
     missing_import = {
         "kestrel.chromium.approved-extension-paths.v1": [missing],
         "kestrel.extensions.approvedNames.v1": {missing: "Meadow Tools"},
+        "kestrel.browser.bookmarks.v1": json.dumps([{
+            "id": str(uuid.uuid4()), "title": "Mountain trails", "urlString": "https://example.org/trails",
+            "tags": ["Maps", "Hiking"],
+        }]).encode(),
     } if os.getenv("KESTREL_PANELS_ONLY") == "true" else {}
     fixture = out / "synthetic-menu-preferences.plist"
     fixture.write_bytes(plistlib.dumps({
@@ -377,6 +381,32 @@ class MenuAudit:
                     capture_screenshot(self.out / f"screens/kestrel-settings-pip-{''.join(expected)}.jpg", quality=88)
                     if [values.get(key) for key in labels] != expected:
                         raise RuntimeError(f"Independent PiP switches did not reach {expected}")
+                if os.getenv("KESTREL_PANELS_ONLY") == "true":
+                    def reveal(label):
+                        for _ in range(4):
+                            rows = helper_call(self.helper, self.pid, "layout")
+                            if any(row.get("AXDescription") == label and row.get("onscreen") and
+                                   row.get("insideMainWindow") for row in rows):
+                                return
+                            helper_call(self.helper, self.pid, "scroll-article")
+                            time.sleep(0.35)
+                        raise RuntimeError(f"Missing bookmark control {label}")
+                    reveal("Manage bookmarks")
+                    helper_call(self.helper, self.pid, "pointer", "Manage bookmarks")
+                    time.sleep(0.5)
+                    reveal("Edit Mountain trails")
+                    try:
+                        self.capture_settings_control("Edit Mountain trails", "Edit bookmark")
+                        image = capture_screenshot(self.out / "screens/kestrel-settings-bookmark-edit.jpg", quality=92)
+                        run([str(self.ocr_helper), str(image), "Mountain trails", "Maps", "Save", "Cancel"], timeout=30)
+                    finally:
+                        self.key(53)
+                    time.sleep(0.5)
+                    reveal("Export bookmarks…")
+                    try:
+                        self.capture_settings_control("Export bookmarks…", "unencrypted")
+                    finally:
+                        self.key(53)
             elif category == "Assistant":
                 self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
                 self.capture_settings_control("Connection details", "Executable")
