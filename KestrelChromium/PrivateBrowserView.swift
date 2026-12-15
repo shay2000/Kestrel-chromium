@@ -2,6 +2,28 @@ import CefKit
 import CefSwiftUI
 import SwiftUI
 
+enum PrivateNavigation {
+    static func allowed(_ url: URL?) -> Bool {
+        guard let url, let scheme = url.scheme?.lowercased() else { return false }
+        return ["https", "http"].contains(scheme) && url.host?.isEmpty == false &&
+            url.user == nil && url.password == nil
+    }
+
+    static func destination(_ input: String, searchEngine: SearchEngine) -> URL? {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Never send an unsupported scheme or a file path to a search provider.
+        guard !value.hasPrefix("/"), !value.hasPrefix("~/") else { return nil }
+        if let scheme = URLNormalisation.schemePrefix(in: value)?.lowercased() {
+            let direct = ["http", "https"].contains(scheme)
+                ? URLNormalisation.explicitHTTPURL(from: value)
+                : URLNormalisation.hostLikeURL(from: value)
+            return allowed(direct) ? direct : nil
+        }
+        let url = URLNormalisation.destinationURL(from: value, searchEngine: searchEngine)
+        return allowed(url) ? url : nil
+    }
+}
+
 /// Each window owns one memory-only context. Never hand the address to the
 /// ordinary tab store, suggestion sources, workspace archive or agent.
 struct PrivateBrowserView: View {
@@ -24,10 +46,13 @@ struct PrivateBrowserView: View {
         return model
     }
 
-    private static func allowed(_ url: URL?) -> Bool {
-        guard let url, let scheme = url.scheme?.lowercased() else { return false }
-        return ["https", "http"].contains(scheme) && url.host?.isEmpty == false &&
-            url.user == nil && url.password == nil
+    private func focusAddress() {
+        editing = true
+        DispatchQueue.main.async {
+            guard BrowserWindowFocus.privateWindowActive,
+                  let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+            editor.selectAll(nil)
+        }
     }
 
     private func submit() {
@@ -36,8 +61,7 @@ struct PrivateBrowserView: View {
             ready = false
             return
         }
-        guard let url = URLNormalisation.destinationURL(from: address, searchEngine: searchEngine),
-              Self.allowed(url) else {
+        guard let url = PrivateNavigation.destination(address, searchEngine: searchEngine) else {
             invalidAddress = true
             return
         }
@@ -54,15 +78,26 @@ struct PrivateBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label("Private", systemImage: "hand.raised.fill").labelStyle(.titleAndIcon).foregroundStyle(.purple)
+                Button(action: focusAddress) {
+                    Label("Private", systemImage: "hand.raised.fill").labelStyle(.titleAndIcon).foregroundStyle(.purple)
+                }.buttonStyle(.plain).keyboardShortcut("l").help("Focus private address")
+                    .accessibilityLabel("Focus private address")
                 Button("Back", systemImage: "chevron.left", action: model.goBack).disabled(!model.canGoBack)
+                    .keyboardShortcut("[")
                 Button("Forward", systemImage: "chevron.right", action: model.goForward).disabled(!model.canGoForward)
+                    .keyboardShortcut("]")
                 Button("Reload", systemImage: "arrow.clockwise", action: model.reload)
                     .keyboardShortcut("r")
                 TextField("Search or enter a website", text: $address)
                     .textFieldStyle(.roundedBorder).focused($editing)
                     .disableAutocorrection(true).onSubmit(submit)
                     .onChange(of: address) { invalidAddress = false }
+                    .onExitCommand {
+                        address = PrivateNavigation.allowed(model.url) ? model.url?.absoluteString ?? "" : ""
+                        editing = false
+                        invalidAddress = false
+                    }
+                    .privacySensitive()
                     .disabled(!ready)
                 Button("Close Private Window", systemImage: "xmark", action: { dismiss() })
             }
@@ -77,7 +112,7 @@ struct PrivateBrowserView: View {
                     if model.url == nil || model.url?.absoluteString == "about:blank" {
                         ContentUnavailableView(ready ? "Private Browsing" : "Waiting for an isolated session",
                             systemImage: "hand.raised",
-                            description: Text("Closing this window clears its cookies and site data. Websites and your network can still see your activity. Downloads and pop-ups are disabled."))
+                            description: Text("This window has its own temporary cookies and site data. Websites and your network can still see your activity. Downloads and pop-ups are disabled."))
                     }
                 }
         }
@@ -87,12 +122,12 @@ struct PrivateBrowserView: View {
             ready = false
             guard let browser = model.browser, let profile = model.options.profile,
                   browser.usesPrivateProfile(profile) else { return }
-            browser.onBeforeMainFrameNavigation = { url, _ in !Self.allowed(url) }
+            browser.onBeforeMainFrameNavigation = { url, _ in !PrivateNavigation.allowed(url) }
             ready = true
             editing = true
         }
         .onChange(of: model.url) {
-            if !editing, Self.allowed(model.url) { address = model.url?.absoluteString ?? "" }
+            if !editing, PrivateNavigation.allowed(model.url) { address = model.url?.absoluteString ?? "" }
         }
     }
 }

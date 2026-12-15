@@ -3,6 +3,18 @@ import XCTest
 @testable import KestrelWebKit
 
 final class BrowserWindowsTests: XCTestCase {
+    func testPrivateNavigationDoesNotSearchForDisallowedAddresses() {
+        for address in ["file:///tmp/document", "/tmp/document", "~/Downloads/page.html",
+                        "data:text/html,hello", "javascript:alert(1)", "chrome://history", "mailto:person@example.org",
+                        "https://person:secret@example.org", "https://", ""] {
+            XCTAssertNil(PrivateNavigation.destination(address, searchEngine: .default), address)
+        }
+        XCTAssertEqual(PrivateNavigation.destination("localhost:8080/path", searchEngine: .default)?.port, 8080)
+        XCTAssertEqual(PrivateNavigation.destination("example.org", searchEngine: .default)?.host, "example.org")
+        XCTAssertEqual(PrivateNavigation.destination("garden path", searchEngine: .google),
+                       SearchEngine.google.searchURL(for: "garden path"))
+    }
+
     @MainActor
     func testMoveKeepsModelSeparatesSplitAndRejectsClosedDestination() throws {
         let suite = UUID().uuidString

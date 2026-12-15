@@ -2,10 +2,15 @@
 
 ## Staged for later milestones
 
-- Test isolated CEF windows in desktop diagnostics only.
 - Move a regular tab between open windows, preserving its renderer. Add play, pause and seek commands for supported pages.
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
 - End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.
+
+## 1.2.2 — In development
+
+- File → New Private Window (Shift-Command-N) opens one temporary page with independent cookies and site storage. Command-L focuses the address and Command-R reloads. Close a private window to end that session. Pop-ups and downloads are disabled in these windows.
+- Verify the in-memory request context before navigation, prevent restoration, and revoke MCP grants when private browsing takes focus.
+- Focus Assistant when its panel is fully open, including with Reduce Motion enabled.
 
 ## 1.2.1 — Development milestone
 

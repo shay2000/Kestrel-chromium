@@ -778,6 +778,9 @@ class MenuAudit:
                         state_after_click = {"inspectionError": str(state_error)}
                     subprocess.run([str(self.helper), str(self.pid), "native-keycode", "53"], capture_output=True)
                     self.cancel_menus()
+                    if self.engine == "kestrel" and title == "New Private Window":
+                        self.key(13, "command")
+                        time.sleep(0.6)
                     if "enter full screen" in title.lower():
                         # The native menu bar auto-hides in full screen. Exit
                         # immediately so remaining menu paths stay testable.
@@ -1459,7 +1462,10 @@ class MenuAudit:
                 load("/isolation/ordinary")
                 self.wait(lambda: "/observed/ordinary/empty/empty" in visits, "clean baseline")
                 for name in ("first", "second"):
-                    menu("File|New Private Window")
+                    if name == "first":
+                        menu("File|New Private Window")
+                    else:
+                        self.key(45, "command,shift")
                     time.sleep(1)
                     screen("private-" + name, "Private Browsing")
                     type_text(base + "/isolation/" + name)
@@ -1468,6 +1474,11 @@ class MenuAudit:
                     screen("private-loaded-" + name, "Storage test")
                     self.key(15, "command")
                     self.wait(lambda: f"/observed/{name}/{name}/set" in visits, "same session on reload")
+                self.key(37, "command")
+                time.sleep(0.4)
+                type_text(base + "/isolation/other")
+                self.key(36)
+                self.wait(lambda: "/observed/other/second/set" in visits, "second private address")
                 # Both windows are open. Closing the second must not clear the first.
                 self.key(13, "command")
                 time.sleep(0.9)
@@ -1493,7 +1504,7 @@ class MenuAudit:
                      bundle, "--export", str(prefs)], timeout=60)
                 stored = plistlib.loads(prefs.read_bytes())
                 for key, value in stored.items():
-                    if any("/isolation/" + name in str(value) for name in ("first", "second")):
+                    if any("/isolation/" + name in str(value) for name in ("first", "second", "other")):
                         raise RuntimeError("Private URL persisted in " + key)
 
             def library():

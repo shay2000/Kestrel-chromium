@@ -19,10 +19,9 @@ struct KestrelCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            if CommandLine.arguments.contains("--kestrel-desktop-audit") {
-                Button("New Private Window") { openWindow(id: "private") }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-            }
+            Button("New Private Window") { openWindow(id: "private") }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .help("Browse in a separate, temporary session")
         }
         // Private windows opt out of every command targeting the last ordinary document.
         if browserFocus != false { documentCommands }
