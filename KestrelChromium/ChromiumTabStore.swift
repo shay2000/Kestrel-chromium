@@ -26,6 +26,7 @@ final class TabStore: ObservableObject {
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
                 // Leaving the source keeps any unfinished preview as a normal tab.
+                if playback != nil { playback = nil }
                 onSelectionChange?()
                 selectionChanged(from: oldValue.selectedID)
                 previewID = nil
@@ -291,12 +292,33 @@ final class TabStore: ObservableObject {
                                                      timeoutNanoseconds: 900_000_000) as? [String: Bool]
     }
 
+    struct Playback: Equatable {
+        let id: UUID
+        let document: UUID
+        let seekable: Bool
+    }
+    @Published private(set) var playback: Playback?
+
+    func controlPlayback(_ command: TabMediaProbe.Command) {
+        guard let playback, playback.id == collection.selectedID,
+              let model = webViews[playback.id], !selectedBrowser.isLoading,
+              selectedBrowser.documentID == playback.document,
+              command == .toggle || playback.seekable else { return }
+        model.executeJavaScript(TabMediaProbe.command(command))
+    }
+
     private func sampleMedia() async {
         var targets = visibleIDs.union(audibleIDs)
         if let id = automaticVideoID { targets.insert(id) }
         for id in targets {
             guard let model = webViews[id], !sleepingIDs.contains(id),
                   let state = await mediaState(id, model), webViews[id] === model else { continue }
+            if id == collection.selectedID && !selectedBrowser.isLoading {
+                let next = state["controls"] == true
+                    ? Playback(id: id, document: selectedBrowser.documentID, seekable: state["seekable"] == true)
+                    : nil
+                if playback != next { playback = next }
+            }
             if visibleIDs.contains(id) && preferences?.pipOnTab == true {
                 if state["video"] == true, let browser = chromeBrowsers[id]?.browser {
                     if !observedVideo.contains(id), await browser.observePlayingVideo() { observedVideo.insert(id) }

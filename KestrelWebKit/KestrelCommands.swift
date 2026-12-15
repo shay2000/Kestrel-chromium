@@ -158,6 +158,14 @@ struct KestrelCommands: Commands {
         }
 
         CommandMenu("Navigate") {
+            if let playback = tabs.playback, playback.id == tabs.selectedID,
+               playback.document == tabs.selectedBrowser.documentID {
+                Menu("Playback") {
+                    Button("Play or Pause") { tabs.controlPlayback(.toggle) }
+                    Button("Back 10 Seconds") { tabs.controlPlayback(.backward) }.disabled(!playback.seekable)
+                    Button("Forward 10 Seconds") { tabs.controlPlayback(.forward) }.disabled(!playback.seekable)
+                }
+            }
             Button("Focus Address Bar") { tabs.requestAddressFieldFocus() }
                 .help("Move the keyboard focus to the address and search field")
                 .kestrelShortcut(.focusAddress, settings: settings)

@@ -1034,6 +1034,12 @@ class MenuAudit:
                     run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
                     self.start()
                     start_video("/video")
+                    if not tab and not window:
+                        command("Navigate|Playback|Play or Pause")
+                        self.wait(lambda: "pause" in events, "pause from menu")
+                        count = events.count("playing")
+                        command("Navigate|Playback|Play or Pause")
+                        self.wait(lambda: events.count("playing") > count, "resume from menu")
                     screen(prefix + "playing")
                     open_path("/second")
                     check("tab", [enter] if tab else [])
