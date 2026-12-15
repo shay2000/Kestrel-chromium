@@ -291,14 +291,19 @@ class Audit:
                     lambda: self.count("Attach a file or tab") == 0)
         self.motion("assistant-sidebar-show", lambda: self.key(14, "command"),
                     lambda: self.count("Assistant message") == 1)
-        self.probe("native-key", "Meadow draft")
-        self.wait(lambda: "Meadow draft" in self.probe("fields", "Assistant message"),
-                  "assistant accepts an unsent draft without another click")
-        self.snapshot("assistant-focused", "Meadow draft")
-        self.key(0, "command")
-        self.key(51)
-        self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
-                    lambda: self.count("Assistant message") == 0)
+        try:
+            self.wait(lambda: self.probe("focused", "Assistant message")["focused"],
+                      "assistant field takes keyboard focus after sliding in")
+            self.probe("native-key", "Meadow draft")
+            self.wait(lambda: "Meadow draft" in self.probe("fields", "Assistant message"),
+                      "assistant accepts an unsent draft without another click")
+            self.snapshot("assistant-focused", "Meadow draft")
+            self.key(0, "command")
+            self.key(51)
+        finally:
+            if self.count("Assistant message") == 1:
+                self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
+                            lambda: self.count("Assistant message") == 0)
         self.snapshot("motion-final", "Local browser check")
 
     def center(self, label):

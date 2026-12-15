@@ -56,6 +56,7 @@ struct AISidebar: View {
     @ObservedObject var chat: AIChatStore
     @ObservedObject var settings: AppSettings
     @ObservedObject var browser: BrowserStore
+    let documentWindow: () -> NSWindow?
     let width: CGFloat
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colourScheme
@@ -148,9 +149,14 @@ struct AISidebar: View {
             // Let AppKit finish attaching the editor after the final layout.
             // A reversed slide cancels this task before it can take focus.
             inputFocused = false
-            guard panelInteractive else { return }
+            guard panelInteractive, let document = documentWindow(),
+                  BrowserWindowFocus.keyboardOwner === document else { return }
+            // The Chromium child can still be key after Command-E. SwiftUI
+            // focus alone cannot deliver typing across the window boundary.
+            if !document.isKeyWindow { document.makeKey() }
             await Task.yield()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, document.isKeyWindow,
+                  BrowserWindowFocus.keyboardOwner === document else { return }
             inputFocused = true
         }
         .onChange(of: chat.lastPageContext) { _, newValue in

@@ -370,6 +370,7 @@ struct ContentView: View {
                         chat: chat,
                         settings: settings,
                         browser: tabs.selectedBrowser,
+                        documentWindow: { [weak tabs] in tabs?.documentWindow },
                         width: assistantWidth
                     )
                 }
