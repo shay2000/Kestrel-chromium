@@ -20,6 +20,23 @@ final class ChromiumExtensionCatalogTests: XCTestCase {
         XCTAssertEqual(result.first?.hasAction, true)
     }
 
+    func testWorkerOnlyExtensionDistinguishesOptionalFromRequiredNativeMessaging() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = String(repeating: "a", count: 32)
+        let directory = root.appendingPathComponent("Extensions/\(id)/1_0")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try write(["extensions":["settings":[id:["state":1,"path":"\(id)/1_0"]]]], to: root.appendingPathComponent("Preferences"))
+        for key in ["permissions", "optional_permissions"] {
+            try write(["name":"Companion","version":"1","background":["service_worker":"worker.js"],
+                       key:["nativeMessaging"]], to: directory.appendingPathComponent("manifest.json"))
+            let item = try XCTUnwrap(ChromiumExtensionCatalog.read(profile: root).first)
+            XCTAssertTrue(item.serviceWorker)
+            XCTAssertFalse(item.hasAction)
+            XCTAssertEqual(item.nativeMessaging, key == "permissions" ? .required : .optional)
+        }
+    }
+
     func testDisabledAndEscapingEntriesCannotBecomeShortcuts() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

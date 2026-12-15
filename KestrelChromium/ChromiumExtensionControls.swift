@@ -81,6 +81,30 @@ struct SidebarExtensionActions: View {
     }
 }
 
+struct ExtensionCompatibilityDetails: View {
+    @ObservedObject private var catalogue = ChromiumInstalledExtensions.shared
+
+    var body: some View {
+        DisclosureGroup("Background workers and desktop apps") {
+            Text("These are declarations in installed extensions. A worker can sleep between events. Native messaging also requires a compatible companion app on this Mac.").font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
+            if catalogue.readFailed {
+                Text("The extension list is temporarily unavailable.").foregroundStyle(ChromeInk.warning)
+            } else if catalogue.installed.isEmpty {
+                Text("No enabled extensions found.").font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
+            }
+            ForEach(catalogue.installed) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name + " · " + item.version).font(KestrelTypography.chromeLabel)
+                    Text(item.id).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text((item.serviceWorker ? "Background worker" : "No background worker") +
+                         " · Native messaging " + item.nativeMessaging.rawValue)
+                        .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+            }
+        }
+    }
+}
+
 struct ExtensionPlacementSettings: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject private var catalogue = ChromiumInstalledExtensions.shared

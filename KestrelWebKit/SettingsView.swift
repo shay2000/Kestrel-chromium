@@ -1223,6 +1223,7 @@ struct SettingsView: View {
                     Button("Google Translate") { openListing("aapbdbdomjkkjkaonfhkkikfgjllcleb") }
                 }
             }
+            ExtensionCompatibilityDetails()
             DisclosureGroup("Compatibility and permissions") {
                 Text("Imports are staged first. Review each permission and site before approving. Restart to load an approved package.")
                     .settingsSupportingCopy()
@@ -1706,6 +1707,9 @@ private struct ExtensionApprovalSheet: View {
                         .foregroundStyle(ChromeInk.warning)
                     }
 
+                    if preview.requested.permissions.contains("nativeMessaging") {
+                        Text("Native messaging lets this extension exchange data with compatible desktop apps. Approve only if you trust both.").settingsSupportingCopy()
+                    }
                     Text("Nothing is loaded until you approve all required permissions and site patterns. Approved extensions load when Kestrel next starts.")
                         .settingsSupportingCopy()
 
@@ -1736,7 +1740,7 @@ private struct ExtensionApprovalSheet: View {
         .padding(20)
         .font(KestrelTypography.chromeLabel)
         .tint(ComposerAccessoryPalette.lavenderInk)
-        .frame(width: 540, height: preview.requested.isEmpty && preview.warnings.isEmpty ? 260 : 440)
+        .frame(width: 540, height: preview.requested.isEmpty && preview.warnings.isEmpty ? 260 : (preview.requested.permissions.contains("nativeMessaging") ? 520 : 440))
     }
 
     @ViewBuilder

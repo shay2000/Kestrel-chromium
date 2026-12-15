@@ -7,6 +7,12 @@ struct ChromiumExtensionDescriptor: Identifiable, Equatable, Sendable {
     let directory: URL
     let iconURL: URL?
     let hasAction: Bool
+    let serviceWorker: Bool
+    let nativeMessaging: NativeMessaging
+
+    enum NativeMessaging: String {
+        case none, optional, required
+    }
 }
 
 /// Reads only installed-extension metadata in Kestrel's own profile and
@@ -74,9 +80,13 @@ enum ChromiumExtensionCatalog {
             let name = localized(runtimeName ?? rawName, defaultLocale: manifest["default_locale"] as? String, directory: directory, languages: languages)
             guard !name.isEmpty, name.utf8.count <= 1024, version.utf8.count <= 128 else { return nil }
             let action = manifest["action"] as? [String: Any] ?? manifest["browser_action"] as? [String: Any]
+            let worker = (manifest["background"] as? [String: Any])?["service_worker"] as? String
+            let required = (manifest["permissions"] as? [String])?.contains("nativeMessaging") == true
+            let optional = (manifest["optional_permissions"] as? [String])?.contains("nativeMessaging") == true
             return ChromiumExtensionDescriptor(id: id, name: name, version: version, directory: directory,
                 iconURL: icon(action?["default_icon"] ?? manifest["icons"], directory: directory),
-                hasAction: action != nil)
+                hasAction: action != nil, serviceWorker: worker?.isEmpty == false,
+                nativeMessaging: required ? .required : (optional ? .optional : .none))
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
