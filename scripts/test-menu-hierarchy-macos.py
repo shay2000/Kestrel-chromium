@@ -250,8 +250,7 @@ class MenuAudit:
             finally:
                 subprocess.run(["launchctl", "unsetenv", "ARDIA_DATA_DIR"], capture_output=True)
         else:
-            log_args = ["--stderr", str(self.out / "private-runner.log")] if "--private-check" in extra_args else []
-            run(["open", "-n", "-a", str(self.app), *log_args, "--args", "--kestrel-desktop-audit", "--use-mock-keychain", *extra_args])
+            run(["open", "-n", "-a", str(self.app), "--args", "--kestrel-desktop-audit", "--use-mock-keychain", *extra_args])
             self.pid = self.wait(lambda: process_id(self.executable), "Kestrel process")
         self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "first browser window", timeout=45)
         self.activate()
@@ -1463,18 +1462,12 @@ class MenuAudit:
                     menu("File|New Private Window")
                     time.sleep(1)
                     screen("private-" + name, "Private Browsing")
-                    if (os.getenv("KESTREL_ISOLATION_REPLAY") == "true" and name == "first"
-                            and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"):
-                        with (self.out / "screens/kestrel-settings-replay-stack.txt").open("w") as log:
-                            debugger = subprocess.Popen(["lldb", "--batch", "-p", str(self.pid),
-                                "-o", "continue", "-k", "thread backtrace -c 40", "-k", "quit"],
-                                stdout=log, stderr=subprocess.STDOUT)
-                            time.sleep(4)
                     type_text(base + "/isolation/" + name)
-                    screen("typed-" + name)
                     self.key(36)
                     self.wait(lambda: f"/observed/{name}/empty/empty" in visits, "fresh " + name)
                     screen("private-loaded-" + name, "Storage test")
+                    helper_call(self.helper, self.pid, "pointer", "Reload")
+                    self.wait(lambda: f"/observed/{name}/{name}/set" in visits, "same session on reload")
                     self.key(13, "command")
                     time.sleep(0.7)
                 load("/isolation/return")
@@ -1712,12 +1705,10 @@ class MenuAudit:
                     cases += [search, recent, library, history, zoom, translation, permissions, printing, pdf]
                 # Keep the experimental window last to avoid a crash reporter
                 # intercepting clicks intended for other windows.
-                if os.getenv("KESTREL_ISOLATION_REPLAY") == "true":
-                    cases = []
                 for check in cases + [isolation]:
                     self.close()
                     visits.clear()
-                    self.start(["--private-check"] if check is isolation else [])
+                    self.start()
                     time.sleep(0.8)
                     try:
                         check()
@@ -1725,22 +1716,13 @@ class MenuAudit:
                     except Exception as error:
                         screen("error-"+check.__name__)
                         self.errors.append(f"reading/{check.__name__}: {error}")
-                        if check is isolation and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
-                            stderr = self.out / "private-runner.log"
-                            if stderr.exists():
-                                lines = stderr.read_text(errors="replace").splitlines()
-                                selected = [x[:320] for x in lines if re.search(
-                                    r"EXC_|SIG[A-Z]+|Trace|crash|FATAL|Check failed|Assertion failed|ERROR:|Fatal error|^\s*[0-9]+\s+(Kestrel|Chromium)|exception|terminating|conflict|^#\d+|PRIVATE_CHECK", x, re.I)]
-                                write_json(self.out / "screens/kestrel-settings-private-log.json",
-                                           dict(visited=[x[:100] for x in visits if x.startswith(('/isolation/', '/observed/'))],
-                                                process=process_id(self.executable), lines=selected[-65:]))
                         if not process_id(self.executable) and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
                             # Retain symbols only for this exact process on a disposable runner.
                             reports = Path.home() / "Library/Logs/DiagnosticReports"
-                            for path in reports.rglob("*estrel*.ips"):
+                            for path in reports.glob("Kestrel*.ips"):
                                 try:
                                     report = json.loads(path.read_text().split("\n", 1)[1])
-                                    if str(report.get("pid")) != str(self.pid):
+                                    if report.get("pid") != self.pid:
                                         continue
                                     frames = [f.get("symbol", str(f.get("imageOffset")))[:220]
                                               for t in report["threads"] if t.get("triggered")

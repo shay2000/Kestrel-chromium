@@ -60,10 +60,6 @@ on:
         description: With audit_settings, run only groups, workspaces, profiles and crowded rail
         type: boolean
         default: false
-      isolation_replay:
-        description: With audit_settings and windows_only, reproduce private navigation on the known 1.1.9 build
-        type: boolean
-        default: false
       windows_only:
         description: With audit_settings, check live moves, compact windows, splits, Reader and private storage
         type: boolean
@@ -168,23 +164,7 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Restore the original isolation failure for a diagnostic replay
-        if: inputs.audit_settings && inputs.windows_only && inputs.isolation_replay
-        uses: actions/download-artifact@v4
-        with:
-          name: Kestrel-Chromium-macOS
-          path: ${{ runner.temp }}/kestrel-replay
-          github-token: ${{ github.token }}
-          run-id: 49588531485
-
-      - name: Verify the archived test application
-        if: inputs.audit_settings && inputs.windows_only && inputs.isolation_replay
-        run: |
-          ditto -x -k "$RUNNER_TEMP/kestrel-replay/Kestrel-Chromium-macOS.zip" build
-          codesign --verify --deep --strict build/Kestrel.app
-
       - name: Restore pinned build dependencies
-        if: ${{ !(inputs.audit_settings && inputs.windows_only && inputs.isolation_replay) }}
         uses: actions/cache/restore@v4
         with:
           path: .build
@@ -204,7 +184,7 @@ jobs:
           KESTREL_CLIENT_MODULES="$RUNNER_TEMP/clients/node_modules" swift test --filter MCPClientAcceptance
 
       - name: Build the actual bundled Chromium app
-        if: ${{ !inputs.audit_clients && !(inputs.audit_settings && inputs.windows_only && inputs.isolation_replay) }}
+        if: ${{ !inputs.audit_clients }}
         shell: bash
         run: |
           set -o pipefail
@@ -468,7 +448,6 @@ jobs:
         id: full-menu-audit
         env:
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}
-          KESTREL_ISOLATION_REPLAY: ${{ inputs.isolation_replay }}
           KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}
           KESTREL_READING_ONLY: ${{ inputs.reading_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}
