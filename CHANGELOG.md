@@ -1,5 +1,13 @@
 # Kestrel Chromium changelog
 
+## Staged for later milestones
+
+- Extensions now list worker and native messaging declarations. Verify a signed worker with a disposable Mac companion.
+- Test isolated CEF windows in desktop diagnostics only.
+- Move a regular tab between open windows, preserving its renderer. Add play, pause and seek commands for supported pages.
+- Edit bookmark names, addresses and tags, filter the whole list and confirm removals.
+- End MCP access when switching tabs or ordinary browser windows.
+
 ## 1.1.9 — In development
 
 - Reuse small in-memory favicons when lifting a tab. Skip redundant tab updates and avoid scanning dormant pages for sleep candidates.

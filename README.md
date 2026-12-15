@@ -1,5 +1,7 @@
 # Kestrel Chromium
 
+[Current development notes](HANDOFF.md) · The [performance log](OPTIMISATION_LOG.md) compares 1.1.9 with 1.1.8 and Ardia. Preview features and remaining checks are tracked in the [roadmap](ROADMAP.md).
+
 [1.1.8 recovery changes](docs/RECOVERY_1_1_8.md) · Keep the active split when the session fills up, protect pins from large site icons and review unavailable local extensions in Settings.
 
 [Everyday browsing in 1.1.7](docs/EVERYDAY_1_1_7.md) · Search tabs with Shift-Command-A, filter history by date and customise Reader.

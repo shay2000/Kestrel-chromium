@@ -1,5 +1,22 @@
 # Application cleanup and optimisation
 
+### 1.1.9 · 15 December 2026
+
+[Same-runner benchmark](https://github.com/shay2000/Kestrel-chromium/actions/runs/49578831644/artifacts/16901975657) using three samples per app, medians below. The switch measurement includes shortcut delivery and detecting the previous visible page. A fresh run is needed to establish whether the regression repeats.
+
+| Metric | 1.1.8 | 1.1.9 b83a091 | Ardia 0.2.50 |
+|---|---:|---:|---:|
+| Launch to window, ms | 4089.9 | 3677.5 | 2473.3 |
+| New window, ms | 499.3 | 557.1 | 618.4 |
+| Open URL to visible, ms | 1692.4 | 1141.5 | 816.7 |
+| Switch to visible, ms | 423.3 | 507.4 | 316.3 |
+| Six-page idle process tree, MiB | 699.1 | 661.1 | 380.4 |
+| Six-page idle process tree, CPU % | 5.305 | 5.131 | 1.053 |
+
+[Restored tabs](https://github.com/shay2000/Kestrel-chromium/actions/runs/49578943073/artifacts/16902155270) on 69dbaca, one sample per size. At 50, 100 and 200 tabs the process tree used 516.4, 510.3 and 534.7 MiB, with CPU of 6.015%, 3.655% and 3.651%. Nine processes at each size. Only the endpoints were exercised. Test 200 simultaneous live documents separately. The selected last row in the 200-tab image still reads New Tab as the page appears. Check title delivery after load.
+
+[Panel captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/49578930430/artifacts/16899222661) on a hosted 60 Hz display. Run python3 scripts/measure-macos-motion.py on the extracted folder. Changed edge intervals in ms were 33/34/16/17/33 for opening the rail, 17/16/34/16/34 for closing, 100/50/50 for opening Assistant and 33/33/34/50 for closing. Keep the physical 60 Hz and ProMotion checks open. In the [drag captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/49578930430/artifacts/16901335002) Gmail and YouTube retain their icons during both moves. Ordinary labels overlap briefly during crossing.
+
 ### 1.1.8 · Recovery under storage pressure · 14 December 2026
 
 - The encoder reserves eligible focused split members, then fills remaining slots in rail order. It tries the full count once and uses a bounded binary search only for oversize archives. Sorted JSON keys and unescaped slashes make the byte comparison stable. In the [Swift run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16817165489) the large group-name case passed in 44 ms and the count-limit case in 3 ms. These are individual test times including setup and decoding. They do not establish a rendering frame rate.

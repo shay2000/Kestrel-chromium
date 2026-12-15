@@ -1,5 +1,7 @@
 # Kestrel project guidance
 
+For work after 1.1.8 see [the current checks](HANDOFF.md). Keep private browsing in desktop diagnostics until isolation and command routing pass. Test live transfers with one request and an intact draft. Keep the signed native companion fixture on disposable hosted runners. Never register it on user systems.
+
 For 1.1.5, use the window display link for tab and Assistant panel movement. Keep Reduce Motion instantaneous. Measure changed page edges separately from display refresh and callback counts. When testing extensions, open the native list through Extensions → Show Extensions. Verify that an unpinned action stays in the menu bar, that the pinned toolbar action works across restart and that sidebar choices are explicit.
 
 For 1.1.3 keep Consent-O-Matic opt-in and independent of uBO Lite. Preserve the MIT notice and [cookie acceptance checks](docs/COOKIES_1_1_3.md). Test consent on loopback without agreeing to real-site prompts.

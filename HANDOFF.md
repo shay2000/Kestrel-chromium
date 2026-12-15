@@ -1,5 +1,15 @@
 # Current implementation handoff
 
+## Current work · 15 December 2026
+
+Keep VERSION at 1.1.9 until the performance gate in ROADMAP.md is reviewed. Findings and the tab-switch regression are in [the measurement log](OPTIMISATION_LOG.md). All following work is staged on audit/motion-and-extension-install. No release tag or password-management changes.
+
+- [Signed extension and local companion](https://github.com/shay2000/Kestrel-chromium/actions/runs/49579419525/artifacts/16899698562) passed. The hosted runner registers only the signed fixture ID. The worker must receive the expected response before the page can display Origin active. Verified opt-out after restart. A third-party installer may use a different host registration location. Retest on a clean machine with each vendor before claiming compatibility. [Settings panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/49580503438/artifacts/16901825926) passed including the manifest disclosure. Treat declared permissions and active runtime behaviour separately.
+- Private window entry is restricted to desktop diagnostics. Check request context identity, storage, focus, command routing and history before enabling it for users. Keep downloads and pop-ups disabled. Use the disposable loopback test in reading_checks.
+- To verify hot moves, use two ordinary windows and Tabs → Move Tab to Window. Move the draft both ways. Check one request, edits, back history, close callbacks, mute, popup and download ownership. Reject locked pages and stale destinations. Secondary windows remain memory-only.
+- Check Navigate → Playback on single-player pages. Test seek boundaries and streams separately. General → Manage bookmarks supports editing and filtering beyond 30 results. Reopen after edits to check persistence and duplicate prevention.
+- A tab or ordinary window change revokes the current MCP grant and cancels pending approvals. Test switching away and back before completing a tool. Keep remote sync off until the recovery, deletion and key-revocation tests are complete.
+
 ## 1.1.8 · Recovery and local extensions
 
 [Apple Silicon review DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16816865672) built from `cc2b47d` on `audit/motion-and-extension-install`. Ad-hoc signed development build. No public release tag. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010) on macOS 26.7.3, Xcode 26.6. [Swift results](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16817165489) recorded 647 passes, five opt-in Apple Intelligence, Codex and WorkBuddy skips and zero failures. Reviewed [first launch, open URL, text selection, MV3 and Store](https://github.com/shay2000/Kestrel-chromium/actions/runs/49404769010/artifacts/16816945682).
