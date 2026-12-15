@@ -2,7 +2,7 @@
 
 [Current development notes](HANDOFF.md) · The [performance log](OPTIMISATION_LOG.md) compares 1.1.9 with 1.1.8 and Ardia. Preview features and remaining checks are tracked in the [roadmap](ROADMAP.md).
 
-[1.2.2 development](CHANGELOG.md) · Shift-Command-N opens a private window with separate temporary site storage. Each window holds one page. Downloads and pop-ups are disabled.
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49674840969/artifacts/16943804793) · [Changes](CHANGELOG.md) · Shift-Command-N opens a private window with separate temporary site storage. Each window holds one page. Downloads and pop-ups are disabled.
 
 [1.1.8 recovery changes](docs/RECOVERY_1_1_8.md) · Keep the active split when the session fills up, protect pins from large site icons and review unavailable local extensions in Settings.
 

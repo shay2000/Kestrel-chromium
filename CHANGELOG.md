@@ -2,11 +2,15 @@
 
 ## Staged for later milestones
 
-- Move a regular tab between open windows, preserving its renderer. Add play, pause and seek commands for supported pages.
+- Add play, pause and seek commands for supported pages.
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
 - End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.
 
-## 1.2.2 — In development
+## 1.2.3 — Windows milestone verified in the 1.2.2 build
+
+- Tabs → Move Tab to Window keeps drafts and the running page intact. Cancel with Escape. A closed destination stays invalid even when a new window takes its number. Pinned tabs stay in place.
+
+## 1.2.2 — Development build
 
 - File → New Private Window (Shift-Command-N) opens one temporary page with independent cookies and site storage. Command-L focuses the address and Command-R reloads. Close a private window to end that session. Pop-ups and downloads are disabled in these windows.
 - Verify the in-memory request context before navigation, prevent restoration, and revoke MCP grants when private browsing takes focus.
