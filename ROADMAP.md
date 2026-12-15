@@ -89,8 +89,9 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 
 Keep SwiftUI and CEF. Password management, credential autofill and passkey changes are deferred. Each item needs Mac acceptance before it can be marked complete. Version numbers here describe planned milestones, not published tags.
 
-- [ ] **1.1.9 · Performance**. Eliminate the drag placeholder, avoid redundant updates and measure actual sidebar positions. Compare startup, switching and idle costs on the same machine. Stress the rail at 50, 100 and 200 restored pages. Record the real panel refresh rate separately from timing simulations.
-- [ ] **1.2.1 · Extension compatibility**. Validate signed worker identity, host permissions, a native companion round trip and disabled state on restart. Distinguish declared capabilities from observed activity.
+- [x] **1.1.9 · Performance measurements**. [Benchmarks and 60 Hz captures](OPTIMISATION_LOG.md). Eliminate the drag placeholder, avoid redundant updates and measure actual sidebar positions. Compare startup, switching and idle costs on the same machine. Stress the rail at 50, 100 and 200 restored pages. Record the real panel refresh rate separately from timing simulations.
+- [ ] **Physical display follow-up**. Profile late Assistant callbacks at 60 Hz and on ProMotion hardware. Hosted capture gaps remain visible.
+- [x] **1.2.1 · Extension compatibility**. [Signed worker](https://github.com/shay2000/Kestrel-chromium/actions/runs/49579419525) and [Store matrix](https://github.com/shay2000/Kestrel-chromium/actions/runs/49580517261). Validate signed worker identity, host permissions, a native companion round trip and disabled state on restart. Distinguish declared capabilities from observed activity.
 - [ ] **1.2.2 · Privacy**. Isolate private windows from ordinary history, cookies, suggestions, restoration, MCP and other private windows. Test using disposable loopback storage and verify per-site exceptions.
 - [ ] **1.2.3 · Windows and workspaces**. Support moving a live tab across windows without losing a draft. Verify cancellation, pinned tabs, splits and closed destinations.
 - [ ] **1.2.4 · Media**. Improve playback controls and automatic PiP handoff. Exercise seeking, pausing, switching, fullscreen and active media during sleep. Keep DRM compatibility separate.

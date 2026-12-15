@@ -2,13 +2,17 @@
 
 ## Staged for later milestones
 
-- Extensions now list worker and native messaging declarations. A signed worker completed a round trip with a disposable Mac companion.
 - Test isolated CEF windows in desktop diagnostics only.
 - Move a regular tab between open windows, preserving its renderer. Add play, pause and seek commands for supported pages.
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
 - End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.
 
-## 1.1.9 — In development
+## 1.2.1 — Development milestone
+
+- Extensions now list worker and native messaging declarations. A signed worker completed a round trip with a disposable Mac companion after restart. A declared capability alone does not verify a third-party companion.
+- Version 1.2.0 was reserved for deferred credential work.
+
+## 1.1.9 — Development milestone
 
 - Reuse small in-memory favicons when lifting a tab. Skip redundant tab updates and avoid scanning dormant pages for sleep candidates.
 
