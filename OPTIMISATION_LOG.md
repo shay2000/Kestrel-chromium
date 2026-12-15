@@ -1,5 +1,9 @@
 # Application cleanup and optimisation
 
+### 1.2.2 · 15 December 2026
+
+[Interaction recording](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672181834/artifacts/16943070898) and [event log](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672181834/artifacts/16942231693) at d3d1d77. On the virtual 60 Hz display, gaps between changed Assistant page edges were 50, 67, 33 and 67 ms during opening. Native frame updates took 12.6, 3.4, 15.9, 4.7 and 2.7 ms. This leaves time between callbacks unexplained. Rail opening gaps were 66, 50 and 17 ms. The failed draft check left the panel open, invalidating subsequent resize checks. Re-run with cleanup and use scripts/measure-macos-motion.py on the recording directory. Verify physical 60 Hz and ProMotion screens separately.
+
 ### 1.1.9 · 15 December 2026
 
 [Repeat comparison](https://github.com/shay2000/Kestrel-chromium/actions/runs/49583674214/artifacts/16904340358) after avoiding unnecessary rail scrolls and sampling pinned accents from the existing thumbnail. Median switches were 509.1 ms for 1.1.8, 477.4 ms for e18b1f4 and 405.8 ms for Ardia. Launch medians were 3970.8, 4869.8 and 1859.2 ms respectively. Both comparisons showed six-page memory down by about 38 MiB against 1.1.8. Switch and launch differences reversed direction. Three samples on each host cannot establish a speedup.

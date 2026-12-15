@@ -1,5 +1,15 @@
 # Current implementation handoff
 
+## 1.2.2 development · 15 December 2026
+
+Use File → New Private Window or Shift-Command-N. Each window has one temporary page. Command-L edits the address, Escape restores it and Command-R reloads. Downloads, pop-ups and the page context menu are disabled. Ordinary extension coverage does not establish private-window extension support. Private browsing cannot hide requests from websites or the network.
+
+- The [debugger replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/49671111512) traced the private navigation crash to an over-release in the CEF request-context comparison. Keep the consumed reference alive through the call and never release it twice. Reapply the patch through the build script on older checkouts.
+- [Two concurrent windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/49671943033/artifacts/16942457295) retained separate cookies and local storage across reload. Closing the second preserved the first. After quit the ordinary history database contained only the ordinary visits for the fixture and preferences contained no private addresses. Repeat with audit_settings and windows_only after changes.
+- [MCP clients](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672509825) exercised Claude Code, Codex, Kilo and Tencent CodeBuddy CLI discovery and revoked connections. WorkBuddy desktop remains separate. The same job tested synthetic bookmark conflicts, offline deletion and encrypted recovery. Remote sync remains disabled.
+- The [failed Assistant check](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672181834) opened the panel without accepting a draft. Commit ffbec81 returns focus to the owning document and waits for the field to be focused before typing. Run audit_interactions and verify assistant-focused.png and both resize directions.
+- Keep 1.2.0 reserved for deferred password work. See [performance measurements](OPTIMISATION_LOG.md) before making display-rate claims.
+
 ## 1.1.9 development build · 15 December 2026
 
 [Apple Silicon DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485/artifacts/16905891679) from b48c221. Ad-hoc signing, no public tag. The [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485) passed with [653 Swift tests passing and five opt-in skips](https://github.com/shay2000/Kestrel-chromium/actions/runs/49588531485/artifacts/16906120720). The skips cover live on-device decisions, two Codex browser decisions or reads, an isolated Codex runtime launch and a live WorkBuddy proposal.
@@ -9,10 +19,8 @@
 - [Client acceptance](https://github.com/shay2000/Kestrel-chromium/actions/runs/49586060727) passed client discovery and revoked URL rejection. [Native Store matrix](https://github.com/shay2000/Kestrel-chromium/actions/runs/49580517261/artifacts/16900252639) passed for Google Translate, Dark Reader, uBlock Origin Lite and Bitwarden. This covers installation, popup and restart. No account sign-in or vault use.
 - [Interaction run](https://github.com/shay2000/Kestrel-chromium/actions/runs/49585105405) passed the native Store and local extension flows. Check the timing data below before making any refresh-rate claim.
 
-Keep VERSION at 1.1.9 until the performance gate in ROADMAP.md is reviewed. Findings and the tab-switch regression are in [the measurement log](OPTIMISATION_LOG.md). All following work is staged on audit/motion-and-extension-install. No release tag or password-management changes.
 
 - [Signed extension and local companion](https://github.com/shay2000/Kestrel-chromium/actions/runs/49579419525/artifacts/16899698562) passed. The hosted runner registers only the signed fixture ID. The worker must receive the expected response before the page can display Origin active. Verified opt-out after restart. A third-party installer may use a different host registration location. Retest on a clean machine with each vendor before claiming compatibility. [Settings panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/49580503438/artifacts/16901825926) passed including the manifest disclosure. Treat declared permissions and active runtime behaviour separately.
-- Private window entry is restricted to desktop diagnostics. Check request context identity, storage, focus, command routing and history before enabling it for users. Keep downloads and pop-ups disabled. Use the disposable loopback test in reading_checks.
 - To verify hot moves, use two ordinary windows and Tabs → Move Tab to Window. Move the draft both ways. Check one request, edits, back history, close callbacks, mute, popup and download ownership. Reject locked pages and stale destinations. Secondary windows remain memory-only.
 - Check Navigate → Playback on single-player pages. Test seek boundaries and streams separately. General → Manage bookmarks supports editing and filtering beyond 30 results. Reopen after edits to check persistence and duplicate prevention.
 - A tab or ordinary window change revokes the current MCP grant and cancels pending approvals. Test switching away and back before completing a tool. Keep remote sync off until the recovery, deletion and key-revocation tests are complete.
