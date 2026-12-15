@@ -85,6 +85,19 @@ The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chro
 - [x] Keep the focused tab and split within the opt-in session budget. Verify recovery across clean and interrupted exits.
 - [x] Make missing local imports visible and require renewed approval for replacement packages.
 
+## Active plan after 1.1.8
+
+Keep SwiftUI and CEF. Password management, credential autofill and passkey changes are deferred. Each item needs Mac acceptance before it can be marked complete. Version numbers here describe planned milestones, not published tags.
+
+- [ ] **1.1.9 · Performance**. Eliminate the drag placeholder, avoid redundant updates and measure actual sidebar positions. Compare startup, switching and idle costs on the same machine. Stress the rail at 50, 100 and 200 restored pages. Record the real panel refresh rate separately from timing simulations.
+- [ ] **1.2.1 · Extension compatibility**. Validate signed worker identity, host permissions, a native companion round trip and disabled state on restart. Distinguish declared capabilities from observed activity.
+- [ ] **1.2.2 · Privacy**. Isolate private windows from ordinary history, cookies, suggestions, restoration, MCP and other private windows. Test using disposable loopback storage and verify per-site exceptions.
+- [ ] **1.2.3 · Windows and workspaces**. Support moving a live tab across windows without losing a draft. Verify cancellation, pinned tabs, splits and closed destinations.
+- [ ] **1.2.4 · Media**. Improve playback controls and automatic PiP handoff. Exercise seeking, pausing, switching, fullscreen and active media during sleep. Keep DRM compatibility separate.
+- [ ] **1.2.5 · Bookmarks**. Manage, filter and edit bookmarks. Prove portable migration first. Encrypted sync requires the recovery, conflict and lost-device checks in [the research plan](docs/FOLLOW_UP_RESEARCH.md).
+- [ ] **1.2.6 · MCP**. Make active permissions, cancellation and recent activity easier to inspect, with no persisted page content. Exercise actual client setup and stale grants.
+- [ ] **1.3.0 · Readiness**. Repeat the complete suite, accessibility, light and dark appearance, Reduce Motion, keyboard navigation, extension matrix and clean upgrade tests. Record exclusions and signing status.
+
 ## Follow-up research
 
 [Proposed designs, offline behaviour and acceptance tests](docs/FOLLOW_UP_RESEARCH.md)
