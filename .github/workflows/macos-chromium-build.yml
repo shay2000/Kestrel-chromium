@@ -28,6 +28,9 @@ jobs:
           swift --version
           uname -m
 
+      - name: Verify bounded CEF download retries
+        run: bash scripts/test-cef-bundle.sh
+
       - name: Verify native overlay hit testing and ownership
         shell: bash
         run: |

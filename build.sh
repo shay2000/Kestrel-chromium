@@ -24,10 +24,7 @@ esac
 cd "$ROOT"
 swift package resolve
 bash "$ROOT/scripts/apply-cefswift-patches.sh"
-swift package \
-  --allow-writing-to-package-directory \
-  --allow-network-connections all \
-  cef bundle \
+bash "$ROOT/scripts/cef-bundle.sh" \
   --product Kestrel \
   --configuration "$CONFIG" \
   --output "$BUILD_DIR" \
