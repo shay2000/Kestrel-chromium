@@ -3,6 +3,25 @@ import XCTest
 @testable import KestrelWebKit
 
 final class TransferTests: XCTestCase {
+    func testLocalBookmarkExportRoundTrip() throws {
+        var page = BrowserBookmark(title: "Station", urlString: "https://example.org/route", faviconURL: "https://example.org/private")
+        page.tags = ["Rail", "Maps"]
+        let blocked = ["https://example.org/?q=private", "https://example.org/#private",
+                       "https://user:private@example.org/", "https://example.org/mcp/private", "file:///private"]
+        let export = try BrowserTransfer.exportBookmarks([page] + blocked.map { BrowserBookmark(title: "private", urlString: $0) })
+        XCTAssertEqual(export.skipped, blocked.count)
+        XCTAssertFalse(String(decoding: export.data, as: UTF8.self).contains("private"))
+        let source = try BrowserTransfer.parse(export.data, filename: "links.json")
+        let plan = source.review(bookmarks: [], history: [], tabs: [], selected: [.bookmarks])
+        XCTAssertEqual(plan.pages[.bookmarks]?.count, 1)
+        let restored = try XCTUnwrap(plan.pages[.bookmarks]?.first)
+        XCTAssertEqual(restored.tags, page.tags)
+        XCTAssertEqual(restored.urlString, page.urlString)
+        XCTAssertEqual(restored.title, page.title)
+        XCTAssertNil(restored.faviconURL)
+        XCTAssertNotEqual(restored.id, page.id)
+    }
+
     func testConsentConflictsCapacityAndRepeat() throws {
         let bytes = Data(#"{"kestrelLinks":1,"bookmarks":[{"url":"https://user:pass@example.org"}],"tabs":[{"url":"https://example.org/a"},{"url":"https://example.org/b"}],"pins":[{"url":"https://EXAMPLE.org/a"}],"history":[{"url":"https://example.org/a?q=private"},{"url":"https://example.org/mcp/token"}]}"#.utf8)
         let source = try BrowserTransfer.parse(bytes, filename: "links.json")

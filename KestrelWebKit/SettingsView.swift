@@ -479,6 +479,8 @@ struct SettingsView: View {
             }
             if !settings.bookmarks.isEmpty {
                 DisclosureGroup("Manage bookmarks") {
+                    Button("Export bookmarks…") { exportBookmarks() }
+                        .help("Save eligible names, links and tags in an unencrypted JSON file")
                     TextField("Filter bookmarks", text: $bookmarkFilter)
                         .onChange(of: bookmarkFilter) { bookmarkLimit = 30 }
                     let matches = settings.bookmarks.filter { item in
@@ -1145,6 +1147,27 @@ struct SettingsView: View {
         static let defaultValue: String? = nil
         static func reduce(value: inout String?, nextValue: () -> String?) {
             if let next = nextValue() { value = next }
+        }
+    }
+
+    private func exportBookmarks() {
+        do {
+            let items = settings.bookmarks
+            let export = try BrowserTransfer.exportBookmarks(items)
+            let count = items.count - export.skipped
+            guard count > 0 else {
+                browserBookmarkMessage = "No eligible links. Links with credentials, queries, fragments or MCP paths are excluded."
+                return
+            }
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.json]
+            panel.nameFieldStringValue = "Kestrel Bookmarks.json"
+            panel.message = "Save \(count) bookmarks with names, links and tags as unencrypted JSON. Skipped \(export.skipped) links with queries, fragments, credentials, MCP paths or unsupported addresses."
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            try export.data.write(to: url, options: .atomic)
+            browserBookmarkMessage = "Exported \(count) bookmarks. Skipped \(export.skipped)."
+        } catch {
+            browserBookmarkMessage = "Could not export bookmarks. " + error.localizedDescription
         }
     }
 

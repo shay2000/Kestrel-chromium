@@ -7,7 +7,42 @@ struct BrowserTransfer: Identifiable {
         case bookmarks, history, tabs, pins
         var label: String { self == .history ? "History suggestions" : rawValue.capitalized }
     }
-    struct Link: Decodable { let url: String; let title: String? }
+    struct Link: Codable {
+        let url: String
+        let title: String?
+        let tags: [String]?
+    }
+
+    private struct BookmarkExport: Encodable {
+        let kestrelLinks = 1
+        let bookmarks: [Link]
+    }
+
+    /// Explicit local export only. Skip whole links with potentially sensitive
+    /// query/fragment fields instead of changing the destination silently.
+    static func exportBookmarks(_ items: [BrowserBookmark]) throws -> (data: Data, skipped: Int) {
+        guard items.count <= BrowserBookmarkImporter.maximumBookmarks else {
+            throw BrowserBookmarkImporter.ImportError.fileTooLarge
+        }
+        let links = items.compactMap { page -> Link? in
+            guard page.urlString.utf8.count <= 2048, page.normalizedURLString != nil,
+                  let url = URL(string: page.urlString), url.query == nil, url.fragment == nil,
+                  !url.path.lowercased().contains("/mcp/") else { return nil }
+            return Link(url: page.urlString, title: String(page.title.prefix(160)), tags: boundedTags(page.tags))
+        }
+        let data = try JSONEncoder().encode(BookmarkExport(bookmarks: links))
+        guard data.count <= BrowserBookmarkImporter.maximumFileBytes else {
+            throw BrowserBookmarkImporter.ImportError.fileTooLarge
+        }
+        return (data, items.count - links.count)
+    }
+
+    private static func boundedTags(_ tags: [String]?) -> [String]? {
+        guard let tags else { return nil }
+        let values = tags.prefix(10).map { String($0.prefix(36)) }.filter { !$0.isEmpty }
+        return values.isEmpty ? nil : values
+    }
+
     let id = UUID()
     var pages: [Field: [BrowserBookmark]] = [:]
     var conflicts: [Field: Int] = [:]
@@ -57,7 +92,11 @@ struct BrowserTransfer: Identifiable {
                 count += raw.count
                 guard count <= BrowserBookmarkImporter.maximumBookmarks else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
                 let links = try JSONDecoder().decode([Link].self, from: JSONSerialization.data(withJSONObject: raw))
-                result.pages[field] = links.map { BrowserBookmark(title: $0.title ?? "", urlString: $0.url) }
+                result.pages[field] = links.map { link in
+                    var page = BrowserBookmark(title: link.title ?? "", urlString: link.url)
+                    if field == .bookmarks { page.tags = boundedTags(link.tags) }
+                    return page
+                }
             }
         } else {
             result.pages[.bookmarks] = try BrowserBookmarkImporter.records(data: data, filename: filename)
@@ -74,7 +113,9 @@ struct BrowserTransfer: Identifiable {
                     result.excluded += 1
                     return nil
                 }
-                return BrowserBookmark(title: String(item.title.prefix(160)), urlString: item.urlString)
+                var page = BrowserBookmark(title: String(item.title.prefix(160)), urlString: item.urlString)
+                page.tags = item.tags
+                return page
             }
         }
         return result
