@@ -382,7 +382,7 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
 }
 // Handle only this known runner prompt, by a real pointer click. Denying LAN
 // discovery keeps ordinary web/loopback testing independent of that permission.
-if ["dismiss-local-network", "deny-test-device"].contains(arguments[2]) {
+if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contains(arguments[2]) {
     guard arguments.count == 4 else { fail("A prompt screenshot path is required") }
     let url = URL(fileURLWithPath: arguments[3])
     let capture = Process()
@@ -399,14 +399,30 @@ if ["dismiss-local-network", "deny-test-device"].contains(arguments[2]) {
         return (candidate.string, node.boundingBox)
     }
     let words = lines.map { $0.0.lowercased() }.joined(separator: " ")
-    let buttons = lines.filter { ["Don't Allow", "Don’t Allow"].contains($0.0) }
+    let imageSetting = arguments[2] == "fixture-image-setting"
+    var buttons = lines.filter { ["Don't Allow", "Don’t Allow"].contains($0.0) }
     var dismissed = false
     let device = arguments[2] == "deny-test-device"
     let matchesPrompt = device
         ? (ProcessInfo.processInfo.environment["CI"] == "true" && (words.contains("would like to access") || words.contains("this request for the current session"))
             && (words.contains("microphone") || words.contains("camera")))
         : (words.contains("find") && words.contains("devices") && words.contains("local networks"))
-    if words.contains("kestrel"), matchesPrompt, buttons.count == 1 {
+    if imageSetting {
+        // Only the disposable loopback origin on the hosted runner. Match
+        // the Images row by its label, independent of resolution and zoom.
+        let rows = lines.filter { $0.0 == "Images" }
+        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              words.contains("127.0.0.1"), words.contains("reset permissions"),
+              rows.count == 1 else { fail("Missing loopback Images row") }
+        let row = rows[0].1
+        buttons = lines.filter { label, box in
+            (label.hasPrefix("Allow") || label.hasPrefix("Block")) &&
+                box.minX > row.maxX && abs(box.midY - row.midY) < row.height
+        }
+        guard buttons.count == 1 else { fail("Ambiguous Images selection") }
+    }
+    if words.contains("kestrel"), matchesPrompt || imageSetting, buttons.count == 1 {
         let screen = CGDisplayBounds(CGMainDisplayID())
         let box = buttons[0].1
         let point = CGPoint(x: screen.minX + screen.width * box.midX, y: screen.minY + screen.height * (1 - box.midY))
@@ -418,7 +434,7 @@ if ["dismiss-local-network", "deny-test-device"].contains(arguments[2]) {
         }
         dismissed = true
     }
-    let result: [String: Any] = ["dismissed": dismissed, "choice": dismissed ? "Don't Allow" : "none"]
+    let result: [String: Any] = ["dismissed": dismissed, "choice": dismissed ? buttons[0].0 : "none"]
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]))
     exit(0)
 }

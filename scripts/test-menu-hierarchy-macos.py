@@ -1390,6 +1390,22 @@ class MenuAudit:
             def do_GET(self):
                 visits.append(self.path)
                 self.send_response(200)
+                if self.path.startswith("/pixel/"):
+                    self.send_header("Content-Type", "image/svg+xml")
+                    self.end_headers()
+                    self.wfile.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>')
+                    return
+                if self.path.startswith("/images/"):
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    self.wfile.write(b"""<title>Garden</title><h1>Garden</h1><script>
+                        const image = new Image(), stage = location.pathname.split('/').pop();
+                        image.onload = () => fetch('/loaded/' + stage);
+                        image.onerror = () => fetch('/blocked/' + stage);
+                        image.src = '/pixel/' + stage;
+                        document.body.appendChild(image);
+                    </script>""")
+                    return
                 if self.path.startswith("/isolation/"):
                     self.send_header("Content-Type", "text/html")
                     self.end_headers()
@@ -1578,6 +1594,35 @@ class MenuAudit:
                 time.sleep(2)
                 screen("permissions", "Permissions", "Camera")
 
+            def image_exception():
+                def change(stage, code):
+                    helper_call(self.helper, self.pid, "pointer", "Site settings")
+                    time.sleep(2)
+                    path = self.out / f"screens/kestrel-settings-images-{stage}.png"
+                    helper_call(self.helper, self.pid, "fixture-image-setting", path)
+                    time.sleep(0.5)
+                    self.key(code)
+                    self.key(36)
+                    screen("images-" + stage, "Images")
+                    self.key(13, "command")
+                    time.sleep(0.8)
+
+                load("/images/baseline")
+                self.wait(lambda: "/loaded/baseline" in visits, "image loads by default")
+                change("block", 11)  # B selects Block in the native dropdown.
+                try:
+                    load("/images/restricted")
+                    self.wait(lambda: "/blocked/restricted" in visits, "blocked image error")
+                    if "/pixel/restricted" in visits:
+                        raise RuntimeError("Blocked image reached the server")
+                    run(["open", "-a", str(self.app), f"http://localhost:{server.server_port}/images/control"])
+                    self.wait(lambda: "/loaded/control" in visits, "different host still loads images")
+                finally:
+                    load("/meadow")
+                    change("default", 115)  # Home selects the first entry, Allow (default).
+                load("/images/restored")
+                self.wait(lambda: "/loaded/restored" in visits, "default image loading restored")
+
             def deny_discovery(stage):
                 # Both Kestrel and its print helper can trigger a macOS prompt.
                 # Decline only the known discovery request, including after save.
@@ -1737,8 +1782,9 @@ class MenuAudit:
                 cases = [reader, panes, compact, transfer_window]
                 if os.getenv("KESTREL_WINDOWS_ONLY") != "true":
                     cases += [search, recent, library, history, zoom, translation, permissions, printing, pdf]
-                # Keep the experimental window last to avoid a crash reporter
-                # intercepting clicks intended for other windows.
+                if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
+                    cases.append(image_exception)
+                # The isolation check explicitly quits to inspect history on disk.
                 for check in cases + [isolation]:
                     self.close()
                     visits.clear()
