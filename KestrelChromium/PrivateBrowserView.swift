@@ -9,6 +9,7 @@ struct PrivateBrowserView: View {
     @State private var model = makeModel()
     @State private var address = ""
     @State private var ready = false
+    @State private var invalidAddress = false
     @FocusState private var editing: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -25,14 +26,22 @@ struct PrivateBrowserView: View {
 
     private static func allowed(_ url: URL?) -> Bool {
         guard let url, let scheme = url.scheme?.lowercased() else { return false }
-        return ["https", "http"].contains(scheme) && url.host != nil
+        return ["https", "http"].contains(scheme) && url.host?.isEmpty == false &&
+            url.user == nil && url.password == nil
     }
 
     private func submit() {
         guard ready, let profile = model.options.profile,
-              model.browser?.usesPrivateProfile(profile) == true,
-              let url = URLNormalisation.destinationURL(from: address, searchEngine: searchEngine),
-              Self.allowed(url) else { return }
+              model.browser?.usesPrivateProfile(profile) == true else {
+            ready = false
+            return
+        }
+        guard let url = URLNormalisation.destinationURL(from: address, searchEngine: searchEngine),
+              Self.allowed(url) else {
+            invalidAddress = true
+            return
+        }
+        invalidAddress = false
         editing = false
         // Leave the field editor's submit callback before CEF can dispatch
         // native focus or navigation callbacks. Let the delegate mirror the URL.
@@ -49,13 +58,19 @@ struct PrivateBrowserView: View {
                 Button("Back", systemImage: "chevron.left", action: model.goBack).disabled(!model.canGoBack)
                 Button("Forward", systemImage: "chevron.right", action: model.goForward).disabled(!model.canGoForward)
                 Button("Reload", systemImage: "arrow.clockwise", action: model.reload)
+                    .keyboardShortcut("r")
                 TextField("Search or enter a website", text: $address)
                     .textFieldStyle(.roundedBorder).focused($editing)
                     .disableAutocorrection(true).onSubmit(submit)
+                    .onChange(of: address) { invalidAddress = false }
                     .disabled(!ready)
                 Button("Close Private Window", systemImage: "xmark", action: { dismiss() })
             }
             .labelStyle(.iconOnly).padding(10)
+            if invalidAddress {
+                Text("Enter a search or an HTTP or HTTPS address without credentials.")
+                    .font(.callout).foregroundStyle(.secondary).padding(.bottom, 8)
+            }
             Divider()
             CefWebView(model: model)
                 .overlay {
@@ -67,6 +82,7 @@ struct PrivateBrowserView: View {
                 }
         }
         .frame(minWidth: 620, minHeight: 420)
+        .background(PrivateWindowMarker().frame(width: 0, height: 0))
         .onChange(of: model.browser?.id, initial: true) {
             ready = false
             guard let browser = model.browser, let profile = model.options.profile,
@@ -79,4 +95,17 @@ struct PrivateBrowserView: View {
             if !editing, Self.allowed(model.url) { address = model.url?.absoluteString ?? "" }
         }
     }
+}
+
+/// Exclude the entire private scene from AppKit restoration, including
+/// the address field's editor state. The ordinary window registry stays separate.
+private struct PrivateWindowMarker: NSViewRepresentable {
+    final class Marker: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { BrowserWindowFocus.registerPrivate(window) }
+        }
+    }
+    func makeNSView(context: Context) -> Marker { Marker() }
+    func updateNSView(_ view: Marker, context: Context) {}
 }

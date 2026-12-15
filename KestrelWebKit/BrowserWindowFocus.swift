@@ -7,6 +7,18 @@ import AppKit
 enum BrowserWindowFocus {
     private static let browserWindows = NSHashTable<NSWindow>.weakObjects()
 
+    private static let privateWindows = NSHashTable<NSWindow>.weakObjects()
+
+    static func registerPrivate(_ window: NSWindow) {
+        window.isRestorable = false
+        privateWindows.add(window)
+    }
+
+    static var privateWindowActive: Bool {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return false }
+        return privateWindows.contains(window.sheetParent ?? window.parent ?? window)
+    }
+
     static func register(_ window: NSWindow) { browserWindows.add(window) }
 
     static var keyboardOwner: NSWindow? {

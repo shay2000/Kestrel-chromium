@@ -1466,12 +1466,35 @@ class MenuAudit:
                     self.key(36)
                     self.wait(lambda: f"/observed/{name}/empty/empty" in visits, "fresh " + name)
                     screen("private-loaded-" + name, "Storage test")
-                    helper_call(self.helper, self.pid, "pointer", "Reload")
+                    self.key(15, "command")
                     self.wait(lambda: f"/observed/{name}/{name}/set" in visits, "same session on reload")
-                    self.key(13, "command")
-                    time.sleep(0.7)
+                # Both windows are open. Closing the second must not clear the first.
+                self.key(13, "command")
+                time.sleep(0.9)
+                first_count = visits.count("/observed/first/first/set")
+                self.key(15, "command")
+                self.wait(lambda: visits.count("/observed/first/first/set") > first_count, "first window retains its data")
+                self.key(13, "command")
+                time.sleep(0.9)
                 load("/isolation/return")
                 self.wait(lambda: "/observed/return/ordinary/set" in visits, "ordinary session intact")
+                self.key(12, "command")
+                self.wait(lambda: process_id(self.executable) is None, "clean exit after private windows")
+                import sqlite3
+                bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+                history = Path.home() / "Library/Application Support" / bundle / "CefSwift/Default/History"
+                with sqlite3.connect(history.as_uri()+"?mode=ro", uri=True) as db:
+                    paths = {url.rsplit("/", 1)[-1] for url, in db.execute(
+                        "SELECT url FROM urls WHERE url LIKE ?", (base+"/isolation/%",))}
+                if paths != {"ordinary", "return"}:
+                    raise RuntimeError(f"Unexpected ordinary history after private browsing {paths}")
+                prefs = self.out / "isolation-preferences.plist"
+                run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")),
+                     bundle, "--export", str(prefs)], timeout=60)
+                stored = plistlib.loads(prefs.read_bytes())
+                for key, value in stored.items():
+                    if any("/isolation/" + name in str(value) for name in ("first", "second")):
+                        raise RuntimeError("Private URL persisted in " + key)
 
             def library():
                 load("/meadow")

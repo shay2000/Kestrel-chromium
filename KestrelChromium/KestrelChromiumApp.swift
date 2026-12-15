@@ -207,7 +207,7 @@ struct KestrelChromiumApp: CefSwiftApp {
             control?.revokeOnSelectionChange()
         }
         control.current = { [weak windows] in
-            guard BrowserProfile.activeID == nil, let tabs = windows?.active,
+            guard BrowserProfile.activeID == nil, !BrowserWindowFocus.privateWindowActive, let tabs = windows?.active,
                   let context = tabs.currentActionContext, !tabs.selectedBrowser.isLoading,
                   tabs.selectedBrowser.navigationFailure == nil else { return nil }
             return MCPControl.Page(context: context, document: tabs.selectedBrowser.documentID)
@@ -324,6 +324,9 @@ struct KestrelChromiumApp: CefSwiftApp {
                 .preferredColorScheme(branding.colorScheme)
                 .focusedSceneValue(\.isBrowserWindow, false)
                 .onAppear { mcpServer.control.revokeOnSelectionChange() }
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+                    if BrowserWindowFocus.privateWindowActive { mcpServer.control.revokeOnSelectionChange() }
+                }
         }
         .commandsRemoved()
         .handlesExternalEvents(matching: [])

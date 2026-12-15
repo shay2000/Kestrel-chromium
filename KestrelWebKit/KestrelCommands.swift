@@ -18,6 +18,12 @@ struct KestrelCommands: Commands {
     @FocusedValue(\.isBrowserWindow) private var browserFocus
 
     var body: some Commands {
+        CommandGroup(after: .newItem) {
+            if CommandLine.arguments.contains("--kestrel-desktop-audit") {
+                Button("New Private Window") { openWindow(id: "private") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+        }
         // Private windows opt out of every command targeting the last ordinary document.
         if browserFocus != false { documentCommands }
     }
@@ -37,10 +43,6 @@ struct KestrelCommands: Commands {
         }
 
         CommandGroup(after: .newItem) {
-            if CommandLine.arguments.contains("--kestrel-desktop-audit") {
-                Button("New Private Window") { openWindow(id: "private") }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-            }
             Button("New Tab") {
                 withAnimation(.snappy(duration: 0.20)) { tabs.newTabCommand() }
             }
