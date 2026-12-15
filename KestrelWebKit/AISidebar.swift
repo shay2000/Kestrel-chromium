@@ -59,6 +59,7 @@ struct AISidebar: View {
     let width: CGFloat
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colourScheme
+    @Environment(\.panelInteractive) private var panelInteractive
     @FocusState private var inputFocused: Bool
     @State private var modelPickerIsPresented = false
     @State private var historyPopoverIsPresented = false
@@ -143,11 +144,12 @@ struct AISidebar: View {
         .onAppear {
             pinnedPageContext = chat.lastPageContext
         }
-        .task(id: chat.currentConversationID) {
+        .task(id: panelInteractive ? chat.currentConversationID : nil) {
+            // Let AppKit finish attaching the editor after the final layout.
+            // A reversed slide cancels this task before it can take focus.
             inputFocused = false
-            // Wait until the animated sidebar has joined the key window;
-            // otherwise WebKit can retain the field-editor focus.
-            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard panelInteractive else { return }
+            await Task.yield()
             guard !Task.isCancelled else { return }
             inputFocused = true
         }

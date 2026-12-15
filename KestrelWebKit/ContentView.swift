@@ -32,7 +32,16 @@ private struct BrowserViewportHeightKey: EnvironmentKey {
     static let defaultValue: CGFloat = 900
 }
 
+private struct PanelInteractiveKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 extension EnvironmentValues {
+    var panelInteractive: Bool {
+        get { self[PanelInteractiveKey.self] }
+        set { self[PanelInteractiveKey.self] = newValue }
+    }
+
     var browserViewportHeight: CGFloat {
         get { self[BrowserViewportHeightKey.self] }
         set { self[BrowserViewportHeightKey.self] = newValue }
@@ -919,6 +928,8 @@ private struct SlidingChrome<Panel: View>: View {
         .frame(width: width * fraction, alignment: alignment)
         .clipped()
         .allowsHitTesting(open && fraction == 1)
+        .accessibilityHidden(!open || fraction != 1)
+        .environment(\.panelInteractive, open && fraction == 1)
         .background {
             if !reduceMotion {
                 PanelFrameClock(target: target, progress: $progress)

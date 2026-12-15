@@ -188,7 +188,9 @@ class Audit:
                         with self.panel_log.open("rb") as stream:
                             stream.seek(offset)
                             for line in stream.read().decode(errors="replace").splitlines():
-                                if line.startswith("KESTREL_PANEL "):
+                                if line.startswith("KESTREL_PANEL resize_ms="):
+                                    self.record(name + " native resize", duration_ms=float(line.split("=")[1]))
+                                elif line.startswith("KESTREL_PANEL "):
                                     self.record(name + " display link", delivery=line)
                 self.wait(visible, name + " reached its expected state")
                 self.record(name, verification_elapsed_ms=round((time.monotonic() - began) * 1000))
@@ -289,6 +291,12 @@ class Audit:
                     lambda: self.count("Attach a file or tab") == 0)
         self.motion("assistant-sidebar-show", lambda: self.key(14, "command"),
                     lambda: self.count("Assistant message") == 1)
+        self.probe("native-key", "Meadow draft")
+        self.wait(lambda: "Meadow draft" in self.probe("fields", "Assistant message"),
+                  "assistant accepts an unsent draft without another click")
+        self.snapshot("assistant-focused", "Meadow draft")
+        self.key(0, "command")
+        self.key(51)
         self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
                     lambda: self.count("Assistant message") == 0)
         self.snapshot("motion-final", "Local browser check")

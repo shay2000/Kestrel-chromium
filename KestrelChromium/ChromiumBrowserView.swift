@@ -207,11 +207,26 @@ private final class PersistentChromeHostView: NSView {
            page.appearance === window.effectiveAppearance {
             let target = cardFrame(in: window)
             if page.frame.height == target.height {
-                if page.frame != target { page.setFrame(target, display: false) }
+                resizePage(page, to: target)
                 return
             }
         }
         updateOverlay()
+    }
+
+    private static let auditMotion = CommandLine.arguments.contains("--kestrel-motion-audit")
+
+    private func resizePage(_ page: NSWindow, to target: CGRect) {
+        guard page.frame != target else { return }
+        guard Self.auditMotion else {
+            page.setFrame(target, display: false)
+            return
+        }
+        let start = ProcessInfo.processInfo.systemUptime
+        page.setFrame(target, display: false)
+        let duration = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        let line = "KESTREL_PANEL resize_ms=\(duration)\n"
+        try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
     }
 
     private func cardFrame(in window: NSWindow) -> CGRect {
@@ -273,7 +288,7 @@ private final class PersistentChromeHostView: NSView {
             }
             if overlay.appearance !== window.effectiveAppearance { overlay.appearance = window.effectiveAppearance }
             let target = cardFrame(in: window)
-            if overlay.frame != target { overlay.setFrame(target, display: false) }
+            resizePage(overlay, to: target)
             if let root = browser.rootView {
                 CefBrowserRegistry.setPageLayout(for: browser.browser, root: root, headerHeight: headerHeight)
                 updateNativeOverlay()
