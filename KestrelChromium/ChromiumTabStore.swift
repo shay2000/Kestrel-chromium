@@ -304,7 +304,7 @@ final class TabStore: ObservableObject {
               let model = webViews[playback.id], !selectedBrowser.isLoading,
               selectedBrowser.documentID == playback.document,
               command == .toggle || playback.seekable else { return }
-        model.executeJavaScript(TabMediaProbe.command(command))
+        model.kestrelExecuteJavaScript(TabMediaProbe.command(command))
     }
 
     private func sampleMedia() async {

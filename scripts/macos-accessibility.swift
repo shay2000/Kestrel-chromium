@@ -445,6 +445,10 @@ func frame(_ node: AXUIElement) -> CGRect? {
     var size = CGSize.zero
     guard AXValueGetValue(unsafeBitCast(rawPoint, to: AXValue.self), .cgPoint, &point),
           AXValueGetValue(unsafeBitCast(rawSize, to: AXValue.self), .cgSize, &size) else { return nil }
+    // AppKit may report a transient offscreen node with infinite coordinates.
+    // Keep its accessibility labels while omitting unrepresentable geometry.
+    guard [point.x, point.y, size.width, size.height, point.x + size.width, point.y + size.height]
+        .allSatisfy(\.isFinite) else { return nil }
     return CGRect(origin: point, size: size)
 }
 // CEF hosts each page in a native child window. A split has two sibling

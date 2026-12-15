@@ -1070,8 +1070,9 @@ class MenuAudit:
                     self.start()
                     start_video("/video")
                     if not tab and not window:
+                        pauses = events.count("pause")
                         command("Navigate|Playback|Play or Pause")
-                        self.wait(lambda: "pause" in events, "pause from menu")
+                        self.wait(lambda: events.count("pause") > pauses, "pause from menu")
                         count = events.count("playing")
                         command("Navigate|Playback|Play or Pause")
                         self.wait(lambda: events.count("playing") > count, "resume from menu")
