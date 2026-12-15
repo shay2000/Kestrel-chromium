@@ -60,6 +60,10 @@ on:
         description: With audit_settings, run only groups, workspaces, profiles and crowded rail
         type: boolean
         default: false
+      windows_only:
+        description: With audit_settings, check live moves, compact windows, splits, Reader and private storage
+        type: boolean
+        default: false
       reading_only:
         description: With audit_settings, run downloads, reading, tab search, history, zoom, print and PDF checks
         type: boolean
@@ -414,7 +418,7 @@ jobs:
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Verify the published 1.0.4 preview for the upgrade and rollback test
-        if: inputs.audit_settings && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only
+        if: inputs.audit_settings && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -444,6 +448,7 @@ jobs:
         id: full-menu-audit
         env:
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}
+          KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}
           KESTREL_READING_ONLY: ${{ inputs.reading_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}
         if: inputs.audit_full_menus || inputs.audit_settings

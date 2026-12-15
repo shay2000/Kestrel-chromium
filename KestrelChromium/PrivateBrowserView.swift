@@ -34,7 +34,12 @@ struct PrivateBrowserView: View {
               let url = URLNormalisation.destinationURL(from: address, searchEngine: searchEngine),
               Self.allowed(url) else { return }
         editing = false
-        model.load(url)
+        // Leave the field editor's submit callback before CEF can dispatch
+        // native focus or navigation callbacks. Let the delegate mirror the URL.
+        DispatchQueue.main.async { [weak model] in
+            guard let browser = model?.browser, browser.usesPrivateProfile(profile) else { return }
+            browser.load(url)
+        }
     }
 
     var body: some View {

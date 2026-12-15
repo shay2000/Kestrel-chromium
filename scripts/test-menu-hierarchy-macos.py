@@ -1692,8 +1692,12 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                for check in [transfer_window, isolation, search, reader, panes, compact, recent, library, history, zoom,
-                              translation, permissions, printing, pdf]:
+                cases = [reader, panes, compact, transfer_window]
+                if os.getenv("KESTREL_WINDOWS_ONLY") != "true":
+                    cases += [search, recent, library, history, zoom, translation, permissions, printing, pdf]
+                # Keep the experimental window last to avoid a crash reporter
+                # intercepting clicks intended for other windows.
+                for check in cases + [isolation]:
                     self.close()
                     visits.clear()
                     self.start()
@@ -1704,6 +1708,21 @@ class MenuAudit:
                     except Exception as error:
                         screen("error-"+check.__name__)
                         self.errors.append(f"reading/{check.__name__}: {error}")
+                        if not process_id(self.executable) and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
+                            # Retain symbols only for this exact process on a disposable runner.
+                            reports = Path.home() / "Library/Logs/DiagnosticReports"
+                            for path in reports.glob("Kestrel*.ips"):
+                                try:
+                                    report = json.loads(path.read_text().split("\n", 1)[1])
+                                    if report.get("pid") != self.pid:
+                                        continue
+                                    frames = [f.get("symbol", str(f.get("imageOffset")))[:220]
+                                              for t in report["threads"] if t.get("triggered")
+                                              for f in t.get("frames", [])[:36]]
+                                    write_json(self.out / f"screens/kestrel-settings-{check.__name__}-stack.json",
+                                               dict(exception=report.get("exception", {}).get("type"), frames=frames))
+                                except (OSError, ValueError, KeyError, IndexError, TypeError):
+                                    continue
             finally:
                 server.shutdown()
 
@@ -1997,6 +2016,8 @@ class MenuAudit:
                 if os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
+                elif os.getenv("KESTREL_WINDOWS_ONLY") == "true":
+                    checks = [self.reading_checks]
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
                     checks = [self.download_checks, self.session_checks, self.crowded_rail_checks, self.reading_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
