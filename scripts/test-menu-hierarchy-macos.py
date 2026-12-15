@@ -1345,6 +1345,18 @@ class MenuAudit:
             def do_GET(self):
                 visits.append(self.path)
                 self.send_response(200)
+                if self.path.startswith("/isolation/"):
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    self.wfile.write(b"""<h1>Storage test</h1><script>
+                        const name = location.pathname.split('/').pop();
+                        const old = localStorage.getItem('test') || 'empty';
+                        const cookie = document.cookie.includes('kestrel_private=') ? 'set' : 'empty';
+                        localStorage.setItem('test', name);
+                        document.cookie = 'kestrel_private=1; Path=/';
+                        fetch('/observed/' + name + '/' + old + '/' + cookie);
+                    </script>""")
+                    return
                 if self.path == "/paper.pdf":
                     content = b"BT /F1 30 Tf 50 600 Td (Evergreen) Tj ET"
                     objects = [
@@ -1400,6 +1412,22 @@ class MenuAudit:
                 run(["open", "-a", str(self.app), base + path])
                 self.wait(lambda: path in visits, path)
                 time.sleep(1)
+
+            def isolation():
+                load("/isolation/ordinary")
+                self.wait(lambda: "/observed/ordinary/empty/empty" in visits, "clean baseline")
+                for name in ("first", "second"):
+                    menu("File|New Private Window")
+                    time.sleep(1)
+                    screen("private-" + name, "Private Browsing")
+                    type_text(base + "/isolation/" + name)
+                    self.key(36)
+                    self.wait(lambda: f"/observed/{name}/empty/empty" in visits, "fresh " + name)
+                    screen("private-loaded-" + name, "Storage test")
+                    self.key(13, "command")
+                    time.sleep(0.7)
+                load("/isolation/return")
+                self.wait(lambda: "/observed/return/ordinary/set" in visits, "ordinary session intact")
 
             def library():
                 load("/meadow")
@@ -1614,7 +1642,7 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                for check in [search, reader, panes, compact, recent, library, history, zoom,
+                for check in [isolation, search, reader, panes, compact, recent, library, history, zoom,
                               translation, permissions, printing, pdf]:
                     self.close()
                     visits.clear()

@@ -1,0 +1,16 @@
+--- a/Sources/CefKit/CefBrowser.swift
++++ b/Sources/CefKit/CefBrowser.swift
+@@ -620,3 +620,13 @@
+     /// Redoes the last undone edit in the focused frame.
+     public func redo() { withEditingFrame { $0.pointee.redo?($0) } }
++
++    public func usesPrivateProfile(_ profile: CefProfile) -> Bool {
++        guard profile.kind == .incognito, let expected = profile.makeRequestContext() else { return false }
++        defer { cefRelease(UnsafeMutableRawPointer(expected)) }
++        return withHost { host in
++            guard let actual = host.pointee.get_request_context?(host) else { return false }
++            defer { cefRelease(UnsafeMutableRawPointer(actual)) }
++            return actual.pointee.is_global?(actual) == 0 && actual.pointee.is_same?(actual, expected) == 1
++        } ?? false
++    }
+ }

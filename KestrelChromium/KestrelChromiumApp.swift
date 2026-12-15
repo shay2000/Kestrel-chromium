@@ -316,6 +316,13 @@ struct KestrelChromiumApp: CefSwiftApp {
             KestrelCommands(windows: windows, tabs: windows.active, chat: chat, settings: settings, updater: updater)
         }
 
+        WindowGroup("Private Browsing", id: "private") {
+            PrivateBrowserView(searchEngine: settings.searchEngine)
+                .preferredColorScheme(branding.colorScheme)
+        }
+        .handlesExternalEvents(matching: [])
+        .defaultSize(width: 1000, height: 700)
+
         Settings {
             SettingsView(settings: settings, mcpServer: mcpServer, windows: windows)
                 .preferredColorScheme(branding.colorScheme)

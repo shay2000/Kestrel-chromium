@@ -30,6 +30,10 @@ struct KestrelCommands: Commands {
         }
 
         CommandGroup(after: .newItem) {
+            if CommandLine.arguments.contains("--kestrel-desktop-audit") {
+                Button("New Private Window") { openWindow(id: "private") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
             Button("New Tab") {
                 withAnimation(.snappy(duration: 0.20)) { tabs.newTabCommand() }
             }

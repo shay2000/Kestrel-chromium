@@ -21,3 +21,9 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$PRINT_PATCH" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$PRINT_PATCH"
   git -C "$CHECKOUT" apply "$PRINT_PATCH"
 fi
+
+PRIVATE_PATCH="$ROOT/patches/cefswift-private-context.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$PRIVATE_PATCH" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$PRIVATE_PATCH"
+  git -C "$CHECKOUT" apply "$PRIVATE_PATCH"
+fi
