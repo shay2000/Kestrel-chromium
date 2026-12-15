@@ -118,7 +118,8 @@ class Audit:
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
         flags = [] if os.environ.get("KESTREL_LAPTOP") == "true" else ["--kestrel-motion-audit"]
-        run("open", "-na", str(self.app), "--args", "--use-mock-keychain", *flags, "--use-fake-device-for-media-stream")
+        self.panel_log = self.out.parent / ("panel-" + self.out.name + ".log")
+        run("open", "-na", str(self.app), "--stderr", str(self.panel_log), "--args", "--use-mock-keychain", *flags, "--use-fake-device-for-media-stream")
         self.record("standard motion requested" if flags else "using system motion settings")
         self.wait(self.process_id, "application started")
         self.pid = self.process_id()
@@ -176,12 +177,19 @@ class Audit:
                 if capture.poll() is not None:
                     raise RuntimeError(f"ScreenCaptureKit did not start. See {name}/capture.log")
                 time.sleep(0.5)
+                offset = self.panel_log.stat().st_size if self.panel_log.exists() else 0
                 began = time.monotonic()
                 action()
                 if "-sidebar-" in name:
                     # Avoid a synchronous AX tree walk on the app's main
                     # thread during the interval under measurement.
                     time.sleep(0.65)
+                    if self.panel_log.exists():
+                        with self.panel_log.open("rb") as stream:
+                            stream.seek(offset)
+                            for line in stream.read().decode(errors="replace").splitlines():
+                                if line.startswith("KESTREL_PANEL "):
+                                    self.record(name + " display link", delivery=line)
                 self.wait(visible, name + " reached its expected state")
                 self.record(name, verification_elapsed_ms=round((time.monotonic() - began) * 1000))
             finally:

@@ -40,6 +40,8 @@ struct PanelFrameClock: NSViewRepresentable {
         private var progress: Binding<CGFloat>?
         private var motion = PanelMotion(start: 0, end: 0)
         private var began: CFTimeInterval?
+        private let auditing = CommandLine.arguments.contains("--kestrel-motion-audit")
+        private var deliveries: [CFTimeInterval] = []
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -73,6 +75,7 @@ struct PanelFrameClock: NSViewRepresentable {
         @objc private func tick(_ clock: CADisplayLink) {
             guard clock === link, let progress else { return }
             requestRefreshRate(clock)
+            if auditing { deliveries.append(CACurrentMediaTime()) }
             let start = began ?? clock.timestamp
             began = start
             let value = motion.position(after: clock.targetTimestamp - start)
@@ -86,6 +89,12 @@ struct PanelFrameClock: NSViewRepresentable {
             link?.invalidate()
             link = nil
             began = nil
+            if auditing && !deliveries.isEmpty {
+                let gaps = zip(deliveries, deliveries.dropFirst()).map { Int((($1 - $0) * 1000).rounded()) }
+                let line = "KESTREL_PANEL target=\(motion.end) ticks=\(deliveries.count) gaps_ms=\(gaps)\n"
+                deliveries.removeAll(keepingCapacity: true)
+                try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
+            }
         }
     }
 }

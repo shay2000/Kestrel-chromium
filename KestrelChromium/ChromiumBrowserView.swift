@@ -328,8 +328,14 @@ private final class PersistentChromeHostView: NSView {
             nativeOverlay = nil
             return
         }
-        let host = nativeOverlay ?? ClickThroughHostingView(rootView: pageOverlay)
-        host.rootView = pageOverlay
+        let host: ClickThroughHostingView
+        if let nativeOverlay {
+            host = nativeOverlay
+            host.rootView = pageOverlay
+        } else {
+            host = ClickThroughHostingView(rootView: pageOverlay)
+            host.sizingOptions = []
+        }
         let page = BrowserPageGeometry.contentRect(in: root.bounds, headerHeight: headerHeight, isFlipped: root.isFlipped)
         host.frame = page
         let interactionWidth = min(624, root.bounds.width)
@@ -373,6 +379,9 @@ private final class PersistentChromeHostView: NSView {
             return
         }
         let host = nativeHeader ?? HeaderHostingView(rootView: AnyView(EmptyView()))
+        // CEF sizes the card and the header follows its frame. Asking SwiftUI
+        // for minimum, maximum and ideal sizes on every resize is redundant.
+        if nativeHeader == nil { host.sizingOptions = [] }
         // CEF already reserves this strip. Disable the hosting view's own
         // titlebar inset so drawing, native hit testing and AX use one origin.
         host.safeAreaRegions = []
