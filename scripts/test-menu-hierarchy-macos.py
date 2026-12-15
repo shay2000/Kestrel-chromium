@@ -1463,7 +1463,15 @@ class MenuAudit:
                     menu("File|New Private Window")
                     time.sleep(1)
                     screen("private-" + name, "Private Browsing")
+                    if (os.getenv("KESTREL_ISOLATION_REPLAY") == "true" and name == "first"
+                            and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"):
+                        with (self.out / "screens/kestrel-settings-replay-stack.txt").open("w") as log:
+                            debugger = subprocess.Popen(["lldb", "--batch", "-p", str(self.pid),
+                                "-o", "continue", "-k", "thread backtrace -c 40", "-k", "quit"],
+                                stdout=log, stderr=subprocess.STDOUT)
+                            time.sleep(4)
                     type_text(base + "/isolation/" + name)
+                    screen("typed-" + name)
                     self.key(36)
                     self.wait(lambda: f"/observed/{name}/empty/empty" in visits, "fresh " + name)
                     screen("private-loaded-" + name, "Storage test")
@@ -1722,7 +1730,7 @@ class MenuAudit:
                             if stderr.exists():
                                 lines = stderr.read_text(errors="replace").splitlines()
                                 selected = [x[:320] for x in lines if re.search(
-                                    r"FATAL|Check failed|Assertion failed|ERROR:|Fatal error|^\s*[0-9]+\s+(Kestrel|Chromium)|exception|terminating|conflict|^#\d+|PRIVATE_CHECK", x, re.I)]
+                                    r"EXC_|SIG[A-Z]+|Trace|crash|FATAL|Check failed|Assertion failed|ERROR:|Fatal error|^\s*[0-9]+\s+(Kestrel|Chromium)|exception|terminating|conflict|^#\d+|PRIVATE_CHECK", x, re.I)]
                                 write_json(self.out / "screens/kestrel-settings-private-log.json",
                                            dict(visited=[x[:100] for x in visits if x.startswith(('/isolation/', '/observed/'))],
                                                 process=process_id(self.executable), lines=selected[-65:]))
