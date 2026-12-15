@@ -404,7 +404,12 @@ class MenuAudit:
                     time.sleep(0.5)
                     reveal("Export bookmarks…")
                     try:
-                        self.capture_settings_control("Export bookmarks…", "unencrypted")
+                        helper_call(self.helper, self.pid, "pointer", "Export bookmarks…")
+                        def save_panel():
+                            image = capture_screenshot(self.out / "screens/kestrel-settings-bookmark-save.jpg", quality=92)
+                            return subprocess.run([str(self.ocr_helper), str(image), "unencrypted", "Save", "Cancel"],
+                                                  capture_output=True, timeout=10).returncode == 0
+                        self.wait(save_panel, "native bookmark save panel and plaintext warning", timeout=12)
                     finally:
                         self.key(53)
             elif category == "Assistant":

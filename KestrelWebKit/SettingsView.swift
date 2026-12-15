@@ -1163,9 +1163,16 @@ struct SettingsView: View {
             panel.allowedContentTypes = [.json]
             panel.nameFieldStringValue = "Kestrel Bookmarks.json"
             panel.message = "Save \(count) bookmarks with names, links and tags as unencrypted JSON. Skipped \(export.skipped) links with queries, fragments, credentials, MCP paths or unsupported addresses."
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            try export.data.write(to: url, options: .atomic)
-            browserBookmarkMessage = "Exported \(count) bookmarks. Skipped \(export.skipped)."
+            guard let window = NSApp.keyWindow else { return }
+            panel.beginSheetModal(for: window) { response in
+                guard response == .OK, let url = panel.url else { return }
+                do {
+                    try export.data.write(to: url, options: .atomic)
+                    browserBookmarkMessage = "Exported \(count) bookmarks. Skipped \(export.skipped)."
+                } catch {
+                    browserBookmarkMessage = "Could not save bookmarks. " + error.localizedDescription
+                }
+            }
         } catch {
             browserBookmarkMessage = "Could not export bookmarks. " + error.localizedDescription
         }
