@@ -12,6 +12,12 @@ Start with a single, explicitly enabled profile and a synthetic bookmark collect
 4. **Lost device.** Revoke the device, rotate keys for future updates, distribute new material only to the remaining devices and reject old device writes. State clearly that revocation cannot erase a previously downloaded copy.
 5. **Exit test.** On three disposable devices create, rename, delete and reorder overlapping items with one device offline. Reconnect in both orders. Repeat with a lost device, unavailable Keychain, corrupted ciphertext, interrupted migration and a recovery-only install. Verify identical final records, no stale write after revocation and zero traffic after turning sync off. Obtain an independent cryptographic review before using personal data.
 
+### Synthetic checks in the test target
+
+Run `swift test --filter BookmarkSyncModelTests` after the pinned Swift dependencies are prepared. The three replicas exchange synthetic changes in both orders with duplicates and a stale replay. The fixture keeps concurrent titles, merges a separate address and position change and asks for a decision on a deletion concurrent with an offline edit. Confirming deletion advances the causal version and suppresses the stale edit.
+
+The separate CryptoKit experiment wraps a new random key under a recovery key and associates the ciphertext with the vault and generation. It checks old key rejection, failed recovery, corrupted and incomplete input, and recovery-only decryption. It assumes authenticated device membership. It does not implement identity verification, distribution of rotated keys, Keychain storage, durable recovery, deletion acknowledgements, transport or a conflict UI. No code from this experiment ships in the browser.
+
 ## Currency lookup
 
 Evaluate the [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) for an optional daily table. Confirm redistribution terms, coverage and publication timing before implementation. Display source, reference date, retrieval time and a clear estimate label. These are reference rates, not bank quotes.
