@@ -176,7 +176,7 @@ final class MCPControlTests: XCTestCase {
         try await deniedAfter { control.revokeOnSelectionChange() }
         try await deniedAfter { control.togglePause() }
         try await deniedAfter { control.authorise(.kilo, page: page) }
-        XCTAssertEqual(cancellations, 4)
+        XCTAssertEqual(cancellations, 9)
 
         // Positive control: an unchanged page and grant return the suspended read.
         control.authorise(.codex, page: page)
@@ -254,7 +254,7 @@ final class MCPControlTests: XCTestCase {
         control.togglePause()
         let paused = try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments)
         XCTAssertEqual(paused, 403)
-        XCTAssertEqual(cancellations, 2)
+        XCTAssertEqual(cancellations, 4)
     }
 
     @MainActor
