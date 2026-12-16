@@ -142,6 +142,8 @@ final class TabStore: ObservableObject {
     @Published private(set) var sleepingIDs = Set<UUID>()
     @Published private(set) var automaticVideoID: UUID?
     private var observedVideo = Set<UUID>()
+    private var observedDocuments: [UUID: UUID] = [:]
+    private var installingObservers: [UUID: UUID] = [:]
     private var videoGate = AutomaticVideoGate()
     private var attemptingVideo: UUID?
     private var documentActive = true
@@ -211,7 +213,19 @@ final class TabStore: ObservableObject {
                 if self.videoGate.preferenceChanged(tab: tab, window: window) {
                     self.stopAutomaticVideo()
                 }
-                if !tab { self.observedVideo.removeAll() }
+                if !tab {
+                    self.observedVideo.removeAll()
+                    let observed = self.observedDocuments.keys
+                    for id in observed {
+                        if let browser = self.chromeBrowsers[id]?.browser {
+                            Task { await browser.stopPlaybackObserver() }
+                        }
+                    }
+                    self.observedDocuments.removeAll()
+                    self.installingObservers.removeAll()
+                } else if self.preferences?.pipOnTab == true {
+                    for id in self.visibleIDs { self.installMediaObserver(for: id) }
+                }
                 if previousMinutes > 0 && minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
                 previousMinutes = minutes
             }
@@ -234,6 +248,7 @@ final class TabStore: ObservableObject {
             if videoGate.reason == .window || (automaticVideoID ?? attemptingVideo).map(visibleIDs.contains) == true {
                 stopAutomaticVideo()
             }
+            for id in visibleIDs { installMediaObserver(for: id) }
         } else if let id = collection.selectedID {
             requestAutomaticVideo(id, reason: .window)
         }
@@ -248,6 +263,7 @@ final class TabStore: ObservableObject {
             lastUsed[id] = Date()
             wake(id)
         }
+        for id in visibleIDs { installMediaObserver(for: id) }
         if let id = automaticVideoID ?? attemptingVideo, visibleIDs.contains(id), documentActive {
             stopAutomaticVideo()
         }
@@ -309,13 +325,16 @@ final class TabStore: ObservableObject {
                 return
             }
             let generationMatches = self.videoGate.matches(generation, preferenceEnabled: true)
+            let document = self.browserStores[id]?.documentID
+            let observerCurrent = document != nil && self.observedDocuments[id] == document
             MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
                            visible: self.documentActive && self.visibleIDs.contains(id),
                            generationMatch: generationMatches, result: "probed",
                            extra: ["video": state["video"] == true ? "1" : "0",
                                    "pip": state["pip"] == true ? "1" : "0",
                                    "sound": state["sound"] == true ? "1" : "0",
-                                   "observed": self.observedVideo.contains(id) ? "1" : "0"])
+                                   "observed": self.observedVideo.contains(id) ? "1" : "0",
+                                   "observer": observerCurrent ? "1" : "0"])
             guard self.chromeBrowsers[id]?.browser === browser else {
                 MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
                                visible: self.documentActive && self.visibleIDs.contains(id),
@@ -328,7 +347,8 @@ final class TabStore: ObservableObject {
                                generationMatch: false, result: "stale_after_probe")
                 return
             }
-            guard state["video"] == true || (reason == .tab && self.observedVideo.contains(id)) else {
+            let remembered = reason == .tab && (self.observedVideo.contains(id) || observerCurrent)
+            guard state["video"] == true || remembered else {
                 MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
                                visible: self.documentActive && self.visibleIDs.contains(id),
                                generationMatch: true, result: "not_playing")
@@ -397,6 +417,7 @@ final class TabStore: ObservableObject {
         if let id = automaticVideoID { targets.insert(id) }
         for id in targets {
             let visibleAtStart = visibleIDs.contains(id)
+            if visibleAtStart { installMediaObserver(for: id) }
             guard let model = webViews[id], !sleepingIDs.contains(id),
                   let document = browserStores[id]?.documentID else {
                 MediaTrace.log("sampleMedia", visible: visibleAtStart, result: "skipped")
@@ -425,7 +446,10 @@ final class TabStore: ObservableObject {
                         let observed = await browser.observePlayingVideo()
                         MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id),
                                        result: observed ? "observe_true" : "observe_false")
-                        if observed { observedVideo.insert(id) }
+                        if observed {
+                            observedVideo.insert(id)
+                            if browserStores[id]?.documentID == document { observedDocuments[id] = document }
+                        }
                     }
                 } else {
                     observedVideo.remove(id)
@@ -450,6 +474,47 @@ final class TabStore: ObservableObject {
             guard !Task.isCancelled, preferences?.sleepMinutes == minutes else { return }
             await sleepPage(tab.id, automatic: true)
         }
+    }
+
+    /// Installs the lightweight playback observer once per eligible document
+    /// while the tab is still visible, so a hide-time pause can be told apart
+    /// from a deliberate pause before the next periodic probe runs.
+    private func installMediaObserver(for id: UUID) {
+        guard preferences?.pipOnTab == true, documentActive, visibleIDs.contains(id),
+              let model = webViews[id], let browser = chromeBrowsers[id]?.browser,
+              let document = browserStores[id]?.documentID,
+              observedDocuments[id] != document, installingObservers[id] == nil,
+              let scheme = model.url?.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return }
+        let token = UUID()
+        installingObservers[id] = token
+        MediaTrace.log("installMediaObserver", visible: true, result: "begin")
+        Task { @MainActor [weak self, weak browser] in
+            guard let self else { return }
+            defer { if self.installingObservers[id] == token { self.installingObservers[id] = nil } }
+            guard let browser else { return }
+            let installed = await browser.installPlaybackObserver()
+            guard installed, self.installingObservers[id] == token,
+                  self.preferences?.pipOnTab == true,
+                  self.chromeBrowsers[id]?.browser === browser,
+                  self.browserStores[id]?.documentID == document else {
+                MediaTrace.log("installMediaObserver", visible: self.visibleIDs.contains(id), result: "discarded")
+                return
+            }
+            self.observedDocuments[id] = document
+            MediaTrace.log("installMediaObserver", visible: self.visibleIDs.contains(id), result: "installed")
+        }
+    }
+
+    func pageDidStartLoading(_ browser: CefBrowser) {
+        guard let id = chromeBrowsers.first(where: { $0.value.browser === browser })?.key else { return }
+        observedVideo.remove(id)
+        observedDocuments.removeValue(forKey: id)
+        installingObservers.removeValue(forKey: id)
+    }
+
+    func pageDidFinishLoading(_ browser: CefBrowser) {
+        guard let id = chromeBrowsers.first(where: { $0.value.browser === browser })?.key else { return }
+        installMediaObserver(for: id)
     }
 
     func canSleep(_ id: UUID) -> Bool {
@@ -635,6 +700,8 @@ final class TabStore: ObservableObject {
         if mutedIDs.remove(id) != nil { target.mutedIDs.insert(id) }
         if audibleIDs.remove(id) != nil { target.audibleIDs.insert(id) }
         observedVideo.remove(id)
+        observedDocuments.removeValue(forKey: id)
+        installingObservers.removeValue(forKey: id)
         lastUsed[id] = nil
         var remaining = collection
         remaining.close(id: id)
@@ -956,6 +1023,8 @@ final class TabStore: ObservableObject {
         }
         pendingPageCloses[id] = nil
         observedVideo.remove(id)
+        observedDocuments.removeValue(forKey: id)
+        installingObservers.removeValue(forKey: id)
         externalCandidates[id] = nil
         retiringDownloads.remove(id)
         downloads.detach(id)
@@ -1673,6 +1742,9 @@ final class TabStore: ObservableObject {
             }
         }
         let model = webView(for: id)
+        observedVideo.remove(id)
+        observedDocuments.removeValue(forKey: id)
+        installingObservers.removeValue(forKey: id)
         if CommandLine.arguments.contains("--kestrel-desktop-audit") {
             let trace = "KESTREL_DESKTOP chromeCreate begin tab=\(id) model=\(ObjectIdentifier(model)) tabs=\(tabs.count) existing=\(chromeBrowsers.count)\n"
             try? FileHandle.standardError.write(contentsOf: Data(trace.utf8))
@@ -1715,6 +1787,9 @@ final class TabStore: ObservableObject {
             guard let self, let chrome, self.chromeBrowsers[id] === chrome else { return }
             let completion = self.pendingPageCloses.removeValue(forKey: id)
             self.chromeBrowsers[id] = nil
+            self.observedVideo.remove(id)
+            self.observedDocuments.removeValue(forKey: id)
+            self.installingObservers.removeValue(forKey: id)
             if let completion { completion() }
             else if !CefRuntime.shared.isTerminationRequested { self.finishClosingTab(id: id) }
             else { self.discardPage(for: id); self.advancePageGeneration(for: id) }

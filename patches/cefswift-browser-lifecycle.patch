@@ -1359,7 +1359,7 @@ new file mode 100644
 index 0000000..4821aa7
 --- /dev/null
 +++ b/Sources/CefKit/KestrelPageLifecycle.swift
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,236 @@
 +import CCef
 +import Foundation
 +
@@ -1394,6 +1394,7 @@ index 0000000..4821aa7
 +    func detach() {
 +        let old = registration
 +        registration = nil
++        context = nil
 +        cefRelease(old)
 +        let replies = Array(pending.values)
 +        pending.removeAll()
@@ -1431,15 +1432,33 @@ index 0000000..4821aa7
 +        await call("Page.setWebLifecycleState", ["state": frozen ? "frozen" : "active"]) != nil
 +    }
 +
-+    // Use a separate JavaScript world so a page cannot replace the DOM
-+    // methods used by the browser's PiP command. No source comes from the site.
-+    private func videoWorld() async -> Int? {
++    // Use a cached isolated world so the observer and the PiP command share
++    // state for the current document. No source comes from the site.
++    private func videoWorld(reset: Bool = false) async -> Int? {
++        if reset { context = nil }
++        if let context { return context }
 +        guard let tree = await call("Page.getFrameTree")?["frameTree"] as? [String: Any],
 +              let frame = tree["frame"] as? [String: Any], let id = frame["id"] as? String,
 +              let url = frame["url"] as? String, url.hasPrefix("https://") || url.hasPrefix("http://"),
 +              let result = await call("Page.createIsolatedWorld", ["frameId": id, "worldName": "Kestrel video"]),
 +              let world = result["executionContextId"] as? Int else { return nil }
++        context = world
 +        return world
++    }
++
++    private func evaluate(_ expression: String, awaitPromise: Bool = false,
++                          userGesture: Bool = false) async -> [String: Any]? {
++        guard let world = await videoWorld() else { return nil }
++        var params: [String: Any] = ["expression": expression, "contextId": world,
++                                     "awaitPromise": awaitPromise, "returnByValue": true,
++                                     "userGesture": userGesture]
++        guard let reply = await call("Runtime.evaluate", params) else { return nil }
++        if reply["error"] == nil, reply["exceptionDetails"] == nil { return reply }
++        // The cached world belonged to a previous document. Recreate it once.
++        context = nil
++        guard let fresh = await videoWorld() else { return nil }
++        params["contextId"] = fresh
++        return await call("Runtime.evaluate", params)
 +    }
 +
 +    // Diagnostic-only media trace; never records page URLs, titles or text.
@@ -1453,57 +1472,73 @@ index 0000000..4821aa7
 +    // Chromium may suspend a silent video the moment the child window
 +    // becomes hidden. Remember the exact playing element in this world only.
 +    func observePlayback() async -> Bool {
-+        guard let world = await videoWorld() else {
-+            mediaTrace("observe", result: "no_world")
-+            return false
-+        }
-+        guard let result = await call("Runtime.evaluate", ["expression": Self.observeVideo, "contextId": world,
-+            "returnByValue": true]) else {
++        guard let reply = await evaluate(Self.observeVideo) else {
 +            mediaTrace("observe", result: "no_reply")
 +            return false
 +        }
-+        let observed = (result["result"] as? [String: Any])?["value"] as? Bool == true
++        let observed = (reply["result"] as? [String: Any])?["value"] as? Bool == true
 +        mediaTrace("observe", result: observed ? "true" : "false")
 +        return observed
++    }
++
++    func installObserver() async -> Bool {
++        guard await evaluate(Self.observeVideo) != nil else {
++            mediaTrace("install", result: "no_reply")
++            return false
++        }
++        let status = await evaluate(Self.observerStatus)
++        let installed = (status?["result"] as? [String: Any])?["value"] as? Bool == true
++        mediaTrace("install", result: installed ? "installed" : "unavailable")
++        return installed
++    }
++
++    func stopObserver() async {
++        _ = await evaluate(Self.stopObserver)
++        mediaTrace("stopObserver", result: "stopped")
 +    }
 +
 +    private static let observeVideo = """
 +    (() => {
 +      if (document.hidden) return false;
-+      if (!globalThis.kestrelWatching) {
-+        globalThis.kestrelWatching = true;
++      if (!globalThis.kestrelListeners) {
++        globalThis.kestrelListeners = true;
 +        document.addEventListener('visibilitychange', () => {
 +          globalThis.kestrelHidden = document.hidden ? performance.now() : undefined;
 +          if (!document.hidden && globalThis.kestrelPlaying?.paused) globalThis.kestrelPlaying = null;
 +        });
 +        document.addEventListener('playing', e => {
-+          if (!document.hidden && e.target instanceof HTMLVideoElement)
++          if (globalThis.kestrelWatching && !document.hidden && e.target instanceof HTMLVideoElement)
 +            globalThis.kestrelPlaying = e.target;
 +        }, true);
 +        for (const name of ['pause','ended','emptied']) {
 +          document.addEventListener(name, e => {
 +            const atHide = name === 'pause' && document.hidden && !document.pictureInPictureElement &&
 +              performance.now() - globalThis.kestrelHidden < 1200;
-+            if (e.target === globalThis.kestrelPlaying && !atHide) globalThis.kestrelPlaying = null;
++            if (e.target === globalThis.kestrelPlaying && (!atHide || !globalThis.kestrelWatching))
++              globalThis.kestrelPlaying = null;
 +          }, true);
 +        }
 +      }
++      globalThis.kestrelWatching = true;
 +      globalThis.kestrelPlaying = [...document.querySelectorAll('video')]
 +        .filter(v => !v.paused && !v.ended && v.readyState >= 2 && !v.srcObject && !v.disablePictureInPicture)
 +        .sort((a,b) => b.clientWidth*b.clientHeight - a.clientWidth*a.clientHeight)[0];
 +      return !!globalThis.kestrelPlaying;
 +    })()
 +    """
++    private static let observerStatus = "!!globalThis.kestrelWatching"
++    private static let stopObserver = """
++    (() => {
++      globalThis.kestrelWatching = false;
++      globalThis.kestrelPlaying = null;
++      globalThis.kestrelHidden = undefined;
++      return true;
++    })()
++    """
 +
 +    func picture(_ enter: Bool) async -> Bool {
-+        if enter { context = await videoWorld() }
-+        guard let world = context else {
-+            mediaTrace("picture", result: enter ? "enter_no_world" : "leave_no_world")
-+            return false
-+        }
 +        let script = enter ? Self.enterPicture : Self.leavePicture
-+        guard let value = await call("Runtime.evaluate", ["expression": script, "contextId": world,
-+            "awaitPromise": true, "returnByValue": true, "userGesture": enter]) else {
++        guard let value = await evaluate(script, awaitPromise: true, userGesture: enter) else {
 +            mediaTrace("picture", result: enter ? "enter_no_reply" : "leave_no_reply")
 +            return false
 +        }
@@ -1518,8 +1553,9 @@ index 0000000..4821aa7
 +    (async () => {
 +      if (!document.pictureInPictureEnabled || document.pictureInPictureElement ||
 +          document.fullscreenElement || window.documentPictureInPicture?.window) return false;
-+      const suspended = v => document.hidden && v === globalThis.kestrelPlaying &&
-+        performance.now() - globalThis.kestrelHidden < 1200;
++      const suspended = v => v === globalThis.kestrelPlaying &&
++        (!document.hidden || globalThis.kestrelHidden === undefined ||
++         performance.now() - globalThis.kestrelHidden < 1200);
 +      const v = [...document.querySelectorAll('video')].filter(v =>
 +        (!v.paused || suspended(v)) && !v.ended && !v.disablePictureInPicture && v.readyState >= 2 &&
 +        !v.srcObject && v.videoWidth > 0 && v.clientWidth >= 120 && v.clientHeight >= 68 &&
@@ -1554,6 +1590,8 @@ index 0000000..4821aa7
 +    }
 +    public func setPageFrozen(_ frozen: Bool) async -> Bool { await lifecycle.freeze(frozen) }
 +    public func observePlayingVideo() async -> Bool { await lifecycle.observePlayback() }
++    public func installPlaybackObserver() async -> Bool { await lifecycle.installObserver() }
++    public func stopPlaybackObserver() async { await lifecycle.stopObserver() }
 +    public func setAutomaticPictureInPicture(_ enter: Bool) async -> Bool {
 +        await lifecycle.picture(enter)
 +    }

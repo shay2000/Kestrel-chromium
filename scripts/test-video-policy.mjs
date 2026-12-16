@@ -7,7 +7,7 @@ import test from 'node:test'
 
 const patch = readFileSync(new URL('../patches/cefswift-browser-lifecycle.patch', import.meta.url), 'utf8')
 const sources = {}
-for (const name of ['observeVideo', 'enterPicture', 'leavePicture']) {
+for (const name of ['observeVideo', 'enterPicture', 'leavePicture', 'stopObserver']) {
   const body = patch.split('private static let ' + name + ' = """\n')[1].split('\n+    """')[0]
   sources[name] = body.replace(/^\+/gm, '')
 }
@@ -39,10 +39,11 @@ function player() {
   const videos = [v]
   const world = createContext({document, HTMLVideoElement: Video, window: {}, performance: {now: () => clock}})
   return {
-    v, videos, Video, document,
+    v, videos, Video, document, world,
     watch: () => runInContext(sources.observeVideo, world),
     enter: () => runInContext(sources.enterPicture, world),
     leave: () => runInContext(sources.leavePicture, world),
+    stop: () => runInContext(sources.stopObserver, world),
     hide(hidden = true) { document.hidden = hidden; callbacks.get('visibilitychange')() },
     pause() { v.paused = true; callbacks.get('pause')({target: v}) },
     tick(ms) { clock += ms }
@@ -126,6 +127,29 @@ test('a player in another frame cannot be claimed by the parent', async () => {
   Object.defineProperty(p.document, 'frames', {get() { throw Error('cross-frame read') }})
   assert.equal(p.watch(), false)
   assert.equal(await p.enter(), false)
+})
+
+test('a hide-time pause before visibilitychange still enters for the observed player', async () => {
+  const p = player()
+  assert.equal(p.watch(), true)
+  // Chromium can pause a hidden tab before the page receives visibilitychange.
+  p.document.hidden = true
+  p.v.paused = true
+  assert.equal(await p.enter(), true)
+})
+
+test('a user pause and a stopped observer never claim a paused video', async () => {
+  const paused = player()
+  paused.watch()
+  paused.pause()
+  paused.document.hidden = true
+  assert.equal(await paused.enter(), false)
+  const stopped = player()
+  stopped.watch()
+  stopped.stop()
+  stopped.document.hidden = true
+  stopped.v.paused = true
+  assert.equal(await stopped.enter(), false)
 })
 
 // Load the same selection logic and command bodies shipped with the browser.
