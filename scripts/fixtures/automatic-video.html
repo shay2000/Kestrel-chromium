@@ -7,8 +7,12 @@
 <button style="position:fixed;inset:0;background:#10203c;color:white;font:24px system-ui">Play video</button>
 <script>
 const v=document.querySelector('video')
-const report=name=>fetch('/event/'+name)
+const params=new URLSearchParams(location.search)
+const caseID=params.get('case')
+const report=name=>fetch('/event/'+(caseID?encodeURIComponent(caseID)+'/':'')+name)
+let firstPlaying=true
 document.addEventListener('freeze',()=>report('frozen'))
+if(caseID) document.addEventListener('visibilitychange',()=>report(document.hidden?'hidden':'visible'))
 document.addEventListener('fullscreenchange',()=>{
   report(document.fullscreenElement ? 'fullscreen' : 'inline')
   if (document.fullscreenElement) setTimeout(()=>document.exitFullscreen(),2500)
@@ -19,7 +23,10 @@ captions.mode='showing'
 for(const event of ['enterpictureinpicture','leavepictureinpicture'])
   v.addEventListener(event,()=>report('captions-'+captions.mode))
 for(const name of ['playing','enterpictureinpicture','leavepictureinpicture','pause','error'])
-    v.addEventListener(name,()=>report(name))
+    v.addEventListener(name,()=>{
+      if(name==='playing'&&firstPlaying){firstPlaying=false;report('first-playing')}
+      report(name)
+    })
 const c=document.createElement('canvas')
 c.width=640;c.height=360
 const ctx=c.getContext('2d')
@@ -38,16 +45,16 @@ recorder.ondataavailable=e=>{
   stream.getTracks().forEach(t=>t.stop())
   v.src=URL.createObjectURL(e.data)
   document.querySelector('button').onclick = event => {
-    if (location.search === '?manual') {
+    if (params.has('manual')) {
       const control = event.target
       control.style.opacity=0.01
       control.onclick=()=>v.click()
     } else event.target.remove()
-    if (location.search === '?fullscreen') v.requestFullscreen().catch(()=>report('fullscreen-failed'))
+    if (params.has('fullscreen')) v.requestFullscreen().catch(()=>report('fullscreen-failed'))
     v.play().catch(()=>report('failed'))
   }
   v.onclick=()=> {
-    if (location.search === '?manual') {
+    if (params.has('manual')) {
       return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
     }
     return v.paused ? v.play() : v.pause()

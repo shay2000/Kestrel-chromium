@@ -1359,7 +1359,7 @@ new file mode 100644
 index 0000000..4821aa7
 --- /dev/null
 +++ b/Sources/CefKit/KestrelPageLifecycle.swift
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,198 @@
 +import CCef
 +import Foundation
 +
@@ -1442,13 +1442,29 @@ index 0000000..4821aa7
 +        return world
 +    }
 +
++    // Diagnostic-only media trace; never records page URLs, titles or text.
++    private func mediaTrace(_ event: String, result: String) {
++        guard CommandLine.arguments.contains("--kestrel-desktop-audit") else { return }
++        let ms = Int((ProcessInfo.processInfo.systemUptime * 1000).rounded())
++        let line = "KESTREL_MEDIA t_ms=\(ms) case=0 event=\(event) source=cef result=\(result)\n"
++        try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
++    }
++
 +    // Chromium may suspend a silent video the moment the child window
 +    // becomes hidden. Remember the exact playing element in this world only.
 +    func observePlayback() async -> Bool {
-+        guard let world = await videoWorld() else { return false }
-+        let result = await call("Runtime.evaluate", ["expression": Self.observeVideo, "contextId": world,
-+            "returnByValue": true])
-+        return (result?["result"] as? [String: Any])?["value"] as? Bool == true
++        guard let world = await videoWorld() else {
++            mediaTrace("observe", result: "no_world")
++            return false
++        }
++        guard let result = await call("Runtime.evaluate", ["expression": Self.observeVideo, "contextId": world,
++            "returnByValue": true]) else {
++            mediaTrace("observe", result: "no_reply")
++            return false
++        }
++        let observed = (result["result"] as? [String: Any])?["value"] as? Bool == true
++        mediaTrace("observe", result: observed ? "true" : "false")
++        return observed
 +    }
 +
 +    private static let observeVideo = """
@@ -1481,12 +1497,21 @@ index 0000000..4821aa7
 +
 +    func picture(_ enter: Bool) async -> Bool {
 +        if enter { context = await videoWorld() }
-+        guard let world = context else { return false }
++        guard let world = context else {
++            mediaTrace("picture", result: enter ? "enter_no_world" : "leave_no_world")
++            return false
++        }
 +        let script = enter ? Self.enterPicture : Self.leavePicture
-+        let value = await call("Runtime.evaluate", ["expression": script, "contextId": world,
-+            "awaitPromise": true, "returnByValue": true, "userGesture": enter])
-+        let result = value?["result"] as? [String: Any]
-+        return result?["value"] as? Bool == true
++        guard let value = await call("Runtime.evaluate", ["expression": script, "contextId": world,
++            "awaitPromise": true, "returnByValue": true, "userGesture": enter]) else {
++            mediaTrace("picture", result: enter ? "enter_no_reply" : "leave_no_reply")
++            return false
++        }
++        let result = value["result"] as? [String: Any]
++        let changed = result?["value"] as? Bool == true
++        mediaTrace("picture", result: enter ? (changed ? "entered" : "enter_refused")
++                                            : (changed ? "left" : "leave_refused"))
++        return changed
 +    }
 +
 +    private static let enterPicture = """

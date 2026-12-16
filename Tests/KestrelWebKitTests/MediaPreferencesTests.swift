@@ -28,5 +28,50 @@ final class MediaPreferencesTests: XCTestCase {
         defaults.set(-1, forKey: "kestrel.tabs.sleepMinutes")
         XCTAssertEqual(AppSettings(defaults: defaults).sleepMinutes, 0)
     }
+
+    func testPreferenceChangeCancelsMatchingAttemptInFlight() {
+        var gate = AutomaticVideoGate()
+        let tabAttempt = gate.begin(reason: .tab)
+        XCTAssertTrue(gate.matches(tabAttempt, preferenceEnabled: true))
+        XCTAssertEqual(gate.reason, .tab)
+
+        // Turning off the other trigger must not disturb an in-flight attempt.
+        XCTAssertFalse(gate.preferenceChanged(tab: true, window: false))
+        XCTAssertTrue(gate.matches(tabAttempt, preferenceEnabled: true))
+
+        // Turning off the matching trigger cancels the attempt and rotates the
+        // generation, so re-enabling the preference cannot revive it.
+        XCTAssertTrue(gate.preferenceChanged(tab: false, window: true))
+        XCTAssertNil(gate.reason)
+        XCTAssertFalse(gate.matches(tabAttempt, preferenceEnabled: true))
+
+        let windowAttempt = gate.begin(reason: .window)
+        XCTAssertTrue(gate.matches(windowAttempt, preferenceEnabled: true))
+        XCTAssertFalse(gate.preferenceChanged(tab: false, window: true))
+        XCTAssertTrue(gate.matches(windowAttempt, preferenceEnabled: true))
+        XCTAssertTrue(gate.preferenceChanged(tab: false, window: false))
+        XCTAssertNil(gate.reason)
+        XCTAssertFalse(gate.matches(windowAttempt, preferenceEnabled: true))
+
+        let cancelled = gate.begin(reason: .tab)
+        gate.cancel()
+        XCTAssertFalse(gate.matches(cancelled, preferenceEnabled: true))
+        XCTAssertNil(gate.reason)
+    }
+
+    func testPreferenceDisablingDuringActivePlayerStopsOnlyItsReason() {
+        var gate = AutomaticVideoGate()
+        _ = gate.begin(reason: .window)
+        XCTAssertFalse(gate.preferenceChanged(tab: false, window: true))
+        XCTAssertEqual(gate.reason, .window)
+        XCTAssertTrue(gate.preferenceChanged(tab: false, window: false))
+        XCTAssertNil(gate.reason)
+
+        _ = gate.begin(reason: .tab)
+        XCTAssertFalse(gate.preferenceChanged(tab: true, window: false))
+        XCTAssertEqual(gate.reason, .tab)
+        XCTAssertTrue(gate.preferenceChanged(tab: false, window: false))
+        XCTAssertNil(gate.reason)
+    }
 }
 #endif

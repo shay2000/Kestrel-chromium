@@ -235,7 +235,7 @@ class MenuAudit:
         self.key(45, "command")  # A fresh browser window after window/close commands.
         self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "browser window after menu action")
 
-    def start(self, extra_args=()):
+    def start(self, extra_args=(), stderr_path=None):
         if process_id(self.executable):
             subprocess.run(["pkill", "-TERM", "-x", self.executable], capture_output=True)
             time.sleep(0.4)
@@ -250,7 +250,11 @@ class MenuAudit:
             finally:
                 subprocess.run(["launchctl", "unsetenv", "ARDIA_DATA_DIR"], capture_output=True)
         else:
-            run(["open", "-n", "-a", str(self.app), "--args", "--kestrel-desktop-audit", "--use-mock-keychain", *extra_args])
+            command = ["open", "-n", "-a", str(self.app)]
+            if stderr_path is not None:
+                command += ["--stderr", str(stderr_path)]
+            command += ["--args", "--kestrel-desktop-audit", "--use-mock-keychain", *extra_args]
+            run(command)
             self.pid = self.wait(lambda: process_id(self.executable), "Kestrel process")
         self.wait(lambda: helper_call(self.helper, self.pid, "benchmark-window"), "first browser window", timeout=45)
         self.activate()
@@ -1016,12 +1020,19 @@ class MenuAudit:
         import http.server
         import threading
         events = []
+        cold = {}
         video = (Path(__file__).parent / "fixtures/automatic-video.html").read_bytes()
 
         class Player(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 if self.path.startswith("/event/"):
-                    events.append(self.path.split("/")[-1])
+                    parts = self.path.split("?", 1)[0].split("/")[2:]
+                    if len(parts) == 2:
+                        case, name = parts
+                        cold.setdefault(case, []).append(
+                            {"event": name, "t_ms": round(time.monotonic() * 1000, 1)})
+                    elif parts:
+                        events.append(parts[-1])
                 content = video if self.path.startswith("/video") else b"<title>Other page</title><h1>Other page</h1>"
                 if self.path == "/seek":
                     content = b"""<title>Seek test</title><audio controls preload="auto"></audio>
@@ -1088,6 +1099,164 @@ class MenuAudit:
                 report[prefix + stage] = list(events)
                 if actual != expected:
                     self.errors.append(f"{prefix}{stage}: expected {expected}, saw {actual}")
+
+            def cold_events(case_id):
+                return list(cold.get(case_id, []))
+
+            def cold_wait(case_id, predicate, description, timeout=15, interval=0.01):
+                deadline = time.monotonic() + timeout
+                while time.monotonic() < deadline:
+                    if predicate(cold_events(case_id)):
+                        return
+                    time.sleep(interval)
+                raise RuntimeError(f"Timed out waiting for {description}")
+
+            def pip_events(case_id):
+                return [row["event"] for row in cold_events(case_id)
+                        if row["event"].endswith("pictureinpicture")]
+
+            def parse_trace(path):
+                if not path.exists():
+                    return [], []
+                raw = path.read_text(errors="replace")
+                lines = [line for line in raw.splitlines() if line.startswith("KESTREL_MEDIA ")]
+                rows = []
+                for line in lines:
+                    fields = {}
+                    for token in line.split()[1:]:
+                        if "=" in token:
+                            key, value = token.split("=", 1)
+                            fields[key] = value
+                    rows.append(fields)
+                return lines, rows
+
+            def trace_time(row):
+                try:
+                    return float(row.get("t_ms", ""))
+                except ValueError:
+                    return None
+
+            def run_cold_case(tab, window):
+                attempts = []
+                for attempt in range(1, 3):
+                    self.close()
+                    case_id = f"cold-{int(tab)}{int(window)}-{attempt}-{uuid.uuid4().hex[:6]}"
+                    trace_path = self.out / f"video-trace-{case_id}.log"
+                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                        "kestrel.tabs.session.v1": b"", "kestrel.video.tab": tab, "kestrel.video.window": window}))
+                    run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
+                    self.start(stderr_path=trace_path)
+                    order = ["tab", "window"] if (tab or not window) else ["window", "tab"]
+                    open_path(f"/video?case={case_id}")
+                    cold_wait(case_id, lambda rows: any(r["event"] == "ready" for r in rows), "cold video ready")
+                    helper_call(self.helper, self.pid, "fixture-click")
+                    cold_wait(case_id, lambda rows: any(r["event"] == "first-playing" for r in rows),
+                              "first playing event", interval=0.005)
+                    trigger_ms = next(r["t_ms"] for r in cold_events(case_id) if r["event"] == "first-playing")
+                    switch_sent = {}
+                    # Switch immediately: no screenshot or accessibility query
+                    # may run between the first playing event and this command.
+                    if order[0] == "tab":
+                        switch_sent["tab"] = round(time.monotonic() * 1000, 1)
+                        open_path("/second")
+                        switch_sent["tab_complete"] = round(time.monotonic() * 1000, 1)
+                    else:
+                        switch_sent["window"] = round(time.monotonic() * 1000, 1)
+                        run(["open", "-a", "Finder", str(self.out)])
+                        switch_sent["window_complete"] = round(time.monotonic() * 1000, 1)
+                    cumulative = []
+                    stages = []
+
+                    def stage(name, expected, wait_for_change=True):
+                        if wait_for_change:
+                            deadline = time.monotonic() + 5
+                            while time.monotonic() < deadline:
+                                actual = pip_events(case_id)
+                                if actual == expected or actual != expected[:len(actual)]:
+                                    break
+                                time.sleep(0.02)
+                            time.sleep(0.25)
+                        else:
+                            time.sleep(2.6)
+                        actual = pip_events(case_id)
+                        stages.append({"stage": name, "expected": list(expected), "actual": actual})
+                        if actual != expected:
+                            self.errors.append(f"{case_id} {name}: expected {expected}, saw {actual}")
+                        screen(f"{case_id}-{name}")
+
+                    if order[0] == "tab":
+                        cumulative += [enter] if tab else []
+                        stage("tab", cumulative, wait_for_change=tab)
+                        command("File|Close Tab")
+                        cumulative += [leave] if tab else []
+                        stage("tab-return", cumulative, wait_for_change=tab)
+                        run(["open", "-a", "Finder", str(self.out)])
+                        cumulative += [enter] if window else []
+                        stage("window", cumulative, wait_for_change=window)
+                        self.activate()
+                        cumulative += [leave] if window else []
+                        stage("window-return", cumulative, wait_for_change=window)
+                    else:
+                        cumulative += [enter] if window else []
+                        stage("window", cumulative, wait_for_change=window)
+                        self.activate()
+                        cumulative += [leave] if window else []
+                        stage("window-return", cumulative, wait_for_change=window)
+                        open_path("/second")
+                        cumulative += [enter] if tab else []
+                        stage("tab", cumulative, wait_for_change=tab)
+                        command("File|Close Tab")
+                        cumulative += [leave] if tab else []
+                        stage("tab-return", cumulative, wait_for_change=tab)
+                    trace_lines, trace_rows = parse_trace(trace_path)
+                    page_hidden = [r["t_ms"] for r in cold_events(case_id)
+                                   if r["event"] == "hidden" and r["t_ms"] >= trigger_ms - 1]
+                    app_focus = []
+                    probe_times = []
+                    for row in trace_rows:
+                        t = trace_time(row)
+                        if t is None or t < trigger_ms - 1:
+                            continue
+                        if row.get("event") == "selectionChanged":
+                            app_focus.append(t)
+                        elif row.get("event") == "documentActivityChanged" and row.get("visible") == "0":
+                            app_focus.append(t)
+                        elif row.get("event") in ("sampleMedia", "requestAutomaticVideo") \
+                                and row.get("result") == "probe_begin":
+                            probe_times.append(t)
+                    focus_loss_ms = min(app_focus) if app_focus else (min(page_hidden) if page_hidden else None)
+                    first_probe_ms = min(probe_times) if probe_times else None
+                    late = (first_probe_ms is not None and focus_loss_ms is not None
+                            and focus_loss_ms > first_probe_ms)
+                    attempts.append({
+                        "case": case_id,
+                        "attempt": attempt,
+                        "tab": tab,
+                        "window": window,
+                        "events": [row["event"] for row in cold_events(case_id)],
+                        "timeline": cold_events(case_id),
+                        "stages": stages,
+                        "trigger_ms": trigger_ms,
+                        "switch_sent_ms": switch_sent,
+                        "page_hidden_ms": min(page_hidden) if page_hidden else None,
+                        "app_focus_loss_ms": min(app_focus) if app_focus else None,
+                        "focus_loss_ms": focus_loss_ms,
+                        "focus_loss_after_trigger_ms": round(focus_loss_ms - trigger_ms, 1)
+                            if focus_loss_ms is not None else None,
+                        "first_probe_ms": first_probe_ms,
+                        "probe_after_trigger_ms": round(first_probe_ms - trigger_ms, 1)
+                            if first_probe_ms is not None else None,
+                        "late": late,
+                        "trace": trace_lines,
+                    })
+                    if not late or attempt == 2:
+                        break
+                report[f"cold-{int(tab)}{int(window)}"] = {
+                    "tab": tab,
+                    "window": window,
+                    "late": attempts[-1]["late"],
+                    "attempts": attempts,
+                }
 
             enter, leave = "enterpictureinpicture", "leavepictureinpicture"
             try:
@@ -1162,6 +1331,10 @@ class MenuAudit:
                 report["fullscreen"] = list(events)
                 if "fullscreen" not in events or enter in events:
                     self.errors.append("Unexpected fullscreen events " + str(events))
+                # Cold-start replay: switch on the first playing event in a
+                # fresh process per preference pair, with case-tagged events.
+                for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
+                    run_cold_case(tab, window)
             finally:
                 write_json(self.out / "video-events.json", report)
                 server.shutdown()

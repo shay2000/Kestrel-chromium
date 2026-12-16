@@ -142,8 +142,7 @@ final class TabStore: ObservableObject {
     @Published private(set) var sleepingIDs = Set<UUID>()
     @Published private(set) var automaticVideoID: UUID?
     private var observedVideo = Set<UUID>()
-    private var videoReason: VideoSwitch?
-    private var videoGeneration = UUID()
+    private var videoGate = AutomaticVideoGate()
     private var attemptingVideo: UUID?
     private var documentActive = true
     private var mediaTask: Task<Void, Never>?
@@ -197,11 +196,19 @@ final class TabStore: ObservableObject {
 
     func startMediaObservation(_ settings: AppSettings) {
         preferences = settings
+        MediaTrace.log("startMediaObservation", result: "started",
+                       extra: ["tab_pref": settings.pipOnTab ? "1" : "0",
+                               "window_pref": settings.pipOnWindow ? "1" : "0",
+                               "sleep_minutes": String(settings.sleepMinutes)])
         var previousMinutes = settings.sleepMinutes
         preferenceObserver = settings.$pipOnTab.combineLatest(settings.$pipOnWindow, settings.$sleepMinutes)
             .sink { [weak self] tab, window, minutes in
                 guard let self else { return }
-                if (self.videoReason == .tab && !tab) || (self.videoReason == .window && !window) {
+                MediaTrace.log("preferenceChanged", result: "updated",
+                               extra: ["tab_pref": tab ? "1" : "0",
+                                       "window_pref": window ? "1" : "0",
+                                       "sleep_minutes": String(minutes)])
+                if self.videoGate.preferenceChanged(tab: tab, window: window) {
                     self.stopAutomaticVideo()
                 }
                 if !tab { self.observedVideo.removeAll() }
@@ -222,8 +229,9 @@ final class TabStore: ObservableObject {
         if active { onDocumentFocus?() }
         guard documentActive != active else { return }
         documentActive = active
+        MediaTrace.log("documentActivityChanged", visible: active, result: active ? "active" : "inactive")
         if active {
-            if videoReason == .window || (automaticVideoID ?? attemptingVideo).map(visibleIDs.contains) == true {
+            if videoGate.reason == .window || (automaticVideoID ?? attemptingVideo).map(visibleIDs.contains) == true {
                 stopAutomaticVideo()
             }
         } else if let id = collection.selectedID {
@@ -232,6 +240,9 @@ final class TabStore: ObservableObject {
     }
 
     private func selectionChanged(from previous: UUID?) {
+        MediaTrace.log("selectionChanged", visible: documentActive,
+                       result: previous.map { visibleIDs.contains($0) ? "previous_visible" : "previous_left" } ?? "no_previous",
+                       extra: ["document_active": documentActive ? "1" : "0"])
         if let group = selectedTab?.group, group.collapsed { collection.editGroup(group.id, collapsed: false) }
         for id in visibleIDs {
             lastUsed[id] = Date()
@@ -247,47 +258,117 @@ final class TabStore: ObservableObject {
     }
 
     private func requestAutomaticVideo(_ id: UUID, reason: VideoSwitch) {
-        guard compactPage?.id != id, let preferences, reason == .tab ? preferences.pipOnTab : preferences.pipOnWindow,
-              automaticVideoID == nil, attemptingVideo == nil, pendingPageCloses[id] == nil,
-              let browser = chromeBrowsers[id]?.browser, let model = webViews[id],
-              !sleepingIDs.contains(id), !CefRuntime.shared.isTerminationRequested else { return }
-        let generation = UUID()
-        videoGeneration = generation
+        let visible = documentActive && visibleIDs.contains(id)
+        let attemptCase = MediaTrace.newCase()
+        func deny(_ why: String) {
+            MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason, visible: visible,
+                           result: "denied_\(why)")
+        }
+        guard compactPage?.id != id else { return deny("compact") }
+        guard let preferences else { return deny("no_preferences") }
+        guard reason == .tab ? preferences.pipOnTab : preferences.pipOnWindow else { return deny("preference_off") }
+        guard automaticVideoID == nil, attemptingVideo == nil else { return deny("busy") }
+        guard pendingPageCloses[id] == nil else { return deny("closing") }
+        guard let browser = chromeBrowsers[id]?.browser, let model = webViews[id] else { return deny("no_browser") }
+        guard !sleepingIDs.contains(id) else { return deny("sleeping") }
+        guard !CefRuntime.shared.isTerminationRequested else { return deny("terminating") }
+        let generation = videoGate.begin(reason: reason)
         attemptingVideo = id
-        videoReason = reason
+        MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason, visible: visible,
+                       generationMatch: true, result: "attempt_started")
         Task { @MainActor [weak self, weak browser] in
             // Ignore a temporary loss of focus during window attachment.
             try? await Task.sleep(nanoseconds: 160_000_000)
-            guard let self, let browser, self.videoGeneration == generation else { return }
+            guard let self else { return }
             defer {
-                if self.videoGeneration == generation {
+                if self.videoGate.generation == generation {
                     self.attemptingVideo = nil
-                    if self.automaticVideoID == nil { self.videoReason = nil }
+                    if self.automaticVideoID == nil { self.videoGate.clearReason() }
                 }
             }
-            guard self.chromeBrowsers[id]?.browser === browser,
-                  let state = await self.mediaState(id, model),
-                  state["video"] == true || (reason == .tab && self.observedVideo.contains(id)),
-                  state["pip"] != true, self.videoGeneration == generation,
-                  self.chromeBrowsers[id]?.browser === browser else { return }
+            guard let browser, self.videoGate.matches(generation, preferenceEnabled: true) else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: false, result: "stale_before_probe")
+                return
+            }
+            guard self.chromeBrowsers[id]?.browser === browser else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: true, result: "stale_browser_before_probe")
+                return
+            }
+            MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                           visible: self.documentActive && self.visibleIDs.contains(id),
+                           generationMatch: true, result: "probe_begin")
+            guard let state = await self.mediaState(id, model) else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: self.videoGate.matches(generation, preferenceEnabled: true),
+                               result: "probe_failed")
+                return
+            }
+            let generationMatches = self.videoGate.matches(generation, preferenceEnabled: true)
+            MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                           visible: self.documentActive && self.visibleIDs.contains(id),
+                           generationMatch: generationMatches, result: "probed",
+                           extra: ["video": state["video"] == true ? "1" : "0",
+                                   "pip": state["pip"] == true ? "1" : "0",
+                                   "sound": state["sound"] == true ? "1" : "0",
+                                   "observed": self.observedVideo.contains(id) ? "1" : "0"])
+            guard self.chromeBrowsers[id]?.browser === browser else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: generationMatches, result: "stale_browser_after_probe")
+                return
+            }
+            guard generationMatches else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: false, result: "stale_after_probe")
+                return
+            }
+            guard state["video"] == true || (reason == .tab && self.observedVideo.contains(id)) else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: true, result: "not_playing")
+                return
+            }
+            guard state["pip"] != true else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: true, result: "already_pip")
+                return
+            }
             if await browser.setAutomaticPictureInPicture(true) {
-                guard self.videoGeneration == generation else {
+                guard self.videoGate.generation == generation else {
+                    MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                                   visible: self.documentActive && self.visibleIDs.contains(id),
+                                   generationMatch: false, result: "stale_after_entry")
                     _ = await browser.setAutomaticPictureInPicture(false)
                     return
                 }
                 self.automaticVideoID = id
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: true, result: "entered")
+            } else {
+                MediaTrace.log("requestAutomaticVideo", case: attemptCase, reason: reason,
+                               visible: self.documentActive && self.visibleIDs.contains(id),
+                               generationMatch: true, result: "entry_refused")
             }
         }
     }
 
     private func stopAutomaticVideo() {
-        videoGeneration = UUID()
+        let wasActive = automaticVideoID != nil || attemptingVideo != nil || videoGate.reason != nil
+        videoGate.cancel()
         attemptingVideo = nil
-        videoReason = nil
         if let id = automaticVideoID, let browser = chromeBrowsers[id]?.browser {
             Task { _ = await browser.setAutomaticPictureInPicture(false) }
         }
         automaticVideoID = nil
+        if wasActive { MediaTrace.log("stopAutomaticVideo", result: "stopped") }
     }
 
     private func mediaState(_ id: UUID, _ model: CefWebViewModel) async -> [String: Bool]? {
@@ -315,10 +396,23 @@ final class TabStore: ObservableObject {
         var targets = visibleIDs.union(audibleIDs)
         if let id = automaticVideoID { targets.insert(id) }
         for id in targets {
+            let visibleAtStart = visibleIDs.contains(id)
             guard let model = webViews[id], !sleepingIDs.contains(id),
-                  let document = browserStores[id]?.documentID,
-                  let state = await mediaState(id, model), webViews[id] === model,
-                  browserStores[id]?.documentID == document else { continue }
+                  let document = browserStores[id]?.documentID else {
+                MediaTrace.log("sampleMedia", visible: visibleAtStart, result: "skipped")
+                continue
+            }
+            MediaTrace.log("sampleMedia", visible: visibleAtStart, result: "probe_begin")
+            guard let state = await mediaState(id, model), webViews[id] === model,
+                  browserStores[id]?.documentID == document else {
+                MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "probe_skipped")
+                continue
+            }
+            MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "probed",
+                           extra: ["video": state["video"] == true ? "1" : "0",
+                                   "sound": state["sound"] == true ? "1" : "0",
+                                   "pip": state["pip"] == true ? "1" : "0",
+                                   "observed": observedVideo.contains(id) ? "1" : "0"])
             if id == collection.selectedID && !selectedBrowser.isLoading {
                 let next = state["controls"] == true
                     ? Playback(id: id, document: selectedBrowser.documentID, seekable: state["seekable"] == true)
@@ -327,7 +421,12 @@ final class TabStore: ObservableObject {
             }
             if visibleIDs.contains(id) && preferences?.pipOnTab == true {
                 if state["video"] == true, let browser = chromeBrowsers[id]?.browser {
-                    if !observedVideo.contains(id), await browser.observePlayingVideo() { observedVideo.insert(id) }
+                    if !observedVideo.contains(id) {
+                        let observed = await browser.observePlayingVideo()
+                        MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id),
+                                       result: observed ? "observe_true" : "observe_false")
+                        if observed { observedVideo.insert(id) }
+                    }
                 } else {
                     observedVideo.remove(id)
                 }
@@ -337,7 +436,8 @@ final class TabStore: ObservableObject {
             } else if audibleIDs.contains(id) { audibleIDs.remove(id) }
             if automaticVideoID == id && state["pip"] == false {
                 automaticVideoID = nil
-                videoReason = nil
+                videoGate.clearReason()
+                MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "automatic_video_ended")
             }
         }
         guard let minutes = preferences?.sleepMinutes, minutes > 0,

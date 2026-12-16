@@ -173,3 +173,110 @@ test('ten-second skip clamps to both ends and leaves live or unseekable streams 
   control([a], toggle)
   assert.equal(a.paused, false)
 })
+
+// The cold-start replay relies on a one-time first playing report and
+// case-tagged event URLs so stale callbacks cannot pollute a later case.
+const fixture = readFileSync(new URL('./fixtures/automatic-video.html', import.meta.url), 'utf8')
+const fixtureScript = fixture.split('<script>')[1].split('</script>')[0]
+function runFixture(search) {
+  const calls = []
+  const videoListeners = {}
+  const documentListeners = {}
+  const recorders = []
+  const context2d = {fillRect() {}, fillText() {}}
+  const stream = {getTracks: () => [{stop() {}}]}
+  const video = {
+    addEventListener(name, handler) { (videoListeners[name] ||= []).push(handler) },
+    addTextTrack() { return {addCue() {}, mode: ''} },
+    play: async () => {},
+    requestFullscreen: async () => {}
+  }
+  const button = {remove() {}, style: {}}
+  const document = {
+    hidden: false,
+    fullscreenElement: null,
+    addEventListener(name, handler) { (documentListeners[name] ||= []).push(handler) },
+    querySelector(selector) { return selector === 'video' ? video : button },
+    createElement() { return {getContext: () => context2d, captureStream: () => stream} }
+  }
+  class MediaRecorder {
+    constructor() { recorders.push(this) }
+    start() {}
+    stop() {}
+  }
+  const world = createContext({
+    document, MediaRecorder, URLSearchParams, console,
+    location: {search},
+    URL: {createObjectURL: () => 'blob:fixture'},
+    fetch: url => { calls.push(url); return Promise.resolve() },
+    setTimeout: () => 0, setInterval: () => 0, clearInterval() {},
+    VTTCue: class {}
+  })
+  runInContext(fixtureScript, world)
+  recorders[0].ondataavailable({data: 'clip'})
+  return {
+    calls, documentListeners,
+    playing() { (videoListeners.playing || []).forEach(handler => handler()) },
+    visibility(hidden) {
+      document.hidden = hidden
+      ;(documentListeners.visibilitychange || []).forEach(handler => handler())
+    }
+  }
+}
+test('video fixture reports the first playing event once and tags case events', () => {
+  const tagged = runFixture('?case=cold-1')
+  tagged.playing()
+  tagged.playing()
+  tagged.visibility(true)
+  assert.deepEqual(tagged.calls, [
+    '/event/cold-1/ready',
+    '/event/cold-1/first-playing',
+    '/event/cold-1/playing',
+    '/event/cold-1/playing',
+    '/event/cold-1/hidden'
+  ])
+  const plain = runFixture('')
+  plain.playing()
+  plain.playing()
+  plain.visibility(true)
+  assert.deepEqual(plain.calls, [
+    '/event/ready', '/event/first-playing', '/event/playing', '/event/playing'
+  ])
+})
+test('video fixture keeps manual and fullscreen modes with extra query parameters', () => {
+  const fixture = readFileSync(new URL('./fixtures/automatic-video.html', import.meta.url), 'utf8')
+  const script = fixture.split('<script>')[1].split('</script>')[0]
+  for (const [search, expected] of [['?manual&case=x', 'manual'], ['?fullscreen&case=x', 'fullscreen']]) {
+    const calls = []
+    const recorders = []
+    let fullscreenRequested = false
+    const context2d = {fillRect() {}, fillText() {}}
+    const stream = {getTracks: () => [{stop() {}}]}
+    const video = {
+      addEventListener() {}, addTextTrack() { return {addCue() {}, mode: ''} },
+      play: async () => {}, requestFullscreen: async () => { fullscreenRequested = true }
+    }
+    const button = {remove() {}, style: {}}
+    const document = {
+      hidden: false, fullscreenElement: null, addEventListener() {},
+      querySelector(selector) { return selector === 'video' ? video : button },
+      createElement() { return {getContext: () => context2d, captureStream: () => stream} }
+    }
+    class MediaRecorder {
+      constructor() { recorders.push(this) }
+      start() {} stop() {}
+    }
+    const world = createContext({
+      document, MediaRecorder, URLSearchParams, console,
+      location: {search}, URL: {createObjectURL: () => 'blob:fixture'},
+      fetch: url => { calls.push(url); return Promise.resolve() },
+      setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, VTTCue: class {}
+    })
+    runInContext(script, world)
+    recorders[0].ondataavailable({data: 'clip'})
+    button.onclick({target: button})
+    if (expected === 'manual') assert.equal(typeof button.onclick, 'function')
+    if (expected === 'fullscreen') assert.equal(fullscreenRequested, true)
+    assert.ok(calls.includes('/event/x/ready'))
+  }
+})

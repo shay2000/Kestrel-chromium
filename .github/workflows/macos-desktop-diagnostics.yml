@@ -484,6 +484,7 @@ jobs:
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/result.json
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/sleep.json
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/video-events.json
+            ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/video-trace-*.log
           retention-days: 14
 
       - name: Click every safe menu item in Ardia
