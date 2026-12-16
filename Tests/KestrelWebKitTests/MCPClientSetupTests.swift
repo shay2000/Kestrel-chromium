@@ -30,6 +30,7 @@ final class MCPClientSetupTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testInstructionsAndDerivedPathsNeverCarryTheGeneratedSecret() throws {
         let secret = String(repeating: "b", count: 64)
         let endpoint = "http://127.0.0.1:52768/mcp/" + secret + "/mcp"
