@@ -49,5 +49,37 @@ final class MCPActivityTests: XCTestCase {
         history.update(action, status: "declined")
         XCTAssertTrue(history.entries.isEmpty)
     }
+
+    @MainActor
+    func testSeventeenCallsKeepLatestSixteenClientsAndOutcomeDetail() {
+        let history = MCPActivity()
+        let sentinel = "SENTINEL_ARGUMENT_\(UUID().uuidString)"
+        var ids: [UUID] = []
+        for index in 0..<17 {
+            let call = KestrelMCPToolCall(name: index.isMultiple(of: 2) ? "kestrel_get_active_tab" : "kestrel_read_active_page",
+                action: nil, url: nil, query: sentinel, maxCharacters: nil)
+            let id = history.begin(call, client: index.isMultiple(of: 2) ? .codex : .kilo)
+            ids.append(id)
+            history.finish(id, error: index % 3 == 0, actionID: nil)
+        }
+        XCTAssertEqual(history.entries.count, 16)
+        XCTAssertEqual(history.entries.first?.id, ids[16])
+        XCTAssertNil(history.entries.first { $0.id == ids[0] })
+        XCTAssertEqual(history.entries.filter { history.matches($0, query: "Codex") }.count, 8)
+        XCTAssertEqual(history.entries.filter { history.matches($0, query: "Codex failed") }.count, 2)
+        XCTAssertFalse(String(reflecting: history.entries).contains(sentinel))
+
+        let action = UUID()
+        let pending = history.begin(KestrelMCPToolCall(name: "kestrel_request_browser_action",
+            action: "reload", url: nil, query: sentinel, maxCharacters: nil), client: .kilo)
+        history.finish(pending, error: false, actionID: action)
+        XCTAssertEqual(history.entries.first?.state, .waiting)
+        history.update(action, status: "running")
+        history.update(action, status: "succeeded")
+        XCTAssertEqual(history.entries.first?.events.map(\.state), [.received, .waiting, .running, .succeeded])
+        XCTAssertTrue(history.matches(history.entries.first!, query: "Kilo succeeded"))
+        XCTAssertFalse(String(reflecting: history.entries).contains(sentinel))
+        XCTAssertTrue(MCPActivity().entries.isEmpty, "A relaunched app starts with an empty timeline")
+    }
 }
 #endif

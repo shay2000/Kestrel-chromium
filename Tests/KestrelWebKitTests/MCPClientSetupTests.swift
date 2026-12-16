@@ -29,4 +29,19 @@ final class MCPClientSetupTests: XCTestCase {
             }
         }
     }
+
+    func testInstructionsAndDerivedPathsNeverCarryTheGeneratedSecret() throws {
+        let secret = String(repeating: "b", count: 64)
+        let endpoint = "http://127.0.0.1:52768/mcp/" + secret + "/mcp"
+        for client in MCPClientSetup.allCases {
+            XCTAssertFalse(client.instructions.contains(secret))
+            XCTAssertFalse(client.instructions.contains("52768"))
+        }
+        let path = MCPControl.path(.codex, secret: secret)
+        XCTAssertTrue(path.hasPrefix("/mcp/") && path.hasSuffix("/mcp"))
+        XCTAssertFalse(path.contains(secret))
+        XCTAssertNotEqual(path, MCPControl.path(.codex, secret: String(repeating: "a", count: 64)))
+        XCTAssertNotEqual(path, MCPControl.path(.kilo, secret: secret))
+        XCTAssertNotNil(MCPClientSetup.kilo.configuration(endpoint: endpoint))
+    }
 }
