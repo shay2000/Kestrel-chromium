@@ -53,7 +53,9 @@ if ! otool -l "$MAIN_EXECUTABLE" | grep -Fq '@executable_path/../Frameworks'; th
   install_name_tool -add_rpath '@executable_path/../Frameworks' "$MAIN_EXECUTABLE"
 fi
 cp "$ROOT/licenses/Sparkle-LICENSE.txt" "$APP/Contents/Resources/Sparkle-LICENSE.txt"
-RESOURCE_BUNDLE="$(find "$ROOT/.build" -type d -name 'KestrelChromium_KestrelWebKit.bundle' -path "*/$CONFIG/*" -print -quit)"
+# SwiftPM's output directory capitalises the configuration on newer Xcode
+# toolchains; match either case so local and hosted builds find the bundle.
+RESOURCE_BUNDLE="$(find "$ROOT/.build" -type d -name 'KestrelChromium_KestrelWebKit.bundle' -ipath "*/$CONFIG/*" -print -quit)"
 if [[ -z "$RESOURCE_BUNDLE" || ! -d "$RESOURCE_BUNDLE" ]]; then
   echo "error: the compiled Kestrel resource bundle was not found under .build for $CONFIG." >&2
   exit 1
