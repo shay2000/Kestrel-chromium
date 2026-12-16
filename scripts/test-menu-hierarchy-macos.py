@@ -215,8 +215,9 @@ class MenuAudit:
         return helper_call(self.helper, self.pid, *args)
 
     def activate(self):
-        body = f'tell application "System Events" to tell (first application process whose unix id is {self.pid}) to set frontmost to true'
-        run(["osascript", "-e", body])
+        # Reuse the running app rather than driving System Events; this keeps
+        # the harness independent of Apple Events automation consent.
+        run(["open", "-a", str(self.app)])
 
     def cancel_menus(self):
         if self.pid and process_id(self.executable):
