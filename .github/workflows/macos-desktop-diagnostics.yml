@@ -64,6 +64,10 @@ on:
         description: With audit_settings, exercise playback, seek, fullscreen, sleep and automatic PiP
         type: boolean
         default: false
+      media_repeats:
+        description: Number of times to repeat the Media playback combinations
+        type: string
+        default: '1'
       windows_only:
         description: With audit_settings, check live moves, compact windows, splits, Reader and private storage
         type: boolean
@@ -453,6 +457,7 @@ jobs:
         env:
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}
           KESTREL_MEDIA_ONLY: ${{ inputs.media_only }}
+          KESTREL_MEDIA_REPEATS: ${{ inputs.media_repeats }}
           KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}
           KESTREL_READING_ONLY: ${{ inputs.reading_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}

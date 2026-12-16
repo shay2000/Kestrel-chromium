@@ -1136,7 +1136,7 @@ class MenuAudit:
                 except ValueError:
                     return None
 
-            def run_cold_case(tab, window):
+            def run_cold_case(tab, window, repeat=1, repeats=1):
                 attempts = []
                 for attempt in range(1, 3):
                     self.close()
@@ -1167,47 +1167,71 @@ class MenuAudit:
                     cumulative = []
                     stages = []
 
-                    def stage(name, expected, wait_for_change=True):
-                        if wait_for_change:
-                            deadline = time.monotonic() + 5
-                            while time.monotonic() < deadline:
-                                actual = pip_events(case_id)
-                                if actual == expected or actual != expected[:len(actual)]:
-                                    break
-                                time.sleep(0.02)
-                            time.sleep(0.25)
-                        else:
-                            time.sleep(2.6)
+                    def wait_for(expected, timeout=5.0):
+                        deadline = time.monotonic() + timeout
+                        while time.monotonic() < deadline:
+                            actual = pip_events(case_id)
+                            if actual == expected or actual != expected[:len(actual)]:
+                                return
+                            time.sleep(0.02)
+
+                    def record(name, expected, shot=True):
                         actual = pip_events(case_id)
                         stages.append({"stage": name, "expected": list(expected), "actual": actual})
                         if actual != expected:
                             self.errors.append(f"{case_id} {name}: expected {expected}, saw {actual}")
-                        screen(f"{case_id}-{name}")
+                        if shot:
+                            screen(f"{case_id}-{name}")
+
+                    def tab_round():
+                        nonlocal cumulative
+                        cumulative += [enter] if tab else []
+                        if tab:
+                            wait_for(cumulative)
+                            record("tab", cumulative, shot=False)
+                            # Fast return: leave as soon as entry is observed.
+                            command("File|Close Tab")
+                            cumulative.append(leave)
+                            wait_for(cumulative)
+                            record("tab-return", cumulative)
+                        else:
+                            time.sleep(2.6)
+                            record("tab", cumulative)
+                            command("File|Close Tab")
+                            time.sleep(2.6)
+                            record("tab-return", cumulative)
+
+                    def window_round():
+                        nonlocal cumulative
+                        cumulative += [enter] if window else []
+                        if window:
+                            wait_for(cumulative)
+                            record("window", cumulative, shot=False)
+                            # Fast return: reactivate as soon as entry is observed.
+                            self.activate()
+                            cumulative.append(leave)
+                            wait_for(cumulative)
+                            record("window-return", cumulative)
+                        else:
+                            time.sleep(2.6)
+                            record("window", cumulative)
+                            self.activate()
+                            time.sleep(2.6)
+                            record("window-return", cumulative)
 
                     if order[0] == "tab":
-                        cumulative += [enter] if tab else []
-                        stage("tab", cumulative, wait_for_change=tab)
-                        command("File|Close Tab")
-                        cumulative += [leave] if tab else []
-                        stage("tab-return", cumulative, wait_for_change=tab)
+                        tab_round()
                         run(["open", "-a", "Finder", str(self.out)])
-                        cumulative += [enter] if window else []
-                        stage("window", cumulative, wait_for_change=window)
-                        self.activate()
-                        cumulative += [leave] if window else []
-                        stage("window-return", cumulative, wait_for_change=window)
+                        window_round()
                     else:
-                        cumulative += [enter] if window else []
-                        stage("window", cumulative, wait_for_change=window)
-                        self.activate()
-                        cumulative += [leave] if window else []
-                        stage("window-return", cumulative, wait_for_change=window)
+                        window_round()
                         open_path("/second")
-                        cumulative += [enter] if tab else []
-                        stage("tab", cumulative, wait_for_change=tab)
-                        command("File|Close Tab")
-                        cumulative += [leave] if tab else []
-                        stage("tab-return", cumulative, wait_for_change=tab)
+                        tab_round()
+                    case_events = [row["event"] for row in cold_events(case_id)]
+                    if tab or window:
+                        transitions = sum(1 for name in case_events if name in (enter, leave))
+                        if case_events.count("captions-showing") < transitions or "captions-disabled" in case_events:
+                            self.errors.append(f"{case_id}: caption state changed during automatic PiP")
                     trace_lines, trace_rows = parse_trace(trace_path)
                     page_hidden = [r["t_ms"] for r in cold_events(case_id)
                                    if r["event"] == "hidden" and r["t_ms"] >= trigger_ms - 1]
@@ -1231,6 +1255,7 @@ class MenuAudit:
                     attempts.append({
                         "case": case_id,
                         "attempt": attempt,
+                        "repeat": repeat,
                         "tab": tab,
                         "window": window,
                         "events": [row["event"] for row in cold_events(case_id)],
@@ -1251,70 +1276,79 @@ class MenuAudit:
                     })
                     if not late or attempt == 2:
                         break
-                report[f"cold-{int(tab)}{int(window)}"] = {
+                key = f"cold-{int(tab)}{int(window)}" if repeats == 1 else f"r{repeat}-cold-{int(tab)}{int(window)}"
+                report[key] = {
                     "tab": tab,
                     "window": window,
+                    "repeat": repeat,
                     "late": attempts[-1]["late"],
                     "attempts": attempts,
                 }
 
             enter, leave = "enterpictureinpicture", "leavepictureinpicture"
+            repeats = max(1, int(os.getenv("KESTREL_MEDIA_REPEATS", "1")))
             try:
-                for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
-                    self.close()
-                    prefix = "" if tab and window else f"{int(tab)}{int(window)}-"
-                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
-                        "kestrel.tabs.session.v1": b"", "kestrel.video.tab": tab, "kestrel.video.window": window}))
-                    run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
-                    self.start()
-                    start_video("/video")
-                    if not tab and not window:
-                        pauses = events.count("pause")
-                        command("Navigate|Playback|Play or Pause")
-                        self.wait(lambda: events.count("pause") > pauses, "pause from menu")
-                        count = events.count("playing")
-                        command("Navigate|Playback|Play or Pause")
-                        self.wait(lambda: events.count("playing") > count, "resume from menu")
-                    screen(prefix + "playing")
-                    open_path("/second")
-                    check("tab", [enter] if tab else [])
-                    if not tab and not window:
-                        command("Tabs|Sleep Inactive Tabs")
-                        time.sleep(2)
-                    command("File|Close Tab")
-                    pair = [enter, leave] if tab else []
-                    check("return", pair)
-                    if not tab and not window and ("frozen" in events or events.count("ready") != 1):
-                        self.errors.append("Playing tab froze or reloaded during Sleep Inactive Tabs")
-                    run(["open", "-a", "Finder", str(self.out)])
-                    check("window", pair + ([enter] if window else []))
-                    self.activate()
-                    expected = pair + ([enter, leave] if window else [])
-                    check("active", expected)
-                    if tab and window:
-                        if events.count("captions-showing") < 4 or "captions-disabled" in events:
-                            self.errors.append("video: caption state changed during automatic PiP")
-                        helper_call(self.helper, self.pid, "fixture-click")
-                        self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
-                        open_path("/paused")
-                        check("paused", expected)
-                        start_video("/video?manual")
-                        helper_call(self.helper, self.pid, "fixture-click")
-                        self.wait(lambda: enter in events, "page-managed video")
-                        open_path("/manual-other")
-                        check("manual-away", [enter])
+                for repeat in range(1, repeats + 1):
+                    repeat_prefix = "" if repeats == 1 else f"r{repeat}-"
+                    for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
+                        self.close()
+                        prefix = repeat_prefix + ("" if tab and window else f"{int(tab)}{int(window)}-")
+                        fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
+                            "kestrel.tabs.session.v1": b"", "kestrel.video.tab": tab, "kestrel.video.window": window}))
+                        run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")), bundle, str(fixture)])
+                        self.start(stderr_path=self.out / f"video-trace-settled-{prefix or 'default'}.log")
+                        start_video("/video")
+                        if not tab and not window:
+                            pauses = events.count("pause")
+                            command("Navigate|Playback|Play or Pause")
+                            self.wait(lambda: events.count("pause") > pauses, "pause from menu")
+                            count = events.count("playing")
+                            command("Navigate|Playback|Play or Pause")
+                            self.wait(lambda: events.count("playing") > count, "resume from menu")
+                        screen(prefix + "playing")
+                        open_path("/second")
+                        check("tab", [enter] if tab else [])
+                        if not tab and not window:
+                            command("Tabs|Sleep Inactive Tabs")
+                            time.sleep(2)
                         command("File|Close Tab")
-                        check("manual-return", [enter])
-                        helper_call(self.helper, self.pid, "fixture-click")
-                        self.wait(lambda: leave in events, "page closes its own player")
-                        command("Tabs|Move Tab to Left Split")
-                        time.sleep(1)
-                        command("Tabs|Next Tab")
-                        check("split", [enter, leave])
-                        command("Tabs|Separate Split View")
-                        start_video("/embed")
-                        open_path("/away-from-embedded")
-                        check("embedded", [])
+                        pair = [enter, leave] if tab else []
+                        check("return", pair)
+                        if not tab and not window and ("frozen" in events or events.count("ready") != 1):
+                            self.errors.append("Playing tab froze or reloaded during Sleep Inactive Tabs")
+                        run(["open", "-a", "Finder", str(self.out)])
+                        check("window", pair + ([enter] if window else []))
+                        self.activate()
+                        expected = pair + ([enter, leave] if window else [])
+                        check("active", expected)
+                        if tab and window:
+                            if events.count("captions-showing") < 4 or "captions-disabled" in events:
+                                self.errors.append("video: caption state changed during automatic PiP")
+                            helper_call(self.helper, self.pid, "fixture-click")
+                            self.wait(lambda: events[-1:] == ["pause"], "user pauses video")
+                            open_path("/paused")
+                            check("paused", expected)
+                            start_video("/video?manual")
+                            helper_call(self.helper, self.pid, "fixture-click")
+                            self.wait(lambda: enter in events, "page-managed video")
+                            open_path("/manual-other")
+                            check("manual-away", [enter])
+                            command("File|Close Tab")
+                            check("manual-return", [enter])
+                            helper_call(self.helper, self.pid, "fixture-click")
+                            self.wait(lambda: leave in events, "page closes its own player")
+                            command("Tabs|Move Tab to Left Split")
+                            time.sleep(1)
+                            command("Tabs|Next Tab")
+                            check("split", [enter, leave])
+                            command("Tabs|Separate Split View")
+                            start_video("/embed")
+                            open_path("/away-from-embedded")
+                            check("embedded", [])
+                    # Cold-start replay: switch on the first playing event in a
+                    # fresh process per preference pair, with case-tagged events.
+                    for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
+                        run_cold_case(tab, window, repeat, repeats)
                 # Use a fixed-duration local clip so that exact seeks are
                 # independent of the short looping MediaRecorder fixture.
                 events.clear()
@@ -1331,10 +1365,6 @@ class MenuAudit:
                 report["fullscreen"] = list(events)
                 if "fullscreen" not in events or enter in events:
                     self.errors.append("Unexpected fullscreen events " + str(events))
-                # Cold-start replay: switch on the first playing event in a
-                # fresh process per preference pair, with case-tagged events.
-                for tab, window in [(True, True), (True, False), (False, True), (False, False)]:
-                    run_cold_case(tab, window)
             finally:
                 write_json(self.out / "video-events.json", report)
                 server.shutdown()
