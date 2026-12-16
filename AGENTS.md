@@ -131,14 +131,14 @@ A final change is not complete until the intended files are committed, the worki
 
 The CEF app must be compiled on a real Mac or the configured macOS Actions runner. A Linux checkout cannot build or validate CEF.
 
-1. Clone the public Chromium repository and continue the active review branch recorded in `HANDOFF.md` (currently `audit/motion-and-extension-install`):
+1. Clone the public Chromium repository and start from `main`. Earlier branch names in historical handoffs are obsolete:
 
    ```bash
    gh repo clone shay2000/kestrel-chromium
    cd kestrel-chromium
    git fetch origin
-   git switch full-feature-port
-   git pull --ff-only origin full-feature-port
+   git switch main
+   git pull --ff-only origin main
    ```
 
    An ordinary `git clone` is also fine when GitHub access is already configured. Never put a GitHub token, API key or signing secret in a command, file or prompt.

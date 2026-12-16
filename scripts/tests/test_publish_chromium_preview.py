@@ -25,6 +25,17 @@ class PublicationGuards(unittest.TestCase):
                          "expired": False, "digest": self.request["artifact_digest"],
                          "workflow_run": {"id": self.request["run_id"], "head_sha": self.request["source"]}}
 
+    def test_publishing_requires_manual_dispatch_on_main(self):
+        request = ROOT / ".github/releases/chromium-preview.json"
+        for ref, event, message in [
+            ("refs/heads/feature", "workflow_dispatch", "only from main"),
+            ("refs/heads/main", "push", "only by manual dispatch"),
+        ]:
+            with self.subTest(ref=ref, event=event), mock.patch.dict(publisher.os.environ, {
+                "GITHUB_REPOSITORY": publisher.REPOSITORY, "GITHUB_REF": ref, "GITHUB_EVENT_NAME": event
+            }), self.assertRaisesRegex(ValueError, message):
+                publisher.main(request, "unused")
+
     def test_accepts_selected_successful_origin(self):
         publisher.validate_request(self.request)
         publisher.validate_origin(self.request, self.run, self.artifact)

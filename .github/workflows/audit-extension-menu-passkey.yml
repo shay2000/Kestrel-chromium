@@ -1,7 +1,5 @@
 name: Audit published extension menu and passkey QR
 on:
-  push:
-    branches: [audit/extensions-passkey]
   workflow_dispatch:
 permissions:
   contents: read
