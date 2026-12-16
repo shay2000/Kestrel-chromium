@@ -122,6 +122,9 @@ bash "$ROOT/scripts/package-codex-runtime.sh" "$APP"
 bridge="$APP/Contents/MacOS/KestrelMCPBridge"
 xcrun swiftc -parse-as-library -target arm64-apple-macos14.0 "$ROOT/scripts/KestrelMCPBridge.swift" -o "$bridge"
 codesign --force --sign - "$bridge"
+# Copied resources can carry extended attributes from the source tree or
+# download cache; codesign rejects that detritus in the resource envelope.
+xattr -cr "$APP"
 codesign --force --sign - "$APP" >/dev/null
 codesign --verify --deep --strict "$APP"
 
