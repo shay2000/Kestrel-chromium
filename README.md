@@ -1,38 +1,8 @@
 # Kestrel Chromium
 
-[Current development notes](HANDOFF.md) · The [performance log](OPTIMISATION_LOG.md) compares 1.1.9 with 1.1.8 and Ardia. Preview features and remaining checks are tracked in the [roadmap](ROADMAP.md).
+**Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Handoff and test evidence](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
 [1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49674840969/artifacts/16943804793) · [Changes](CHANGELOG.md) · Shift-Command-N opens a private window with separate temporary site storage. Each window holds one page. Downloads and pop-ups are disabled.
-
-[1.1.8 recovery changes](docs/RECOVERY_1_1_8.md) · Keep the active split when the session fills up, protect pins from large site icons and review unavailable local extensions in Settings.
-
-[Everyday browsing in 1.1.7](docs/EVERYDAY_1_1_7.md) · Search tabs with Shift-Command-A, filter history by date and customise Reader.
-
-[1.1.6 legibility pass](CHANGELOG.md) · Search hints and Settings descriptions use stronger contrast. Turn on Increase Contrast in macOS Accessibility → Display for full label contrast on these hints and warnings.
-
-[1.1.5 development notes](CHANGELOG.md) · With a webpage open, use Extensions → Show Extensions in the macOS menu bar to pin or unpin a toolbar action. Choose shortcuts beside Chats separately in Settings → Extensions.
-
-[1.1.4 development notes](CHANGELOG.md) · Opening a new window after closing the last one restores your saved profile pins. Use File → Reopen Closed Window to recover the closed tabs as well.
-
-[1.1.3 cookie choices](docs/COOKIES_1_1_3.md) · Opt into Consent-O-Matic in Settings → Privacy or manage third-party cookies separately.
-
-[1.1.2 built-in ad blocking](docs/BLOCKING_1_1_2.md) · uBlock Origin Lite is on by default. Change it per profile in Extensions or Settings and restart Kestrel.
-
-[1.1.1 extension compatibility](docs/EXTENSIONS_1_1_1.md) · Store installs, Finder ZIPs, signed CRX3 imports and live Manifest V3 checks.
-
-[1.1.0 development guide](docs/CONTROL_1_1_0.md) · Reconnect each agent with a new URL, approve one tab, pause access and review related tabs locally. [Client verification matrix](docs/CONNECT_AGENTS.md) includes separate results for WorkBuddy Desktop and CodeBuddy CLI.
-
-[MacBook sizing report](docs/MACBOOK_LAYOUT.md) · Verified 2× laptop window sizes, split dragging and dark appearance.
-
-[1.0.8 migration guide](docs/MOVE_IN_1_0_8.md) · Review selected exports, undo an import, compare signed extension access and retry failed pages.
-
-[1.0.7 development guide](docs/FIND_AND_READ_1_0_7.md) · Search with local commands, read an article, add a third pane or move a live page to a compact window.
-
-[1.0.6 development guide](docs/ORGANISATION_1_0_6.md) · Hold a dragged tab to group it. Use the rail for named workspaces or Tabs → Profiles for a separate website login.
-
-[Download 1.0.3 Preview 1](#download-the-preview) · [Changelog](CHANGELOG.md) · [Native testing report](docs/SPLIT_PREVIEW_AND_EXTENSIONS_2026-12-12.md)
-
-[Sidebar, drag and search review](docs/SIDEBARS_AND_SEARCH_2026-12-12.md) — 12 December 2026. The tab rail and Assistant slide in from opposite sides. The address bar sits above the pins and neighboring tabs move during a drag. See also the [earlier Chromium and extension audit](docs/CHROMIUM_DRAG_2026-12-11.md).
 
 Kestrel Chromium is the Chromium-engine build of the Kestrel macOS browser. It embeds the Chrome-style Chromium runtime through [CEF](https://bitbucket.org/chromiumembedded/cef/) and [CefSwift](https://github.com/Rajaniraiyn/CefSwift); web pages are rendered by Chromium, not `WKWebView`.
 
@@ -44,9 +14,9 @@ The Chromium build keeps its own browser profile. Cookies and history from a Web
 
 On first launch, Kestrel seeds YouTube, Gmail, Google Drive, X, Reddit, and OneDrive into both the bookmarks and the pinned site tiles above the tab list. Existing bookmark lists and pinned sites, including deliberately empty lists, are kept as they are.
 
-## Download the preview
+## Public preview history
 
-[Download the Apple silicon DMG](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1)
+[Download the older 1.0.4 public preview](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1)
 
 In **1.0.4 Preview 1**, open Settings → Connections to set up a local MCP client. For a floating webpage, press ⌘T, type a URL or search and choose **Preview**. Escape closes the preview. **Open in Tab** or ⌘Return keeps the page and your form entries.
 
