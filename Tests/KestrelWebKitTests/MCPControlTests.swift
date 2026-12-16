@@ -106,4 +106,185 @@ final class MCPControlTests: XCTestCase {
         XCTAssertFalse(log.contains("private response"))
         XCTAssertTrue(server.activity.entries.contains { server.activity.matches($0, query: "Codex failed") })
     }
+
+    @MainActor
+    func testInFlightPageReadIsDeniedWhenPageChangesBeforeCompletion() async throws {
+        var token = UUID().uuidString
+        let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },
+                                      tokenWriter: { token = $0; return true })
+        let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
+        var page = MCPControl.Page(context: context, document: UUID())
+        let control = server.control
+        control.current = { page }
+        let sentinel = "SENTINEL_PAGE_TEXT_\(UUID().uuidString)"
+        let suspended = SuspendedRead()
+        var cancellations = 0
+        control.cancel = { cancellations += 1 }
+        var settings = AgentMCPSettings.default
+        settings.allowsPageReads = true
+        server.configure(settingsProvider: { settings }) { call in
+            guard call.name == "kestrel_read_active_page" else {
+                return KestrelMCPToolReply(text: "Unexpected tool in this test.", isError: true)
+            }
+            await suspended.wait()
+            return KestrelMCPToolReply(text: sentinel)
+        }
+        try await Self.launch(server)
+        defer { server.stop() }
+        let codex = try XCTUnwrap(server.endpoint(for: .codex).flatMap(URL.init(string:)))
+
+        @Sendable func invoke(_ url: URL, name: String, arguments: [String: Any] = [:]) async throws -> (Int, String) {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": ["name": name, "arguments": arguments]
+            ])
+            let (bytes, response) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            let rpc = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            let result = try XCTUnwrap(rpc?["result"] as? [String: Any])
+            let content = try XCTUnwrap(result["content"] as? [[String: Any]])
+            let text = content.first?["text"] as? String ?? ""
+            return (result["isError"] as? Bool == false ? 200 : 403, text)
+        }
+        func deniedAfter(_ mutate: () -> Void, file: StaticString = #filePath, line: UInt = #line) async throws {
+            control.authorise(.codex, page: page)
+            suspended.reset()
+            async let pending = invoke(codex, name: "kestrel_read_active_page")
+            for _ in 0..<200 where !suspended.started { try await Task.sleep(nanoseconds: 10_000_000) }
+            XCTAssertTrue(suspended.started, "The read must be in flight before ownership changes", file: file, line: line)
+            mutate()
+            suspended.resumeOnce()
+            let (status, text) = try await pending
+            XCTAssertEqual(status, 403, file: file, line: line)
+            XCTAssertFalse(text.contains(sentinel), file: file, line: line)
+            XCTAssertEqual(server.activity.entries.first?.client, .codex, file: file, line: line)
+            XCTAssertEqual(server.activity.entries.first?.state, .failed, file: file, line: line)
+            XCTAssertFalse(String(reflecting: server.activity.entries).contains(sentinel), file: file, line: line)
+        }
+
+        try await deniedAfter { page = .init(context: context, document: UUID()) }
+        let pageA = page
+        try await deniedAfter {
+            page = .init(context: context, document: UUID())
+            control.revokeOnSelectionChange()
+            page = pageA
+        }
+        try await deniedAfter { control.revokeOnSelectionChange() }
+        try await deniedAfter { control.togglePause() }
+        try await deniedAfter { control.authorise(.kilo, page: page) }
+        XCTAssertEqual(cancellations, 4)
+
+        // Positive control: an unchanged page and grant return the suspended read.
+        control.authorise(.codex, page: page)
+        suspended.reset()
+        async let allowed = invoke(codex, name: "kestrel_read_active_page")
+        for _ in 0..<200 where !suspended.started { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(suspended.started)
+        suspended.resumeOnce()
+        let (status, text) = try await allowed
+        XCTAssertEqual(status, 200)
+        XCTAssertTrue(text.contains(sentinel))
+        XCTAssertEqual(server.activity.entries.first?.state, .succeeded)
+        XCTAssertFalse(String(reflecting: server.activity.entries).contains(sentinel))
+
+        // Revoking the endpoint while a read is in flight must also deny it.
+        try await deniedAfter { XCTAssertTrue(server.revokeURLs()) }
+        XCTAssertFalse(server.isRunning)
+    }
+
+    @MainActor
+    func testActionStatusStaysWithItsClientAndPendingApprovalIsCancelled() async throws {
+        var token = UUID().uuidString
+        let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },
+                                      tokenWriter: { token = $0; return true })
+        let page = MCPControl.Page(context: .init(tabID: UUID(), pageURL: "https://example.org/"), document: UUID())
+        let control = server.control
+        control.current = { page }
+        let actionID = UUID()
+        server.configure(settingsProvider: { .default }) { call in
+            call.name == "kestrel_request_browser_action"
+                ? KestrelMCPToolReply(text: "requestID: \(actionID.uuidString)", actionID: actionID)
+                : KestrelMCPToolReply(text: "status reply")
+        }
+        try await Self.launch(server)
+        defer { server.stop() }
+        let codex = try XCTUnwrap(server.endpoint(for: .codex).flatMap(URL.init(string:)))
+        let kilo = try XCTUnwrap(server.endpoint(for: .kilo).flatMap(URL.init(string:)))
+        @Sendable func invoke(_ url: URL, name: String, arguments: [String: Any] = [:]) async throws -> Int {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": ["name": name, "arguments": arguments]
+            ])
+            let (bytes, _) = try await URLSession.shared.data(for: request)
+            let rpc = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            let result = try XCTUnwrap(rpc?["result"] as? [String: Any])
+            return result["isError"] as? Bool == false ? 200 : 403
+        }
+        control.authorise(.codex, page: page)
+        let requested = try await invoke(codex, name: "kestrel_request_browser_action",
+                                         arguments: ["action": "reload"])
+        XCTAssertEqual(requested, 200)
+        let statusArguments = ["requestID": actionID.uuidString]
+        XCTAssertEqual(try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 200)
+
+        var cancellations = 0
+        control.cancel = { cancellations += 1 }
+        control.revokeOnSelectionChange()
+        XCTAssertEqual(cancellations, 1)
+        XCTAssertNil(control.grant)
+        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        control.authorise(.kilo, page: page)
+        XCTAssertEqual(try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        control.authorise(.codex, page: page)
+        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 200)
+        control.togglePause()
+        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        XCTAssertEqual(cancellations, 2)
+    }
+
+    @MainActor
+    private static func launch(_ server: KestrelMCPServer) async throws {
+        server.start()
+        for _ in 0..<120 where !server.isRunning { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertTrue(server.isRunning)
+    }
+}
+
+@MainActor
+private final class SuspendedRead {
+    private(set) var started = false
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var resumePending = false
+
+    func reset() {
+        started = false
+        resumePending = false
+    }
+
+    func wait() async {
+        started = true
+        if resumePending {
+            resumePending = false
+            return
+        }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func resumeOnce() {
+        if let continuation {
+            continuation.resume()
+            self.continuation = nil
+        } else {
+            resumePending = true
+        }
+    }
 }
