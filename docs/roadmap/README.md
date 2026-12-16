@@ -2,7 +2,7 @@
 
 [Milestone status](../../ROADMAP.md) · [Latest evidence](../../HANDOFF.md) · [Working rules](../../AGENTS.md)
 
-Start with **1.2.4 A**. Pick one unchecked task, reproduce it, change one behaviour and run its focused test. The unchecked boxes in these guides describe steps. Track actual completion in ROADMAP.md so two copies of the status cannot drift.
+Start with **1.2.4 A**. Pick one unchecked task, reproduce it, change one behaviour and run its focused test. Treat numbered steps and checkboxes in these guides as work instructions. Track actual completion in ROADMAP.md so two copies of the status cannot drift.
 
 | Order | Guide | First deliverable |
 |---|---|---|
@@ -75,7 +75,7 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Menus | `-f audit_full_menus=true` | Kestrel-full-menu-visual-audit, both result files and layout summaries |
 | Benchmark | `-f compare_ardia=true` | Kestrel-Ardia-benchmark, same-runner measurements |
 
-Use the run ID from the matching row. Check failure logs before retrying. A failed run may still have useful artifacts.
+Use Bash for the following snippet. Use the run ID from the matching row. Check failure logs before retrying. A failed run may still have useful artifacts.
 
 ```bash
 read -r -p 'Run ID: ' run_id
