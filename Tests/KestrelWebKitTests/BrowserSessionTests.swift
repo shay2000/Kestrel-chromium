@@ -55,6 +55,27 @@ final class BrowserSessionTests: XCTestCase {
         XCTAssertEqual(restored.0.selectedID, tabs.last?.id)
     }
 
+    func testSessionBoundaryCountsAndMissingSplitMember() throws {
+        for count in [1, 199, 200, 201] {
+            let tabs = (0..<count).map { BrowserTab(urlString: "https://example.org/\($0)") }
+            let selected = tabs[min(count, BrowserSession.limit) - 1].id
+            let data = try XCTUnwrap(BrowserSession.encode(
+                collection: TabCollection(tabs: tabs, selectedID: selected),
+                splits: [], sidebar: true, preview: nil))
+            let restored = try XCTUnwrap(BrowserSession.restore(data, pins: []))
+            XCTAssertEqual(restored.0.tabs.count, min(count, BrowserSession.limit))
+            XCTAssertEqual(restored.0.selectedID, selected)
+        }
+        XCTAssertNil(BrowserSession.encode(collection: TabCollection(), splits: [], sidebar: true, preview: nil))
+        let a = BrowserSession.Page(id: UUID(), address: "https://a.example")
+        let b = BrowserSession.Page(id: UUID(), address: "https://b.example")
+        let archive = BrowserSession(pages: [a, b], selected: a.id,
+                                     pairs: [.init(left: a.id, right: UUID(), fraction: 0.5)], sidebar: true)
+        let restored = try XCTUnwrap(BrowserSession.restore(try JSONEncoder().encode(archive), pins: []))
+        XCTAssertEqual(restored.0.tabs.count, 2)
+        XCTAssertTrue(restored.1.isEmpty, "A split with a missing member must not be restored")
+    }
+
     func testExcludesTransientAndSensitivePages() throws {
         let keep = BrowserTab(title: "secret title", urlString: "https://example.org/article")
         let preview = BrowserTab(urlString: "https://preview.example")
