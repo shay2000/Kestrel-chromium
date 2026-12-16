@@ -48,7 +48,7 @@ struct BrowserTransfer: Identifiable {
     var conflicts: [Field: Int] = [:]
     var excluded = 0
 
-    static func read(_ url: URL) throws -> BrowserTransfer {
+    static func read(_ url: URL, duringRead: (() -> Void)? = nil) throws -> BrowserTransfer {
         // A picker URL can cache the size of an earlier, corrupt export. Check the
         // opened descriptor and take a nonblocking shared lock for this read only.
         guard url.isFileURL else { throw BrowserBookmarkImporter.ImportError.unsupportedFormat }
@@ -66,6 +66,7 @@ struct BrowserTransfer: Identifiable {
         while data.count <= limit, let bytes = try handle.read(upToCount: limit + 1 - data.count), !bytes.isEmpty {
             data.append(bytes)
         }
+        duringRead?()
         var after = stat()
         guard data.count == info.st_size, fstat(fd, &after) == 0, after.st_size == info.st_size,
               after.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec,
@@ -80,18 +81,33 @@ struct BrowserTransfer: Identifiable {
             throw BrowserBookmarkImporter.ImportError.fileTooLarge
         }
         var result = BrowserTransfer()
-        if filename.lowercased().hasSuffix(".json"),
-           let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-           root["kestrelLinks"] != nil || root["Browser History"] != nil {
-            let portable = root["kestrelLinks"] as? Int == 1
-            guard portable || root["kestrelLinks"] == nil else { throw BrowserBookmarkImporter.ImportError.unsupportedFormat }
+        var root: [String: Any]?
+        if filename.lowercased().hasSuffix(".json") {
+            do {
+                root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            } catch {
+                throw BrowserBookmarkImporter.ImportError.malformedFile
+            }
+        }
+        if let root, root["kestrelLinks"] != nil || root["Browser History"] != nil {
+            let portable = root["kestrelLinks"] != nil
+            if portable {
+                guard root["kestrelLinks"] as? Int == 1 else {
+                    throw BrowserBookmarkImporter.ImportError.unsupportedVersion
+                }
+            }
             var count = 0
             for field in Field.allCases {
                 if !portable && field != .history { continue }
                 guard let raw = root[portable ? field.rawValue : "Browser History"] as? [Any] else { continue }
                 count += raw.count
                 guard count <= BrowserBookmarkImporter.maximumBookmarks else { throw BrowserBookmarkImporter.ImportError.fileTooLarge }
-                let links = try JSONDecoder().decode([Link].self, from: JSONSerialization.data(withJSONObject: raw))
+                let links: [Link]
+                do {
+                    links = try JSONDecoder().decode([Link].self, from: JSONSerialization.data(withJSONObject: raw))
+                } catch {
+                    throw BrowserBookmarkImporter.ImportError.malformedFile
+                }
                 result.pages[field] = links.map { link in
                     var page = BrowserBookmark(title: link.title ?? "", urlString: link.url)
                     if field == .bookmarks { page.tags = boundedTags(link.tags) }

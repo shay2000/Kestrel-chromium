@@ -273,15 +273,17 @@ enum BrowserBookmarkImporter {
     static let maximumFileBytes = 10 * 1_024 * 1_024
     static let maximumBookmarks = 10_000
 
-    enum ImportError: LocalizedError {
+    enum ImportError: LocalizedError, Equatable {
         case fileTooLarge
         case unsupportedFormat
+        case unsupportedVersion
         case malformedFile
 
         var errorDescription: String? {
             switch self {
             case .fileTooLarge: "That bookmark file is larger than the 10 MB import limit."
             case .unsupportedFormat: "Choose a Safari Bookmarks.plist file, Chrome Bookmarks JSON file, or exported bookmarks HTML file."
+            case .unsupportedVersion: "This bookmark export was made by a newer version of Kestrel. Update Kestrel before importing it."
             case .malformedFile: "The selected browser bookmark file could not be read."
             }
         }
