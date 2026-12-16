@@ -1359,7 +1359,7 @@ new file mode 100644
 index 0000000..4821aa7
 --- /dev/null
 +++ b/Sources/CefKit/KestrelPageLifecycle.swift
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,245 @@
 +import CCef
 +import Foundation
 +
@@ -1371,6 +1371,7 @@ index 0000000..4821aa7
 +    private var nextID: Int32 = 120000
 +    private var pending: [Int32: (Data?) -> Void] = [:]
 +    private var context: Int?
++    private var creatingWorld: Task<Int?, Never>?
 +    private weak var browser: CefBrowser?
 +
 +    init(_ browser: CefBrowser) {
@@ -1395,6 +1396,7 @@ index 0000000..4821aa7
 +        let old = registration
 +        registration = nil
 +        context = nil
++        creatingWorld = nil
 +        cefRelease(old)
 +        let replies = Array(pending.values)
 +        pending.removeAll()
@@ -1435,15 +1437,22 @@ index 0000000..4821aa7
 +    // Use a cached isolated world so the observer and the PiP command share
 +    // state for the current document. No source comes from the site.
 +    private func videoWorld(reset: Bool = false) async -> Int? {
-+        if reset { context = nil }
++        if reset { context = nil; creatingWorld = nil }
 +        if let context { return context }
-+        guard let tree = await call("Page.getFrameTree")?["frameTree"] as? [String: Any],
-+              let frame = tree["frame"] as? [String: Any], let id = frame["id"] as? String,
-+              let url = frame["url"] as? String, url.hasPrefix("https://") || url.hasPrefix("http://"),
-+              let result = await call("Page.createIsolatedWorld", ["frameId": id, "worldName": "Kestrel video"]),
-+              let world = result["executionContextId"] as? Int else { return nil }
-+        context = world
-+        return world
++        if let creatingWorld { return await creatingWorld.value }
++        let task = Task { @MainActor [weak self] () -> Int? in
++            guard let self else { return nil }
++            defer { self.creatingWorld = nil }
++            guard let tree = await self.call("Page.getFrameTree")?["frameTree"] as? [String: Any],
++                  let frame = tree["frame"] as? [String: Any], let id = frame["id"] as? String,
++                  let url = frame["url"] as? String, url.hasPrefix("https://") || url.hasPrefix("http://"),
++                  let result = await self.call("Page.createIsolatedWorld", ["frameId": id, "worldName": "Kestrel video"]),
++                  let world = result["executionContextId"] as? Int else { return nil }
++            self.context = world
++            return world
++        }
++        creatingWorld = task
++        return await task.value
 +    }
 +
 +    private func evaluate(_ expression: String, awaitPromise: Bool = false,

@@ -37,30 +37,40 @@ function render(){
   ctx.font='bold 56px system-ui';ctx.fillText('Kestrel video',95,195)
 }
 render()
-const stream=c.captureStream(24)
 const timer=setInterval(render,42)
-const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'})
-recorder.ondataavailable=e=>{
-  clearInterval(timer)
-  stream.getTracks().forEach(t=>t.stop())
-  v.src=URL.createObjectURL(e.data)
-  document.querySelector('button').onclick = event => {
-    if (params.has('manual')) {
-      const control = event.target
-      control.style.opacity=0.01
-      control.onclick=()=>v.click()
-    } else event.target.remove()
-    if (params.has('fullscreen')) v.requestFullscreen().catch(()=>report('fullscreen-failed'))
-    v.play().catch(()=>report('failed'))
-  }
-  v.onclick=()=> {
-    if (params.has('manual')) {
-      return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
+let attempts=0
+function record(){
+  attempts++
+  const stream=c.captureStream(24)
+  const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'})
+  recorder.ondataavailable=e=>{
+    stream.getTracks().forEach(t=>t.stop())
+    if(!e.data||!e.data.size){
+      report('empty')
+      if(attempts<4) setTimeout(record,300)
+      return
     }
-    return v.paused ? v.play() : v.pause()
+    clearInterval(timer)
+    v.src=URL.createObjectURL(e.data)
+    document.querySelector('button').onclick = event => {
+      if (params.has('manual')) {
+        const control = event.target
+        control.style.opacity=0.01
+        control.onclick=()=>v.click()
+      } else event.target.remove()
+      if (params.has('fullscreen')) v.requestFullscreen().catch(()=>report('fullscreen-failed'))
+      v.play().catch(()=>report('failed'))
+    }
+    v.onclick=()=> {
+      if (params.has('manual')) {
+        return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
+      }
+      return v.paused ? v.play() : v.pause()
+    }
+    report('ready')
   }
-  report('ready')
+  recorder.start()
+  setTimeout(()=>recorder.stop(),2400)
 }
-recorder.start()
-setTimeout(()=>recorder.stop(),2400)
+record()
 </script>

@@ -215,7 +215,7 @@ final class TabStore: ObservableObject {
                 }
                 if !tab {
                     self.observedVideo.removeAll()
-                    let observed = self.observedDocuments.keys
+                    let observed = Set(self.observedDocuments.keys).union(self.installingObservers.keys)
                     for id in observed {
                         if let browser = self.chromeBrowsers[id]?.browser {
                             Task { await browser.stopPlaybackObserver() }
@@ -440,6 +440,11 @@ final class TabStore: ObservableObject {
                     : nil
                 if playback != next { playback = next }
             }
+            // Update audio state before any observer round trip so the tab
+            // badge never waits on DevTools replies.
+            if state["sound"] == true {
+                if !audibleIDs.contains(id) { audibleIDs.insert(id) }
+            } else if audibleIDs.contains(id) { audibleIDs.remove(id) }
             if visibleIDs.contains(id) && preferences?.pipOnTab == true {
                 if state["video"] == true, let browser = chromeBrowsers[id]?.browser {
                     if !observedVideo.contains(id) {
@@ -455,9 +460,6 @@ final class TabStore: ObservableObject {
                     observedVideo.remove(id)
                 }
             }
-            if state["sound"] == true {
-                if !audibleIDs.contains(id) { audibleIDs.insert(id) }
-            } else if audibleIDs.contains(id) { audibleIDs.remove(id) }
             if automaticVideoID == id && state["pip"] == false {
                 automaticVideoID = nil
                 videoGate.clearReason()
@@ -497,6 +499,7 @@ final class TabStore: ObservableObject {
                   self.preferences?.pipOnTab == true,
                   self.chromeBrowsers[id]?.browser === browser,
                   self.browserStores[id]?.documentID == document else {
+                if installed { await browser.stopPlaybackObserver() }
                 MediaTrace.log("installMediaObserver", visible: self.visibleIDs.contains(id), result: "discarded")
                 return
             }
