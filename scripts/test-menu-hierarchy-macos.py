@@ -1859,7 +1859,9 @@ class MenuAudit:
                     time.sleep(0.5)
                     self.key(code)
                     self.key(36)
-                    screen("images-" + stage, "Images")
+                    # OCR can drop the leading I in "Images"; the selected
+                    # exception value is the reliable visible confirmation.
+                    screen("images-" + stage, "Block" if stage == "block" else "Allow")
                     self.key(13, "command")
                     time.sleep(0.8)
 

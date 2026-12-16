@@ -233,21 +233,27 @@ final class MCPControlTests: XCTestCase {
                                          arguments: ["action": "reload"])
         XCTAssertEqual(requested, 200)
         let statusArguments = ["requestID": actionID.uuidString]
-        XCTAssertEqual(try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments), 403)
-        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 200)
+        let unrelated = try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(unrelated, 403)
+        let owned = try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(owned, 200)
 
         var cancellations = 0
         control.cancel = { cancellations += 1 }
         control.revokeOnSelectionChange()
         XCTAssertEqual(cancellations, 1)
         XCTAssertNil(control.grant)
-        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        let revoked = try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(revoked, 403)
         control.authorise(.kilo, page: page)
-        XCTAssertEqual(try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        let replacement = try await invoke(kilo, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(replacement, 403)
         control.authorise(.codex, page: page)
-        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 200)
+        let freshGrant = try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(freshGrant, 200)
         control.togglePause()
-        XCTAssertEqual(try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments), 403)
+        let paused = try await invoke(codex, name: "kestrel_get_action_status", arguments: statusArguments)
+        XCTAssertEqual(paused, 403)
         XCTAssertEqual(cancellations, 2)
     }
 
