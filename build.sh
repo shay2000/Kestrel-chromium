@@ -24,9 +24,9 @@ esac
 cd "$ROOT"
 # Previous bundles and the CEF distribution can carry extended attributes
 # into CEF's re-sign step.
-if [[ -d "$BUILD_DIR" ]]; then xattr -cr "$BUILD_DIR"; fi
-if [[ -d "$ROOT/.cef" ]]; then xattr -cr "$ROOT/.cef"; fi
-if [[ -d "$ROOT/.build" ]]; then xattr -cr "$ROOT/.build"; fi
+if [[ -d "$BUILD_DIR" ]]; then xattr -cr "$BUILD_DIR" 2>/dev/null || true; fi
+if [[ -d "$ROOT/.cef" ]]; then xattr -cr "$ROOT/.cef" 2>/dev/null || true; fi
+if [[ -d "$ROOT/.build" ]]; then xattr -cr "$ROOT/.build" 2>/dev/null || true; fi
 swift package resolve
 bash "$ROOT/scripts/apply-cefswift-patches.sh"
 bash "$ROOT/scripts/cef-bundle.sh" \
