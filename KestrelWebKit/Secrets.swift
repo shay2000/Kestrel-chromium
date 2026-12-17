@@ -112,6 +112,12 @@ enum Secrets {
     /// preferred over the environment; on platforms without `Security` only the
     /// environment is consulted.
     static func defaultProvider() -> SecretProviding {
+        // UI audit launches are disposable and must not trigger a Keychain
+        // password dialog on a developer's Mac.
+        if CommandLine.arguments.contains("--kestrel-desktop-audit")
+            || CommandLine.arguments.contains("--use-mock-keychain") {
+            return EnvironmentSecretProvider(environment: [:])
+        }
         #if canImport(Security)
         if BrowserProfile.activeID != nil { return KeychainSecretStore() }
         return CompositeSecretProvider([KeychainSecretStore(), EnvironmentSecretProvider()])

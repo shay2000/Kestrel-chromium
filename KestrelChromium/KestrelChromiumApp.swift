@@ -6,6 +6,10 @@ import ObjectiveC
 
 @main
 struct KestrelChromiumApp: CefSwiftApp {
+    /// Disposable desktop launches must never reach the user's Keychain.
+    private static let auditLaunch = CommandLine.arguments.contains("--kestrel-desktop-audit")
+        || CommandLine.arguments.contains("--use-mock-keychain")
+
     @StateObject private var settings: AppSettings
     @StateObject private var windows: BrowserWindows
     @StateObject private var chat: AIChatStore
@@ -21,6 +25,7 @@ struct KestrelChromiumApp: CefSwiftApp {
             configuration.cachePath = root
         }
         configuration.noSandbox = false
+        if Self.auditLaunch { configuration.safeStorage = .mockKeychain }
         configuration.windowlessRenderingEnabled = false
         configuration.defaultRuntimeStyle = .chrome
         // Match WebKit's page-first chrome without changing macOS scrollbar preferences.
@@ -42,6 +47,7 @@ struct KestrelChromiumApp: CefSwiftApp {
         )
         let settings = AppSettings(defaults: BrowserProfile.defaults)
         settings.seedDefaultBookmarksIfNeeded()
+        if Self.auditLaunch { settings.agentMCP.isEnabled = false }
         let tabs = TabStore(
             searchEngine: settings.searchEngine,
             pinnedTabsDefaults: BrowserProfile.defaults

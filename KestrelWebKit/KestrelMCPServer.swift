@@ -79,11 +79,15 @@ final class KestrelMCPServer: ObservableObject {
         self.requestedPort = requestedPort
         self.credentialService = credentialService
         self.credentialAccount = credentialAccount
+        let auditLaunch = CommandLine.arguments.contains("--kestrel-desktop-audit")
+            || CommandLine.arguments.contains("--use-mock-keychain")
         self.tokenLookup = tokenLookup ?? { allowInteraction in
-            KeychainSecretStore.lookupOutcome(account: credentialAccount, service: credentialService, allowInteraction: allowInteraction)
+            auditLaunch ? .found("audit-only-token")
+            : KeychainSecretStore.lookupOutcome(account: credentialAccount, service: credentialService, allowInteraction: allowInteraction)
         }
         self.tokenWriter = tokenWriter ?? { token in
-            KeychainSecretStore.setSecret(token, account: credentialAccount, service: credentialService)
+            auditLaunch ? true
+            : KeychainSecretStore.setSecret(token, account: credentialAccount, service: credentialService)
         }
     }
 

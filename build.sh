@@ -22,6 +22,8 @@ case "$CONFIG" in
 esac
 
 cd "$ROOT"
+# Previous bundles can carry extended attributes into CEF's re-sign step.
+if [[ -d "$BUILD_DIR" ]]; then xattr -cr "$BUILD_DIR"; fi
 swift package resolve
 bash "$ROOT/scripts/apply-cefswift-patches.sh"
 bash "$ROOT/scripts/cef-bundle.sh" \
