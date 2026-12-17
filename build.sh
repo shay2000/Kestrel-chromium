@@ -26,6 +26,7 @@ cd "$ROOT"
 # into CEF's re-sign step.
 if [[ -d "$BUILD_DIR" ]]; then xattr -cr "$BUILD_DIR"; fi
 if [[ -d "$ROOT/.cef" ]]; then xattr -cr "$ROOT/.cef"; fi
+if [[ -d "$ROOT/.build" ]]; then xattr -cr "$ROOT/.build"; fi
 swift package resolve
 bash "$ROOT/scripts/apply-cefswift-patches.sh"
 bash "$ROOT/scripts/cef-bundle.sh" \
