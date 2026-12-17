@@ -44,7 +44,7 @@ On macOS 27.2.1 (M1 Pro) the rebuilt Kestrel app served the live local server to
 
 - `codebuddy mcp add` without `--transport http` registers a stdio server, so include the flag. The CLI also accepts `Copy JSON` merged under `mcpServers` in `~/.codebuddy/.mcp.json`.
 - Kilo reads both `kilo.json` and `kilo.jsonc`; merge `Copy JSON` under `mcp` or use `kilo mcp add kestrel --url '<url>'`. Without `--url` Kilo would add a local stdio server.
-- Settings → Connections now offers **Copy CLI command** for WorkBuddy and Kilo. The command contains the endpoint token, so keep it out of shell history and shared logs.
+- Settings → Connections now offers **Copy CLI command** for WorkBuddy and Kilo. Run the copied command in Terminal, then use **Copy server URL** and paste it at the hidden prompt. This keeps the token out of shell history. The CLI still receives the URL as an argument and stores it in its configuration. Keep both private.
 - On the test Mac, `~/.codebuddy/.mcp.json` did not exist and `~/.config/kilo/kilo.jsonc` had no `mcp` section, so neither CLI was registered before this check. Registering the entry through either method above is required; starting the server alone does not add clients.
 - Live permission checks with the rebuilt app confirmed per-client grants, blanket auto-approval across page changes (denied on New Tab, allowed on the fixture page), Pause, Resume and Take over, plus the private-window denial fix from `c5d7852`.
 

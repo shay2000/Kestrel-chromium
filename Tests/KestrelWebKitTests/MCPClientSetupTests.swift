@@ -44,16 +44,16 @@ final class MCPClientSetupTests: XCTestCase {
         XCTAssertNotEqual(path, MCPControl.path(.codex, secret: String(repeating: "a", count: 64)))
         XCTAssertNotEqual(path, MCPControl.path(.kilo, secret: secret))
         XCTAssertNotNil(MCPClientSetup.kilo.configuration(endpoint: endpoint))
-        XCTAssertEqual(MCPClientSetup.workBuddy.cliCommand(endpoint: endpoint),
-                       "codebuddy mcp add --transport http --scope user kestrel '\(endpoint)'")
-        XCTAssertEqual(MCPClientSetup.kilo.cliCommand(endpoint: endpoint),
-                       "kilo mcp add kestrel --url '\(endpoint)'")
-        for client in MCPClientSetup.allCases where client != .workBuddy && client != .kilo {
-            XCTAssertNil(client.cliCommand(endpoint: endpoint))
-        }
         for client in MCPClientSetup.allCases {
-            XCTAssertNil(client.cliCommand(endpoint: "https://example.org"))
-            XCTAssertNil(client.cliCommand(endpoint: endpoint + "?extra"))
+            guard client == .workBuddy || client == .kilo else {
+                XCTAssertNil(client.cliCommand)
+                continue
+            }
+            let command = try XCTUnwrap(client.cliCommand)
+            XCTAssertFalse(command.contains(secret))
+            XCTAssertTrue(command.contains("read -rs"))
+            let prefix = client == .workBuddy ? "codebuddy mcp add --transport http --scope user kestrel" : "kilo mcp add kestrel --url"
+            XCTAssertTrue(command.contains(prefix + #" "$endpoint""#))
         }
         XCTAssertTrue(MCPClientSetup.workBuddy.instructions.contains("~/.codebuddy/.mcp.json"))
         XCTAssertTrue(MCPClientSetup.kilo.instructions.contains("~/.config/kilo/kilo.json"))

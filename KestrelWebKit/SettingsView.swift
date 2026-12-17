@@ -1013,7 +1013,7 @@ struct SettingsView: View {
             if mcpClient != .claudeDesktop {
                 Button("Copy server URL") {
                     guard let endpoint = mcpServer.endpoint(for: mcpClient) else { return }
-                    copyMCP(endpoint, message: "Client URL copied. Use it only in this client. Grant tab access below.")
+                    copyMCP(endpoint, message: "Client URL copied. Use it only in this client. Check page access below.")
                 }.disabled(!mcpServer.isRunning)
             }
             if ![MCPClientSetup.codex, .claudeCode, .manual].contains(mcpClient) {
@@ -1028,14 +1028,9 @@ struct SettingsView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!mcpServer.isRunning)
             }
-            if [MCPClientSetup.workBuddy, .kilo].contains(mcpClient) {
+            if let command = mcpClient.cliCommand {
                 Button("Copy CLI command") {
-                    guard let endpoint = mcpServer.endpoint(for: mcpClient),
-                          let command = mcpClient.cliCommand(endpoint: endpoint) else {
-                        mcpConnectionMessage = "Restart the server to create a valid local configuration."
-                        return
-                    }
-                    copyMCP(command, message: "The CLI command contains the token. Protect your shell history.")
+                    copyMCP(command, message: "Run this in Terminal first. Then copy the server URL into the hidden prompt.")
                 }
                 .disabled(!mcpServer.isRunning)
             }

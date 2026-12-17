@@ -41,7 +41,7 @@ final class MCPControl: ObservableObject {
 
     var valid: Bool {
         guard let page = current?(), !paused else { return false }
-        return autoApprove || (grant?.page == page && grant?.client != nil)
+        return autoApprove || grant?.page == page
     }
 
     /// One place for the document and client checks used by the MCP endpoint.
@@ -135,8 +135,8 @@ struct MCPControlView: View {
                           : "Let any connected client use the current Personal page and the pages you switch to without asking for each page.")
                 }
                 Text(control.autoApprove
-                     ? "All connected client URLs can use the current Personal page, and the page you switch to, until you pause or take over. Page changes still need approval."
-                     : "Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Changes still need approval.")
+                     ? "All connected client URLs can use the current Personal page, and the page you switch to, until you pause or take over. Browser actions still need your approval."
+                     : "Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Browser actions still need your approval.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

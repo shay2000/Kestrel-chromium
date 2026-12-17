@@ -17,8 +17,8 @@ enum MCPClientSetup: String, CaseIterable, Identifiable {
     var instructions: String {
         switch self {
         case .codex: return "Connect to add Kestrel to your Codex configuration, then restart Codex. Disconnect removes only the managed entry."
-        case .workBuddy: return "In desktop WorkBuddy, open Connectors and look for a custom MCP server. Choose Streamable HTTP and paste the server URL. For the WorkBuddy or CodeBuddy CLI, run Copy CLI command, or merge the kestrel entry under mcpServers in ~/.codebuddy/.mcp.json."
-        case .kilo: return "In Kilo settings, open MCP servers and add a remote server with the copied URL. For the Kilo CLI, run Copy CLI command, or merge the kestrel entry under mcp in ~/.config/kilo/kilo.json or kilo.jsonc."
+        case .workBuddy: return "In desktop WorkBuddy, open Connectors and look for a custom MCP server. Choose Streamable HTTP and paste the server URL. For the WorkBuddy or CodeBuddy CLI, run the copied CLI command in Terminal and paste the server URL at the hidden prompt, or merge the kestrel entry under mcpServers in ~/.codebuddy/.mcp.json."
+        case .kilo: return "In Kilo settings, open MCP servers and add a remote server with the copied URL. For the Kilo CLI, run the copied CLI command in Terminal and paste the server URL at the hidden prompt, or merge the kestrel entry under mcp in ~/.config/kilo/kilo.json or kilo.jsonc."
         case .claudeCode: return "Copy the setup command and run it in Terminal. Paste the server URL at the hidden prompt. Restart Claude Code and check /mcp."
         case .claudeDesktop: return "Install Kestrel in Applications first. In Claude Desktop → Settings → Developer → Edit Config, merge the kestrel entry under mcpServers. Restart Claude Desktop. The included bridge runs on this Mac."
         case .cursor: return "Merge the kestrel entry under mcpServers in ~/.cursor/mcp.json. Enable it in Cursor’s MCP settings."
@@ -33,20 +33,15 @@ enum MCPClientSetup: String, CaseIterable, Identifiable {
     static let claudeCommand = #"bash -c 'read -rs -p "Kestrel server URL: " endpoint && echo && claude mcp add --transport http --scope user kestrel "$endpoint"'"#
     static let example = "Use Kestrel to get the active tab title only. If access is disabled, tell me which permission to enable. Do not navigate or change the page."
 
-    /// Command-line registration for clients whose CLI shares the desktop
-    /// configuration. Contains the endpoint token, so the caller warns before
-    /// placing it on the clipboard or in shell history.
-    func cliCommand(endpoint: String) -> String? {
-        guard endpoint.range(of: #"\Ahttp://127\.0\.0\.1:52768/mcp/[a-f0-9]{64}/mcp\z"#,
-                             options: .regularExpression) != nil else { return nil }
+    /// Keep client credentials out of the copied command and shell history.
+    var cliCommand: String? {
+        let command: String
         switch self {
-        case .workBuddy:
-            return "codebuddy mcp add --transport http --scope user kestrel '\(endpoint)'"
-        case .kilo:
-            return "kilo mcp add kestrel --url '\(endpoint)'"
-        default:
-            return nil
+        case .workBuddy: command = "codebuddy mcp add --transport http --scope user kestrel"
+        case .kilo: command = "kilo mcp add kestrel --url"
+        default: return nil
         }
+        return #"bash -c 'IFS= read -rs -p "Kestrel server URL: " endpoint && echo && { [[ "$endpoint" =~ ^http://127[.]0[.]0[.]1:52768/mcp/[a-f0-9]{64}/mcp$ ]] || { echo "Invalid Kestrel server URL" >&2; exit 1; }; \#(command) "$endpoint"; }'"#
     }
 
     func configuration(endpoint: String, bundle: URL = Bundle.main.bundleURL) -> String? {

@@ -75,6 +75,10 @@ final class MCPControlTests: XCTestCase {
 
         control.togglePause()
         XCTAssertTrue(control.paused)
+        control.revokeOnSelectionChange()
+        page = .init(context: context, document: UUID())
+        XCTAssertTrue(control.paused, "Switching pages must not resume access")
+        XCTAssertFalse(control.permits(nil))
         XCTAssertFalse(control.valid)
         XCTAssertFalse(control.permits(.codex))
         XCTAssertFalse(control.permits(.kilo))
