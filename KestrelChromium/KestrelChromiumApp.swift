@@ -219,10 +219,10 @@ struct KestrelChromiumApp: CefSwiftApp {
             return MCPControl.Page(context: context, document: tabs.selectedBrowser.documentID)
         }
         control.cancel = { [weak chat] in chat?.cancelExternalControl() }
-        chat.externalApprovalAllowed = { [weak control] in control?.valid == true }
+        chat.externalApprovalAllowed = { false }
         mcpServer.configure(
             settingsProvider: { [weak settings] in settings?.agentMCP ?? .default },
-            toolHandler: { [weak settings, weak windows, weak chat] call in
+            toolHandler: { [weak settings, weak windows, weak chat, weak control] call in
                 guard let settings, let tabs = windows?.active, let chat else {
                     return KestrelMCPToolReply(text: "Kestrel is not ready to handle this request.", isError: true)
                 }
@@ -281,12 +281,14 @@ struct KestrelChromiumApp: CefSwiftApp {
                         guard !action.isReadOnly else {
                             return KestrelMCPToolReply(text: "Page reads use the separate permission-gated read tool.", isError: true)
                         }
-                        guard let context = tabs.currentActionContext else {
+                        guard let control, let page = control.current?(), control.valid else {
                             return KestrelMCPToolReply(text: "There is no active browser tab.", isError: true)
                         }
-                        guard let proposalID = chat.requestExternalAction(action, context: context) else {
+                        let approvalCheck = control.approvalCheck(for: page)
+                        guard let proposalID = chat.requestExternalAction(action, context: page.context) else {
                             return KestrelMCPToolReply(text: "Another action is already waiting for approval in Kestrel.", isError: true)
                         }
+                        chat.externalApprovalAllowed = approvalCheck
                         return KestrelMCPToolReply(text: "requestID: \(proposalID.uuidString)\nStatus: waiting_for_approval. Nothing will run until the user approves it in Kestrel. Pause for the user, then check kestrel_get_action_status; do not repeat this request or claim success yet.", actionID: proposalID)
                     } catch let error as BrowserActionDecoder.DecodingError {
                         return KestrelMCPToolReply(text: error.reason, isError: true)

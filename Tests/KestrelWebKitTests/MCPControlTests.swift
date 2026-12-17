@@ -41,6 +41,25 @@ final class MCPControlTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoApprovalDoesNotTransferQueuedActionsToReloadedDocuments() {
+        let control = MCPControl()
+        let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
+        var page = MCPControl.Page(context: context, document: UUID())
+        control.current = { page }
+        control.autoApprove = true
+        let original = control.approvalCheck(for: page)
+        XCTAssertTrue(original())
+        page = .init(context: context, document: UUID())
+        XCTAssertTrue(control.valid)
+        XCTAssertFalse(original())
+        let fresh = control.approvalCheck(for: page)
+        XCTAssertTrue(fresh())
+        control.togglePause()
+        control.togglePause()
+        XCTAssertFalse(fresh())
+    }
+
+    @MainActor
     func testBlanketAutoApprovalCoversAllClientsAcrossPagesUntilPausedOrTakenOver() {
         let control = MCPControl()
         let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")

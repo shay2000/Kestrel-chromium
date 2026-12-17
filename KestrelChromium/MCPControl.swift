@@ -55,6 +55,15 @@ final class MCPControl: ObservableObject {
         return autoApprove || (grant?.client == client && grant?.page == page)
     }
 
+    /// Automatic page access can survive a reload. A queued action cannot.
+    func approvalCheck(for page: Page) -> () -> Bool {
+        let issued = generation
+        return { [weak self] in
+            guard let self, self.generation == issued, self.valid else { return false }
+            return self.current?() == page
+        }
+    }
+
     func authorise(_ client: MCPClientSetup, page: Page) {
         guard current?() == page else { return }
         takeOver()
