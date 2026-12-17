@@ -399,8 +399,8 @@ final class KestrelMCPServer: ObservableObject {
             )
             let entry = activity.begin(call, client: client)
             let generation = control.generation
-            let scoped = control.current != nil
             let page = control.current?()
+            let scoped = page != nil
             let status = call.name == "kestrel_get_action_status"
             func permitted() -> Bool {
                 guard scoped else { return true } // Standalone transport fixtures have no browser.
