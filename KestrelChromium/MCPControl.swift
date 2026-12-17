@@ -16,6 +16,19 @@ final class MCPControl: ObservableObject {
 
     @Published private(set) var grant: Grant?
     @Published private(set) var paused = false
+    /// When enabled by the app, any connected loopback client is granted the
+    /// current Personal page without a per-page approval step. This is a
+    /// process setting, not a persisted preference; Pause, Take over and
+    /// turning it off still stop access immediately.
+    @Published var autoApprove = false {
+        didSet {
+            guard oldValue != autoApprove else { return }
+            generation = UUID()
+            grant = nil
+            paused = false
+            cancel()
+        }
+    }
     private(set) var generation = UUID()
     var current: (() -> Page?)?
     var cancel: () -> Void = {}
@@ -27,8 +40,19 @@ final class MCPControl: ObservableObject {
     }
 
     var valid: Bool {
-        guard let grant else { return false }
-        return !paused && grant.page == current?()
+        guard let page = current?(), !paused else { return false }
+        return autoApprove || (grant?.page == page && grant?.client != nil)
+    }
+
+    /// One place for the document and client checks used by the MCP endpoint.
+    func permits(_ client: MCPClientSetup?) -> Bool {
+        guard let page = current?() else { return false }
+        return permits(client, on: page)
+    }
+
+    func permits(_ client: MCPClientSetup?, on page: Page) -> Bool {
+        guard let client, !paused, current?() == page else { return false }
+        return autoApprove || (grant?.client == client && grant?.page == page)
     }
 
     func authorise(_ client: MCPClientSetup, page: Page) {
@@ -38,7 +62,8 @@ final class MCPControl: ObservableObject {
     }
 
     func togglePause() {
-        guard let grant, !paused || current?() == grant.page else { return }
+        guard autoApprove || grant != nil else { return }
+        guard !paused || autoApprove || current?() == grant?.page else { return }
         generation = UUID()
         paused.toggle()
         if paused { cancel() }
@@ -46,12 +71,21 @@ final class MCPControl: ObservableObject {
 
     // Invalidate synchronously. A quick switch away and back must never
     // resurrect the old grant or a pending approval from that generation.
+    // Blanket auto-approval survives tab changes, but each change still
+    // invalidates in-flight work from the previous page.
     func revokeOnSelectionChange() {
-        guard grant != nil else { return }
-        takeOver()
+        guard grant != nil || autoApprove else { return }
+        generation = UUID()
+        grant = nil
+        if !autoApprove { paused = false }
+        cancel()
     }
 
     func takeOver() {
+        if autoApprove {
+            autoApprove = false
+            return
+        }
         generation = UUID()
         grant = nil
         paused = false
@@ -67,7 +101,14 @@ struct MCPControlView: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let page = control.current?()
             VStack(alignment: .leading, spacing: 8) {
-                if let grant = control.grant {
+                if control.autoApprove {
+                    HStack {
+                        Text("All connected clients" + (control.paused ? " · Paused" : control.valid ? " · Active" : " · No page"))
+                        Spacer()
+                        Button(control.paused ? "Resume" : "Pause") { control.togglePause() }
+                        Button("Take over") { control.takeOver() }
+                    }
+                } else if let grant = control.grant {
                     HStack {
                         Text(grant.client.rawValue + (control.paused ? " · Paused" : control.valid ? " · Active" : " · Page changed"))
                         Spacer()
@@ -78,12 +119,24 @@ struct MCPControlView: View {
                 }
                 if let page, let host = URL(string: page.context.pageURL)?.host {
                     Text("Personal · " + host).lineLimit(1).truncationMode(.middle)
-                    Button("Allow \(client.rawValue) on this tab") { control.authorise(client, page: page) }
-                        .disabled(control.grant?.client == client && control.valid)
                 } else {
                     Text("Select a loaded HTTP or HTTPS page in Personal to grant access.")
                 }
-                Text("Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Changes still need approval.")
+                HStack {
+                    if let page, !control.autoApprove {
+                        Button("Allow \(client.rawValue) on this tab") { control.authorise(client, page: page) }
+                            .disabled(control.grant?.client == client && control.valid)
+                    }
+                    Button(control.autoApprove ? "Stop auto-approving all pages" : "Auto-approve all pages") {
+                        control.autoApprove.toggle()
+                    }
+                    .help(control.autoApprove
+                          ? "Return to approving each page individually"
+                          : "Let any connected client use the current Personal page and the pages you switch to without asking for each page.")
+                }
+                Text(control.autoApprove
+                     ? "All connected client URLs can use the current Personal page, and the page you switch to, until you pause or take over. Page changes still need approval."
+                     : "Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Changes still need approval.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -94,7 +147,22 @@ struct MCPRailControl: View {
     @EnvironmentObject var control: MCPControl
     let compact: Bool
     var body: some View {
-        if let grant = control.grant {
+        if control.autoApprove {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let state = control.paused ? "Paused" : control.valid ? "Active" : "No page"
+                Menu {
+                    Text("All clients · " + state)
+                    Button(control.paused ? "Resume" : "Pause") { control.togglePause() }
+                    Button("Take over") { control.takeOver() }
+                } label: {
+                    HStack {
+                        Image(systemName: control.valid ? "person.badge.key.fill" : "pause.circle")
+                        if !compact { Text("All clients · " + state).lineLimit(1) }
+                    }
+                }.menuStyle(.borderlessButton).padding(.horizontal, 10)
+                .accessibilityLabel("All clients · " + state)
+            }
+        } else if let grant = control.grant {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let state = control.paused ? "Paused" : control.valid ? "Active" : "Page changed"
                 Menu {

@@ -72,7 +72,7 @@ struct SettingsView: View {
             .shortcuts: "keyboard bindings",
             .assistant: "models provider cli keys codex workbuddy",
             .privacy: "passkeys permissions page sharing cookies consent tracking necessary optional third party",
-            .connections: "exa mcp claude codex kilo workbuddy server",
+            .connections: "exa mcp claude codex kilo workbuddy server auto-approve approval pages",
             .extensions: "manifest toolbar sidebar import ublock ads blocker"
         ]
         return Page.allCases.filter { page in

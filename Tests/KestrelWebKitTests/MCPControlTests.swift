@@ -41,6 +41,124 @@ final class MCPControlTests: XCTestCase {
     }
 
     @MainActor
+    func testBlanketAutoApprovalCoversAllClientsAcrossPagesUntilPausedOrTakenOver() {
+        let control = MCPControl()
+        let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
+        var page: MCPControl.Page? = MCPControl.Page(context: context, document: UUID())
+        control.current = { page }
+        var cancellations = 0
+        control.cancel = { cancellations += 1 }
+
+        XCTAssertFalse(control.autoApprove)
+        XCTAssertFalse(control.valid)
+        XCTAssertFalse(control.permits(.codex))
+        XCTAssertFalse(control.permits(.kilo))
+
+        control.autoApprove = true
+        XCTAssertTrue(control.autoApprove)
+        XCTAssertTrue(control.valid)
+        XCTAssertTrue(control.permits(.codex))
+        XCTAssertTrue(control.permits(.kilo))
+        XCTAssertNil(control.grant)
+        page = nil
+        XCTAssertFalse(control.valid, "Blanket auto-approval still requires a current Personal page")
+        XCTAssertFalse(control.permits(.codex))
+        page = .init(context: context, document: UUID())
+
+        let beforePageChange = control.generation
+        control.revokeOnSelectionChange()
+        XCTAssertNotEqual(control.generation, beforePageChange)
+        XCTAssertTrue(control.autoApprove, "Blanket auto-approval applies to the page the user switches to")
+        XCTAssertTrue(control.valid)
+        XCTAssertTrue(control.permits(.codex))
+        XCTAssertTrue(control.permits(.kilo))
+
+        control.togglePause()
+        XCTAssertTrue(control.paused)
+        XCTAssertFalse(control.valid)
+        XCTAssertFalse(control.permits(.codex))
+        XCTAssertFalse(control.permits(.kilo))
+        control.togglePause()
+        XCTAssertFalse(control.paused)
+        XCTAssertTrue(control.permits(.kilo))
+
+        let beforeTakeOver = control.generation
+        control.takeOver()
+        XCTAssertFalse(control.autoApprove)
+        XCTAssertNil(control.grant)
+        XCTAssertNotEqual(control.generation, beforeTakeOver)
+        XCTAssertFalse(control.valid)
+        XCTAssertFalse(control.permits(.codex))
+        XCTAssertFalse(control.permits(.kilo))
+        XCTAssertGreaterThanOrEqual(cancellations, 1)
+
+        control.autoApprove = true
+        let beforeOff = control.generation
+        control.autoApprove = false
+        XCTAssertNotEqual(control.generation, beforeOff)
+        XCTAssertFalse(control.valid)
+        XCTAssertFalse(control.permits(.codex))
+    }
+
+    @MainActor
+    func testBlanketAutoApprovalAllowsEveryClientThroughTheServerAndRevokesOnPause() async throws {
+        var token = UUID().uuidString
+        let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },
+                                      tokenWriter: { token = $0; return true })
+        let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
+        var page = MCPControl.Page(context: context, document: UUID())
+        let control = server.control
+        control.current = { page }
+        server.configure(settingsProvider: { .default }) { call in
+            KestrelMCPToolReply(text: call.name)
+        }
+        try await Self.launch(server)
+        defer { server.stop() }
+        let codex = try XCTUnwrap(server.endpoint(for: .codex).flatMap(URL.init(string:)))
+        let kilo = try XCTUnwrap(server.endpoint(for: .kilo).flatMap(URL.init(string:)))
+
+        @Sendable func invoke(_ url: URL) async throws -> Int {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+            request.httpBody = Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kestrel_get_active_tab"}}"#.utf8)
+            let (bytes, response) = try await URLSession.shared.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 404 { return 404 }
+            let rpc = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            let result = try XCTUnwrap(rpc?["result"] as? [String: Any])
+            return result["isError"] as? Bool == false ? 200 : 403
+        }
+
+        let denied = try await invoke(codex)
+        XCTAssertEqual(denied, 403)
+        control.autoApprove = true
+        let codexAllowed = try await invoke(codex)
+        let kiloAllowed = try await invoke(kilo)
+        XCTAssertEqual(codexAllowed, 200)
+        XCTAssertEqual(kiloAllowed, 200)
+
+        page = .init(context: context, document: UUID())
+        control.revokeOnSelectionChange()
+        let afterChange = try await invoke(codex)
+        XCTAssertEqual(afterChange, 200, "Blanket auto-approval follows a page switch instead of requiring another grant")
+
+        control.togglePause()
+        let paused = try await invoke(codex)
+        XCTAssertEqual(paused, 403)
+        control.togglePause()
+        let resumed = try await invoke(codex)
+        XCTAssertEqual(resumed, 200)
+        control.autoApprove = false
+        let disabled = try await invoke(kilo)
+        XCTAssertEqual(disabled, 403)
+        control.autoApprove = true
+        control.takeOver()
+        let takenOver = try await invoke(kilo)
+        XCTAssertEqual(takenOver, 403)
+    }
+
+    @MainActor
     func testOwnershipPauseNavigationAndRevocation() async throws {
         var token = UUID().uuidString
         let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },

@@ -400,14 +400,15 @@ final class KestrelMCPServer: ObservableObject {
             let entry = activity.begin(call, client: client)
             let generation = control.generation
             let scoped = control.current != nil
+            let page = control.current?()
             let status = call.name == "kestrel_get_action_status"
             func permitted() -> Bool {
                 guard scoped else { return true } // Standalone transport fixtures have no browser.
-                guard let client else { return false }
+                guard let client, let page else { return false }
                 if status {
-                    return control.grant?.client == client && !control.paused && actionOwners.contains { $0.0.uuidString == call.requestID && $0.1 == client }
+                    return control.permits(client, on: page) && actionOwners.contains { $0.0.uuidString == call.requestID && $0.1 == client }
                 }
-                return control.grant?.client == client && control.valid
+                return control.permits(client, on: page)
             }
             let denied = KestrelMCPToolReply(text: "No access. Check this client and page in Kestrel Connections.", isError: true)
             var reply = denied
