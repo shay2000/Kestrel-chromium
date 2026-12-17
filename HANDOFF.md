@@ -6,6 +6,13 @@ The consolidation includes preview metadata from `d8d8a90` and the app from `214
 
 Publishing is a manual dispatch from main. The checked-in manifest records the last public preview, 1.0.4. For a future release, update the manifest and release notes to match a verified build before dispatch. A push alone never publishes a preview.
 
+## WorkBuddy review and macOS verification · 17 December 2026
+
+- In Settings → Connections, use **Copy CLI command** for WorkBuddy or Kilo, run it in Terminal, then paste **Copy server URL** at the hidden prompt. This keeps the token out of shell history. The CLI still receives the URL as an argument and stores it in its configuration. See [client setup](docs/CONNECT_AGENTS.md).
+- Auto-approval applies to page access. Browser actions still require user approval. Each queued action is bound to its original document and access generation. Reloading the same URL or pausing and resuming invalidates the old approval. Switching pages while paused keeps access paused.
+- [macOS run 50098952172](https://github.com/shay2000/Kestrel-chromium/actions/runs/50098952172) passed for `8e62452` on macOS 26.7.3 with Xcode 26.6. SwiftPM reported 671 passes, five skips and zero failures. Both MCP suites, the packaged bridge, browser lifecycle and extension checks passed. [Tested app bundle](https://github.com/shay2000/Kestrel-chromium/actions/runs/50098952172/artifacts/17138787152).
+- **Remaining acceptance** — verify the hidden prompt with installed WorkBuddy and Kilo clients and run the authenticated WorkBuddy browser proposal test. Local command checks used stand-in CLIs and the runner skipped the live proposal test. The real-client linking checks below predate the prompt change.
+
 ## 1.2.4 B MCP client linking · 17 December 2026
 
 **Local MCP verification** on Apple M1 Pro, macOS 27.2.1, app rebuilt at `22ac5bd` plus the fixes below and launched with `--use-mock-keychain --kestrel-motion-audit` (synthetic token, disposable loopback fixture). Streamable HTTP on `127.0.0.1:52768` initialized (serverInfo Kestrel 1.2.2, protocol `2025-11-25`), listed four tools and denied calls before approval. After approval, per-client grants allowed only the selected client, **Auto-approve all pages** allowed both Tencent WorkBuddy and Kilo Code across tab switches (New Tab or a page-less state denied, fixture page allowed, switching away and back followed the active page), and Pause / Take over denied immediately while Resume restored access. Connections → MCP activity showed client labels, tool names, outcomes and timing without URLs or tokens.
