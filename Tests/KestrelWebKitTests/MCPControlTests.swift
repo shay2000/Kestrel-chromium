@@ -226,6 +226,70 @@ final class MCPControlTests: XCTestCase {
     }
 
     @MainActor
+    func testServerDeniesCallsWhenInstalledBrowserHasNoCurrentPage() async throws {
+        var token = UUID().uuidString
+        let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },
+                                      tokenWriter: { token = $0; return true })
+        let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
+        var page: MCPControl.Page?
+        let control = server.control
+        var requests = 0
+        control.current = { page }
+        server.configure(settingsProvider: { .default }) { _ in
+            requests += 1
+            return .init(text: "SENTINEL_PAGE_TEXT")
+        }
+        try await Self.launch(server)
+        defer { server.stop() }
+        let codex = try XCTUnwrap(server.endpoint(for: .codex).flatMap(URL.init(string:)))
+        @Sendable func invoke(_ url: URL) async throws -> Int {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+            request.httpBody = Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kestrel_get_active_tab"}}"#.utf8)
+            let (bytes, response) = try await URLSession.shared.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 404 { return 404 }
+            let rpc = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+            let result = try XCTUnwrap(rpc?["result"] as? [String: Any])
+            return result["isError"] as? Bool == false ? 200 : 403
+        }
+        // An installed browser closure returning nil models a focused private
+        // window, a loading page or a failed navigation. It must not be treated
+        // like the standalone transport fixture that has no browser at all.
+        let noPage = try await invoke(codex)
+        XCTAssertEqual(noPage, 403)
+        XCTAssertEqual(requests, 0)
+
+        let firstPage = MCPControl.Page(context: context, document: UUID())
+        page = firstPage
+        let ungranted = try await invoke(codex)
+        XCTAssertEqual(ungranted, 403)
+        XCTAssertEqual(requests, 0)
+
+        control.autoApprove = true
+        let autoApproved = try await invoke(codex)
+        XCTAssertEqual(autoApproved, 200)
+        XCTAssertEqual(requests, 1)
+        page = nil
+        let hiddenWhileAutoApproved = try await invoke(codex)
+        XCTAssertEqual(hiddenWhileAutoApproved, 403)
+        XCTAssertEqual(requests, 1)
+
+        control.autoApprove = false
+        let grantedPage = MCPControl.Page(context: context, document: UUID())
+        page = grantedPage
+        control.authorise(.codex, page: grantedPage)
+        let granted = try await invoke(codex)
+        XCTAssertEqual(granted, 200)
+        XCTAssertEqual(requests, 2)
+        page = nil
+        let hiddenAfterGrant = try await invoke(codex)
+        XCTAssertEqual(hiddenAfterGrant, 403)
+        XCTAssertEqual(requests, 2)
+    }
+
+    @MainActor
     func testInFlightPageReadIsDeniedWhenPageChangesBeforeCompletion() async throws {
         var token = UUID().uuidString
         let server = KestrelMCPServer(requestedPort: 0, tokenLookup: { _ in .found(token) },

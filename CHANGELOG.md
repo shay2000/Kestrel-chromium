@@ -6,6 +6,11 @@
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
 - End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.
 
+## 1.2.4 — Development build
+
+- Deny MCP reads when the installed browser has no current page (a focused private window, a loading page or a failed navigation) instead of serving the ordinary window's page.
+- Add **Copy CLI command** for WorkBuddy/CodeBuddy and Kilo, and name `~/.codebuddy/.mcp.json` and `~/.config/kilo/kilo.json(c)` in the setup instructions.
+
 ## 1.2.3 — Windows milestone verified in the 1.2.2 build
 
 - Tabs → Move Tab to Window keeps drafts and the running page intact. Cancel with Escape. A closed destination stays invalid even when a new window takes its number. Pinned tabs stay in place.

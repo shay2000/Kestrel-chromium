@@ -1028,6 +1028,17 @@ struct SettingsView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!mcpServer.isRunning)
             }
+            if [MCPClientSetup.workBuddy, .kilo].contains(mcpClient) {
+                Button("Copy CLI command") {
+                    guard let endpoint = mcpServer.endpoint(for: mcpClient),
+                          let command = mcpClient.cliCommand(endpoint: endpoint) else {
+                        mcpConnectionMessage = "Restart the server to create a valid local configuration."
+                        return
+                    }
+                    copyMCP(command, message: "The CLI command contains the token. Protect your shell history.")
+                }
+                .disabled(!mcpServer.isRunning)
+            }
         }
         if mcpClient == .codex, let endpoint = mcpServer.endpoint(for: mcpClient) {
             DisclosureGroup("Manual Codex setup") {

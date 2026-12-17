@@ -32,6 +32,22 @@ These are external clients. Selecting WorkBuddy or Codex as Kestrel’s built-in
 
 In 1.0.4 permissions apply to every connected client. An agent may send returned data to its provider. Browser actions still require Kestrel approval. **Stop server** pauses access for all clients. Remove individual registrations in each client's settings.
 
+## Local CLI linking check · 17 December 2026
+
+On macOS 27.2.1 (M1 Pro) the rebuilt Kestrel app served the live local server to the installed CLIs in isolated temporary homes. All three linked and reported a connected server without any provider session or model turn:
+
+| Client | Command | Config written | Listing |
+| --- | --- | --- | --- |
+| CodeBuddy CLI 2.191.1 | `codebuddy mcp add --transport http --scope user kestrel '<url>'` | `~/.codebuddy/.mcp.json` (`mcpServers.kestrel`, `type: "http"`) | `codebuddy mcp list` → Connected |
+| WorkBuddy bundled CLI 2.181.0 | same as CodeBuddy | same | same |
+| Kilo CLI 7.9.0 | `kilo mcp add kestrel --url '<url>'` | `~/.config/kilo/kilo.jsonc` (`mcp.kestrel`, `type: "remote"`, `oauth: false`) | `kilo mcp list` → connected |
+
+- `codebuddy mcp add` without `--transport http` registers a stdio server, so include the flag. The CLI also accepts `Copy JSON` merged under `mcpServers` in `~/.codebuddy/.mcp.json`.
+- Kilo reads both `kilo.json` and `kilo.jsonc`; merge `Copy JSON` under `mcp` or use `kilo mcp add kestrel --url '<url>'`. Without `--url` Kilo would add a local stdio server.
+- Settings → Connections now offers **Copy CLI command** for WorkBuddy and Kilo. The command contains the endpoint token, so keep it out of shell history and shared logs.
+- On the test Mac, `~/.codebuddy/.mcp.json` did not exist and `~/.config/kilo/kilo.jsonc` had no `mcp` section, so neither CLI was registered before this check. Registering the entry through either method above is required; starting the server alone does not add clients.
+- Live permission checks with the rebuilt app confirmed per-client grants, blanket auto-approval across page changes (denied on New Tab, allowed on the fixture page), Pause, Resume and Take over, plus the private-window denial fix from `c5d7852`.
+
 ## Verification boundaries
 
 The Mac regression suite covers generated configuration and a local HTTP fixture for the bridge. Client versions, enterprise policies, sign-in and real agent tool calls need separate verification. For each client, record its version, whether the tool list appears, the metadata check above and whether stopping Kestrel blocks a fresh call. Never record the token.

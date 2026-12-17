@@ -399,8 +399,12 @@ final class KestrelMCPServer: ObservableObject {
             )
             let entry = activity.begin(call, client: client)
             let generation = control.generation
+            // The closure being installed marks a real browser. Its result may
+            // be nil for a private window, a loading page or a failed
+            // navigation, which must deny access rather than look like the
+            // standalone transport fixtures that have no browser at all.
+            let scoped = control.current != nil
             let page = control.current?()
-            let scoped = page != nil
             let status = call.name == "kestrel_get_action_status"
             func permitted() -> Bool {
                 guard scoped else { return true } // Standalone transport fixtures have no browser.
