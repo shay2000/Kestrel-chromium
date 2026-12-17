@@ -1,5 +1,22 @@
 # Application cleanup and optimisation
 
+### 1.2.4 B · Local 60 Hz baseline and paired capture runs · 17 December 2026
+
+First local physical-display frame run on this Mac: Apple M1 Pro, macOS 27.2.1 (26B131), LG HDR 4K at 2560 × 1440 @ 60 Hz, build `c5d7852` (unmodified motion code). `open --args` drops application arguments on macOS 27.2.1 (verified with a minimal test app), so the local audit launched the built binary through a small LaunchServices wrapper with the same `--use-mock-keychain --kestrel-motion-audit --use-fake-device-for-media-stream` flags and a stderr trace file. The hosted macOS 26.7.3 workflow is unchanged. Baseline artifacts (`events.json`, `measured.json`, full-rate sidebar frames and `display-hz.json`) are in `/private/tmp/kestrel-motion-baseline`; paired runs are in `/private/tmp/kestrel-motion-paired` and `/private/tmp/kestrel-motion-repeat-1`…`3`.
+
+Baseline `Motion` run: `scripts/measure-macos-motion.py` read every frame. Display-link gaps (ms) were 32/33/33/39/27 for tab sidebar hide (6 ticks), 17/33/33/17/17/23/77 for show (8 ticks), 33/17/17/16/17/17/17/17/17 for Assistant show (10 ticks) and 82/17/17/17/17/17 for Assistant hide (7 ticks). Visible changed-edge gaps (ms) were 33/33/34/33/33 for tab hide (longest 34), 17/33/34/33/50 for tab show (50), 17/16/17/17/16/17/17/16 for Assistant show (17) and 50/34/16/17/17/16 for Assistant hide (50). Native resize calls were 0.04–8.6 ms each.
+
+**Paired runs (roadmap 1.2.4 B step 2).** `scripts/macos-interaction-audit.py` now runs each sidebar shortcut once with the ScreenCaptureKit recorder and once without it, alternating which run comes first (capture first for tab hide and Assistant show, second for tab show and Assistant hide). Both runs keep the same 0.5 s idle period, 0.65 s trace wait and final-state check, and both read the same `KESTREL_PANEL` trace. Four local runs passed. Across the four runs:
+
+| Transition | Capture max gap per run (ms) | Gaps > 33.3 ms | No capture max gap per run (ms) | Gaps > 33.3 ms | Native resize median capture / no capture (ms) | Visible longest gap, capture (ms) |
+| --- | --- | ---: | --- | ---: | --- | --- |
+| Tab sidebar hide | 39, 40, 39, 39 | 5 | 33, 33, 33, 37 | 1 | 1.80 / 2.13 | 34, 34, 34, 34 |
+| Tab sidebar show | 56, 60, 33, 55 | 5 | 71, 79, 33, 38 | 3 | 3.08 / 2.78 | 50, 67, 34, 67 |
+| Assistant show | 67, 33, 33, 59 | 2 | 17, 17, 33, 17 | 0 | 1.67 / 1.59 | 84, 33, 17, 50 |
+| Assistant hide | 33, 17, 17, 69 | 1 | 17, 38, 33, 33 | 1 | 1.55 / 1.53 | 34, 33, 17, 33 |
+
+With capture off, Assistant show delivered 10–11 display-link ticks at a steady 17 ms in three of four runs (one 33 ms gap), and Assistant hide was also mostly 17 ms. Capture added 33–67 ms gaps to every Assistant show run and a 69 ms gap to one hide run. The tab sidebar missed refreshes with or without capture: 2–5 gaps of 33–40 ms with capture and 3–4 gaps of 33–79 ms without capture per run. Native resize work stayed modest (median 1.5–3.1 ms, worst 10.1 ms) and did not explain those 33–79 ms gaps. A `sample` profile of the main thread during four tab sidebar toggles spent most active time in SwiftUI layout and AttributeGraph updates (`ViewGraphRootValueUpdater.render`, `NSHostingView.layout`, `TabStripView` evaluation); CEF `resizePage` accounted for roughly 30 ms across the four transitions. Next: profile the tab sidebar main-thread stalls in detail (step 4), collect ten opens/closes per side with cold samples separate (step 7), and repeat on a ProMotion display; this Mac currently has only the 60 Hz external display attached.
+
 ### 1.2.2 · 15 December 2026
 
 [Interaction recording](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672181834/artifacts/16943070898) and [event log](https://github.com/shay2000/Kestrel-chromium/actions/runs/49672181834/artifacts/16942231693) at d3d1d77. On the virtual 60 Hz display, gaps between changed Assistant page edges were 50, 67, 33 and 67 ms during opening. Native frame updates took 12.6, 3.4, 15.9, 4.7 and 2.7 ms. This leaves time between callbacks unexplained. Rail opening gaps were 66, 50 and 17 ms. The failed draft check left the panel open, invalidating subsequent resize checks. Re-run with cleanup and use scripts/measure-macos-motion.py on the recording directory. Verify physical 60 Hz and ProMotion screens separately.

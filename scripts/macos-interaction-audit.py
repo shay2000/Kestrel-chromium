@@ -166,40 +166,52 @@ class Audit:
             return False
         return True
 
-    def motion(self, name, action, visible):
+    def measure_motion(self, label, action, visible, sidebar):
+        offset = self.panel_log.stat().st_size if self.panel_log.exists() else 0
+        began = time.monotonic()
+        action()
+        if sidebar:
+            # Avoid a synchronous AX tree walk on the app's main thread
+            # during the interval under measurement.
+            time.sleep(0.65)
+            if self.panel_log.exists():
+                with self.panel_log.open("rb") as stream:
+                    stream.seek(offset)
+                    for line in stream.read().decode(errors="replace").splitlines():
+                        if line.startswith("KESTREL_PANEL resize_ms="):
+                            self.record(label + " native resize", duration_ms=float(line.split("=")[1]))
+                        elif line.startswith("KESTREL_PANEL "):
+                            self.record(label + " display link", delivery=line)
+        self.wait(visible, label + " reached its expected state")
+        self.record(label, verification_elapsed_ms=round((time.monotonic() - began) * 1000))
+
+    def motion(self, name, action, visible, capture=True):
+        # Sidebar transitions run once with the recorder and once without it
+        # so display-link and native resize traces can be compared directly.
+        label = name if capture else name + "-no-capture"
+        if not capture:
+            if "-sidebar-" not in name:
+                raise ValueError(f"Uncaptured paired motion is limited to sidebar transitions: {name}")
+            time.sleep(0.5)
+            self.measure_motion(label, action, visible, sidebar=True)
+            return
         path = self.out / name
         path.mkdir()
         self.snapshot(name + "-before")
         with (path / "capture.log").open("w") as log:
-            capture = subprocess.Popen([str(self.recorder), str(path)], stdout=log, stderr=log)
+            recorder = subprocess.Popen([str(self.recorder), str(path)], stdout=log, stderr=log)
             try:
-                self.wait(lambda: (path / "ready").exists() or capture.poll() is not None, "capture initialised")
-                if capture.poll() is not None:
+                self.wait(lambda: (path / "ready").exists() or recorder.poll() is not None, "capture initialised")
+                if recorder.poll() is not None:
                     raise RuntimeError(f"ScreenCaptureKit did not start. See {name}/capture.log")
                 time.sleep(0.5)
-                offset = self.panel_log.stat().st_size if self.panel_log.exists() else 0
-                began = time.monotonic()
-                action()
-                if "-sidebar-" in name:
-                    # Avoid a synchronous AX tree walk on the app's main
-                    # thread during the interval under measurement.
-                    time.sleep(0.65)
-                    if self.panel_log.exists():
-                        with self.panel_log.open("rb") as stream:
-                            stream.seek(offset)
-                            for line in stream.read().decode(errors="replace").splitlines():
-                                if line.startswith("KESTREL_PANEL resize_ms="):
-                                    self.record(name + " native resize", duration_ms=float(line.split("=")[1]))
-                                elif line.startswith("KESTREL_PANEL "):
-                                    self.record(name + " display link", delivery=line)
-                self.wait(visible, name + " reached its expected state")
-                self.record(name, verification_elapsed_ms=round((time.monotonic() - began) * 1000))
+                self.measure_motion(label, action, visible, sidebar="-sidebar-" in name)
             finally:
                 try:
-                    result = capture.wait(timeout=10)
+                    result = recorder.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    capture.terminate()
-                    capture.wait(timeout=5)
+                    recorder.terminate()
+                    recorder.wait(timeout=5)
                     raise
             if result != 0:
                 raise RuntimeError(f"Screen capture failed for {name}")
@@ -275,8 +287,15 @@ class Audit:
     def test_motion(self):
         self.open_fixture()
         self.wait(lambda: self.count("New tab") == 1, "tab sidebar visible before test")
+        # Paired sidebar runs execute the same shortcut with and without the
+        # recorder. The captured run comes first for the tab hide and the
+        # Assistant show, and second for the other two transitions.
         self.motion("tab-sidebar-hide", lambda: self.key(1, "command,control"),
                     lambda: self.count("New tab") == 0)
+        self.motion("tab-sidebar-show", lambda: self.key(1, "command,control"),
+                    lambda: self.count("New tab") == 1, capture=False)
+        self.motion("tab-sidebar-hide", lambda: self.key(1, "command,control"),
+                    lambda: self.count("New tab") == 0, capture=False)
         self.motion("tab-sidebar-show", lambda: self.key(1, "command,control"),
                     lambda: self.count("New tab") == 1)
         self.motion("new-tab-search-show", lambda: self.key(17, "command"),
@@ -300,10 +319,17 @@ class Audit:
             self.snapshot("assistant-focused", "Meadow draft")
             self.key(0, "command")
             self.key(51)
-        finally:
+        except Exception:
             if self.count("Assistant message") == 1:
-                self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
-                            lambda: self.count("Assistant message") == 0)
+                self.key(14, "command")
+                self.wait(lambda: self.count("Assistant message") == 0, "assistant sidebar closed after failure")
+            raise
+        self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
+                    lambda: self.count("Assistant message") == 0, capture=False)
+        self.motion("assistant-sidebar-show", lambda: self.key(14, "command"),
+                    lambda: self.count("Assistant message") == 1, capture=False)
+        self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
+                    lambda: self.count("Assistant message") == 0)
         self.snapshot("motion-final", "Local browser check")
 
     def center(self, label):
