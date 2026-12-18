@@ -1694,8 +1694,10 @@ class MenuAudit:
                             "kestrel.browser.bookmarks.v1": json.dumps([original_bookmark]).encode(),
                             "kestrel.tabs.restoreOnLaunch": restore,
                             "kestrel.future.unsupported.v1": unsupported}
-                if restore:
-                    baseline["kestrel.tabs.session.v1"] = json.dumps(session).encode()
+                # The seed helper merges keys, so the opt-out pass must overwrite
+                # the session archived by the preceding restore-mode pass.
+                baseline["kestrel.tabs.session.v1"] = (json.dumps(session).encode()
+                                                       if restore else b"")
                 seed(baseline)
                 seed({"kestrel.browser.bookmarks.v1": json.dumps([profile_bookmark]).encode()}, profile_suite)
                 check_stage("baseline", restore, False, exported())
