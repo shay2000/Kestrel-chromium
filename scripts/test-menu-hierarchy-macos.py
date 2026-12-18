@@ -1658,7 +1658,7 @@ class MenuAudit:
                 raise RuntimeError(f"{stage} discarded unsupported data")
             if bool(values.get("kestrel.tabs.restoreOnLaunch", False)) != restore:
                 raise RuntimeError(f"{stage} changed the restoration preference")
-            if stage != "baseline" and not values.get("kestrel.video.window"):
+            if stage in ("upgrade", "rollback", "return") and not values.get("kestrel.video.window"):
                 raise RuntimeError(f"{stage} lost the media preference")
             if restore and stage != "baseline":
                 saved = json.loads(values["kestrel.tabs.session.v1"])
