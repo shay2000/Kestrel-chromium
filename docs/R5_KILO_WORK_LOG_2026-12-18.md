@@ -133,3 +133,11 @@ Entries below are written as work proceeds. Each entry records the prompt intent
 - **Kilo result:** added a `URLComponents` validator requiring `http`, `127.0.0.1` or `localhost`, an explicit port in `1...65535`, no user/password and no fragment; set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` under each case directory before launching the host; called `stop_server` on both startup-failure and timeout paths; added a comment that `bad-length` is appcast-decision acceptance only. Rejection cases for HTTPS, external hosts, missing port, credentials, fragments and port 0 all exited with code 2.
 - **Main-agent verification:** inspected the final code. Re-ran 37 Python tests, `git diff --check`, `bash -n`, `plutil -lint`, standalone Swift typecheck, 3 filtered Swift updater tests and all four host scenarios. The pre-existing real-home fixture preference file's mtime and size were unchanged after the full scenario run. All checks passed.
 - **Status:** accepted as loopback/disposable update-decision evidence only. It does not prove signed feed acceptance, archive signature rejection, installation/relaunch, download-time length enforcement, interrupted download or profile recovery.
+
+### Entry 16 — hosted validation of the disposable host commit
+
+- **Commit pushed:** `ab26013e5ea9f5bb758d226faeb1b36ac4b27f3a`.
+- **Hosted build:** [run 50373687066](https://github.com/shay2000/Kestrel-chromium/actions/runs/50373687066) completed successfully in 24m35s. The new `Run disposable updater fixture host` step passed all four scenarios on the runner: `valid-1.0.0`, `valid-2.0.0`, `missing-feed-1.0.0` and `bad-length-1.0.0`.
+- **Swift totals:** 685 tests, five named skips, zero failures, unchanged from `117865c` because the host runner is a script rather than a new Swift test target.
+- **Artifacts:** app `17263566747`, DMG `17262694245`, native regression results `17262412904`, build log `17263332435`.
+- **Status:** R5 now has hosted loopback update-decision evidence. Signed updates, download-time enforcement, installation and profile recovery remain open.
