@@ -731,12 +731,18 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
         guard let title = observation.topCandidates(1).first?.string else { return nil }
         return (title, observation.boundingBox)
     }
-    if arguments[2] == "pointer-settings-category",
-       !labels.contains(where: { $0.0 == label || $0.0.hasSuffix(" " + label) }) {
+    if arguments[2] == "pointer-settings-category" {
         let sidebar = CGRect(x: (bounds.minX - screen.minX) / screen.width,
                              y: 1 - (bounds.maxY - screen.minY) / screen.height,
                              width: 190 / screen.width, height: bounds.height / screen.height)
-        labels = try croppedLabels(capture, in: sidebar)
+        // The article heading can duplicate the category title. Only a
+        // sidebar match should suppress the cropped retry.
+        if !labels.contains(where: { title, box in
+            sidebar.contains(CGPoint(x: box.midX, y: box.midY)) &&
+                (title == label || title.hasSuffix(" " + label))
+        }) {
+            labels = try croppedLabels(capture, in: sidebar)
+        }
     }
     let points: [CGPoint] = labels.compactMap { title, box in
         let printMatch = printControl && isPrintControlTitle(title, label: label)

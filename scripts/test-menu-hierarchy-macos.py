@@ -2075,6 +2075,10 @@ class MenuAudit:
                     # one-target assertion and retry a fresh capture instead.
                     for attempt in range(4):
                         time.sleep(0.8 if attempt == 0 else 0.6)
+                        # Reopening Settings can restore Connections directly.
+                        # Keep the independent server and grant checks below.
+                        if visible("Start server") or visible("Stop server"):
+                            return
                         current = capture_screenshot(self.out / "settings-current.jpg", quality=88)
                         try:
                             helper_call(self.helper, self.pid, "pointer-settings-category", "Connections", current)
