@@ -23,6 +23,18 @@ final class BrowserPageGeometryTests: XCTestCase {
         XCTAssertEqual(PanelMotion(start: 1, end: 1).position(after: 0), 1)
     }
 
+    func testPanelReversalsInBothDirectionsWithChangingWidth() {
+        for progress: CGFloat in [0.25, 0.5, 0.9] {
+            for target: CGFloat in [0, 1] {
+                let reverse = PanelMotion(start: progress, end: target)
+                XCTAssertEqual(reverse.position(after: 0) * 190, progress * 190)
+                let halfway = reverse.position(after: 0.09 * Double(abs(target - progress)))
+                XCTAssertEqual(halfway * 280, (progress + 0.75 * (target - progress)) * 280, accuracy: 0.001)
+                XCTAssertEqual(reverse.position(after: 0.18) * 280, target * 280)
+            }
+        }
+    }
+
     func testSnapshotsExcludeTheNativeHeaderInEitherViewOrientation() {
         let bounds = CGRect(x: 10, y: 20, width: 700, height: 400)
         XCTAssertEqual(BrowserPageGeometry.contentRect(in: bounds, headerHeight: 40, isFlipped: false),

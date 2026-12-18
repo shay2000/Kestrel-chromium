@@ -1779,12 +1779,7 @@ struct TabStripView: View {
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .contextMenu { groupActions(group) }
         .help(group.name)
-        .background {
-            GeometryReader { geometry in
-                Color.clear.preference(key: TabFramePreference.self,
-                    value: [group.id: geometry.frame(in: .named("tab-rail"))])
-            }
-        }
+        .background { TabSlotFrame(id: group.id) }
     }
 
     @ViewBuilder
@@ -2145,6 +2140,22 @@ private struct AddPinnedWebsiteSheet: View {
     }
 }
 
+/// No drag can start while SlidingChrome clips the rail. Read interactivity
+/// here so only the slot backgrounds observe the change at the endpoints.
+private struct TabSlotFrame: View {
+    let id: UUID
+    @Environment(\.panelInteractive) private var interactive
+
+    var body: some View {
+        if interactive {
+            GeometryReader { geometry in
+                Color.clear.preference(key: TabFramePreference.self,
+                    value: [id: geometry.frame(in: .named("tab-rail"))])
+            }
+        }
+    }
+}
+
 private struct TabFramePreference: PreferenceKey {
     static var defaultValue: [UUID: CGRect] { [:] }
     static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
@@ -2181,12 +2192,7 @@ private struct TabDragTarget: ViewModifier {
         content
             .offset(previewOffset)
             .animation(reduceMotion || draggedID == nil ? nil : .snappy(duration: 0.16), value: previewOffset)
-            .background {
-                GeometryReader { geometry in
-                    Color.clear.preference(key: TabFramePreference.self,
-                        value: [tab.id: geometry.frame(in: .named("tab-rail"))])
-                }
-            }
+            .background { TabSlotFrame(id: tab.id) }
             .opacity(draggedID == tab.id ? 0 : 1)
             .overlay {
                 if draggedID == tab.id {
