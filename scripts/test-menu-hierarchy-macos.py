@@ -2318,8 +2318,15 @@ class MenuAudit:
                             raise RuntimeError("Print panel still open after Escape")
                         continue
                     helper_call(self.helper, self.pid, "pointer-print", "PDF", str(preview))
-                    time.sleep(1.5)
-                    screen("save-panel", "Save")
+                    # The native sheet can appear after the first capture on
+                    # a busy runner. Retry the observation, never the PDF click.
+                    for attempt in range(4):
+                        try:
+                            screen("save-panel", "Save")
+                            break
+                        except RuntimeError as error:
+                            if attempt == 3 or "Screenshot did not contain" not in str(error):
+                                raise
                     # Use a unique name in the disposable runner’s default save directory.
                     name = "Kestrel-Test-" + uuid.uuid4().hex
                     self.key(0, "command")
