@@ -1026,16 +1026,6 @@ class MenuAudit:
                     )
                 time.sleep(0.4)
 
-        def activate_ordinary_window():
-            opened = helper_call(self.helper, self.pid, "menu_open_path", "Window")
-            rows, _ = displayed_rows(row_occurrences(opened.get("rows", [])))
-            target = next((row for row in rows if row.get("enabled")
-                           and "Private" not in row.get("title", "")), None)
-            if not target:
-                raise RuntimeError("Ordinary window unavailable after private browsing")
-            helper_call(self.helper, self.pid, "menu_click_path", "Window|" + path_token(target))
-            time.sleep(0.5)
-
         # First replay the ordinary session unchanged. This is the control.
         self.start()
         time.sleep(1.5)
@@ -1087,17 +1077,10 @@ class MenuAudit:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{server.server_port}"
             try:
-                helper_call(self.helper, self.pid, "menu_click_path", "File|New Private Window")
-                time.sleep(1)
-                helper_call(self.helper, self.pid, "native-key", base + "/private/" + marker)
-                self.key(36)
-                self.wait(lambda: any(marker in path for path in visits), "private marker request", timeout=25)
-                screen("private")
                 run(["open", "-a", str(self.app), base + "/partial.bin"])
                 self.wait(partial_started.is_set, "partial transfer", timeout=25)
                 # The loopback download can leave a transient tab selected.
-                # Return to the ordinary split before taking the crash snapshot.
-                activate_ordinary_window()
+                # Settle the ordinary split before opening the private window.
                 try:
                     visible_panes()
                 except RuntimeError:
@@ -1110,6 +1093,14 @@ class MenuAudit:
                 flushed, flushed_pins = expect_snapshot("before-crash", reloaded)
                 compare_pin_archives(reloaded_pins, flushed_pins)
                 screen("before-crash")
+                helper_call(self.helper, self.pid, "menu_click_path", "File|New Private Window")
+                time.sleep(1)
+                helper_call(self.helper, self.pid, "native-key", base + "/private/" + marker)
+                self.key(36)
+                self.wait(lambda: any(marker in path for path in visits), "private marker request", timeout=25)
+                screen("private")
+                precrash, precrash_pins = expect_snapshot("pre-crash", reloaded)
+                compare_pin_archives(reloaded_pins, precrash_pins)
                 if process_id(self.executable) != self.pid:
                     raise RuntimeError("Lost the disposable browser process before mixed termination")
                 os.kill(self.pid, 9)
