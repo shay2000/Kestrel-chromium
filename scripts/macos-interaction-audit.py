@@ -3,6 +3,8 @@
 import argparse
 import http.server
 import json
+import math
+import statistics
 import os
 from pathlib import Path
 import plistlib
@@ -11,6 +13,36 @@ import threading
 import time
 import zipfile
 from urllib.parse import parse_qs, urlsplit
+
+
+def timing_stats(values):
+    if not values:
+        return {"count": 0}
+    ordered = sorted(values)
+    return {"count": len(values), "median_ms": statistics.median(ordered),
+            "p95_ms": ordered[math.ceil(0.95 * len(ordered)) - 1], "worst_ms": ordered[-1]}
+
+
+def panel_summary(samples):
+    gaps, resize, periods = [], [], []
+    missing = 0
+    for events in samples:
+        traces = [e["delivery"] for e in events if "delivery" in e]
+        resize.extend(e["duration_ms"] for e in events if "duration_ms" in e)
+        if len(traces) != 1 or " periods_ms=" not in traces[0]:
+            missing += 1
+            continue
+        raw, reference = traces[0].split("gaps_ms=")[1].split(" periods_ms=")
+        intervals, targets = json.loads(raw), json.loads(reference)
+        if not intervals or len(intervals) != len(targets) or min(targets) <= 0:
+            missing += 1
+            continue
+        gaps.extend(intervals)
+        periods.extend(targets)
+    return {"transitions": len(samples), "missing_traces": missing,
+            "callback": timing_stats(gaps), "target_period": timing_stats(periods),
+            "over_two_periods": sum(g > 2 * p for g, p in zip(gaps, periods)),
+            "native_resize": timing_stats(resize)}
 
 
 def run(*args):
@@ -284,6 +316,23 @@ class Audit:
         if errors:
             raise RuntimeError(str(errors))
 
+    def warm_sidebar_cycles(self):
+        # Keep the first paired runs separate. No recorder or AX walks during motion.
+        for panel, key, modifiers, field, initially_open in (
+                ("tab", 1, "command,control", "New tab", True),
+                ("assistant", 14, "command", "Assistant message", False)):
+            samples = {"show": [], "hide": []}
+            for cycle in range(10):
+                for opened in (not initially_open, initially_open):
+                    direction = "show" if opened else "hide"
+                    start = len(self.events)
+                    self.motion(f"{panel}-sidebar-{direction}-warm-{cycle + 1}",
+                                lambda: self.key(key, modifiers),
+                                lambda: self.count(field) == int(opened), capture=False)
+                    samples[direction].append(self.events[start:])
+            for direction, runs in samples.items():
+                self.record(f"{panel}-sidebar-{direction} warm summary", **panel_summary(runs))
+
     def test_motion(self):
         self.open_fixture()
         self.wait(lambda: self.count("New tab") == 1, "tab sidebar visible before test")
@@ -330,6 +379,7 @@ class Audit:
                     lambda: self.count("Assistant message") == 1, capture=False)
         self.motion("assistant-sidebar-hide", lambda: self.key(14, "command"),
                     lambda: self.count("Assistant message") == 0)
+        self.warm_sidebar_cycles()
         self.snapshot("motion-final", "Local browser check")
 
     def center(self, label):

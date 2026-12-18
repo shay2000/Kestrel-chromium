@@ -41,7 +41,7 @@ struct PanelFrameClock: NSViewRepresentable {
         private var motion = PanelMotion(start: 0, end: 0)
         private var began: CFTimeInterval?
         private let auditing = CommandLine.arguments.contains("--kestrel-motion-audit")
-        private var deliveries: [CFTimeInterval] = []
+        private var deliveries: [(time: CFTimeInterval, period: CFTimeInterval)] = []
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -75,7 +75,7 @@ struct PanelFrameClock: NSViewRepresentable {
         @objc private func tick(_ clock: CADisplayLink) {
             guard clock === link, let progress else { return }
             requestRefreshRate(clock)
-            if auditing { deliveries.append(CACurrentMediaTime()) }
+            if auditing { deliveries.append((CACurrentMediaTime(), clock.targetTimestamp - clock.timestamp)) }
             let start = began ?? clock.timestamp
             began = start
             let value = motion.position(after: clock.targetTimestamp - start)
@@ -90,8 +90,11 @@ struct PanelFrameClock: NSViewRepresentable {
             link = nil
             began = nil
             if auditing && !deliveries.isEmpty {
-                let gaps = zip(deliveries, deliveries.dropFirst()).map { Int((($1 - $0) * 1000).rounded()) }
-                let line = "KESTREL_PANEL target=\(motion.end) ticks=\(deliveries.count) gaps_ms=\(gaps)\n"
+                let gaps = zip(deliveries, deliveries.dropFirst()).map { earlier, later in
+                    ((later.time - earlier.time) * 100_000).rounded() / 100
+                }
+                let periods = deliveries.dropLast().map { ($0.period * 100_000).rounded() / 100 }
+                let line = "KESTREL_PANEL target=\(motion.end) ticks=\(deliveries.count) gaps_ms=\(gaps) periods_ms=\(periods)\n"
                 deliveries.removeAll(keepingCapacity: true)
                 try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
             }
