@@ -9,10 +9,10 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 | Order | Deliverable | Primary file | Evidence needed |
 |---|---|---|---|
 | R1 | Compare saved and restored session identities | `scripts/test-menu-hierarchy-macos.py` | **Passed** at `19bb0f7`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392), all three events and relaunch screenshots checked |
-| R2 | Recover a mixed session while excluding private state | Same script, separate scenario | Reading run with pre-crash and post-relaunch assertions |
+| R2 | Recover a mixed session while excluding private state | Same script, separate scenario | **Passed** at `7c38e07`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50294548172), `mixed_ordinary_passed` and `mixed_session_passed`, private marker absent and partial download incomplete |
 | R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | Full settings run with four verified launches |
 | R4 | Rehearse the candidate and list remaining release blockers | New report under `docs/` | One candidate SHA with run and artifact links |
-| R5 | Start the first outstanding compatibility check | [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | One reproducible result per change |
+| R5 | Start the first outstanding compatibility check | [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Started at `79fad51`: [extension matrix run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50286090059) passed with four Store extensions and restart runtime evidence |
 
 Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
 
@@ -31,6 +31,8 @@ Read the latest handoff before choosing a row. If a row has passing evidence, mo
 **If the comparison fails**, first check fixture timing and which app launched. Then trace `scheduleSessionSave`, `flushSession` and the call to `BrowserSession.restore` in [ChromiumTabStore.swift](../../KestrelChromium/ChromiumTabStore.swift). Check [BrowserSession.swift](../../KestrelChromium/BrowserSession.swift) for filtering and trimming. Reproduce any app defect in [BrowserSessionTests.swift](../../Tests/KestrelWebKitTests/BrowserSessionTests.swift) before changing Swift. Existing tests already cover 0/1/199/200/201 pages, byte limits, an active three-pane split, missing members and corrupt records.
 
 ## R2 · Recover a mixed session
+
+**Verified 18 December 2026** at `7c38e07` in [run 50294548172](https://github.com/shay2000/Kestrel-chromium/actions/runs/50294548172): `mixed_ordinary_passed` and `mixed_session_passed` appear in the log; `result.json` is clean; before/after screenshots show the ordinary split and selected right pane, with no private window or completed transfer. Exact AX labels were replaced with prefix matching because page titles replace seeded host names after navigation.
 
 Add a separate replay so R1 remains a control. Build it in two steps. Run the ordinary case before adding private browsing and the interrupted download.
 

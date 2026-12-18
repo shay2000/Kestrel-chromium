@@ -118,6 +118,12 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Set a realistic Mac display resolution
+        shell: bash
+        run: |
+          swiftc scripts/set-macos-display.swift -o "$RUNNER_TEMP/set-macos-display"
+          "$RUNNER_TEMP/set-macos-display"
+
       - name: Build from clean checkout and exercise native Store installs
         env:
           KESTREL_EXTENSION_MATRIX: '1'
@@ -171,6 +177,12 @@ jobs:
           sw_vers
           xcodebuild -version
           swift --version
+
+      - name: Set a realistic Mac display resolution
+        shell: bash
+        run: |
+          swiftc scripts/set-macos-display.swift -o "$RUNNER_TEMP/set-macos-display"
+          "$RUNNER_TEMP/set-macos-display"
 
       - name: Restore pinned build dependencies
         uses: actions/cache/restore@v4
