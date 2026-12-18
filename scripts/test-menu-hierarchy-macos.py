@@ -823,6 +823,8 @@ class MenuAudit:
 
     def session_checks(self):
         """Exercise actual relaunch, duplicate cleanup and persistence on a fresh CI Mac."""
+        from session_snapshot import compare_sessions
+
         self.close()
         prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
@@ -833,12 +835,28 @@ class MenuAudit:
                                            "kestrel.tabs.session.v1": json.dumps(archive).encode()}))
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
 
-        def expect_count(count):
+        def export_session():
             exported = self.out / "session-export.plist"
+            exported.unlink(missing_ok=True)
             run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
-            session = json.loads(plistlib.loads(exported.read_bytes())["kestrel.tabs.session.v1"])
-            if len(session["pages"]) != count:
-                raise RuntimeError(f"Expected {count} saved pages, got {len(session['pages'])}")
+            values = plistlib.loads(exported.read_bytes())
+            if "kestrel.tabs.session.v1" not in values:
+                raise RuntimeError("Session export has no kestrel.tabs.session.v1 key")
+            return json.loads(values["kestrel.tabs.session.v1"])
+
+        def expect_session(count):
+            # Wait for the intended edit to reach disk instead of accepting a
+            # stale export. A missing key or a timed-out count is a failure.
+            deadline = time.monotonic() + 15
+            saved = None
+            observed = None
+            while time.monotonic() < deadline:
+                saved = export_session()
+                observed = len(saved.get("pages", []))
+                if observed == count:
+                    return saved
+                time.sleep(0.4)
+            raise RuntimeError(f"Expected {count} saved pages, got {observed}")
 
         def screen(stage):
             time.sleep(0.7)
@@ -854,27 +872,32 @@ class MenuAudit:
         time.sleep(0.4)
         helper_call(self.helper, self.pid, "pointer", "Close selected (2)")
         screen("cleaned")
-        expect_count(1)
+        expect_session(1)
         helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Undo Cleanup")
         screen("undo")
-        expect_count(3)
+        saved_before_clean = expect_session(3)
         self.key(12, "command")
         self.wait(lambda: process_id(self.executable) is None, "clean quit")
         self.start()
         screen("clean-relaunch")
-        expect_count(3)
+        restored_after_clean = expect_session(3)
+        # The fixture uses one address three times, so only page IDs can
+        # prove the same pages came back. Never seed between quit and verify.
+        compare_sessions(saved_before_clean, restored_after_clean)
         # Kill only this disposable app process, after changing the session.
         helper_call(self.helper, self.pid, "menu_click_path", "File|Close Tab")
         screen("before-termination")
-        expect_count(2)
+        saved_before_crash = expect_session(2)
         if process_id(self.executable) != self.pid:
             raise RuntimeError("Lost the disposable browser process")
         os.kill(self.pid, 9)
         self.wait(lambda: process_id(self.executable) is None, "forced exit")
         self.start()
         screen("crash-relaunch")
-        expect_count(2)
+        restored_after_crash = expect_session(2)
+        compare_sessions(saved_before_crash, restored_after_crash)
         record(self.out, self.events, "session_recovery_passed", restored=2)
+        record(self.out, self.events, "session_identity_passed", clean_count=3, crash_count=2)
 
         # Open a new destination with a full opt-in session. The 201st
         # eligible page must displace a background tab, not the user's focus.
@@ -892,8 +915,7 @@ class MenuAudit:
         self.wait(lambda: process_id(self.executable) is None, "quit after reaching the session limit")
         self.start()
         screen("full-relaunch")
-        expect_count(200)
-        saved = json.loads(plistlib.loads((self.out / "session-export.plist").read_bytes())["kestrel.tabs.session.v1"])
+        saved = expect_session(200)
         if saved["pages"][-1]["id"] != saved["selected"] or saved["pages"][-1]["address"].rstrip("/") != "https://example.com":
             raise RuntimeError("Session lost the selected page at the restore limit")
         record(self.out, self.events, "full_session_recovery_passed", restored=200)
