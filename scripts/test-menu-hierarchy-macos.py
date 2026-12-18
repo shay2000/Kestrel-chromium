@@ -2071,9 +2071,17 @@ class MenuAudit:
 
                 def connections():
                     self.key(43, "command")
-                    time.sleep(0.8)
-                    current = capture_screenshot(self.out / "settings-current.jpg", quality=88)
-                    helper_call(self.helper, self.pid, "pointer-settings-category", "Connections", current)
+                    # Settings can still be opening or animating. Keep the
+                    # one-target assertion and retry a fresh capture instead.
+                    for attempt in range(4):
+                        time.sleep(0.8 if attempt == 0 else 0.6)
+                        current = capture_screenshot(self.out / "settings-current.jpg", quality=88)
+                        try:
+                            helper_call(self.helper, self.pid, "pointer-settings-category", "Connections", current)
+                            return
+                        except Exception:
+                            if attempt == 3:
+                                raise
 
                 load("/meadow")
                 connections()
@@ -2216,8 +2224,16 @@ class MenuAudit:
             def permissions():
                 load("/meadow")
                 helper_call(self.helper, self.pid, "pointer", "Site settings")
-                time.sleep(2)
-                screen("permissions", "Permissions", "Camera")
+                # Chromium's site settings can paint the permission rows after
+                # the heading. Verify the same two labels on fresh captures.
+                for attempt in range(4):
+                    time.sleep(2 if attempt == 0 else 0.8)
+                    try:
+                        screen("permissions", "Permissions", "Camera")
+                        return
+                    except Exception:
+                        if attempt == 3:
+                            raise
 
             def image_exception():
                 def change(stage, code):
@@ -2227,12 +2243,12 @@ class MenuAudit:
                     # The loopback settings page can still be painting when the
                     # first capture is taken. Retry the same bounded OCR check
                     # rather than accepting an unreadable row.
-                    for attempt in range(4):
+                    for attempt in range(6):
                         try:
                             helper_call(self.helper, self.pid, "fixture-image-setting", path)
                             break
                         except Exception:
-                            if attempt == 3:
+                            if attempt == 5:
                                 raise
                             time.sleep(1)
                     time.sleep(0.5)
