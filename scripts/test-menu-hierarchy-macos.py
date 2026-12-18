@@ -2224,7 +2224,17 @@ class MenuAudit:
                     helper_call(self.helper, self.pid, "pointer", "Site settings")
                     time.sleep(2)
                     path = self.out / f"screens/kestrel-settings-images-{stage}.png"
-                    helper_call(self.helper, self.pid, "fixture-image-setting", path)
+                    # The loopback settings page can still be painting when the
+                    # first capture is taken. Retry the same bounded OCR check
+                    # rather than accepting an unreadable row.
+                    for attempt in range(4):
+                        try:
+                            helper_call(self.helper, self.pid, "fixture-image-setting", path)
+                            break
+                        except Exception:
+                            if attempt == 3:
+                                raise
+                            time.sleep(1)
                     time.sleep(0.5)
                     self.key(code)
                     self.key(36)

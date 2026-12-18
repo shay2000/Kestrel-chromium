@@ -487,14 +487,15 @@ guard let windows = attribute(app, "AXWindows") as? [AXUIElement], !windows.isEm
 }
 let main = attribute(app, "AXMainWindow").map { unsafeBitCast($0, to: AXUIElement.self) }
 let window = main ?? windows.max(by: { (frame($0)?.width ?? 0) * (frame($0)?.height ?? 0) < (frame($1)?.width ?? 0) * (frame($1)?.height ?? 0) })!
+let focusedWindow = attribute(app, "AXFocusedWindow").map { unsafeBitCast($0, to: AXUIElement.self) }
 let onscreen = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { row -> CGRect? in
     guard (row[kCGWindowOwnerPID as String] as? Int) == Int(pid),
           let bounds = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
     return CGRect(dictionaryRepresentation: bounds as CFDictionary)
 }
 visit(window, depth: 0)
-if let focused = attribute(app, "AXFocusedWindow") {
-    visit(unsafeBitCast(focused, to: AXUIElement.self), depth: 0)
+if let focusedWindow = focusedWindow {
+    visit(focusedWindow, depth: 0)
 }
 if let document = frame(window) {
     for child in windows where !CFEqual(child, window) {
@@ -669,9 +670,19 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
     let printControl = arguments[2] == "pointer-print"
     let retry = arguments[2] == "pointer-retry"
     let previewNote = arguments[2] == "pointer-preview-note"
+    let target: AXUIElement?
+    if printControl {
+        // The native print panel is a separate foreground window. The main
+        // document does not contain its PDF button at realistic resolutions.
+        target = focusedWindow ?? window
+    } else if previewNote || retry {
+        target = window
+    } else {
+        target = windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" })
+    }
     guard arguments.count == 5,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let target = (previewNote || retry || printControl) ? Optional(window) : windows.first(where: { text($0, "AXTitle") == "Kestrel Settings" }),
+          let target = target,
           let bounds = frame(target) else { fail("Missing foreground Kestrel window") }
     let capture = URL(fileURLWithPath: arguments[4])
     let request = VNRecognizeTextRequest()
@@ -686,7 +697,13 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
         let point = CGPoint(x: screen.minX + screen.width * box.midX,
                             y: screen.minY + screen.height * (1 - box.midY))
         // Click the HTML label associated with the local preview input.
-        guard bounds.contains(point) else { return nil }
+        // A print panel can be a sibling CGWindow rather than a child of the
+        // accessibility main window, so accept any on-screen app window there.
+        if printControl {
+            guard bounds.contains(point) || onscreen.contains(where: { $0.contains(point) }) else { return nil }
+        } else {
+            guard bounds.contains(point) else { return nil }
+        }
         if printControl { return printMatch ? point : nil }
         if retry { return title == "Try Again" ? point : nil }
         if previewNote { return title == "Editable note" ? point : nil }
