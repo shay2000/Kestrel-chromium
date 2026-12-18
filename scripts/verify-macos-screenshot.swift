@@ -18,9 +18,28 @@ request.recognitionLevel = .accurate
 request.usesLanguageCorrection = true
 try VNImageRequestHandler(url: imageURL).perform([request])
 
-let recognizedText = (request.results ?? [])
+var recognizedText = (request.results ?? [])
     .compactMap { $0.topCandidates(1).first?.string }
     .joined(separator: "\n")
+// Dense site settings screenshots can lose the entire column of small
+// permission labels. Re-read only that column on the same captured frame.
+if expected == ["permissions", "camera"], !normalisedText(recognizedText).contains("camera") {
+    let reset = (request.results ?? []).filter {
+        $0.topCandidates(1).first?.string.lowercased() == "reset permissions"
+    }
+    if reset.count == 1 {
+        let anchor = reset[0].boundingBox
+        let region = CGRect(x: anchor.minX - 4.6 * anchor.width, y: 0,
+                            width: 4.1 * anchor.width, height: anchor.minY)
+        let retry = VNRecognizeTextRequest()
+        retry.recognitionLevel = .accurate
+        retry.regionOfInterest = region.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        try VNImageRequestHandler(url: imageURL).perform([retry])
+        recognizedText += "\n" + (retry.results ?? []).compactMap {
+            $0.topCandidates(1).first?.string
+        }.joined(separator: "\n")
+    }
+}
 let normalisedRecognition = normalisedText(recognizedText)
 let missing = expected.filter { !normalisedRecognition.contains($0) }
 guard missing.isEmpty else {

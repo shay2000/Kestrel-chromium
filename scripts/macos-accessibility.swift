@@ -392,6 +392,29 @@ if ["menu_open_path", "menu_click_path"].contains(arguments[2]) {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: ["path": path, "rows": rows]))
     exit(0)
 }
+// Vision can omit small labels on a dense desktop. Retry a smaller crop
+// and map its bottom-left Vision coordinates back to the original screen.
+func croppedLabels(_ url: URL, in region: CGRect) throws -> [(String, CGRect)] {
+    guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    else { return [] }
+    let width = CGFloat(image.width), height = CGFloat(image.height)
+    let pixels = CGRect(x: region.minX * width, y: (1 - region.maxY) * height,
+                        width: region.width * width, height: region.height * height)
+        .integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+    guard !pixels.isEmpty, let crop = image.cropping(to: pixels) else { return [] }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    try VNImageRequestHandler(cgImage: crop).perform([request])
+    return (request.results ?? []).compactMap { node in
+        guard let label = node.topCandidates(1).first?.string else { return nil }
+        let box = node.boundingBox
+        return (label, CGRect(x: (pixels.minX + box.minX * pixels.width) / width,
+                              y: 1 - (pixels.maxY - box.minY * pixels.height) / height,
+                              width: box.width * pixels.width / width,
+                              height: box.height * pixels.height / height))
+    }
+}
+
 // Handle only this known runner prompt, by a real pointer click. Denying LAN
 // discovery keeps ordinary web/loopback testing independent of that permission.
 if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contains(arguments[2]) {
@@ -430,14 +453,16 @@ if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contai
               words.contains("kestrel") else { fail("Fixture app is not frontmost on a hosted runner") }
         guard words.contains("127.0.0.1") else { fail("Missing loopback origin") }
         guard words.contains("reset permissions") else { fail("Missing Reset permissions control") }
-        let rows = lines.filter { label, box in
-            if label == "Images" { return true }
-            // Vision sometimes drops the capital I or reads it as a lowercase L.
-            // Only accept these variants between the two known neighbouring rows.
-            guard ["mages", "lmages"].contains(label.lowercased()) else { return false }
-            let column = lines.filter { abs($0.1.minX - box.minX) < box.height }
-            return column.contains { $0.0 == "JavaScript" && $0.1.midY > box.midY } &&
-                column.contains { $0.0 == "Pop-ups and redirects" && $0.1.midY < box.midY }
+        var rows = lines.filter { $0.0 == "Images" }
+        if rows.isEmpty {
+            let reset = lines.filter { $0.0.lowercased() == "reset permissions" }
+            guard reset.count == 1 else { fail("Ambiguous Reset permissions control") }
+            // Crop below the heading, excluding the right-hand dropdowns.
+            // Only a recognised label can select a row, never a fixed offset.
+            let anchor = reset[0].1
+            let region = CGRect(x: anchor.minX - 4.6 * anchor.width, y: 0,
+                                width: 4.1 * anchor.width, height: anchor.minY)
+            rows = try croppedLabels(url, in: region).filter { $0.0 == "Images" }
         }
         guard rows.count == 1 else { fail("Expected one Images row, found \(rows.count)") }
         let row = rows[0].1
@@ -702,11 +727,20 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
     request.recognitionLevel = .accurate
     try VNImageRequestHandler(url: capture).perform([request])
     let screen = CGDisplayBounds(CGMainDisplayID())
-    let points = (request.results ?? []).compactMap { observation -> CGPoint? in
+    var labels = (request.results ?? []).compactMap { observation -> (String, CGRect)? in
         guard let title = observation.topCandidates(1).first?.string else { return nil }
+        return (title, observation.boundingBox)
+    }
+    if arguments[2] == "pointer-settings-category",
+       !labels.contains(where: { $0.0 == label || $0.0.hasSuffix(" " + label) }) {
+        let sidebar = CGRect(x: (bounds.minX - screen.minX) / screen.width,
+                             y: 1 - (bounds.maxY - screen.minY) / screen.height,
+                             width: 190 / screen.width, height: bounds.height / screen.height)
+        labels = try croppedLabels(capture, in: sidebar)
+    }
+    let points: [CGPoint] = labels.compactMap { title, box in
         let printMatch = printControl && isPrintControlTitle(title, label: label)
         guard title == label || title.hasSuffix(" " + label) || printMatch else { return nil }
-        let box = observation.boundingBox
         let point = CGPoint(x: screen.minX + screen.width * box.midX,
                             y: screen.minY + screen.height * (1 - box.midY))
         // Click the HTML label associated with the local preview input.
