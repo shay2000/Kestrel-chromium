@@ -405,13 +405,16 @@ if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contai
     guard capture.terminationStatus == 0 else { fail("Cannot capture the runner prompt") }
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
+    let imageSetting = arguments[2] == "fixture-image-setting"
+    if imageSetting {
+        request.customWords = ["Images", "Reset permissions", "JavaScript", "Pop-ups and redirects"]
+    }
     try VNImageRequestHandler(url: url).perform([request])
     let lines = (request.results ?? []).compactMap { node -> (String, CGRect)? in
         guard let candidate = node.topCandidates(1).first else { return nil }
         return (candidate.string, node.boundingBox)
     }
     let words = lines.map { $0.0.lowercased() }.joined(separator: " ")
-    let imageSetting = arguments[2] == "fixture-image-setting"
     var buttons = lines.filter { ["Don't Allow", "Don’t Allow"].contains($0.0) }
     var dismissed = false
     let device = arguments[2] == "deny-test-device"
@@ -422,11 +425,21 @@ if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contai
     if imageSetting {
         // Only the disposable loopback origin on the hosted runner. Match
         // the Images row by its label, independent of resolution and zoom.
-        let rows = lines.filter { $0.0 == "Images" }
         guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-              words.contains("127.0.0.1"), words.contains("reset permissions"),
-              rows.count == 1 else { fail("Missing loopback Images row") }
+              words.contains("kestrel") else { fail("Fixture app is not frontmost on a hosted runner") }
+        guard words.contains("127.0.0.1") else { fail("Missing loopback origin") }
+        guard words.contains("reset permissions") else { fail("Missing Reset permissions control") }
+        let rows = lines.filter { label, box in
+            if label == "Images" { return true }
+            // Vision sometimes drops the capital I or reads it as a lowercase L.
+            // Only accept these variants between the two known neighbouring rows.
+            guard ["mages", "lmages"].contains(label.lowercased()) else { return false }
+            let column = lines.filter { abs($0.1.minX - box.minX) < box.height }
+            return column.contains { $0.0 == "JavaScript" && $0.1.midY > box.midY } &&
+                column.contains { $0.0 == "Pop-ups and redirects" && $0.1.midY < box.midY }
+        }
+        guard rows.count == 1 else { fail("Expected one Images row, found \(rows.count)") }
         let row = rows[0].1
         buttons = lines.filter { label, box in
             (label.hasPrefix("Allow") || label.hasPrefix("Block")) &&
