@@ -11,6 +11,18 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+// Vision can read the Print dialog's disclosure chevron as a trailing V.
+// Accept only the exact label plus known chevron glyphs; never treat a
+// longer phrase containing the label as this control.
+func isPrintControlTitle(_ title: String, label: String) -> Bool {
+    if title == label { return true }
+    guard title.hasPrefix(label + " ") else { return false }
+    let suffix = String(title.dropFirst(label.count + 1))
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    let popupGlyphs: Set<Character> = ["V", "v", "∨", "⌄", "˅", "›", ">"]
+    return !suffix.isEmpty && suffix.allSatisfy { popupGlyphs.contains($0) }
+}
+
 let arguments = CommandLine.arguments
 guard arguments.count >= 3, let pid = Int32(arguments[1]) else {
     fail("Usage: macos-accessibility PID dump|fields|count|click [label]")
@@ -667,14 +679,15 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
     try VNImageRequestHandler(url: capture).perform([request])
     let screen = CGDisplayBounds(CGMainDisplayID())
     let points = (request.results ?? []).compactMap { observation -> CGPoint? in
-        guard let title = observation.topCandidates(1).first?.string,
-              title == label || title.hasSuffix(" " + label) else { return nil }
+        guard let title = observation.topCandidates(1).first?.string else { return nil }
+        let printMatch = printControl && isPrintControlTitle(title, label: label)
+        guard title == label || title.hasSuffix(" " + label) || printMatch else { return nil }
         let box = observation.boundingBox
         let point = CGPoint(x: screen.minX + screen.width * box.midX,
                             y: screen.minY + screen.height * (1 - box.midY))
         // Click the HTML label associated with the local preview input.
         guard bounds.contains(point) else { return nil }
-        if printControl { return title == "PDF" && label == "PDF" ? point : nil }
+        if printControl { return printMatch ? point : nil }
         if retry { return title == "Try Again" ? point : nil }
         if previewNote { return title == "Editable note" ? point : nil }
         return point.x < bounds.minX + 190 ? point : nil
