@@ -26,7 +26,22 @@ def capture_screenshot(path, quality=72):
     """Keep a readable native capture without inflating the CI artifact."""
     image = Path(path).with_suffix(".jpg")
     temporary = image.with_name(image.stem + ".compressed.jpg")
-    run(["screencapture", "-x", "-t", "jpg", str(image)])
+    command = ["screencapture", "-x", "-t", "jpg"]
+    display_file = os.environ.get("KESTREL_SCREENSHOT_DISPLAY_FILE")
+    if display_file and Path(display_file).is_file():
+        index = Path(display_file).read_text().strip()
+        if index:
+            command.append(f"-D{index}")
+    run([*command, str(image)])
+    expected = os.environ.get("KESTREL_SCREENSHOT_MIN_SIZE")
+    if expected:
+        minimum_width, minimum_height = (int(part) for part in expected.split("x"))
+        probe = run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(image)])
+        width = int(re.search(r"pixelWidth: (\d+)", probe).group(1))
+        height = int(re.search(r"pixelHeight: (\d+)", probe).group(1))
+        if width < minimum_width or height < minimum_height:
+            raise RuntimeError(
+                f"screenshot {image.name} is {width}x{height}, below {minimum_width}x{minimum_height}")
     run(["sips", "-s", "formatOptions", str(quality), str(image), "--out", str(temporary)])
     os.replace(temporary, image)
     return image

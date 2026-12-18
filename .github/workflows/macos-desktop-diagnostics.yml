@@ -118,11 +118,39 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Set a realistic Mac display resolution
+      - name: Set and verify a realistic Mac display resolution
         shell: bash
         run: |
+          set -euo pipefail
           swiftc scripts/set-macos-display.swift -o "$RUNNER_TEMP/set-macos-display"
-          "$RUNNER_TEMP/set-macos-display"
+          "$RUNNER_TEMP/set-macos-display" "$RUNNER_TEMP/kestrel-display.json"
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          report = json.loads((temp / "kestrel-display.json").read_text())
+          target = (int(report["width"]), int(report["height"]))
+          chosen = None
+          sizes = []
+          for index in range(1, len(report["displays"]) + 1):
+              shot = temp / f"kestrel-display-probe-{index}.jpg"
+              subprocess.run(["screencapture", "-x", "-t", "jpg", f"-D{index}", str(shot)], check=True)
+              probe = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(shot)],
+                                     check=True, capture_output=True, text=True).stdout
+              width = int(re.search(r"pixelWidth: (\d+)", probe).group(1))
+              height = int(re.search(r"pixelHeight: (\d+)", probe).group(1))
+              sizes.append({"display": index, "width": width, "height": height})
+              if width >= target[0] and height >= target[1]:
+                  chosen = index
+                  break
+          print(json.dumps({"target": target, "captureSizes": sizes, "selectedDisplay": chosen}))
+          if chosen is None:
+              raise SystemExit("No screencapture display reached the selected Mac resolution")
+          (temp / "kestrel-display-index").write_text(str(chosen))
+          for size in sizes:
+              (temp / f"kestrel-display-probe-{size['display']}.jpg").unlink(missing_ok=True)
+          PY
 
       - name: Build from clean checkout and exercise native Store installs
         env:
@@ -178,11 +206,39 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Set a realistic Mac display resolution
+      - name: Set and verify a realistic Mac display resolution
         shell: bash
         run: |
+          set -euo pipefail
           swiftc scripts/set-macos-display.swift -o "$RUNNER_TEMP/set-macos-display"
-          "$RUNNER_TEMP/set-macos-display"
+          "$RUNNER_TEMP/set-macos-display" "$RUNNER_TEMP/kestrel-display.json"
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          report = json.loads((temp / "kestrel-display.json").read_text())
+          target = (int(report["width"]), int(report["height"]))
+          chosen = None
+          sizes = []
+          for index in range(1, len(report["displays"]) + 1):
+              shot = temp / f"kestrel-display-probe-{index}.jpg"
+              subprocess.run(["screencapture", "-x", "-t", "jpg", f"-D{index}", str(shot)], check=True)
+              probe = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(shot)],
+                                     check=True, capture_output=True, text=True).stdout
+              width = int(re.search(r"pixelWidth: (\d+)", probe).group(1))
+              height = int(re.search(r"pixelHeight: (\d+)", probe).group(1))
+              sizes.append({"display": index, "width": width, "height": height})
+              if width >= target[0] and height >= target[1]:
+                  chosen = index
+                  break
+          print(json.dumps({"target": target, "captureSizes": sizes, "selectedDisplay": chosen}))
+          if chosen is None:
+              raise SystemExit("No screencapture display reached the selected Mac resolution")
+          (temp / "kestrel-display-index").write_text(str(chosen))
+          for size in sizes:
+              (temp / f"kestrel-display-probe-{size['display']}.jpg").unlink(missing_ok=True)
+          PY
 
       - name: Restore pinned build dependencies
         uses: actions/cache/restore@v4
@@ -473,6 +529,8 @@ jobs:
           KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}
           KESTREL_READING_ONLY: ${{ inputs.reading_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}
+          KESTREL_SCREENSHOT_DISPLAY_FILE: ${{ runner.temp }}/kestrel-display-index
+          KESTREL_SCREENSHOT_MIN_SIZE: 1600x900
         if: inputs.audit_full_menus || inputs.audit_settings
         continue-on-error: true
         shell: bash
