@@ -48,7 +48,9 @@ int main(void) {
         __attribute__((objc_precise_lifetime)) CGVirtualDisplay *screen =
             [[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:descriptor];
         CGVirtualDisplaySettings *settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
-        settings.hiDPI = 1;
+        // Keep the capture pixel grid equal to CoreGraphics points so Vision
+        // bounding boxes map directly to AX window coordinates.
+        settings.hiDPI = 0;
         settings.modes = @[[[NSClassFromString(@"CGVirtualDisplayMode") alloc]
                             initWithWidth:width height:height refreshRate:60]];
         if (![screen applySettings:settings]) return 5;
