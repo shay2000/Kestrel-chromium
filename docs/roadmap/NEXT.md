@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**First task on a hosted Mac or Linux checkout with Actions access — R1.** Prove that the same tabs return after a crash. The current check counts tabs. Two different tabs can pass that check. Start in the test harness. Leave browser behaviour alone until a test shows a defect.
+**First task on a hosted Mac or Linux checkout with Actions access — R5.** R1–R4 have passing evidence on the candidate SHA. Start the first outstanding compatibility check from the milestone guides. Leave browser behaviour alone until a test shows a defect.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
@@ -10,15 +10,15 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 |---|---|---|---|
 | R1 | Compare saved and restored session identities | `scripts/test-menu-hierarchy-macos.py` | **Passed** at `19bb0f7`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392), all three events and relaunch screenshots checked |
 | R2 | Recover a mixed session while excluding private state | Same script, separate scenario | **Passed** at `7c38e07`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50294548172), `mixed_ordinary_passed` and `mixed_session_passed`, private marker absent and partial download incomplete |
-| R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | Full settings run with four verified launches |
-| R4 | Rehearse the candidate and list remaining release blockers | New report under `docs/` | One candidate SHA with run and artifact links |
-| R5 | Start the first outstanding compatibility check | [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Started at `79fad51`: [extension matrix run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50286090059) passed with four Store extensions and restart runtime evidence |
+| R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | **Passed** at `6074aa0`: [Full settings run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313), eight stages across restore and opt-out modes, `upgrade_rehearsal_passed` |
+| R4 | Rehearse the candidate and list remaining release blockers | [Release rehearsal report](../RELEASE_REHEARSAL_2026-12-18.md) | **Passed** at `6074aa0`: [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) and [diagnostic](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) share the SHA; 682 tests, five named skips, zero failures, DMG checksum verified |
+| R5 | Start the first outstanding compatibility check | [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Started at `79fad51`: [extension matrix run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50286090059) passed with four Store extensions and restart runtime evidence; continue with update configuration and disposable-fixture recovery |
 
 Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
 
 ## R1 · Compare identity across relaunch
 
-**Verified 18 December 2026** at `19bb0f7` in [run 50283968392](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392): `session_recovery_passed`, `session_identity_passed` (clean 3, crash 2) and `full_session_recovery_passed` all appear in the log; `result.json` is clean and both relaunch screenshots show the expected pages. Six unit tests passed locally.
+**Verified 18 December 2026** at `19bb0f7` in [run 50283968392](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392): `session_recovery_passed`, `session_identity_passed` (clean 3, crash 2) and `full_session_recovery_passed` all appear in the log; `result.json` is clean and both relaunch screenshots show the expected pages. The expanded local Python suite now passes 17 tests at `6074aa0`.
 
 **First edit** — locate `def session_checks(self)` and its nested `expect_count`. Keep the existing duplicate cleanup, undo, clean quit, forced quit and 200-page controls. The first fixture intentionally uses the same address three times. Never use the address alone as identity.
 
@@ -46,6 +46,8 @@ Add a separate replay so R1 remains a control. Build it in two steps. Run the or
 
 ## R3 · Verify four actual launches
 
+**Verified 18 December 2026** at `6074aa0` in [run 50336900313](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313): eight `upgrade_stage_passed` events cover previous → candidate → previous → candidate twice. `upgrade_restore_passed`, `upgrade_optout_passed` and `upgrade_rehearsal_passed` are present, all eight stage screenshots are 1920 × 1200, and `result.json` is clean.
+
 Run **Full settings**. Only that settings path supplies the checksum-verified 1.0.4 preview via `KESTREL_UPGRADE_FROM`. The existing `upgrade_checks` returns early when the variable is missing. A green job alone cannot close this task.
 
 | Stage | Launch | Verify before moving on |
@@ -59,9 +61,9 @@ Retain the current media preference check. The existing upgrade step explicitly 
 
 ## R4 and R5 · Decide what can ship
 
-Use [the release checklist](130-132.md) to report versions, platform, test totals and named skips, artifact IDs, DMG checksum, signatures, rollback steps and exclusions. Compare against the [last verified build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258326926) with 677 passes, five skips and zero failures. Counts can change. Explain the difference. Record unsupported or untested paths explicitly. A review bundle does not prove Developer ID signing, notarisation, Gatekeeper or signed updates.
+**R4 passed** in [the release rehearsal report](../RELEASE_REHEARSAL_2026-12-18.md). Candidate `6074aa0` has matching [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) and [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) runs, 682 tests with the same five named skips and zero failures, 178 screenshots at 1920 × 1200, artifact IDs and a recomputed DMG checksum. The previous verified build had 677 passes; no Swift test file changed in that range, so the difference is test-discovery count movement rather than added Swift coverage. The report records ad-hoc signing only and leaves Developer ID, notarisation, Gatekeeper and signed updates explicitly open.
 
-Next, inventory update configuration and test recovery using disposable fixtures. Keep signing, publishing and live account changes separate. Continue in milestone order through private tabs and permissions, extensions, downloads, navigation, real sites and accessibility, then organisation. For each row, use the specific fixture and acceptance criteria in the linked guide before changing implementation.
+For R5, inventory update configuration and test recovery using disposable fixtures. Keep signing, publishing and live account changes separate. Continue in milestone order through private tabs and permissions, extensions, downloads, navigation, real sites and accessibility, then organisation. For each row, use the specific fixture and acceptance criteria in the linked guide before changing implementation.
 
 ## Work requiring a different environment or decision
 
@@ -92,6 +94,7 @@ After pushing the intended code to main, verify the remote SHA before dispatch. 
 | R1 and R2 | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f reading_only=true` |
 | Private-window controls | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f windows_only=true` |
 | R3 | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true` |
+| R5 Store matrix | `gh workflow run macos-desktop-diagnostics.yml --ref main -f extension_matrix=true` |
 
 Match the run’s `headSha` to the code commit. Inspect `Kestrel-settings/result.json`, screenshots and the relevant log events. Record any skipped or failed check. If a required event is absent, find the dispatch condition or early return before retrying. Never weaken an assertion to obtain a green run.
 
