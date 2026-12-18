@@ -2,31 +2,41 @@ import CryptoKit
 import Foundation
 import XCTest
 
-/// Executable design checks only. No app target, transport, Keychain or real bookmarks.
+/// Executable design checks only. No app target, network, Keychain or real bookmarks.
 /// The fixture assumes an authenticated device channel. A group key alone
 /// cannot establish which enrolled device made a write.
-private struct Replica {
-    enum Field: String, Codable { case title, address, position, deleted }
+struct BookmarkReplica: Codable {
+    enum Field: String, Codable { case title, address, tags, position, deleted }
     struct Change: Codable, Equatable {
         let record: UUID
         let field: Field
         let value: String
-        let version: [String: Int]
+        let version: [UUID: Int]
 
         func succeeds(_ old: Change) -> Bool {
             version != old.version && old.version.allSatisfy { version[$0.key, default: 0] >= $0.value }
         }
     }
 
-    let device: String
-    private(set) var clock: [String: Int] = [:]
+    let device: UUID
+    private(set) var clock: [UUID: Int] = [:]
     private(set) var changes: [Change] = []
 
-    init(_ device: String) { self.device = device }
+    init(_ device: UUID = UUID()) { self.device = device }
 
-    mutating func write(_ record: UUID, _ field: Field, _ value: String) {
+    func installed(on device: UUID) -> BookmarkReplica {
+        var copy = BookmarkReplica(device)
+        copy.clock = clock
+        copy.changes = changes
+        return copy
+    }
+
+    @discardableResult
+    mutating func write(_ record: UUID, _ field: Field, _ value: String) -> Change {
         clock[device, default: 0] += 1
-        receive([Change(record: record, field: field, value: value, version: clock)])
+        let change = Change(record: record, field: field, value: value, version: clock)
+        receive([change])
+        return change
     }
 
     mutating func receive(_ batch: [Change]) {
@@ -39,13 +49,22 @@ private struct Replica {
         }
     }
 
+    // Only at a fully acknowledged generation boundary. Retain the causal clock.
+    mutating func compactDeletions() {
+        let deleted = Set(changes.filter { $0.field == .deleted && $0.value == "yes" }.map(\.record))
+        let confirmed = deleted.filter { !needsRestoreDecision($0) }
+        changes.removeAll { confirmed.contains($0.record) }
+    }
+
     func values(_ record: UUID, _ field: Field) -> [String] {
         changes.filter { $0.record == record && $0.field == field }.map(\.value).sorted()
     }
 
     func needsRestoreDecision(_ id: UUID) -> Bool {
         let writes = changes.filter { $0.record == id && $0.field != .deleted }
-        return changes.contains { mark in
+        let markers = changes.filter { $0.record == id && $0.field == .deleted }
+        if Set(markers.map(\.value)).count > 1 { return true }
+        return markers.contains { mark in
             mark.record == id && mark.field == .deleted && mark.value == "yes" &&
                 writes.contains { !mark.succeeds($0) }
         }
@@ -55,7 +74,7 @@ private struct Replica {
 final class BookmarkSyncModelTests: XCTestCase {
     func testReconnectInEitherOrderPreservesIndependentEditsAndConflicts() throws {
         let first = UUID(), second = UUID()
-        var a = Replica("a"), b = Replica("b"), offline = Replica("c")
+        var a = BookmarkReplica(), b = BookmarkReplica(), offline = BookmarkReplica()
         a.write(first, .title, "Station")
         a.write(first, .address, "https://example.org/old")
         a.write(second, .title, "Hill")
@@ -70,7 +89,7 @@ final class BookmarkSyncModelTests: XCTestCase {
         offline.write(second, .title, "Hilltop")
 
         for batches in [[a.changes, b.changes, offline.changes], [offline.changes, b.changes, a.changes]] {
-            var merged = Replica("d")
+            var merged = BookmarkReplica()
             for edits in batches + batches + [stale] { merged.receive(edits) }
             XCTAssertEqual(merged.values(first, .title), ["Central", "Terminus"])
             XCTAssertEqual(merged.values(first, .position), ["2"])
@@ -101,14 +120,14 @@ final class BookmarkSyncModelTests: XCTestCase {
         XCTAssertThrowsError(try AES.GCM.open(wrapped, using: recovery, authenticating: previous))
 
         let id = UUID()
-        var source = Replica("a"), restored = Replica("recovery")
+        var source = BookmarkReplica(), restored = BookmarkReplica()
         source.write(id, .title, "Orchard")
         let data = try JSONEncoder().encode(source.changes)
         let sealed = try AES.GCM.seal(data, using: rotated, authenticating: epoch)
         XCTAssertThrowsError(try AES.GCM.open(sealed, using: old, authenticating: epoch))
         func ingest(_ box: AES.GCM.SealedBox) throws {
             let clear = try AES.GCM.open(box, using: recovered, authenticating: epoch)
-            let batch = try JSONDecoder().decode([Replica.Change].self, from: clear)
+            let batch = try JSONDecoder().decode([BookmarkReplica.Change].self, from: clear)
             restored.receive(batch)
         }
         let stale = try AES.GCM.seal(data, using: old, authenticating: previous)
