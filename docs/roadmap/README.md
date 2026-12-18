@@ -2,14 +2,14 @@
 
 [Milestone status](../../ROADMAP.md) · [Latest evidence](../../HANDOFF.md) · [Working rules](../../AGENTS.md)
 
-Start with **1.2.4 A**. Pick one unchecked task, reproduce it, change one behaviour and run its focused test. Treat numbered steps and checkboxes in these guides as work instructions. Track actual completion in ROADMAP.md so two copies of the status cannot drift.
+Start with [the next executable task](NEXT.md). Use the short queue to choose the next action and the guides below for details. A historical unchecked step in a guide may already have passing evidence in the handoff. Keep milestone status in ROADMAP.md.
 
-| Order | Guide | First deliverable |
-|---|---|---|
-| 1 | [1.2.4](124.md) | A failing cold-start PiP replay with a passing detected-playback control |
-| 2 | [1.2.5 and 1.2.6](125-126.md) | A round-trip fixture and a revoked in-flight MCP read |
-| 3 | [1.3.0 through 1.3.2](130-132.md) | A reproducible release report, update test and private session boundary |
-| 4 | [1.3.3 through 1.3.7](133-137.md) | Extension compatibility matrix, then everyday browser checks |
+| Guide | Use it for |
+|---|---|
+| [1.2.4](124.md) | Physical panel timing. Cold-start PiP passed. Narrow layouts remain paused. |
+| [1.2.5 and 1.2.6](125-126.md) | Sync design limits and outstanding combined agent checks |
+| [1.3.0 through 1.3.2](130-132.md) | Session recovery, rollback, delivery and private tabs |
+| [1.3.3 through 1.3.7](133-137.md) | Extensions, downloads, navigation, accessibility and organisation |
 
 ## Before editing
 
@@ -42,7 +42,7 @@ On a Mac with Xcode, build first so the pinned dependency is patched. Substitute
 
 ```bash
 ./build.sh release
-swift test --filter 'MediaPreferencesTests|ReadingLayoutTests'
+swift test --filter 'BrowserSessionTests|BrowserWindowsTests|WorkspaceTests|ProfileTests'
 swift test
 swift test --package-path .build/checkouts/CefSwift --filter KestrelLifecycleTests
 ```
@@ -89,7 +89,7 @@ Download only the artifact needed into a new temporary directory with `gh run do
 
 ## Finish one task
 
-- [ ] Add a regression that fails before the change. Preserve the old passing control. Never make a failing test pass by dropping a case, extending a delay or weakening a privacy check.
+- [ ] For a bug fix, add a regression that fails before the fix. For a coverage gap, prove a deliberately incorrect fixture fails and the valid control passes. Preserve the old passing control. Never make a failing test pass by dropping a case, extending a delay or weakening a privacy check.
 - [ ] Commit small changes with explicit paths. Check `git diff --cached --check` and `git diff --cached --stat` first. Verify the pushed SHA with `git ls-remote origin refs/heads/main`. Keep release publication separate.
 - [ ] Record results in HANDOFF.md using the form below. Add timing or resource evidence to OPTIMISATION_LOG.md and user-visible changes to CHANGELOG.md. Link the evidence from the milestone. If blocked, leave it open and name the smallest missing experiment.
 - [ ] If a change loses data or crosses a profile boundary, stop the rollout. Disable the new path, preserve the failing fixture and revert the isolated change through a reviewed commit. Check stored-data compatibility before reverting a schema change.

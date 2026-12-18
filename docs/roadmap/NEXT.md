@@ -1,0 +1,113 @@
+# Start here for the next Kestrel task
+
+**First task on a hosted Mac or Linux checkout with Actions access — R1.** Prove that the same tabs return after a crash. The current check counts tabs. Two different tabs can pass that check. Start in the test harness. Leave browser behaviour alone until a test shows a defect.
+
+Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
+
+## Choose one target
+
+| Order | Deliverable | Primary file | Evidence needed |
+|---|---|---|---|
+| R1 | Compare saved and restored session identities | `scripts/test-menu-hierarchy-macos.py` | Negative fixtures and a Reading run |
+| R2 | Recover a mixed session while excluding private state | Same script, separate scenario | Reading run with pre-crash and post-relaunch assertions |
+| R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | Full settings run with four verified launches |
+| R4 | Rehearse the candidate and list remaining release blockers | New report under `docs/` | One candidate SHA with run and artifact links |
+| R5 | Start the first outstanding compatibility check | [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | One reproducible result per change |
+
+Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
+
+## R1 · Compare identity across relaunch
+
+**First edit** — locate `def session_checks(self)` and its nested `expect_count`. Keep the existing duplicate cleanup, undo, clean quit, forced quit and 200-page controls. The first fixture intentionally uses the same address three times. Never use the address alone as identity.
+
+1. Add a pure comparison function in `scripts/session_snapshot.py` and test it in `scripts/tests/test_session_snapshot.py`. Import it in the menu audit using the same local module pattern as `loopback_fixture`. It should take two decoded session dictionaries. Keep AppKit, subprocess calls and preference access outside this function. Give each mismatch a field-specific error without logging URLs or the whole archive.
+2. Start with a fixture containing two different UUIDs at the same eligible address. Select the second UUID. An identical snapshot must pass. **Each** of these changes must fail independently even when the count stays at two — swap the IDs, replace one ID, duplicate one ID, change only the selection, or change only one destination. Check the selected ID exists. For this fixture there are no selected pins.
+3. Read `kestrel.tabs.session.v1` using the existing `seed-macos-preferences.swift --export` call pattern. Decode the bytes and return a snapshot from the count check. Preserve its expected-count assertion. On a new export, wait with a bounded timeout for the intended edit to reach disk. A stale file or missing key is a failure.
+4. Save the actual three-page snapshot after Undo Cleanup. Compare it with the snapshot after clean relaunch. Close a tab, confirm two pages have been saved, then save **that** snapshot before the existing guarded termination. Compare it to the two pages after restart. Never seed preferences between termination and verification.
+5. Keep `session_recovery_passed` and `full_session_recovery_passed`. Add a separate event such as `session_identity_passed` only after both comparisons pass. Include clean and crash counts. Verify all three events in the Reading job log. The workflow uploads result.json and screenshots but does not currently include events.json in Kestrel-settings. A persisted snapshot alone cannot prove the UI loaded it. Retain the screen captures and check actual visible selection separately in R2.
+
+**If the comparison fails**, first check fixture timing and which app launched. Then trace `scheduleSessionSave`, `flushSession` and the call to `BrowserSession.restore` in [ChromiumTabStore.swift](../../KestrelChromium/ChromiumTabStore.swift). Check [BrowserSession.swift](../../KestrelChromium/BrowserSession.swift) for filtering and trimming. Reproduce any app defect in [BrowserSessionTests.swift](../../Tests/KestrelWebKitTests/BrowserSessionTests.swift) before changing Swift. Existing tests already cover 0/1/199/200/201 pages, byte limits, an active three-pane split, missing members and corrupt records.
+
+## R2 · Recover a mixed session
+
+Add a separate replay so R1 remains a control. Build it in two steps. Run the ordinary case before adding private browsing and the interrupted download.
+
+1. Seed a disposable Personal profile with one separately archived pin, two grouped ordinary pages and two other ordinary pages in a split. Use distinct stable UUIDs and eligible HTTPS example addresses. Select the right pane, set a 0.63 divider and record sidebar visibility. Inspect `BrowserSession.Page`, `BrowserSession.Pair`, `TabGroup` and `PinnedTabArchive` in [TabModel.swift](../../KestrelWebKit/TabModel.swift) and BrowserSession.swift for the actual fields. The session stores ordinary pages and references pins by ID. Keep group members separate from split members.
+2. Compare ordered IDs and addresses, selection, group ID/name/collapse state, split members and orientation, divider fraction, sidebar and pin identity. Compare decoded values, allowing a small documented floating-point tolerance for the divider. Check live tab selection and both visible panes through the existing accessibility helper. Missing, duplicated or dangling references fail.
+3. Reuse the local server patterns in `reading_checks → isolation` and `download_checks`. Open a private page containing a unique synthetic marker. Start a throttled ordinary download. Wait for positive evidence of a partial transfer and a flushed ordinary session before terminating the app. Use a server barrier to prevent early completion. Loopback URLs are deliberately excluded from ordinary session restore.
+4. Use only the isolated runner process. Preserve the existing executable and PID check immediately before termination. Abort if identity changes. Never target a browser by process name or use a personal profile. Release fixture waiters and close the server on failure.
+5. After relaunch, repeat the ordinary assertions. Check restored windows, ordinary history and exported preferences for the private marker. Inspect history after a clean shutdown as in `isolation`. A missing database or failed export cannot prove absence. Confirm a partial file is never reported complete. If resuming or retrying, compare final bytes with the fixture digest. Keep opt-out and external-launch controls separate.
+
+**Pass** when the mixed replay records all assertions and captures before/after UI evidence. Report an unsupported resume path separately. Keep the 200-page, 512 KiB and 2,048-byte address bounds and existing sensitive-address exclusions.
+
+## R3 · Verify four actual launches
+
+Run **Full settings**. Only that settings path supplies the checksum-verified 1.0.4 preview via `KESTREL_UPGRADE_FROM`. The existing `upgrade_checks` returns early when the variable is missing. A green job alone cannot close this task.
+
+| Stage | Launch | Verify before moving on |
+|---|---|---|
+| Baseline | Previous preview | Confirm actual path, bundle ID and version. Save synthetic pin UUID, address, title and restoration preference. |
+| Upgrade | Candidate | Verify original values before editing. Change one bookmark and keep a second profile unchanged. |
+| Rollback | Previous preview | Verify compatible values survive. Preserve unsupported data for recovery. Never reset the profile to make the comparison pass. |
+| Return | Candidate | Verify the edited bookmark, pin identity, profile separation and eligible session. Repeat separately with restoration disabled throughout. |
+
+Retain the current media preference check. The existing upgrade step explicitly enables restoration, so it cannot prove opt-out survives. Record one result per launch and one final success event. Missing baseline, unexpected bundle, invalid checksum, skipped stage or lost data leaves the task open. Never publish a release from this rehearsal.
+
+## R4 and R5 · Decide what can ship
+
+Use [the release checklist](130-132.md) to report versions, platform, test totals and named skips, artifact IDs, DMG checksum, signatures, rollback steps and exclusions. Compare against the [last verified build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258326926) with 677 passes, five skips and zero failures. Counts can change. Explain the difference. Record unsupported or untested paths explicitly. A review bundle does not prove Developer ID signing, notarisation, Gatekeeper or signed updates.
+
+Next, inventory update configuration and test recovery using disposable fixtures. Keep signing, publishing and live account changes separate. Continue in milestone order through private tabs and permissions, extensions, downloads, navigation, real sites and accessibility, then organisation. For each row, use the specific fixture and acceptance criteria in the linked guide before changing implementation.
+
+## Work requiring a different environment or decision
+
+| Earlier item | What is already established | Next evidence |
+|---|---|---|
+| 1.2.4 A | Cold-start PiP passed | Reopen only for a demonstrated regression. |
+| 1.2.4 B | Two layout experiments were reverted after mixed results | Profile cold and warm slides on physical 60 Hz and ProMotion displays. See the [timing log](../../OPTIMISATION_LOG.md). |
+| Narrow layouts | Paused by user direction | Leave laptop and minimum-width checks paused until resumed. |
+| 1.2.5 | Local transfer and seven synthetic sync tests passed | Keep uploads disabled. Follow [recovery and custody requirements](../FOLLOW_UP_RESEARCH.md) before handling real data. |
+| 1.2.6 | Private-window UI revocation and suspended loopback reads passed separately | Combine a pending proposal and suspended read with a real private-window switch. Verify signed-in WorkBuddy separately on an authorised disposable account. |
+
+## Verify and hand off
+
+Run from the repository root. Start with `git status --short --branch`, `git fetch origin main` and `git log --left-right --oneline HEAD...origin/main`. Preserve unrelated changes. Use [the command guide](README.md) for build setup, runner selection and artifact retrieval.
+
+```bash
+python3 -m unittest discover -s scripts/tests
+python3 -m py_compile scripts/test-menu-hierarchy-macos.py
+git diff --check
+```
+
+On macOS after the pinned build, run `swift test --filter 'BrowserSessionTests|BrowserWindowsTests|WorkspaceTests|ProfileTests'`. Check that the intended tests ran. Linux checks cannot verify the Mac app.
+
+After pushing the intended code to main, verify the remote SHA before dispatch. Run one applicable diagnostic at a time.
+
+| Task | Command |
+|---|---|
+| R1 and R2 | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f reading_only=true` |
+| Private-window controls | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f windows_only=true` |
+| R3 | `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true` |
+
+Match the run’s `headSha` to the code commit. Inspect `Kestrel-settings/result.json`, screenshots and the relevant log events. Record any skipped or failed check. If a required event is absent, find the dispatch condition or early return before retrying. Never weaken an assertion to obtain a green run.
+
+For R1, set `run_id` to the Reading run ID. Confirm all three event names appear in the output and inspect the clean and crash relaunch screenshots. If log download fails, use the Actions job page.
+
+```bash
+gh run view "$run_id" --json headSha,conclusion,url
+gh run view "$run_id" --log | grep -E 'session_identity_passed|session_recovery_passed|full_session_recovery_passed'
+evidence=$(mktemp -d)
+gh run download "$run_id" -n Kestrel-settings -D "$evidence"
+find "$evidence" -name result.json -o -name '*session*relaunch*'
+```
+
+Update the top of HANDOFF.md, ROADMAP.md and the starting task in this file after each verified change. Use this short handoff format.
+
+```text
+Task ID and tested SHA
+Expected result and actual observation
+Files changed and regression test names
+Run URL, artifact, event names and skipped checks
+Remaining risk or exact blocker
+Next task ID, first file and first action
+```

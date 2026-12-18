@@ -1,6 +1,6 @@
 # Current implementation handoff
 
-Work from `main`. Start with [remaining browser work](ROADMAP.md#what-remains-on-main). Follow the [step-by-step implementation guides](docs/roadmap/README.md) for file locations, test commands and acceptance checks. Cold-start picture-in-picture is complete. The next checks are panel pacing on physical displays, then the 1.2.5–1.3.x roadmap. Small-window and laptop layout checks are paused; test only at Mac resolutions or higher. [Previous handoffs through 1.1.9](archive/development/HANDOFF_THROUGH_1_1_9.md) are historical.
+Work from `main`. Start with [the next task and its acceptance checks](docs/roadmap/NEXT.md). The next hosted task is **R1** in `scripts/test-menu-hierarchy-macos.py`. Compare the identities of tabs before and after a crash. The [roadmap](ROADMAP.md#what-remains-on-main) tracks milestone status. Physical panel profiling remains open. Small-window and laptop layout checks remain paused. [Previous handoffs through 1.1.9](archive/development/HANDOFF_THROUGH_1_1_9.md) are historical.
 
 The consolidation includes preview metadata from `d8d8a90` and the app from `21477b7`. Merge `1d28b30` preserves the earlier extension prototype, two unfinished snapshots and one-off cancellation workflow in history. Current toolbar ownership, native extension controls and desktop tests supersede those experiments. All active branches were consolidated into main. Existing tags and releases remain intact.
 

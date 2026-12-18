@@ -1,10 +1,10 @@
 # Kestrel for macOS · release roadmap
 
-The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1). Work through each version in order. An unchecked box is a requirement with no passing evidence yet. Keep fixes for a failed check in the same version.
+The starting point is [1.0.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1). Work through each version in order. An unchecked box means at least one required check remains open. Keep fixes for a failed check in the same version.
 
 ## What remains on main
 
-The current app is **1.2.2**. The window work planned for 1.2.3 passed on that build. No separate 1.2.3 package was published. Start with the first unchecked item below. The [handoff](HANDOFF.md) has exact replays and [the measurement log](OPTIMISATION_LOG.md) has the timing evidence. Password management, credential autofill and passkey changes stay deferred.
+The current app is **1.2.2**. The window work planned for 1.2.3 passed on that build. No separate 1.2.3 package was published. Start with the first outstanding check your environment supports. The [handoff](HANDOFF.md) has exact replays and [the measurement log](OPTIMISATION_LOG.md) has the timing evidence. Password management, credential autofill and passkey changes stay deferred.
 
 ### Implementation instructions
 
@@ -17,7 +17,9 @@ Start with the [setup, command list and completion checklist](docs/roadmap/READM
 | 1.3.0–1.3.2 | [Release rehearsal, signed updates, private tabs and permissions](docs/roadmap/130-132.md) |
 | 1.3.3–1.3.7 | [Extension compatibility, files, navigation, real sites, accessibility and organisation](docs/roadmap/133-137.md) |
 
-**Next assignment** — Profile cold and warm tab sidebar transitions on physical displays using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
+**Next hosted assignment** — Follow [the execution queue](docs/roadmap/NEXT.md). Begin with R1 in `session_checks`. Verify that the same pages return after relaunch, then extend the crash and rollback fixtures. Keep the earlier hardware and approval items open.
+
+**Physical Mac assignment** — Profile cold and warm tab sidebar transitions using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
 
 ### Known gaps and release checks
 
