@@ -66,6 +66,8 @@ def _validate_url(url, label):
         raise ValueError(
             f"enclosure url must be loopback (127.0.0.1 or localhost) in item {label}"
         )
+    if not port:
+        raise ValueError(f"loopback enclosure needs an explicit non-zero port in item {label}")
     if parsed.fragment:
         raise ValueError(f"enclosure url must not contain a fragment in item {label}")
     return url, port

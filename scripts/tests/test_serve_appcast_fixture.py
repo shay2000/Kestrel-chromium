@@ -1,5 +1,6 @@
 from contextlib import closing
 import importlib.util
+from http.client import IncompleteRead
 from pathlib import Path
 import threading
 import unittest
@@ -115,6 +116,19 @@ class ServeAppcastFixtureTests(unittest.TestCase):
             self.assertNotEqual(declared, len(payload))
             self.assertEqual(declared, len(serve.PAYLOAD_BYTES) + serve.BAD_LENGTH_OFFSET)
             self.assertEqual(validated[0]["url"], server.payload_url)
+
+    def test_interrupted_transfer_only_succeeds_on_fresh_request(self):
+        with RunningFixture("interrupted") as server:
+            with self.assertRaises(IncompleteRead) as failure:
+                fetch(server.payload_url)
+            self.assertEqual(failure.exception.partial, serve.PAYLOAD_BYTES[:len(serve.PAYLOAD_BYTES) // 2])
+            self.assertEqual(fetch(server.payload_url)[2], serve.PAYLOAD_BYTES)
+
+    def test_corruption_preserves_length_and_changes_bytes(self):
+        with RunningFixture("tampered-payload") as server:
+            _, _, actual = fetch(server.payload_url)
+            self.assertNotEqual(actual, serve.PAYLOAD_BYTES)
+            self.assertEqual(len(actual), len(serve.PAYLOAD_BYTES))
 
     def test_non_loopback_bind_hosts_are_rejected(self):
         for host in [

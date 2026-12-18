@@ -10,6 +10,7 @@ import http.server
 import importlib.util
 from pathlib import Path
 import socketserver
+import threading
 from urllib.parse import urlsplit
 
 
@@ -25,7 +26,7 @@ appcast_fixture = _load_appcast_fixture()
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 0
-SCENARIOS = ("valid", "missing-feed", "bad-length")
+SCENARIOS = ("valid", "missing-feed", "bad-length", "interrupted", "tampered-payload")
 LOOPBACK_BIND_HOSTS = frozenset(appcast_fixture.LOOPBACK_HOSTS)
 PAYLOAD_BYTES = b"Kestrel offline appcast fixture payload\n" * 8
 BAD_LENGTH_OFFSET = 64
@@ -88,7 +89,19 @@ class AppcastFixtureHandler(http.server.BaseHTTPRequestHandler):
             )
             return
         if path == "/payload":
-            self._send(200, self.server.payload_bytes, "application/octet-stream", include_body)
+            payload = self.server.payload_bytes
+            if self.server.scenario == "interrupted" and include_body:
+                with self.server.transfer_lock:
+                    interrupt = not self.server.interrupted
+                    self.server.interrupted = True
+                if interrupt:
+                    self._send(200, payload, "application/octet-stream", include_body=False)
+                    self.wfile.write(payload[:len(payload) // 2])
+                    self.close_connection = True
+                    return
+            if self.server.scenario == "tampered-payload":
+                payload = bytes([payload[0] ^ 1]) + payload[1:]
+            self._send(200, payload, "application/octet-stream", include_body)
             return
         self._send(404, b"not found\n", "text/plain; charset=utf-8", include_body)
 
@@ -109,6 +122,8 @@ class AppcastFixtureServer(http.server.ThreadingHTTPServer):
         self.bind_host = validate_bind_host(host)
         self.scenario = validate_scenario(scenario)
         port = validate_port(port)
+        self.transfer_lock = threading.Lock()
+        self.interrupted = False
         self.payload_bytes = PAYLOAD_BYTES
         self.appcast_bytes = b""
         super().__init__((self.bind_host, port), AppcastFixtureHandler)

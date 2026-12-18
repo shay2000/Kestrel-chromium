@@ -83,6 +83,21 @@ class SessionIdentityChecks(unittest.TestCase):
                 self.assertRegex(str(caught.exception), rf"^pairs\[0\]\.{field}:")
                 self.assertNotIn("example.org", str(caught.exception))
 
+    def test_layout_flags_cannot_silently_change_type(self):
+        for value in (1, "false", [], None):
+            with self.subTest(value=value):
+                session = fixture()
+                session["sidebar"] = value
+                with self.assertRaisesRegex(session_snapshot.SessionSnapshotError, "^sidebar:"):
+                    session_snapshot.session_snapshot(session)
+                session = fixture()
+                session["pairs"] = [{"left": FIRST, "right": SECOND, "fraction": 0.5, "stacked": value}]
+                if value is None:  # Optional on older split records.
+                    self.assertIs(session_snapshot.session_snapshot(session)["pairs"][0][3], False)
+                    continue
+                with self.assertRaisesRegex(session_snapshot.SessionSnapshotError, r"^pairs\[0\]\.stacked:"):
+                    session_snapshot.session_snapshot(session)
+
     def test_pin_archive_identity_is_compared(self):
         before = [{"page": {"id": FIRST, "title": "Pinned", "urlString": SHARED_ADDRESS},
                    "customTitle": None}]

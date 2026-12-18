@@ -95,6 +95,8 @@ class AppcastFixtureTests(unittest.TestCase):
             "https://github.com/shay2000/Kestrel-chromium/releases/download/v1/Kestrel.dmg",
             "https://127.0.0.1:8765/Kestrel.dmg",
             "http://localhost.evil.example/Kestrel.dmg",
+            "http://localhost/Kestrel.dmg",
+            "http://127.0.0.1:0/Kestrel.dmg",
             "http://192.168.1.20/Kestrel.dmg",
             "http://example.com/Kestrel.dmg",
             "http://0.0.0.0/Kestrel.dmg",

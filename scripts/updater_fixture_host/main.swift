@@ -150,7 +150,9 @@ final class UpdaterFixtureRecorder: NSObject, SPUUpdaterDelegate {
 
     private static func errorDescription(_ error: Error) -> [String: Any] {
         let nsError = error as NSError
+        let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
         return [
+            "underlyingCode": underlying?.code ?? 0,
             "code": nsError.code,
             "domain": nsError.domain,
             "description": nsError.localizedDescription,
@@ -217,6 +219,8 @@ func isLoopbackFixtureFeedURL(_ feed: String) -> Bool {
           (1...65535).contains(port),
           components.user == nil,
           components.password == nil,
+          components.path == "/appcast.xml",
+          components.query == nil,
           components.fragment == nil
     else {
         return false
@@ -241,7 +245,7 @@ func runUpdaterFixtureHost() -> Never {
     }
     guard isLoopbackFixtureFeedURL(feed) else {
         FileHandle.standardError.write(
-            Data("error: KESTREL_UPDATER_TEST_FEED must be an http URL with host 127.0.0.1 or localhost, an explicit port in 1...65535, no user or password, and no fragment\n".utf8)
+            Data("error: KESTREL_UPDATER_TEST_FEED must be a loopback HTTP URL with an explicit port and path /appcast.xml\n".utf8)
         )
         exit(2)
     }

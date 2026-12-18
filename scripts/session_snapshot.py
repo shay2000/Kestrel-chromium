@@ -74,11 +74,16 @@ def session_snapshot(session):
         third = pair.get("third")
         if third is not None and (not isinstance(third, str) or third not in ids or third in occupied | {left, right}):
             raise SessionSnapshotError(f"pairs[{index}].third: does not identify an unpaired page")
-        pairs.append((left, right, float(fraction), pair.get("stacked") or False, third))
+        stacked = pair.get("stacked")
+        if stacked is not None and not isinstance(stacked, bool):
+            raise SessionSnapshotError(f"pairs[{index}].stacked: expected a boolean")
+        pairs.append((left, right, float(fraction), stacked if stacked is not None else False, third))
         occupied.update({left, right, third} if third else {left, right})
 
+    if not isinstance(session.get("sidebar"), bool):
+        raise SessionSnapshotError("sidebar: expected a boolean")
     return {"pages": tuple(pages), "selected": selected, "pairs": tuple(pairs),
-            "sidebar": bool(session.get("sidebar"))}
+            "sidebar": session["sidebar"]}
 
 
 def pin_snapshot(archive):
