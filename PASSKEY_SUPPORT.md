@@ -59,4 +59,4 @@ Open `http://localhost:18764/passkey-compatibility.html`, then try the standard 
 
 File → Open Page in Default Browser remains an explicit fallback. Failed launch keeps the notice and allows retry; selecting Kestrel as the default cannot create a handoff loop. The fallback browser needs its own Apple Passwords/passkey support. It has separate cookies, so completing sign-in there does **not** sign Kestrel in. No credentials or sessions are copied back.
 
-The [bug handoff](archive/development/BUG_FIX_HANDOFF.md) tracks this external capability gate as **PK-002**. It remains open after the crash and reliability repairs.
+The [original bug register](https://github.com/shay2000/Kestrel-chromium/blob/e36b9909e01c48e102d86b062bcf745a0b1e89af/archive/development/BUG_FIX_HANDOFF.md#pk-002--native-general-site-passkeys-remain-unavailable) tracks this external capability gate as **PK-002**. It remains open after the crash and reliability repairs.

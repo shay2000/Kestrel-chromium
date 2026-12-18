@@ -2,7 +2,7 @@
 
 For continuing roadmap work, read [the next task](docs/roadmap/NEXT.md) first. Follow its current target and evidence requirements. The detailed milestone guides include historical steps.
 
-For work after 1.1.8 see [the current checks](HANDOFF.md). Use audit_settings and windows_only for private browsing. CEF consumes the +1 comparison argument to is_same. Never release that argument a second time. Verify concurrent sessions, history and navigation shortcuts. Test live transfers with one request and an intact draft. Keep the signed native companion fixture on disposable hosted runners. Never register it on user systems.
+Use `audit_settings` and `windows_only` for private browsing. CEF consumes the +1 comparison argument to is_same. Never release that argument a second time. Verify concurrent sessions, history and navigation shortcuts. Test live transfers with one request and an intact draft. Keep the signed native companion fixture on disposable hosted runners. Never register it on user systems.
 
 For 1.1.5, use the window display link for tab and Assistant panel movement. Keep Reduce Motion instantaneous. Measure changed page edges separately from display refresh and callback counts. When testing extensions, open the native list through Extensions → Show Extensions. Verify that an unpinned action stays in the menu bar, that the pinned toolbar action works across restart and that sidebar choices are explicit.
 
@@ -131,27 +131,11 @@ The GitHub Actions workflow builds on `macos-26`, runs the native CRX verificati
 
 A final change is not complete until the intended files are committed, the working branch is pushed for review, the remote commit SHA is read back, and `git status --short` is clean. Update `main` only through the agreed merge/review path. macOS-only behaviour must be labelled as unverified when no Mac/Xcode runner was used.
 
-## Mac and Codex continuation
+## Starting a change
 
-The CEF app must be compiled on a real Mac or the configured macOS Actions runner. A Linux checkout cannot build or validate CEF.
+Use `main` as the baseline. Read the [current handoff](HANDOFF.md), [README](README.md) and [setup and verification guide](docs/roadmap/README.md). Inspect `git status --short --branch` and preserve unrelated edits. Check the pinned CefSwift revision before changing CEF code. Keep credentials out of commands, files and prompts.
 
-1. Clone the public Chromium repository and start from `main`. Earlier branch names in historical handoffs are obsolete:
-
-   ```bash
-   gh repo clone shay2000/kestrel-chromium
-   cd kestrel-chromium
-   git fetch origin
-   git switch main
-   git pull --ff-only origin main
-   ```
-
-   An ordinary `git clone` is also fine when GitHub access is already configured. Never put a GitHub token, API key or signing secret in a command, file or prompt.
-2. Read `AGENTS.md`, `HANDOFF.md` and `README.md` before asking Codex to edit anything. Inspect `git status --short --branch` first and preserve unrelated work.
-3. Before changing CEF code, inspect the pinned CefSwift revision and use `./build.sh` on macOS to compile the current app.
-4. If using the standalone Codex CLI, run it from this Git repository with a PTY, for example `codex exec --sandbox workspace-write 'Read AGENTS.md and HANDOFF.md, fix the listed blockers, and run the required checks.'`. Keep the prompt bounded and require a diff review; do not grant broad filesystem access unless the Mac workflow explicitly requires it.
-5. Resolve the current Chromium blockers in `HANDOFF.md` before treating the operator as release-ready. The older WebKit entries in `OPTIMISATION_LOG.md` are historical context, not current CEF acceptance. Add appropriate regression coverage for each fix and record the real Mac/Xcode results in the handoff.
-6. Do not call Apple-only features verified merely because a source file, entitlement plist or Linux fallback builds. Record the actual macOS version, Xcode version, signed entitlements and observed UI/authentication result.
-7. Commit only the intended source, tests, documentation and app resources. Push the working branch for review, then update `main` only through the agreed merge/review path. Finish with a clean `git status --short` and the exact remote SHA.
+For a standalone Codex CLI session, run from the repository in a PTY with a bounded task and workspace-only access. Review the diff. Record actual macOS, Xcode, entitlements and observed behaviour for Apple-only features. Historical WebKit results apply only to those builds.
 
 ## File map
 
@@ -164,7 +148,7 @@ The CEF app must be compiled on a real Mac or the configured macOS Actions runne
 - `KestrelWebKit/Entitlements/` contains the local signing baseline and the Apple-approval template for browser authentication capabilities.
 - `Tests/KestrelWebKitTests/` contains platform-neutral XCTest coverage.
 - `README.md` documents the architecture, limitations and macOS build path.
-- `HANDOFF.md` summarises current release gates; `OPTIMISATION_LOG.md` records active work and validation. Historical handoffs are archived in `archive/development/`.
+- `HANDOFF.md` summarises current release gates; `OPTIMISATION_LOG.md` records active work and validation. The [archive index](archive/development/README.md) links to historical records.
 - `REFERENCES.md` records browser UI, architecture and platform-reference notes.
 
 ## Non-macOS development and Mac-runner visual verification
@@ -191,14 +175,14 @@ A visual workflow should include `workflow_dispatch` and `pull_request`, build t
 
 - Passive MCP startup must not read or create its Keychain token. Start it only after an explicit connection action; this prevents ACL password dialogues on launch even where non-interactive lookup flags are ineffective. Never replace an inaccessible token.
 
-## Agent reliability update — 11 October 2026
+## Agent reliability
 
 Agent mode remains on for the current chat/tab at the user's request; it is no longer one-shot. The direct Agent mode button toggles it, and one automatic policy applies when it is armed. Agent mode is off by default and never persisted. It allows bounded navigation plus product radio selections and exact basket controls on recognised HTTPS product-buying paths. Ambiguous controls, paid cover, financing and account/consent changes still need review. Checkout, purchase and agreement proposals stop Auto; no broad generic-click bypass. Twelve Agent mode actions per message, isolated retained DOM targets, exact labels, enabled checks, hit-testing and tab/generation guards remain mandatory. Declining No AppleCare coverage proceeds automatically on buying pages. Captured click_text controls may carry an opaque snapshot-bound reference and exact label; never accept model selectors/code. Rank bounded candidates before the capture quota so product controls survive long filters. Revalidate actual visible labels and form/link destinations against checkout, independently of accessible aliases.
 
 `select_option` is a fixed native-radio action, not a model selector or script. WorkBuddy successful envelopes containing internal DSML/tool-call markup must be rejected wholesale; never display their parameters as assistant prose. Optional page images are transient JPEGs, bounded to 512 KiB, with editable controls masked and password pages omitted. Revalidate masks across capture. Local PDF extraction/OCR is bounded and off the main actor; text-only fallback must say that diagrams/images/layout were not supplied. Do not call vision or live shopping verified from a parser or synthetic-image test alone.
 
 
-### Current Agent mode follow-up (12 October 2026)
+### Agent mode and thinking speed
 
 The user requested a single automatic Agent mode, not separate Review/Auto modes. Arming uses the existing bounded automatic policy and twelve-action limit. Active tasks may continue on their initiating tab while another tab is selected; never retarget actions to the foreground tab. Reject closed tabs and URL changes, keep Stop visible, and report handoff/failure separately from a finished response. Thinking speed is a persisted Fast/Balanced/Thorough choice for the Codex and WorkBuddy runtimes; default remains medium. Unsupported providers must not advertise a working effort override. Blanket HTTPS click automation was rejected by automatic approval review; unknown/consequential controls still require review. See HANDOFF.md for native background navigation evidence and remaining acceptance limits.
 

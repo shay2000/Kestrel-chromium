@@ -91,15 +91,7 @@ Download only the artifact needed into a new temporary directory with `gh run do
 
 - [ ] For a bug fix, add a regression that fails before the fix. For a coverage gap, prove a deliberately incorrect fixture fails and the valid control passes. Preserve the old passing control. Never make a failing test pass by dropping a case, extending a delay or weakening a privacy check.
 - [ ] Commit small changes with explicit paths. Check `git diff --cached --check` and `git diff --cached --stat` first. Verify the pushed SHA with `git ls-remote origin refs/heads/main`. Keep release publication separate.
-- [ ] Record results in HANDOFF.md using the form below. Add timing or resource evidence to OPTIMISATION_LOG.md and user-visible changes to CHANGELOG.md. Link the evidence from the milestone. If blocked, leave it open and name the smallest missing experiment.
+- [ ] Keep the latest status in HANDOFF.md and link to the detailed results in a dated report under `docs/`. Add timing or resource evidence to OPTIMISATION_LOG.md and user-visible changes to CHANGELOG.md. Link the evidence from the milestone. If blocked, leave it open and name the smallest missing experiment.
 - [ ] If a change loses data or crosses a profile boundary, stop the rollout. Disable the new path, preserve the failing fixture and revert the isolated change through a reviewed commit. Check stored-data compatibility before reverting a schema change.
 
-```text
-Task and commit
-Baseline and failing reproduction
-Files and behaviour changed
-OS, Xcode, Chromium, display and profile setup
-Command, run URL, artifact and exact test name
-Expected / observed / skipped
-Rollback and next unchecked step
-```
+Use the [evidence template](NEXT.md#verify-and-hand-off) for each completed check.

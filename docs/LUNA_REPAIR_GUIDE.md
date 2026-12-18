@@ -1,10 +1,10 @@
 # Kestrel Chromium repair guide
 
-Start with **01**. Work on one numbered task per commit. Each task gives the setup, change and observable result. Use the Chromium review branch `audit/motion-and-extension-install` at `5ddef23` as the baseline. Read `AGENTS.md` and check `git status --short` before editing. Keep unrelated changes intact.
+Historical review of `audit/motion-and-extension-install` at `5ddef23`. The numbered proposals describe that build. For current priorities and paused layout checks, follow [the execution queue](roadmap/NEXT.md) on `main`.
 
 ## What Luna reviewed
 
-The [September review](../archive/development/VISUALS_PASSTHROUGH.md#findings) combines three Luna inspections and subsequent implementation notes. Compare its [status table](../archive/development/VISUALS_PASSTHROUGH.md#implementation-and-verification-status--28-september-2026) and [later shelf experiment](../archive/development/VISUALS_PASSTHROUGH.md#bookmark-shelf-runtime-follow-up--28-september-2026) with the [December Chromium audit](USER_FLOW_AND_ARDIA_AUDIT_2026-12-11.md). The old review covered a different build. The numbered proposals below are new recommendations. Ardia 0.2.50 provides a visual reference only.
+The [September review](../archive/development/VISUALS_PASSTHROUGH.md#findings) combines three Luna inspections and subsequent implementation notes. Compare its [status table](../archive/development/VISUALS_PASSTHROUGH.md#implementation-and-verification-status--28-september-2026) and [later shelf experiment](../archive/development/VISUALS_PASSTHROUGH.md#bookmark-shelf-runtime-follow-up--28-september-2026-1652-bst) with the [December Chromium audit](USER_FLOW_AND_ARDIA_AUDIT_2026-12-11.md). The old review covered a different build. The numbered proposals below are new recommendations. Ardia 0.2.50 provides a visual reference only.
 
 | Luna IDs | What happened | What to do now |
 | --- | --- | --- |

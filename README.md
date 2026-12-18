@@ -1,6 +1,6 @@
 # Kestrel Chromium
 
-**Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Handoff and test evidence](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
+**Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
 [1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49674840969/artifacts/16943804793) · [Changes](CHANGELOG.md) · Shift-Command-N opens a private window with separate temporary site storage. Each window holds one page. Downloads and pop-ups are disabled.
 
@@ -44,7 +44,7 @@ Physical phone/QR passkey sign-in remains unverified. The [1.0.1 QR audit](docs/
 
 One material difference remains in page automation: CefSwift exposes JavaScript execution in the page's main world. Kestrel's CEF operator keeps its fixed scripts, bounded data, action allow-list, approvals, and revalidation, but does not retain WebKit's isolated JavaScript world. Do not treat that as equivalent isolation or use model-supplied JavaScript/selectors.
 
-See [HANDOFF.md](HANDOFF.md) for the active review branch, latest CRX verification results and remaining release gates.
+See the [verification report](docs/VERIFICATION_2026-12-15_TO_18.md) for recent checks, the [extension guide](docs/EXTENSIONS_1_1_1.md) for install tests and the [roadmap](ROADMAP.md#what-remains-on-main) for release gates.
 
 ## Build on macOS
 

@@ -1,6 +1,6 @@
 # Desktop parity fixes — 6 November 2026
 
-Follow-up to [the desktop audit](../HANDOFF_DESKTOP_ADVANCED_TEST_LOG_2026-11-05.md). The comparison baseline is the shipped WebKit 1.0.0 app. `main` and the published preview remain unchanged during review.
+Follow-up to [the desktop audit](DESKTOP_ADVANCED_TEST_LOG_2026-11-05.md). The comparison baseline is the shipped WebKit 1.0.0 app. `main` and the published preview remain unchanged during review.
 
 ## Current acceptance
 

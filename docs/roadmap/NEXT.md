@@ -101,7 +101,7 @@ gh run download "$run_id" -n Kestrel-settings -D "$evidence"
 find "$evidence" -name result.json -o -name '*session*relaunch*'
 ```
 
-Update the top of HANDOFF.md, ROADMAP.md and the starting task in this file after each verified change. Use this short handoff format.
+Update the starting task here and milestone status in ROADMAP.md after each verified change. Keep one short HANDOFF.md with the latest build, open limits and links. Store detailed results in a dated report under `docs/` using this format.
 
 ```text
 Task ID and tested SHA

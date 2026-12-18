@@ -2,7 +2,7 @@
 
 This is a test-only comparison of the Chromium build against the original Kestrel WebKit 1.0.0 release. No application fixes are included.
 
-The subsequent [implementation and retest record](docs/DESKTOP_PARITY_FIXES_2026-11-06.md) tracks fixes and corrections to test setup. The findings below describe the original audit; they are not the current acceptance status.
+The subsequent [implementation and retest record](DESKTOP_PARITY_FIXES_2026-11-06.md) tracks fixes and corrections to test setup. The findings below describe the original audit; they are not the current acceptance status.
 
 ## Scope and runner
 
