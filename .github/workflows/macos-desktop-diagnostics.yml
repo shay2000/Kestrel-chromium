@@ -153,13 +153,15 @@ jobs:
               height = int(re.search(r"pixelHeight: (\d+)", probe).group(1))
               sizes.append({"display": index, "width": width, "height": height})
               if width >= target[0] and height >= target[1]:
-                  chosen = index
-                  break
-          print(json.dumps({"display": report, "captureSizes": sizes, "selectedDisplay": chosen}))
-          if chosen is None:
+                  area = width * height
+                  if chosen is None or area < chosen[0]:
+                      chosen = (area, index)
+          selected = chosen[1] if chosen else None
+          print(json.dumps({"display": report, "captureSizes": sizes, "selectedDisplay": selected}))
+          if selected is None:
               print((temp / "realistic-display.log").read_text(errors="replace"), flush=True)
               raise SystemExit("No screencapture display reached the Mac-sized desktop")
-          (temp / "kestrel-display-index").write_text(str(chosen))
+          (temp / "kestrel-display-index").write_text(str(selected))
           for size in sizes:
               (temp / f"kestrel-display-probe-{size['display']}.jpg").unlink(missing_ok=True)
           PY
@@ -259,13 +261,15 @@ jobs:
               height = int(re.search(r"pixelHeight: (\d+)", probe).group(1))
               sizes.append({"display": index, "width": width, "height": height})
               if width >= target[0] and height >= target[1]:
-                  chosen = index
-                  break
-          print(json.dumps({"display": report, "captureSizes": sizes, "selectedDisplay": chosen}))
-          if chosen is None:
+                  area = width * height
+                  if chosen is None or area < chosen[0]:
+                      chosen = (area, index)
+          selected = chosen[1] if chosen else None
+          print(json.dumps({"display": report, "captureSizes": sizes, "selectedDisplay": selected}))
+          if selected is None:
               print((temp / "realistic-display.log").read_text(errors="replace"), flush=True)
               raise SystemExit("No screencapture display reached the Mac-sized desktop")
-          (temp / "kestrel-display-index").write_text(str(chosen))
+          (temp / "kestrel-display-index").write_text(str(selected))
           for size in sizes:
               (temp / f"kestrel-display-probe-{size['display']}.jpg").unlink(missing_ok=True)
           PY
