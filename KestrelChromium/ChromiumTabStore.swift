@@ -417,6 +417,7 @@ final class TabStore: ObservableObject {
         if let id = automaticVideoID { targets.insert(id) }
         for id in targets {
             let visibleAtStart = visibleIDs.contains(id)
+            let automaticAtStart = automaticVideoID
             if visibleAtStart { installMediaObserver(for: id) }
             guard let model = webViews[id], !sleepingIDs.contains(id),
                   let document = browserStores[id]?.documentID else {
@@ -461,9 +462,15 @@ final class TabStore: ObservableObject {
                 }
             }
             if automaticVideoID == id && state["pip"] == false {
-                automaticVideoID = nil
-                videoGate.clearReason()
-                MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "automatic_video_ended")
+                // A probe begun before automatic entry can report the pre-PiP
+                // state. Only the owner that started this probe may clear it.
+                if automaticAtStart == id {
+                    automaticVideoID = nil
+                    videoGate.clearReason()
+                    MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "automatic_video_ended")
+                } else {
+                    MediaTrace.log("sampleMedia", visible: visibleIDs.contains(id), result: "stale_automatic_end_ignored")
+                }
             }
         }
         guard let minutes = preferences?.sleepMinutes, minutes > 0,
