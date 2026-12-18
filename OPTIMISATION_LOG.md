@@ -1,5 +1,41 @@
 # Application cleanup and optimisation
 
+### 1.2.4 B · Hosted sidebar timings · 18 December 2026
+
+The [original run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204364254) at `6b2a84a` reproduced uneven delivery. The recorded tab hide had only 14 frames across 2.9 seconds. The following runs each start with the paired recording and recorder-off checks. They then replay ten warm opens and ten warm closes per side without recording on the same local fixture. The first transitions are excluded from the warm totals. These are separate hosted Macs with a 60 Hz display limit. System Reduce Motion was enabled. The desktop audit overrides it for the disposable launch.
+
+Each row pools intervals within one direction. Times are milliseconds. The slow count covers gaps longer than twice the corresponding display-link target period. Native times measure the window resize call only. See `events.json` in each run’s Kestrel-motion-and-local-import artifact for individual deliveries and missing traces.
+
+| Build | Panel | Intervals | Median | p95 | Worst | Slow | Native median | Native p95 | Missing traces |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [`10e1e7d`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) | tab show | 65 | 27.72 | 53.06 | 74.37 | 18 | 3.66 | 6.29 | 0 |
+| [`10e1e7d`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) | tab hide | 56 | 32.93 | 51.92 | 58.54 | 25 | 3.93 | 8.55 | 0 |
+| [`10e1e7d`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) | assistant show | 50 | 34.10 | 65.85 | 69.96 | 27 | 4.12 | 14.11 | 0 |
+| [`10e1e7d`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) | assistant hide | 46 | 39.97 | 59.12 | 96.39 | 32 | 5.66 | 14.51 | 0 |
+| [`eac9301`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204672000) | tab show | 56 | 32.80 | 48.93 | 50.87 | 26 | 4.00 | 7.39 | 0 |
+| [`eac9301`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204672000) | tab hide | 56 | 32.94 | 42.60 | 57.42 | 23 | 3.40 | 6.14 | 0 |
+| [`eac9301`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204672000) | assistant show | 52 | 34.69 | 65.72 | 80.95 | 28 | 3.50 | 16.66 | 0 |
+| [`eac9301`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204672000) | assistant hide | 42 | 41.98 | 83.54 | 113.17 | 28 | 4.71 | 27.22 | 0 |
+| [`51c3194`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50206772459) | tab show | 62 | 30.79 | 43.71 | 50.28 | 18 | 2.53 | 6.41 | 0 |
+| [`51c3194`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50206772459) | tab hide | 58 | 31.72 | 55.55 | 59.86 | 24 | 3.55 | 9.03 | 0 |
+| [`51c3194`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50206772459) | assistant show | 51 | 33.39 | 59.00 | 68.85 | 27 | 4.35 | 14.01 | 0 |
+| [`51c3194`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50206772459) | assistant hide | 48 | 35.27 | 59.66 | 94.30 | 28 | 4.80 | 21.87 | 0 |
+
+Run `python3 scripts/measure-macos-motion.py <extracted-sidebar-frames>` on the Kestrel-sidebar-frames artifact. Each cell gives the longest visible edge gap in milliseconds and the average recording rate in frames per second. Static frames can be omitted by the recorder. A single capture does not establish the display refresh rate.
+
+| Build | Tab show | Tab hide | Assistant show | Assistant hide |
+|---|---:|---:|---:|---:|
+| 10e1e7d | 50 / 13.5 | 84 / 4.5 | 154 / 30.4 | 67 / 35.3 |
+| eac9301 | 66 / 19.7 | 100 / 4.0 | 194 / 32.0 | 100 / 41.1 |
+| 51c3194 | 84 / 17.3 | 67 / 5.2 | n/a / 27.1 | 70 / 37.1 |
+
+All four recorded edges moved in the expected direction. In the last Assistant show recording only the initial and final positions were distinguishable, so there is no measurable intermediate gap. The callback trace had three ticks. The recorder omitted enough motion that the captured intervals alone cannot rank these builds.
+
+- `10e1e7d` adds the measurement loop with the original layout. All 40 uncaptured warm transitions produced usable traces in each run. Native window resize medians were below 6 ms across the three runs.
+- `eac9301` deferred measuring tab and group drop slots until the panel settled. Both tab p95s fell, but the median opening interval rose from 27.72 to 32.80 ms and the number of slow opening intervals rose from 18 to 26.
+- `51c3194` kept slot frames available and limited SwiftUI observation to active previews. Opening p95 fell to 43.71 ms, but closing p95 rose to 55.55 ms. Both experiments passed tab and pin reordering and Command-E draft entry. The recordings show intermediate movement and the final swapped order.
+- `1090249` restores the original layout. The data does not establish a repeatable improvement across both directions. Keep the warm-cycle audit and the reversal tests. Compare cold and warm main-thread profiles on the same physical Mac before another layout change.
+
 ### 1.2.4 B · Local 60 Hz baseline and paired capture runs · 17 December 2026
 
 First local physical-display frame run on this Mac: Apple M1 Pro, macOS 27.2.1 (26B131), LG HDR 4K at 2560 × 1440 @ 60 Hz, build `c5d7852` (unmodified motion code). `open --args` drops application arguments on macOS 27.2.1 (verified with a minimal test app), so the local audit launched the built binary through a small LaunchServices wrapper with the same `--use-mock-keychain --kestrel-motion-audit --use-fake-device-for-media-stream` flags and a stderr trace file. The hosted macOS 26.7.3 workflow is unchanged. Baseline artifacts (`events.json`, `measured.json`, full-rate sidebar frames and `display-hz.json`) are in `/private/tmp/kestrel-motion-baseline`; paired runs are in `/private/tmp/kestrel-motion-paired` and `/private/tmp/kestrel-motion-repeat-1`…`3`.

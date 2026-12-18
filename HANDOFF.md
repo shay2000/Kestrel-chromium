@@ -6,6 +6,14 @@ The consolidation includes preview metadata from `d8d8a90` and the app from `214
 
 Publishing is a manual dispatch from main. The checked-in manifest records the last public preview, 1.0.4. For a future release, update the manifest and release notes to match a verified build before dispatch. A push alone never publishes a preview.
 
+## Sidebar pacing · 18 December 2026
+
+[Hosted measurements](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) cover ten warm opens and closes per side, separate from the initial recorded and unrecorded pair. Neither tab geometry experiment gave consistent gains. `1090249` retains the original layout and adds tests for reversing at 25%, 50% and 90% in both directions. The [desktop audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) used the same app and audit code as `1090249`. Run `python3 scripts/test-panel-motion.py` to check summary calculations and cycle ordering locally.
+
+The [final macOS build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50208757414) at `1090249` passed on macOS 26.7.3 with Xcode 26.6. SwiftPM reported 672 passes, five skips and no failures, including a pass for the new reversal test. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50208757414/artifacts/17188213782).
+
+Keep 1.2.4 B open. Profile cold and warm opens on the same physical 60 Hz and ProMotion displays. Compare display-link deliveries, native resize times and visible edges. Check mid-slide reversal and resizing, display changes, Settings and menus, and immediate transitions with Reduce Motion in a regular launch. The standard-motion audit deliberately overrides that setting.
+
 ## WorkBuddy review and macOS verification · 17 December 2026
 
 - In Settings → Connections, use **Copy CLI command** for WorkBuddy or Kilo, run it in Terminal, then paste **Copy server URL** at the hidden prompt. This keeps the token out of shell history. The CLI still receives the URL as an argument and stores it in its configuration. See [client setup](docs/CONNECT_AGENTS.md).
