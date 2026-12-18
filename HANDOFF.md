@@ -14,9 +14,9 @@ The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345
 ## Release and testing limits
 
 - Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
-- The [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) found no reachable appcast: the built feed returns Not Found and no release exists in `shay2000/Kestrel-chromium`. Signed update, staging feed, wrong-signature and profile-recovery checks remain open.
+- The [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) found no reachable appcast: the built feed returns Not Found and no release exists in `shay2000/Kestrel-chromium`. [Kilo-assisted R5 work](docs/R5_KILO_WORK_LOG_2026-12-18.md) added a `DEBUG`-only updater feed seam and a loopback appcast fixture generator with 29 Python and 3 filtered Swift tests passing locally. Signed update, packaged-host decisions, wrong-signature and profile-recovery checks remain open.
 - The checked-in preview manifest describes 1.0.4. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
 
 ## Evidence
 
-[R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)
+[R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [R5 Kilo work log](docs/R5_KILO_WORK_LOG_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)

@@ -41,6 +41,15 @@ The build sets `CFBundleShortVersionString` and `CFBundleVersion` from the singl
 
 Local validation on these changes: **22 Python tests passed**, `python3 -m py_compile` was clean for the harness, and `git diff --check` passed. The new test does not make network requests or use signing credentials.
 
+## R5 implementation progress
+
+A Kilo-assisted implementation pass added two primitives for later disposable-fixture recovery tests:
+
+- `KestrelWebKit/KestrelUpdater.swift` has a `DEBUG`-only retained `SPUUpdaterDelegate` feed seam and `effectiveFeedURL`. Production `init()` is unchanged and the shipped feed, key and user defaults are not touched. `Tests/KestrelWebKitTests/KestrelUpdaterFeedTests.swift` proves loopback feed precedence, delegate retention, unchanged Sparkle-related standard defaults and no loopback fallback when no test feed is supplied.
+- `scripts/appcast_fixture.py` generates and validates loopback-only Sparkle appcast XML with required version, short-version, minimum-OS, enclosure URL and length fields. `scripts/tests/test_appcast_fixture.py` covers round-trip, numeric update selection, malformed XML, missing fields, bad lengths and rejection of the shipped GitHub feed.
+
+Local validation after those additions: **29 Python tests passed** and **3 filtered Swift tests passed** with zero failures. Every Kilo prompt, result, accepted finding and rejected/overclaimed assertion is recorded in [the R5 Kilo work log](R5_KILO_WORK_LOG_2026-12-18.md). These primitives do **not** close 1.3.1: no live update check, signed appcast, bad-signature rejection, interrupted download or profile-preserved recovery has been executed.
+
 ## Not yet established
 
 1. A reachable staging appcast generated from final bytes with Sparkle tooling.
@@ -55,4 +64,4 @@ The numbered list above is intentionally not marked complete as a group. Each it
 
 ## Next action
 
-Add a test-only updater feed/delegate seam in `KestrelWebKit/KestrelUpdater.swift` and a local appcast fixture served from loopback. Verify startup, a valid update decision, a bad signature and a missing feed without changing the shipped `SUFeedURL` or accessing protected signing resources. Keep all signing and publishing steps separate and authorised.
+Serve the generated fixture from loopback in a disposable host `.app` and verify startup, a valid update decision, a bad signature and a missing feed without changing the shipped `SUFeedURL` or accessing protected signing resources. The feed seam and fixture generator are in place; the packaged-host acceptance is not. Keep all signing and publishing steps separate and authorised.
