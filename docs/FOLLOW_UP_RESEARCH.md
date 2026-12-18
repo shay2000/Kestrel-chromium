@@ -14,9 +14,15 @@ Start with a single, explicitly enabled profile and a synthetic bookmark collect
 
 ### Synthetic checks in the test target
 
-Run `swift test --filter BookmarkSyncModelTests` after the pinned Swift dependencies are prepared. The three replicas exchange synthetic changes in both orders with duplicates and a stale replay. The fixture keeps concurrent titles, merges a separate address and position change and asks for a decision on a deletion concurrent with an offline edit. Confirming deletion advances the causal version and suppresses the stale edit.
+Run `swift test --filter BookmarkSyncModelTests` after preparing the pinned Swift dependencies. All bookmark sync code lives under `Tests/KestrelWebKitTests`. The browser cannot upload bookmarks through this fixture.
 
-The separate CryptoKit experiment wraps a new random key under a recovery key and associates the ciphertext with the vault and generation. It checks old key rejection, failed recovery, corrupted and incomplete input, and recovery-only decryption. It assumes authenticated device membership. It does not implement identity verification, distribution of rotated keys, Keychain storage, durable recovery, deletion acknowledgements, transport or a conflict UI. No code from this experiment ships in the browser.
+- `BookmarkSyncModelTests.swift` merges changes by record, field and causal version. Concurrent titles survive in either delivery order. A concurrent deletion requires a restore decision. Explicitly confirming the deletion supersedes the older edit.
+- `BookmarkSyncFixture.swift` keeps each synthetic replica and its pending encrypted packets in one atomically replaced file. It uses random per-store keys, a separate shared vault key and a separate recovery key. The in-memory relay accepts identical retries once and rejects a changed packet with the same identifier. It assumes an authenticated caller. A test clock drives retry delays from one to sixty seconds.
+- `BookmarkSyncLifecycleTests.swift` restarts stores before sending and after delivery, partitions devices, reverses reconnect order and verifies disabled clients make no relay requests. It exercises failed authentication, corrupted batches, offline deletion, revocation, generation changes and recovery into an empty store.
+
+For compaction, the simulation pauses writers and requires every remaining member to acknowledge the entire packet set. It then changes generation and drops the old log. A stale device must install the current encrypted baseline. Pending local edits block replacement. Revocation prevents new relay requests and the old vault key cannot decrypt future writes. Previously downloaded data stays with the device.
+
+The test process supplies device identities and keys and holds the checkpoint in memory. A clean store tests recovery without reading the original store. Real enrolment, Keychain failure handling, durable checkpoint publication, interrupted migration, secure key distribution, a user-facing conflict flow and physical-device acceptance remain open. Keep the service disabled pending decisions on account ownership, recovery, retention and key custody and an independent cryptographic review.
 
 ## Currency lookup
 

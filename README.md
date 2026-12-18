@@ -24,6 +24,8 @@ For Apple silicon Macs running macOS 14 or later. The app is **ad-hoc signed and
 
 ## Connect an agent
 
+On the development branch, opening or focusing a private window ends agent page access, including automatic access. Grant access again in Settings → Connections after returning to Personal. Bookmarks remain local. The [encrypted sync simulation](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target) uses disposable test data only.
+
 [Setup guide for WorkBuddy, Codex, Kilo, Claude and other MCP clients](docs/CONNECT_AGENTS.md). The 1.0.4 preview includes the client picker and the Claude Desktop bridge. See the [release roadmap](ROADMAP.md) for upcoming work.
 
 ## Earlier port history

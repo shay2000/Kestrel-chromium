@@ -6,7 +6,9 @@ After upgrading, open the New Tab notice or Settings → Connections. Use Person
 
 Test server exercises the local protocol. A successful handshake or tool list does not grant page access. Open the intended page, wait for it to load and choose **Allow … on this tab** in Connections. Check the site and profile first. Turn on metadata or visible text only when needed. Both switches remain independent. Even an approved client must request confirmation in Kestrel for every change.
 
-Only one client URL can own a page at a time. Switching clients in the picker alone leaves ownership unchanged. Granting a new client cancels existing external work. An inactive tab is inaccessible. Returning to the same document allows the grant to work again. Reloads and navigations invalidate access, including a reload at the same URL. The rail shows the current owner and state.
+With a per-page grant, only one client URL can own a page. Switching clients in the picker alone leaves ownership unchanged. Granting a new client cancels existing external work. Switching tabs or browser windows, reloading or navigating ends the grant. Returning to the original document requires a fresh grant.
+
+**Auto-approve all pages** lets all connected client URLs use the current supported Personal page as you switch pages. The sharing switches still apply. Each change still requires approval on the original document. Opening or focusing a private window ends both per-page and automatic access. When you return to Personal, choose a new grant in Connections. The server can stay running.
 
 - **Pause** blocks calls and cancels a pending external proposal. Resume on the same document.
 - **Take over** ends the grant. It cannot undo a completed page action.

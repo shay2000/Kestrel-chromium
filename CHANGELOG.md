@@ -2,6 +2,7 @@
 
 ## Staged for later milestones
 
+- End local agent access when opening or focusing a private window. Returning to Personal requires a new grant, even when automatic page access was enabled.
 - Add play, pause and seek commands for supported pages.
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
 - End MCP access when switching tabs or ordinary browser windows. Filter recent activity by client.

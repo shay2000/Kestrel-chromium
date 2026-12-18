@@ -6,6 +6,14 @@ The consolidation includes preview metadata from `d8d8a90` and the app from `214
 
 Publishing is a manual dispatch from main. The checked-in manifest records the last public preview, 1.0.4. For a future release, update the manifest and release notes to match a verified build before dispatch. A push alone never publishes a preview.
 
+## Bookmark recovery and private-window agent access · 18 December 2026
+
+The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258326926) at `437359e` passed on macOS 26.7.3 with Xcode 26.6. SwiftPM reported 677 passes, five skipped provider checks and zero failures. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258326926/artifacts/17211295344).
+
+- **1.2.5 B** — `de5c9c1` added three encrypted temporary stores and a deterministic in-memory relay. All seven `BookmarkSyncModelTests` passed in the [Clients run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258332291) at `437359e`. This includes offline deletion, conflicting edits, crash retries, invalid batches, clean-store recovery, compaction and revocation. The [design notes](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target) list assumptions and remaining work. Keep production uploads disabled.
+- **1.2.6** — `437359e` ends automatic and per-page MCP access when a private window opens or gains focus. Regular Personal tab changes retain the opt-in automatic mode. The [Windows run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50258326979) passed `private_agent_access` and `isolation`. The app enabled automatic access on a local page, opened and closed a private window, then showed automatic access off with the server still running and the original page loaded once.
+- The loopback regression suspended a read, simulated private focus and return, and verified the old approval check failed, the response omitted the sentinel, activity recorded failure and a fresh grant worked. It also revoked page-text sharing mid-read. The isolated CLI acceptance passed. The packaged test did not hold an actual request open or queue an approval. Those combined cases and signed-in WorkBuddy desktop remain open.
+
 ## Sidebar pacing · 18 December 2026
 
 [Hosted measurements](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) cover ten warm opens and closes per side, separate from the initial recorded and unrecorded pair. Neither tab geometry experiment gave consistent gains. `1090249` retains the original layout and adds tests for reversing at 25%, 50% and 90% in both directions. The [desktop audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204587643) used the same app and audit code as `1090249`. Run `python3 scripts/test-panel-motion.py` to check summary calculations and cycle ordering locally.
