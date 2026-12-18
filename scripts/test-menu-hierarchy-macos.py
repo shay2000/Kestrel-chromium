@@ -974,7 +974,7 @@ class MenuAudit:
             return (json.loads(values["kestrel.tabs.session.v1"]),
                     json.loads(values["Kestrel.tabs.pinned.v1"]))
 
-        def expect_snapshot(stage, count=4):
+        def expect_snapshot(stage, expected=None, count=4):
             deadline = time.monotonic() + 15
             saved = None
             observed = None
@@ -982,9 +982,15 @@ class MenuAudit:
                 saved, pins_saved = snapshot(stage)
                 observed = len(saved.get("pages", []))
                 if observed == count:
-                    return saved, pins_saved
+                    if expected is None:
+                        return saved, pins_saved
+                    try:
+                        compare_sessions(expected, saved)
+                        return saved, pins_saved
+                    except Exception:
+                        pass
                 time.sleep(0.4)
-            raise RuntimeError(f"Expected {count} saved mixed pages, got {observed}")
+            raise RuntimeError(f"Expected {count} settled mixed pages, got {observed}")
 
         def screen(stage):
             time.sleep(0.9)
@@ -1019,6 +1025,16 @@ class MenuAudit:
                         f"rightSelected={bool(right) and right[0].get('AXSelected') == '1'}"
                     )
                 time.sleep(0.4)
+
+        def activate_ordinary_window():
+            opened = helper_call(self.helper, self.pid, "menu_open_path", "Window")
+            rows, _ = displayed_rows(row_occurrences(opened.get("rows", [])))
+            target = next((row for row in rows if row.get("enabled")
+                           and "Private" not in row.get("title", "")), None)
+            if not target:
+                raise RuntimeError("Ordinary window unavailable after private browsing")
+            helper_call(self.helper, self.pid, "menu_click_path", "Window|" + path_token(target))
+            time.sleep(0.5)
 
         # First replay the ordinary session unchanged. This is the control.
         self.start()
@@ -1079,8 +1095,19 @@ class MenuAudit:
                 screen("private")
                 run(["open", "-a", str(self.app), base + "/partial.bin"])
                 self.wait(partial_started.is_set, "partial transfer", timeout=25)
-                flushed, flushed_pins = expect_snapshot("before-crash")
-                compare_sessions(reloaded, flushed)
+                # The loopback download can leave a transient tab selected.
+                # Return to the ordinary split before taking the crash snapshot.
+                activate_ordinary_window()
+                try:
+                    visible_panes()
+                except RuntimeError:
+                    addresses = helper_call(self.helper, self.pid, "fields", "Address bar")
+                    if not any("127.0.0.1" in str(value) for value in addresses):
+                        raise
+                    self.key(13, "command")
+                    time.sleep(0.6)
+                    visible_panes()
+                flushed, flushed_pins = expect_snapshot("before-crash", reloaded)
                 compare_pin_archives(reloaded_pins, flushed_pins)
                 screen("before-crash")
                 if process_id(self.executable) != self.pid:
@@ -1091,8 +1118,7 @@ class MenuAudit:
                 time.sleep(1.5)
                 visible_panes()
                 screen("after-crash")
-                restored, restored_pins = expect_snapshot("after-crash")
-                compare_sessions(reloaded, restored)
+                restored, restored_pins = expect_snapshot("after-crash", reloaded)
                 compare_pin_archives(reloaded_pins, restored_pins)
 
                 self.key(12, "command")
