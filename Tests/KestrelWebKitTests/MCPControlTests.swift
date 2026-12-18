@@ -320,7 +320,8 @@ final class MCPControlTests: XCTestCase {
         let context = BrowserActionContext(tabID: UUID(), pageURL: "https://example.org/a")
         var page = MCPControl.Page(context: context, document: UUID())
         let control = server.control
-        control.current = { page }
+        var privateActive = false
+        control.current = { privateActive ? nil : page }
         let sentinel = "SENTINEL_PAGE_TEXT_\(UUID().uuidString)"
         let suspended = SuspendedRead()
         var cancellations = 0
@@ -355,8 +356,9 @@ final class MCPControlTests: XCTestCase {
             let text = content.first?["text"] as? String ?? ""
             return (result["isError"] as? Bool == false ? 200 : 403, text)
         }
-        func deniedAfter(_ mutate: () -> Void, file: StaticString = #filePath, line: UInt = #line) async throws {
-            control.authorise(.codex, page: page)
+        func deniedAfter(automatic: Bool = false, _ mutate: () -> Void, file: StaticString = #filePath, line: UInt = #line) async throws {
+            if automatic { control.autoApprove = true }
+            else { control.authorise(.codex, page: page) }
             suspended.reset()
             async let pending = invoke(codex, name: "kestrel_read_active_page")
             for _ in 0..<200 where !suspended.started { try await Task.sleep(nanoseconds: 10_000_000) }
@@ -382,6 +384,30 @@ final class MCPControlTests: XCTestCase {
         try await deniedAfter { control.togglePause() }
         try await deniedAfter { control.authorise(.kilo, page: page) }
         XCTAssertEqual(cancellations, 9)
+
+        for automatic in [false, true] {
+            try await deniedAfter(automatic: automatic) {
+                let pendingApproval = control.approvalCheck(for: page)
+                XCTAssertTrue(pendingApproval())
+                let before = cancellations
+                privateActive = true
+                control.revokeForPrivateWindow()
+                control.revokeForPrivateWindow()
+                XCTAssertEqual(cancellations, before + 1)
+                privateActive = false
+                XCTAssertFalse(control.autoApprove)
+                XCTAssertNil(control.grant)
+                XCTAssertFalse(control.permits(.codex))
+                XCTAssertFalse(pendingApproval())
+            }
+            suspended.resumeOnce() // A regression must fail promptly instead of hanging.
+            let (denied, reply) = try await invoke(codex, name: "kestrel_read_active_page")
+            XCTAssertEqual(denied, 403)
+            XCTAssertFalse(reply.contains(sentinel))
+        }
+
+        try await deniedAfter { settings.allowsPageReads = false }
+        settings.allowsPageReads = true
 
         // Positive control: an unchanged page and grant return the suspended read.
         control.authorise(.codex, page: page)

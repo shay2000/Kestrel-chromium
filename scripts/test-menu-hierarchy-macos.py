@@ -1731,6 +1731,45 @@ class MenuAudit:
                 self.wait(lambda: path in visits, path)
                 time.sleep(1)
 
+            def private_agent_access():
+                # No endpoint is copied. Check the visible grant on the same
+                # Personal document before and after a real private window.
+                def action(kind, label):
+                    return helper_call(self.helper, self.pid, kind, label)
+
+                def visible(label):
+                    return action("count", label)["count"] == 1
+
+                def connections():
+                    self.key(43, "command")
+                    time.sleep(0.8)
+                    current = capture_screenshot(self.out / "settings-current.jpg", quality=88)
+                    helper_call(self.helper, self.pid, "pointer-settings-category", "Connections", current)
+
+                load("/meadow")
+                connections()
+                self.wait(lambda: visible("Start server"), "local server initially stopped")
+                action("pointer", "Start server")
+                grant = "Auto-approve all pages"
+                active = "Stop auto-approving all pages"
+                self.wait(lambda: visible(grant), "automatic access initially off")
+                helper_call(self.helper, self.pid, "scroll-article")
+                action("click", grant)
+                self.wait(lambda: visible(active), "automatic access enabled")
+                self.key(13, "command")
+                time.sleep(0.6)
+                menu("File|New Private Window")
+                screen("agent-private", "Private Browsing")
+                self.key(13, "command")
+                screen("agent-return", "Wildflowers")
+                connections()
+                self.wait(lambda: visible("Stop server") and visible(grant) and not visible(active),
+                          "server still running with automatic access revoked")
+                if visits.count("/meadow") != 1:
+                    raise RuntimeError("Personal page reloaded during the private window check")
+                action("click", "Stop server")
+                self.key(13, "command")
+
             def isolation():
                 load("/isolation/ordinary")
                 self.wait(lambda: "/observed/ordinary/empty/empty" in visits, "clean baseline")
@@ -2051,7 +2090,7 @@ class MenuAudit:
                     raise RuntimeError("Compact move reloaded the draft")
 
             try:
-                cases = [reader, panes, compact, transfer_window]
+                cases = [reader, panes, compact, transfer_window, private_agent_access]
                 if os.getenv("KESTREL_WINDOWS_ONLY") != "true":
                     cases += [search, recent, library, history, zoom, translation, permissions, printing, pdf]
                 if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":

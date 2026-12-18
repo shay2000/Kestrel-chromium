@@ -90,6 +90,13 @@ final class MCPControl: ObservableObject {
         cancel()
     }
 
+    // Unlike an ordinary tab change, crossing into private browsing ends
+    // automatic access too. Multiple window observers may see the same event.
+    func revokeForPrivateWindow() {
+        guard grant != nil || autoApprove else { return }
+        takeOver()
+    }
+
     func takeOver() {
         if autoApprove {
             autoApprove = false
@@ -144,7 +151,7 @@ struct MCPControlView: View {
                           : "Let any connected client use the current Personal page and the pages you switch to without asking for each page.")
                 }
                 Text(control.autoApprove
-                     ? "All connected client URLs can use the current Personal page, and the page you switch to, until you pause or take over. Browser actions still need your approval."
+                     ? "All connected client URLs can use the current Personal page, and the page you switch to, until you pause, take over or enter private browsing. Browser actions still need your approval."
                      : "Only the selected client URL can use this page. A new grant replaces the previous one. Changing tabs or browser windows, reloading or navigating requires a new grant. Browser actions still need your approval.")
                     .font(.callout).foregroundStyle(.secondary)
             }

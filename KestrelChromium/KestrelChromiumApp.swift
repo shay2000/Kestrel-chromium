@@ -331,9 +331,9 @@ struct KestrelChromiumApp: CefSwiftApp {
             PrivateBrowserView(searchEngine: settings.searchEngine)
                 .preferredColorScheme(branding.colorScheme)
                 .focusedSceneValue(\.isBrowserWindow, false)
-                .onAppear { mcpServer.control.revokeOnSelectionChange() }
+                .onAppear { mcpServer.control.revokeForPrivateWindow() }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-                    if BrowserWindowFocus.privateWindowActive { mcpServer.control.revokeOnSelectionChange() }
+                    if BrowserWindowFocus.privateWindowActive { mcpServer.control.revokeForPrivateWindow() }
                 }
         }
         .commandsRemoved()
