@@ -4,6 +4,8 @@
 **Candidate inspected:** `6074aa0` (Kestrel 1.2.2, arm64), [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667), [app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667/artifacts/17247160690).  
 **Result:** inventory complete; no update path is ready for release. The configured appcast feed returns Not Found and no release exists in `shay2000/Kestrel-chromium`.
 
+**Post-change verification:** the R5 source/test changes were pushed as `e1a4eafb1f6357901bd87e5489e8af3407b89c74` and the [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345303420) passed with 682 Swift tests, five named skips and zero failures. The rebuilt app artifact `17250835260` still reports the feed, key, bundle ID, version fields and automatic-check flags listed below.
+
 ## Built app values
 
 The values below were read from `Kestrel.app/Contents/Info.plist` inside the nested `Kestrel-Chromium-macOS.zip` in artifact `17247160690`.

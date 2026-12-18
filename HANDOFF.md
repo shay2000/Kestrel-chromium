@@ -4,11 +4,11 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Last verified build
 
-The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) at `6074aa0` passed on macOS 26.7.3 with Xcode 26.6 on arm64. SwiftPM reported 682 passes, the same five skipped provider checks and zero failures. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667/artifacts/17247160690).
+The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345303420) at `e1a4eaf` passed on macOS 26.7.3 with Xcode 26.6 on arm64. SwiftPM reported 682 passes, the same five skipped provider checks and zero failures. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345303420/artifacts/17250835260). The R4 rehearsal evidence below remains tied to candidate `6074aa0`; `e1a4eaf` adds only the R5 update-configuration test and source plist alignment.
 
 - [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) passed. [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) at the same SHA has `result.json` `{"errors": [], "passed": true}`, eight four-launch upgrade stages and 178 screenshots at 1920 × 1200.
 - DMG `Kestrel-Chromium-1.2.2-arm64.dmg` SHA256: `1c399305562f36aff98ad0efbdaa8b24590f4c5bbf492050d8fc84544c8d3214`. The package is ad-hoc signed; Developer ID, notarisation, Gatekeeper and signed updates remain unverified.
-- R1 session identity, R2 mixed-session recovery and the R5 Store extension matrix have separate passing evidence in the [execution queue](docs/roadmap/NEXT.md). Seven synthetic bookmark sync tests passed and bookmarks stay local. See [sync limits and recovery assumptions](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target).
+- R1 session identity, R2 mixed-session recovery and the R5 Store extension matrix have separate passing evidence in the [execution queue](docs/roadmap/NEXT.md). The [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) verified the built app’s Sparkle values and added an offline consistency test; the appcast feed is still unreachable. Seven synthetic bookmark sync tests passed and bookmarks stay local. See [sync limits and recovery assumptions](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target).
 - Opening or focusing a private window ends per-page and automatic agent access. The packaged private-window check and the suspended loopback read passed separately. A combined live check and signed-in WorkBuddy desktop acceptance remain open.
 
 ## Release and testing limits
