@@ -60,6 +60,10 @@ jobs:
         run: ./build.sh release 2>&1 | tee "$RUNNER_TEMP/kestrel-chromium-build.log"
         shell: bash
 
+      - name: Run disposable updater fixture host
+        run: bash scripts/test-updater-fixture-macos.sh
+        shell: bash
+
       - name: Verify isolated video eligibility and player ownership
         run: node --test scripts/test-video-policy.mjs
 

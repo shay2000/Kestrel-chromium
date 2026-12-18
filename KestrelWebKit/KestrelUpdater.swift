@@ -22,22 +22,32 @@ final class KestrelUpdater: ObservableObject {
         }
     }
 
-    private var testFeedDelegate: TestFeedDelegate?
+    private var testDelegate: SPUUpdaterDelegate?
 
     var effectiveFeedURL: URL? {
         controller.updater.feedURL
     }
 
-    init(testingFeedURLString: String?, startingUpdater: Bool = false) {
-        let delegate = TestFeedDelegate(feedURLString: testingFeedURLString)
-        testFeedDelegate = delegate
+    init(testingDelegate: SPUUpdaterDelegate?, startingUpdater: Bool = false) {
+        testDelegate = testingDelegate
         controller = SPUStandardUpdaterController(
             startingUpdater: startingUpdater,
-            updaterDelegate: delegate,
+            updaterDelegate: testingDelegate,
             userDriverDelegate: nil
         )
         controller.updater.publisher(for: \.canCheckForUpdates)
             .assign(to: &$canCheckForUpdates)
+    }
+
+    convenience init(testingFeedURLString: String?, startingUpdater: Bool = false) {
+        self.init(
+            testingDelegate: TestFeedDelegate(feedURLString: testingFeedURLString),
+            startingUpdater: startingUpdater
+        )
+    }
+
+    func checkForUpdateInformationForTesting() {
+        controller.updater.checkForUpdateInformation()
     }
 #endif
 

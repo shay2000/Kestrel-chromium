@@ -43,25 +43,27 @@ Local validation on these changes: **22 Python tests passed**, `python3 -m py_co
 
 ## R5 implementation progress
 
-A Kilo-assisted implementation pass added two primitives for later disposable-fixture recovery tests:
+Kilo-assisted implementation passes added loopback fixture primitives and a disposable host for update-decision tests:
 
 - `KestrelWebKit/KestrelUpdater.swift` has a `DEBUG`-only retained `SPUUpdaterDelegate` feed seam and `effectiveFeedURL`. Production `init()` is unchanged and the shipped feed, key and user defaults are not touched. `Tests/KestrelWebKitTests/KestrelUpdaterFeedTests.swift` proves loopback feed precedence, delegate retention, unchanged Sparkle-related standard defaults and no loopback fallback when no test feed is supplied.
 - `scripts/appcast_fixture.py` generates and validates loopback-only Sparkle appcast XML with required version, short-version, minimum-OS, enclosure URL and length fields. `scripts/tests/test_appcast_fixture.py` covers round-trip, numeric update selection, malformed XML, missing fields, bad lengths and rejection of the shipped GitHub feed.
 - `scripts/serve_appcast_fixture.py` serves the generated appcast and payload over loopback only, with `valid`, `missing-feed` and `bad-length` scenarios. It binds after selecting an ephemeral port so the enclosure URL is deterministic per server but never non-loopback. `scripts/tests/test_serve_appcast_fixture.py` covers valid serving, deterministic fixture bytes, the two failure scenarios, host/scenario/port validation and CLI defaults.
+- `KestrelWebKit/KestrelUpdater.swift` gained a DEBUG-only delegate initializer and `checkForUpdateInformationForTesting()`; production `init()` is unchanged. `scripts/updater_fixture_host/` and `scripts/test-updater-fixture-macos.sh` build a disposable `.app` with a throwaway bundle ID/key, inject only a validated loopback feed, isolate Sparkle defaults under a case-local home, and record `didFinishLoading`, `updateFound`, `noUpdate`, `aborted` and cycle completion as JSON. Four local scenarios pass: 1.0.0 finds 2.0.0, 2.0.0 finds no update, a missing feed aborts, and a declared bad length is accepted at decision time. `checkForUpdateInformation()` does not download the enclosure, so download-time length enforcement and installation remain untested.
 
-Local validation after those additions: **37 Python tests passed** and **3 filtered Swift tests passed** with zero failures. The [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) at `69e9130` later passed with **685 Swift tests, five named skips and zero failures**; all three new updater tests ran and the packaged `Info.plist` kept the corrected feed, key, bundle ID and Sparkle flags. Every Kilo prompt, result, accepted finding and rejected/overclaimed assertion is recorded in [the R5 Kilo work log](R5_KILO_WORK_LOG_2026-12-18.md). These primitives do **not** close 1.3.1: no live update check, signed appcast, bad-signature rejection, interrupted download or profile-preserved recovery has been executed.
+Local validation after those additions: **37 Python tests passed**, **3 filtered Swift tests passed**, and all **4 disposable-host scenarios passed** with zero failures. The [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) at `69e9130` passed with **685 Swift tests, five named skips and zero failures**. The loopback server commit `117865c` also passed the [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50363692590) with the same 685/5/0 totals; no Swift source changed in that range, and the hosted build does not run the Python suite. The `69e9130` hosted build confirmed that all three new updater tests ran and the packaged `Info.plist` kept the corrected feed, key, bundle ID and Sparkle flags. Every Kilo prompt, result, accepted finding and rejected/overclaimed assertion is recorded in [the R5 Kilo work log](R5_KILO_WORK_LOG_2026-12-18.md). These fixtures do **not** close 1.3.1: no production update check, signed appcast, bad-signature rejection, download-time length enforcement, interrupted download, installation or profile-preserved recovery has been executed.
 
 ## Not yet established
 
 1. A reachable staging appcast generated from final bytes with Sparkle tooling.
 2. Enclosure URL, length, platform, minimum OS, build ordering and EdDSA signature for that appcast.
-3. Clean-install → N+1, no update, interrupted download, offline restart, wrong signature and wrong bundle cases.
-4. Recovery with the profile intact.
-5. A distribution app with Developer ID, notarisation and Gatekeeper acceptance.
-6. A documented CEF security-update cadence and owner.
+3. Download-time length enforcement and interrupted download behaviour; the current `bad-length` case only proves appcast-decision acceptance.
+4. Clean-install → N+1, offline restart, wrong signature and wrong bundle cases against a signed appcast.
+5. Recovery with the profile intact, and update installation/relaunch in the packaged Kestrel app rather than a disposable host.
+6. A distribution app with Developer ID, notarisation and Gatekeeper acceptance.
+7. A documented CEF security-update cadence and owner.
 
 The numbered list above is intentionally not marked complete as a group. Each item needs its own disposable-fixture evidence before 1.3.1 can close.
 
 ## Next action
 
-Connect the loopback fixture server to a disposable host `.app` and verify startup, a valid update decision, a bad signature, a missing feed and an interrupted download without changing the shipped `SUFeedURL` or accessing protected signing resources. The feed seam, fixture generator and loopback server are in place; the packaged-host acceptance is not. Keep all signing and publishing steps separate and authorised.
+Extend the disposable host evidence to signed appcast acceptance and rejection, download-time length enforcement, interrupted download, installation/relaunch and profile-preserved recovery without changing the shipped `SUFeedURL` or accessing protected signing resources without authorisation. The feed seam, fixture generator, loopback server and disposable decision host are in place; signed and packaged-Kestrel acceptance is not. Keep all signing and publishing steps separate and authorised.

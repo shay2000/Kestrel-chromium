@@ -95,3 +95,41 @@ Entries below are written as work proceeds. Each entry records the prompt intent
 - **Kilo result:** nested the two `RunningFixture` contexts so both servers remain bound during the port comparison; replaced the prefix assertion with `self.assertEqual(server.payload_url, server.base_url + "/payload")`; removed the redundant `assertIn` on the validated enclosure URL.
 - **Main-agent verification:** inspected the final test file and confirmed the exact URL assertion and overlapping server lifetimes. Re-ran `python3 -m unittest discover -s scripts/tests`: **37 tests passed, 0 failures**. `python3 -m py_compile scripts/serve_appcast_fixture.py scripts/tests/test_serve_appcast_fixture.py` and `git diff --check` also passed.
 - **Status:** accepted as a loopback fixture primitive. It does not by itself prove Sparkle startup, a packaged-host update decision, signature rejection, interrupted download or profile recovery.
+
+### Entry 11 — next-step design review
+
+- **Prompt intent:** read-only design review for the smallest safe way to connect `KestrelUpdater`'s DEBUG feed seam to the loopback server and obtain real Sparkle feed-selection/update-decision evidence without touching shipped feed, key, signing, publishing or external network.
+- **Kilo result:** rejected `KestrelUpdater(startingUpdater: true)` inside SwiftPM. `SPUStandardUpdaterController` uses `Bundle.main`; the xctest runner bundle lacks app version and `SUPublicEDKey`, startup fails and schedules a modal alert. Recommended a minimal disposable `.app` host with its own Info.plist and real run loop. A raw-Sparkle CLI over a synthetic bundle is smaller but bypasses `KestrelUpdater`; useful only as an optional probe.
+- **Proposed host evidence:** use a throwaway bundle ID, host version `1.0.0` for the valid-update case and `2.0.0` for the no-update case, a test-only public key value, `SUEnableAutomaticChecks=false`, a dead `SUFeedURL` to prove delegate precedence, and `checkForUpdateInformation()` to avoid UI and downloads. Record `feedURLString`, `didFinishLoadingAppcast`, `didFindValidUpdate`, `updaterDidNotFindUpdate`, `didAbortWithError` and `didFinishUpdateCycleForUpdateCheck`. Expected: loopback feed wins; `1.0.0 → 2.0.0` finds an item; `2.0.0` finds none; `missing-feed` aborts; `bad-length` still reaches a decision because length mismatch is a download-time warning. Feed signatures, archive signatures, installation, relaunch and profile recovery remain unproven without signing.
+- **Decision:** accept the disposable-host direction. Keep production `init()` unchanged and expose any test hook only under `DEBUG`. Start the implementation after hosted validation of commit `117865c`.
+- **Status:** design accepted; implementation not started at this entry.
+
+### Entry 12 — hosted validation of the loopback server commit
+
+- **Commit pushed:** `117865cc08602114d9be0d6ca8916cfc57c22d16`.
+- **Hosted build:** [run 50363692590](https://github.com/shay2000/Kestrel-chromium/actions/runs/50363692590) completed successfully in 19m23s on macOS arm64 with Xcode 26.6 / Swift 6.3.3.
+- **Swift totals:** 685 tests, five named skips, zero failures. No Swift source changed between `69e9130` and `117865c`; the loopback server is Python and documentation only, so the hosted Swift total is unchanged.
+- **Artifacts:** app `17258442597`, DMG `17257842660`, native regression results `17257997421`, build log `17258216912`.
+- **Local checks at the pushed SHA:** 37 Python tests, `py_compile` on the new server and tests, and `git diff --check` all passed. The hosted build does not run the Python suite.
+- **Status:** loopback server verified at the commit level. Packaged-host update decisions and recovery remain open.
+
+### Entry 13 — disposable updater host implementation
+
+- **Prompt intent:** with Kilo, build the smallest disposable `.app` host that uses the real `KestrelUpdater` DEBUG seam and the loopback appcast server, records Sparkle delegate callbacks, and proves feed precedence and update decisions without signing, publishing, production feed, external network or shipped key.
+- **Kilo result:** added a DEBUG-only `init(testingDelegate:startingUpdater:)` that strongly retains any `SPUUpdaterDelegate`, made `init(testingFeedURLString:startingUpdater:)` delegate to it, and added `checkForUpdateInformationForTesting()`. Production `init()` is unchanged. Created `scripts/updater_fixture_host/main.swift`, `scripts/updater_fixture_host/Info.plist.template`, and `scripts/test-updater-fixture-macos.sh`.
+- **Host evidence:** a throwaway bundle with a throwaway public key and dead `SUFeedURL` runs `checkForUpdateInformation()` against the injected loopback feed. It records feed requests, appcast load, valid/no-update decisions, abort errors, cycle completion, and exposes them as JSON before exiting.
+- **Scenario result:** the script passed `valid-1.0.0` (finds 2.0.0), `valid-2.0.0` (no update), `missing-feed-1.0.0` (aborted, no appcast) and `bad-length-1.0.0` (declared length accepted at decision time).
+- **Status:** accepted for review. No shipped feed, key, signing, installation or profile recovery was touched.
+
+### Entry 14 — Kilo read-only review
+
+- **Prompt intent:** review only the new host files; check production/release isolation, delegate retention, key/feed isolation, loopback enforcement, real delegate assertions, cleanup, and overclaims.
+- **Kilo blockers:** (1) the host trusted any `KESTREL_UPDATER_TEST_FEED` from the environment; only the shell asserted loopback, so running the host directly could use a non-loopback URL; (2) Sparkle wrote `SULastCheckTime`/`SUUpdateGroupIdentifier` into the real home under the fixture bundle ID; (3) `start_server` did not stop the spawned process immediately on its timeout path; (4) `bad-length` only proves appcast-decision acceptance because `checkForUpdateInformation` does not download the enclosure.
+- **Decision:** accepted all four. Kept the scenario assertions; assigned a narrow fix to Kilo.
+
+### Entry 15 — host review fixes and validation
+
+- **Prompt intent:** edit only `main.swift` and `test-updater-fixture-macos.sh`; validate the feed URL inside the host, isolate UserDefaults by setting a case-local `HOME`/XDG paths, stop the server on startup failure, and document the `bad-length` scope.
+- **Kilo result:** added a `URLComponents` validator requiring `http`, `127.0.0.1` or `localhost`, an explicit port in `1...65535`, no user/password and no fragment; set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` under each case directory before launching the host; called `stop_server` on both startup-failure and timeout paths; added a comment that `bad-length` is appcast-decision acceptance only. Rejection cases for HTTPS, external hosts, missing port, credentials, fragments and port 0 all exited with code 2.
+- **Main-agent verification:** inspected the final code. Re-ran 37 Python tests, `git diff --check`, `bash -n`, `plutil -lint`, standalone Swift typecheck, 3 filtered Swift updater tests and all four host scenarios. The pre-existing real-home fixture preference file's mtime and size were unchanged after the full scenario run. All checks passed.
+- **Status:** accepted as loopback/disposable update-decision evidence only. It does not prove signed feed acceptance, archive signature rejection, installation/relaunch, download-time length enforcement, interrupted download or profile recovery.
