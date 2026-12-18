@@ -8,7 +8,7 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 
 | Order | Deliverable | Primary file | Evidence needed |
 |---|---|---|---|
-| R1 | Compare saved and restored session identities | `scripts/test-menu-hierarchy-macos.py` | Negative fixtures and a Reading run |
+| R1 | Compare saved and restored session identities | `scripts/test-menu-hierarchy-macos.py` | **Passed** at `19bb0f7`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392), all three events and relaunch screenshots checked |
 | R2 | Recover a mixed session while excluding private state | Same script, separate scenario | Reading run with pre-crash and post-relaunch assertions |
 | R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | Full settings run with four verified launches |
 | R4 | Rehearse the candidate and list remaining release blockers | New report under `docs/` | One candidate SHA with run and artifact links |
@@ -17,6 +17,8 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
 
 ## R1 · Compare identity across relaunch
+
+**Verified 18 December 2026** at `19bb0f7` in [run 50283968392](https://github.com/shay2000/Kestrel-chromium/actions/runs/50283968392): `session_recovery_passed`, `session_identity_passed` (clean 3, crash 2) and `full_session_recovery_passed` all appear in the log; `result.json` is clean and both relaunch screenshots show the expected pages. Six unit tests passed locally.
 
 **First edit** — locate `def session_checks(self)` and its nested `expect_count`. Keep the existing duplicate cleanup, undo, clean quit, forced quit and 200-page controls. The first fixture intentionally uses the same address three times. Never use the address alone as identity.
 

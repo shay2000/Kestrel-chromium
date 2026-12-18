@@ -991,13 +991,34 @@ class MenuAudit:
             return capture_screenshot(self.out / f"screens/kestrel-settings-mixed-{stage}.jpg", quality=88)
 
         def visible_panes():
-            for label in ("Left pane: example.edu", "Right pane: example.net"):
-                if helper_call(self.helper, self.pid, "count", label)["count"] != 1:
-                    raise RuntimeError("Missing restored split pane " + label)
-            if not helper_call(self.helper, self.pid, "selected", "Right pane: example.net")["selected"]:
-                raise RuntimeError("Restored split did not select the right pane")
-            if helper_call(self.helper, self.pid, "selected", "Left pane: example.edu")["selected"]:
-                raise RuntimeError("Restored split selected the left pane")
+            # Page titles replace the seeded host names after navigation, so
+            # match the stable pane prefix rather than an exact tab label.
+            deadline = time.monotonic() + 8
+            while True:
+                panes = {"Left pane": [], "Right pane": []}
+                for row in helper_call(self.helper, self.pid, "layout"):
+                    label = row.get("AXTitle") or row.get("AXDescription") or ""
+                    for side in panes:
+                        if (label.startswith(side + ": ") and row.get("onscreen")
+                                and row.get("insideMainWindow") and row.get("frame")):
+                            panes[side].append(row)
+                left, right = panes["Left pane"], panes["Right pane"]
+                restored = (
+                    len(left) == 1 and len(right) == 1
+                    and left[0]["frame"]["x"] < right[0]["frame"]["x"]
+                    and right[0].get("AXSelected") == "1"
+                    and left[0].get("AXSelected") != "1"
+                )
+                if restored:
+                    return
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f"Restored split panes or selection missing: "
+                        f"left={len(left)}, right={len(right)}, "
+                        f"leftSelected={bool(left) and left[0].get('AXSelected') == '1'}, "
+                        f"rightSelected={bool(right) and right[0].get('AXSelected') == '1'}"
+                    )
+                time.sleep(0.4)
 
         # First replay the ordinary session unchanged. This is the control.
         self.start()
