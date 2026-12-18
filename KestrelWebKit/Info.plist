@@ -23,7 +23,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>SUFeedURL</key>
-	<string>https://github.com/shay2000/Kestrel-Browser/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/shay2000/Kestrel-chromium/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>1Fe/NeDkmo8kFRAvGxgma0GKqbad8w3is5pGuHSwkdc=</string>
 	<key>SUEnableAutomaticChecks</key>
