@@ -47,8 +47,9 @@ A Kilo-assisted implementation pass added two primitives for later disposable-fi
 
 - `KestrelWebKit/KestrelUpdater.swift` has a `DEBUG`-only retained `SPUUpdaterDelegate` feed seam and `effectiveFeedURL`. Production `init()` is unchanged and the shipped feed, key and user defaults are not touched. `Tests/KestrelWebKitTests/KestrelUpdaterFeedTests.swift` proves loopback feed precedence, delegate retention, unchanged Sparkle-related standard defaults and no loopback fallback when no test feed is supplied.
 - `scripts/appcast_fixture.py` generates and validates loopback-only Sparkle appcast XML with required version, short-version, minimum-OS, enclosure URL and length fields. `scripts/tests/test_appcast_fixture.py` covers round-trip, numeric update selection, malformed XML, missing fields, bad lengths and rejection of the shipped GitHub feed.
+- `scripts/serve_appcast_fixture.py` serves the generated appcast and payload over loopback only, with `valid`, `missing-feed` and `bad-length` scenarios. It binds after selecting an ephemeral port so the enclosure URL is deterministic per server but never non-loopback. `scripts/tests/test_serve_appcast_fixture.py` covers valid serving, deterministic fixture bytes, the two failure scenarios, host/scenario/port validation and CLI defaults.
 
-Local validation after those additions: **29 Python tests passed** and **3 filtered Swift tests passed** with zero failures. The [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) at `69e9130` later passed with **685 Swift tests, five named skips and zero failures**; all three new updater tests ran and the packaged `Info.plist` kept the corrected feed, key, bundle ID and Sparkle flags. Every Kilo prompt, result, accepted finding and rejected/overclaimed assertion is recorded in [the R5 Kilo work log](R5_KILO_WORK_LOG_2026-12-18.md). These primitives do **not** close 1.3.1: no live update check, signed appcast, bad-signature rejection, interrupted download or profile-preserved recovery has been executed.
+Local validation after those additions: **37 Python tests passed** and **3 filtered Swift tests passed** with zero failures. The [hosted build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) at `69e9130` later passed with **685 Swift tests, five named skips and zero failures**; all three new updater tests ran and the packaged `Info.plist` kept the corrected feed, key, bundle ID and Sparkle flags. Every Kilo prompt, result, accepted finding and rejected/overclaimed assertion is recorded in [the R5 Kilo work log](R5_KILO_WORK_LOG_2026-12-18.md). These primitives do **not** close 1.3.1: no live update check, signed appcast, bad-signature rejection, interrupted download or profile-preserved recovery has been executed.
 
 ## Not yet established
 
@@ -58,10 +59,9 @@ Local validation after those additions: **29 Python tests passed** and **3 filte
 4. Recovery with the profile intact.
 5. A distribution app with Developer ID, notarisation and Gatekeeper acceptance.
 6. A documented CEF security-update cadence and owner.
-7. A safe feed/delegate injection point so updater failures can be tested without touching production configuration.
 
 The numbered list above is intentionally not marked complete as a group. Each item needs its own disposable-fixture evidence before 1.3.1 can close.
 
 ## Next action
 
-Serve the generated fixture from loopback in a disposable host `.app` and verify startup, a valid update decision, a bad signature and a missing feed without changing the shipped `SUFeedURL` or accessing protected signing resources. The feed seam and fixture generator are in place; the packaged-host acceptance is not. Keep all signing and publishing steps separate and authorised.
+Connect the loopback fixture server to a disposable host `.app` and verify startup, a valid update decision, a bad signature, a missing feed and an interrupted download without changing the shipped `SUFeedURL` or accessing protected signing resources. The feed seam, fixture generator and loopback server are in place; the packaged-host acceptance is not. Keep all signing and publishing steps separate and authorised.

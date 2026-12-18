@@ -75,3 +75,23 @@ Entries below are written as work proceeds. Each entry records the prompt intent
 - **Artifacts:** app `17254680286`, DMG `17254395733`, native regression results `17253662086`.
 - **Packaged config check:** the rebuilt `Info.plist` still reports bundle `com.shayprasad.Kestrel`, version/build `1.2.2`, the corrected Chromium feed URL, the same public key and both Sparkle flags enabled. No production feed or signing configuration changed.
 - **Status:** implementation verified. R5 remains open for packaged-host update decisions, signed appcast, bad-signature rejection, interrupted download and profile recovery.
+
+### Entry 8 — loopback appcast HTTP server implementation
+
+- **Prompt intent:** implement the next fixture primitive with Kilo: a loopback-only HTTP server that serves the generated appcast and payload from an ephemeral port, with `valid`, `missing-feed` and `bad-length` scenarios, no signing keys and no external network.
+- **Kilo result:** created `scripts/serve_appcast_fixture.py` and `scripts/tests/test_serve_appcast_fixture.py`. The server binds only `127.0.0.1` or `localhost`, rejects other hosts, validates scenario and port inputs, builds the appcast after binding so the enclosure URL carries the real ephemeral port, serves `/appcast.xml` and `/payload`, and overrides `server_bind()` to avoid a macOS `getfqdn()` lookup. `missing-feed` returns a 404 for the appcast while leaving the payload available; `bad-length` declares the payload length plus 64 while serving exact bytes.
+- **Main-agent review:** the implementation reuses the validated `appcast_fixture` generator, never reads signing material, and emits only loopback URLs accepted by `validate_appcast`. The scenario semantics are suitable for a later update-decision harness: a reachable feed, an unreachable feed and a declared-length mismatch.
+- **Status:** accepted pending read-only review and full local validation.
+
+### Entry 9 — Kilo read-only fixture-server review
+
+- **Prompt intent:** review the uncommitted server and tests without editing; check loopback enforcement, appcast validity, deterministic fixture bytes, scenario correctness, test isolation and R5 scope.
+- **Kilo result:** no implementation blocker in loopback binding, scenario behaviour or appcast generation. Kilo flagged two test-quality blockers: (1) `assertNotEqual(first.port, second.port)` could pass or fail spuriously because the first ephemeral server was closed before the comparison, allowing port reuse; (2) `payload_url.startswith(base_url + "/")` was effectively tautological and duplicated the URL check already made through `validate_appcast`.
+- **Decision:** accepted both findings. Kept the server implementation; assigned only the test corrections back to Kilo. No production, signing, workflow or feed change was authorised.
+
+### Entry 10 — fixture-server test fix and validation
+
+- **Prompt intent:** edit only `scripts/tests/test_serve_appcast_fixture.py`; keep both ephemeral servers alive while comparing ports, replace the tautological prefix assertion with an exact `/payload` assertion, and remove the duplicate port-in-URL assertion.
+- **Kilo result:** nested the two `RunningFixture` contexts so both servers remain bound during the port comparison; replaced the prefix assertion with `self.assertEqual(server.payload_url, server.base_url + "/payload")`; removed the redundant `assertIn` on the validated enclosure URL.
+- **Main-agent verification:** inspected the final test file and confirmed the exact URL assertion and overlapping server lifetimes. Re-ran `python3 -m unittest discover -s scripts/tests`: **37 tests passed, 0 failures**. `python3 -m py_compile scripts/serve_appcast_fixture.py scripts/tests/test_serve_appcast_fixture.py` and `git diff --check` also passed.
+- **Status:** accepted as a loopback fixture primitive. It does not by itself prove Sparkle startup, a packaged-host update decision, signature rejection, interrupted download or profile recovery.
