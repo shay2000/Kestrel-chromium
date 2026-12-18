@@ -2,6 +2,7 @@
 
 import AppKit
 import CefSwiftUI
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -1449,8 +1450,7 @@ struct TabStripView: View {
     @State private var topicReview: TopicReview.Scope?
     @State private var chatsRowIsHovered = false
     @State private var copyConfirmation: UUID?
-    @State private var tabFrames: [UUID: CGRect] = [:]
-    @State private var railViewport = CGRect.zero
+    @State private var railGeometry = TabRailGeometry()
     @State private var draggedTabID: UUID?
     @State private var hoverID: UUID?
     @State private var previewLabelID: UUID?
@@ -1510,7 +1510,7 @@ struct TabStripView: View {
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
         .coordinateSpace(name: "tab-rail")
-        .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+        .onPreferenceChange(TabFramePreference.self) { railGeometry.frames = $0 }
         .task(id: hoverID) {
             previewLabelID = nil
             guard let id = hoverID else { return }
@@ -1643,14 +1643,14 @@ struct TabStripView: View {
                 }
                 .scrollIndicators(.hidden)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tab-rail")) } action: {
-                    railViewport = $0
+                    railGeometry.viewport = $0
                 }
                 .onChange(of: tabs.selectedID, initial: true) { _, id in
                     guard draggedTabID == nil else { return }
                     // Scrolling a lazy list can force all preceding rows to be
                     // measured. Keep the user's scroll position for visible tabs.
-                    if tabs.split == nil, let row = tabFrames[id],
-                       railViewport.contains(row), !row.isEmpty { return }
+                    if tabs.split == nil, let row = railGeometry.frames[id],
+                       railGeometry.viewport.contains(row), !row.isEmpty { return }
                     proxy.scrollTo(tabs.split?.id ?? id)
                 }
             }
@@ -1660,7 +1660,7 @@ struct TabStripView: View {
                    let host = URL(string: tab.urlString)?.host {
                     GeometryReader { area in
                         let midpoint = area.frame(in: .named("tab-rail")).midY
-                        let above = (tabFrames[id]?.midY ?? 0) > midpoint
+                        let above = (railGeometry.frames[id]?.midY ?? 0) > midpoint
                         VStack(alignment: .leading, spacing: 3) {
                             Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
                             Text(host).lineLimit(1).truncationMode(.middle).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
@@ -1779,7 +1779,12 @@ struct TabStripView: View {
         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .contextMenu { groupActions(group) }
         .help(group.name)
-        .background { TabSlotFrame(id: group.id) }
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: TabFramePreference.self,
+                    value: [group.id: geometry.frame(in: .named("tab-rail"))])
+            }
+        }
     }
 
     @ViewBuilder
@@ -2018,7 +2023,7 @@ struct TabStripView: View {
     }
 
     private func tabDragTarget(for tab: BrowserTab) -> TabDragTarget {
-        TabDragTarget(tab: tab, tabs: tabs, reduceMotion: reduceMotion, frames: tabFrames,
+        TabDragTarget(tab: tab, tabs: tabs, reduceMotion: reduceMotion, geometry: railGeometry,
                       draggedID: $draggedTabID, targetID: $dragTargetID, groupDropID: $groupDropID,
                       groupingAnchor: $groupingAnchor)
     }
@@ -2140,20 +2145,12 @@ private struct AddPinnedWebsiteSheet: View {
     }
 }
 
-/// No drag can start while SlidingChrome clips the rail. Read interactivity
-/// here so only the slot backgrounds observe the change at the endpoints.
-private struct TabSlotFrame: View {
-    let id: UUID
-    @Environment(\.panelInteractive) private var interactive
-
-    var body: some View {
-        if interactive {
-            GeometryReader { geometry in
-                Color.clear.preference(key: TabFramePreference.self,
-                    value: [id: geometry.frame(in: .named("tab-rail"))])
-            }
-        }
-    }
+/// Selection and drop handlers need the latest geometry. Only an active
+/// drag or hover preview should subscribe to it during view rendering.
+@Observable
+private final class TabRailGeometry {
+    var frames: [UUID: CGRect] = [:]
+    var viewport = CGRect.zero
 }
 
 private struct TabFramePreference: PreferenceKey {
@@ -2167,7 +2164,7 @@ private struct TabDragTarget: ViewModifier {
     let tab: BrowserTab
     @ObservedObject var tabs: TabStore
     let reduceMotion: Bool
-    let frames: [UUID: CGRect]
+    let geometry: TabRailGeometry
     @Binding var draggedID: UUID?
     @Binding var targetID: UUID?
     @Binding var groupDropID: UUID?
@@ -2177,8 +2174,9 @@ private struct TabDragTarget: ViewModifier {
     // Shift the artwork only. The original slot frames stay fixed while the
     // pointer crosses a row or wraps from one grid column to the next.
     private var previewOffset: CGSize {
-        guard groupDropID == nil, let draggedID, let targetID, draggedID != tab.id,
-              let here = frames[tab.id] else { return .zero }
+        guard groupDropID == nil, let draggedID, let targetID, draggedID != tab.id else { return .zero }
+        let frames = geometry.frames
+        guard let here = frames[tab.id] else { return .zero }
         let group = tabs.tabs.filter { $0.isPinned == tab.isPinned && frames[$0.id] != nil }
         guard let from = group.firstIndex(where: { $0.id == draggedID }),
               let to = group.firstIndex(where: { $0.id == targetID }),
@@ -2192,7 +2190,12 @@ private struct TabDragTarget: ViewModifier {
         content
             .offset(previewOffset)
             .animation(reduceMotion || draggedID == nil ? nil : .snappy(duration: 0.16), value: previewOffset)
-            .background { TabSlotFrame(id: tab.id) }
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(key: TabFramePreference.self,
+                        value: [tab.id: geometry.frame(in: .named("tab-rail"))])
+                }
+            }
             .opacity(draggedID == tab.id ? 0 : 1)
             .overlay {
                 if draggedID == tab.id {
@@ -2262,7 +2265,7 @@ private struct TabDragTarget: ViewModifier {
     }
 
     private func destination(at point: CGPoint) -> UUID? {
-        frames.first { id, frame in
+        geometry.frames.first { id, frame in
             frame.insetBy(dx: -3, dy: -3).contains(point)
                 && (tabs.tabs.contains { $0.id == id && $0.isPinned == tab.isPinned }
                     || (!tab.isPinned && tabs.collection.groups.contains { $0.id == id }))
