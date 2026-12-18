@@ -13,6 +13,7 @@ final class UpdaterFixtureRecorder: NSObject, SPUUpdaterDelegate {
     private var noUpdate: [String: Any]?
     private var aborted: [String: Any]?
     private var finished: [String: Any]?
+    private var downloaded = false
     private var didWriteOutput = false
     private var outputError: String?
 
@@ -60,6 +61,11 @@ final class UpdaterFixtureRecorder: NSObject, SPUUpdaterDelegate {
     }
 
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        guard let feed = URL(string: feedURLStringValue),
+              item.fileURL == feed.deletingLastPathComponent().appendingPathComponent("payload") else {
+            FileHandle.standardError.write(Data("Unexpected fixture enclosure URL\n".utf8))
+            exit(2)
+        }
         let payload: [String: Any] = [
             "versionString": item.versionString,
             "displayVersionString": item.displayVersionString,
@@ -67,6 +73,14 @@ final class UpdaterFixtureRecorder: NSObject, SPUUpdaterDelegate {
             "contentLength": Int(item.contentLength),
         ]
         updateFound = payload
+    }
+
+    func updater(_ updater: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {
+        // Sparkle calls this synchronously before extraction. The fixture
+        // contains inert bytes and must never reach the installer.
+        downloaded = true
+        writeOutput(timedOut: false)
+        exit(outputError == nil ? 0 : 1)
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
@@ -124,6 +138,7 @@ final class UpdaterFixtureRecorder: NSObject, SPUUpdaterDelegate {
             "aborted": aborted ?? NSNull(),
             "finished": finished ?? NSNull(),
             "timedOut": timedOut,
+            "downloaded": downloaded,
         ]
     }
 
@@ -254,10 +269,25 @@ func runUpdaterFixtureHost() -> Never {
         feedURLString: feed,
         outputURL: URL(fileURLWithPath: outputPath)
     )
-    let updater = KestrelUpdater(testingDelegate: recorder, startingUpdater: true)
     recorder.startTimeout()
-    updater.checkForUpdateInformationForTesting()
-    RunLoop.main.run()
+    if environment["KESTREL_FIXTURE_DOWNLOAD"] == "1" {
+        guard Bundle.main.object(forInfoDictionaryKey: "SURequireSignedFeed") as? Bool == true,
+              let home = environment["CFFIXED_USER_HOME"],
+              let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              cache.resolvingSymlinksInPath().path.hasPrefix(URL(fileURLWithPath: home).resolvingSymlinksInPath().path + "/")
+        else {
+            FileHandle.standardError.write(Data("Expected signed feed and disposable cache\n".utf8))
+            exit(2)
+        }
+        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: recorder,
+                                                      userDriverDelegate: nil)
+        controller.updater.checkForUpdatesInBackground()
+        withExtendedLifetime(controller) { RunLoop.main.run() }
+    } else {
+        let updater = KestrelUpdater(testingDelegate: recorder, startingUpdater: true)
+        updater.checkForUpdateInformationForTesting()
+        withExtendedLifetime(updater) { RunLoop.main.run() }
+    }
     recorder.writeOutput(timedOut: true)
     exit(recorder.exitCodeForFinishedRun())
 }

@@ -1,6 +1,5 @@
 """Exercise Sparkle feed decisions and separately verify downloaded fixture bytes."""
 import base64
-import http.client
 import json
 import os
 from pathlib import Path
@@ -76,26 +75,43 @@ def check_decision(data, server, expectation, signed):
     require(update["contentLength"] == len(server.payload_bytes) + offset, "wrong declared length")
 
 
-def download(server, update, helper, public_key):
-    # This probe is independent of Sparkle's installer. Never follow redirects or
-    # open an address supplied by the appcast. Use the bound server directly.
-    connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
-    try:
-        connection.request("GET", "/payload")
-        response = connection.getresponse()
-        require(response.status == 200, "unexpected payload response")
-        try:
-            payload = response.read()
-        except http.client.IncompleteRead as error:
-            require(0 < len(error.partial) < len(server.payload_bytes), "expected partial transfer")
-            return "interrupted"
-    finally:
-        connection.close()
-    if len(payload) != update["contentLength"]:
-        return "wrong-length"
+def run_host(app, env, output):
+    output.unlink(missing_ok=True)
+    subprocess.run([app / "Contents/MacOS/UpdaterFixtureHost"], env=env, check=True, timeout=30)
+    return json.loads(output.read_text())
+
+
+def check_download(app, env, output, server, helper, public_key):
+    # Stop the disposable process at didDownloadUpdate. Inspect only its own
+    # Sparkle cache, never a pre-existing profile or an installer destination.
+    env = dict(env, KESTREL_FIXTURE_DOWNLOAD="1")
+    cache = output.parent / "Library/Caches"
+
+    def transferred():
+        data = run_host(app, env, output)
+        require(data["requestedFeedURL"] == server.appcast_url, "unexpected download feed")
+        require(data["didFinishLoading"]["signingStatus"] == "succeeded", "unverified feed")
+        require(data["updateFound"]["fileURL"] == server.payload_url, "unexpected download")
+        return data
+
+    data = transferred()
+    if server.scenario == "interrupted":
+        error = data["finished"]["error"]
+        require(server.interrupted and not data["downloaded"], "partial download was accepted")
+        require(error["domain"] == "SUSparkleErrorDomain" and error["code"] == 2001, str(error))
+        data = transferred()  # Restart with the same temporary home and a complete response.
+    require(data["downloaded"] and data["finished"] is None, "download callback missing")
+    files = [p for p in cache.rglob("*") if "PersistentDownloads" in p.parts and p.is_file()]
+    require(len(files) == 1, f"expected one disposable payload, got {len(files)}")
+    payload = files[0].read_bytes()
     enclosure = ET.fromstring(server.appcast_bytes).find("channel/item/enclosure")
     signature = enclosure.attrib[fixture.appcast_fixture.SPARKLE + "edSignature"]
-    return crypto(helper, payload, publicKey=public_key, signature=signature)
+    result = crypto(helper, payload, publicKey=public_key, signature=signature)
+    length_ok = len(payload) == data["updateFound"]["contentLength"]
+    require(length_ok == (server.scenario != "bad-length"), "unexpected length result")
+    require(result == ("invalid" if server.scenario == "tampered-payload" else "valid"),
+            "unexpected payload signature result")
+    print(f"Sparkle downloaded {server.scenario}: length matches={length_ok}, signature={result}", flush=True)
 
 
 def run_case(app, helper, scenario, version, expectation, signed=True):
@@ -106,27 +122,21 @@ def run_case(app, helper, scenario, version, expectation, signed=True):
         info.update(CFBundleVersion=version, CFBundleShortVersionString=version)
         if signed:
             info.update(SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True,
+                        SUAllowsAutomaticUpdates=True, SUAutomaticallyUpdate=True,
                         SUSignedFeedFailureExpirationInterval=0,
                         SUPublicEDKey=sign_fixture(server, helper, scenario))
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
         output = Path(temp) / "output.json"
-        env = dict(os.environ, HOME=temp, CFFIXED_USER_HOME=temp, XDG_CONFIG_HOME=temp + "/.config",
+        env = dict(os.environ, KESTREL_FIXTURE_DOWNLOAD="0", HOME=temp, CFFIXED_USER_HOME=temp, XDG_CONFIG_HOME=temp + "/.config",
                    XDG_DATA_HOME=temp + "/.local/share", KESTREL_UPDATER_TEST_FEED=server.appcast_url,
                    KESTREL_UPDATER_TEST_OUTPUT=str(output))
         thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
         thread.start()
         try:
-            subprocess.run([app / "Contents/MacOS/UpdaterFixtureHost"], env=env, check=True, timeout=30)
-            data = json.loads(output.read_text())
+            data = run_host(app, env, output)
             check_decision(data, server, expectation, signed)
             if signed and expectation == "update":
-                expected = {"bad-length": "wrong-length", "tampered-payload": "invalid",
-                            "interrupted": "interrupted"}.get(scenario, "valid")
-                actual = download(server, data["updateFound"], helper, info["SUPublicEDKey"])
-                require(actual == expected, f"payload expected {expected}, got {actual}")
-                if actual == "interrupted":
-                    retry = download(server, data["updateFound"], helper, info["SUPublicEDKey"])
-                    require(retry == "valid", "fresh download after interruption failed")
+                check_download(app, env, output, server, helper, info["SUPublicEDKey"])
         finally:
             server.shutdown()
             thread.join(timeout=5)
