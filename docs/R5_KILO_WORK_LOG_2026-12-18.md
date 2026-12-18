@@ -66,3 +66,12 @@ Entries below are written as work proceeds. Each entry records the prompt intent
 - **Kilo fix:** `parse_appcast` now returns `validate_appcast(xml)`; added `test_parse_appcast_rejects_shipped_github_feed`.
 - **Main-agent verification:** Python suite now runs **29 tests, 0 failures**; `py_compile` and `git diff --check` pass. No production URL, signing key or credential is added to fixture output.
 - **Status:** accepted as a fixture primitive. It advances R5 only; it does not prove a live update decision, signature rejection, interrupted download or profile recovery.
+
+### Entry 7 — hosted validation
+
+- **Commit pushed:** `69e9130c06f3663ac167eb8ac2181d4843b4ab7c`.
+- **Hosted build:** [run 50354065869](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) completed successfully in 21m41s.
+- **Swift totals:** 685 tests, five named skips, zero failures. The three new `KestrelUpdaterFeedTests` cases all passed in the hosted suite; the previous total was 682.
+- **Artifacts:** app `17254680286`, DMG `17254395733`, native regression results `17253662086`.
+- **Packaged config check:** the rebuilt `Info.plist` still reports bundle `com.shayprasad.Kestrel`, version/build `1.2.2`, the corrected Chromium feed URL, the same public key and both Sparkle flags enabled. No production feed or signing configuration changed.
+- **Status:** implementation verified. R5 remains open for packaged-host update decisions, signed appcast, bad-signature rejection, interrupted download and profile recovery.

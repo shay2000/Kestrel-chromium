@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Last verified build
 
-The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345303420) at `e1a4eaf` passed on macOS 26.7.3 with Xcode 26.6 on arm64. SwiftPM reported 682 passes, the same five skipped provider checks and zero failures. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50345303420/artifacts/17250835260). The R4 rehearsal evidence below remains tied to candidate `6074aa0`; `e1a4eaf` adds only the R5 update-configuration test and source plist alignment.
+The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869) at `69e9130` passed on macOS 26.7.3 with Xcode 26.6 on arm64. SwiftPM reported 685 passes, the same five skipped provider checks and zero failures. [Kestrel-Chromium-macOS artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50354065869/artifacts/17254680286). The R4 rehearsal evidence below remains tied to candidate `6074aa0`; `e1a4eaf` added the R5 update-configuration test and source plist alignment, and `69e9130` added the Kilo-assisted feed seam and loopback appcast fixture.
 
 - [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) passed. [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) at the same SHA has `result.json` `{"errors": [], "passed": true}`, eight four-launch upgrade stages and 178 screenshots at 1920 × 1200.
 - DMG `Kestrel-Chromium-1.2.2-arm64.dmg` SHA256: `1c399305562f36aff98ad0efbdaa8b24590f4c5bbf492050d8fc84544c8d3214`. The package is ad-hoc signed; Developer ID, notarisation, Gatekeeper and signed updates remain unverified.
