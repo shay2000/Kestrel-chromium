@@ -83,6 +83,27 @@ class SessionIdentityChecks(unittest.TestCase):
                 self.assertRegex(str(caught.exception), rf"^pairs\[0\]\.{field}:")
                 self.assertNotIn("example.org", str(caught.exception))
 
+    def test_pin_archive_identity_is_compared(self):
+        before = [{"page": {"id": FIRST, "title": "Pinned", "urlString": SHARED_ADDRESS},
+                   "customTitle": None}]
+        after = copy.deepcopy(before)
+        self.assertEqual(session_snapshot.compare_pin_archives(before, after)[0][0], FIRST)
+
+        for label, mutate in {
+            "replaced ID": lambda a: a[0]["page"].update(id=REPLACEMENT),
+            "changed address": lambda a: a[0]["page"].update(urlString=OTHER_ADDRESS),
+        }.items():
+            with self.subTest(label=label):
+                changed = copy.deepcopy(before)
+                mutate(changed)
+                with self.assertRaisesRegex(session_snapshot.SessionSnapshotError, r"^pins\[0\]\."):
+                    session_snapshot.compare_pin_archives(before, changed)
+
+        duplicated = copy.deepcopy(before)
+        duplicated.append(copy.deepcopy(before[0]))
+        with self.assertRaisesRegex(session_snapshot.SessionSnapshotError, r"^pins\[1\]\.page\.id: duplicated"):
+            session_snapshot.compare_pin_archives(before, duplicated)
+
     def test_malformed_archives_are_rejected_without_values(self):
         session = fixture()
         session["pages"][1]["id"] = FIRST

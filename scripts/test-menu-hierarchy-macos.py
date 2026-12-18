@@ -920,6 +920,188 @@ class MenuAudit:
             raise RuntimeError("Session lost the selected page at the restore limit")
         record(self.out, self.events, "full_session_recovery_passed", restored=200)
 
+    def mixed_session_checks(self):
+        """Restore a mixed session, then prove private state stays out of it."""
+        from loopback_fixture import LoopbackServer
+        from session_snapshot import compare_pin_archives, compare_sessions
+        import http.server
+        import sqlite3
+        import threading
+
+        marker = "kestrel-r2-" + uuid.uuid4().hex[:12]
+        pin_id = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"
+        group_id = "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB"
+        group_left = "CCCCCCCC-CCCC-4CCC-8CCC-CCCCCCCCCCCC"
+        group_right = "DDDDDDDD-DDDD-4DDD-8DDD-DDDDDDDDDDDD"
+        split_left = "EEEEEEEE-EEEE-4EEE-8EEE-EEEEEEEEEEEE"
+        split_right = "FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF"
+        group = {"id": group_id, "name": "R2 group", "collapsed": False}
+        archive = {
+            "pages": [
+                {"id": group_left, "address": "https://example.com/r2/group-a", "group": group},
+                {"id": group_right, "address": "https://example.com/r2/group-b", "group": group},
+                {"id": split_left, "address": "https://example.edu/r2/left"},
+                {"id": split_right, "address": "https://example.net/r2/right"},
+            ],
+            "selected": split_right,
+            "pairs": [{"left": split_left, "right": split_right, "fraction": 0.63,
+                       "stacked": False, "third": None}],
+            "sidebar": True,
+        }
+        pins = [{"page": {"id": pin_id, "title": "Pinned example",
+                          "urlString": "https://example.org/r2/pin", "faviconURL": None},
+                 "customTitle": None}]
+        bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+        prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
+        fixture = self.out / "mixed-session.plist"
+        fixture.write_bytes(plistlib.dumps({
+            "kestrel.tabs.restoreOnLaunch": True,
+            "kestrel.tabs.session.v1": json.dumps(archive).encode(),
+            "Kestrel.tabs.pinned.v1": json.dumps(pins).encode(),
+        }))
+
+        self.close()
+        run(["swift", prefs, bundle, str(fixture)], timeout=60)
+
+        def snapshot(stage):
+            exported = self.out / f"mixed-{stage}.plist"
+            exported.unlink(missing_ok=True)
+            run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
+            values = plistlib.loads(exported.read_bytes())
+            for key in ("kestrel.tabs.session.v1", "Kestrel.tabs.pinned.v1"):
+                if key not in values:
+                    raise RuntimeError("Mixed export has no " + key)
+            return (json.loads(values["kestrel.tabs.session.v1"]),
+                    json.loads(values["Kestrel.tabs.pinned.v1"]))
+
+        def expect_snapshot(stage, count=4):
+            deadline = time.monotonic() + 15
+            saved = None
+            observed = None
+            while time.monotonic() < deadline:
+                saved, pins_saved = snapshot(stage)
+                observed = len(saved.get("pages", []))
+                if observed == count:
+                    return saved, pins_saved
+                time.sleep(0.4)
+            raise RuntimeError(f"Expected {count} saved mixed pages, got {observed}")
+
+        def screen(stage):
+            time.sleep(0.9)
+            return capture_screenshot(self.out / f"screens/kestrel-settings-mixed-{stage}.jpg", quality=88)
+
+        def visible_panes():
+            for label in ("Left pane: example.edu", "Right pane: example.net"):
+                if helper_call(self.helper, self.pid, "count", label)["count"] != 1:
+                    raise RuntimeError("Missing restored split pane " + label)
+            if not helper_call(self.helper, self.pid, "selected", "Right pane: example.net")["selected"]:
+                raise RuntimeError("Restored split did not select the right pane")
+            if helper_call(self.helper, self.pid, "selected", "Left pane: example.edu")["selected"]:
+                raise RuntimeError("Restored split selected the left pane")
+
+        # First replay the ordinary session unchanged. This is the control.
+        self.start()
+        time.sleep(1.5)
+        visible_panes()
+        screen("ordinary-restored")
+        baseline, baseline_pins = expect_snapshot("ordinary")
+        self.key(12, "command")
+        self.wait(lambda: process_id(self.executable) is None, "clean quit before mixed replay")
+        self.start()
+        time.sleep(1.5)
+        visible_panes()
+        screen("ordinary-relaunch")
+        reloaded, reloaded_pins = expect_snapshot("ordinary-relaunch")
+        compare_sessions(baseline, reloaded)
+        compare_pin_archives(baseline_pins, reloaded_pins)
+        record(self.out, self.events, "mixed_ordinary_passed", pages=4, pins=1, divider=0.63)
+
+        visits = []
+        partial_started = threading.Event()
+        release_transfer = threading.Event()
+        total = 1024 * 1024
+        download_name = "kestrel-mixed-" + marker + ".bin"
+
+        class MixedFixture(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/private/"):
+                    visits.append(self.path)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(f"<title>Private marker</title><h1>{marker}</h1>".encode())
+                    return
+                if self.path == "/partial.bin":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+                    self.send_header("Content-Length", str(total))
+                    self.end_headers()
+                    self.wfile.write(b"p" * 16384)
+                    self.wfile.flush()
+                    partial_started.set()
+                    release_transfer.wait(timeout=90)
+                    self.close_connection = True
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        with LoopbackServer(("127.0.0.1", 0), MixedFixture) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                helper_call(self.helper, self.pid, "menu_click_path", "File|New Private Window")
+                time.sleep(1)
+                helper_call(self.helper, self.pid, "native-key", base + "/private/" + marker)
+                self.key(36)
+                self.wait(lambda: any(marker in path for path in visits), "private marker request", timeout=25)
+                screen("private")
+                run(["open", "-a", str(self.app), base + "/partial.bin"])
+                self.wait(partial_started.is_set, "partial transfer", timeout=25)
+                flushed, flushed_pins = expect_snapshot("before-crash")
+                compare_sessions(reloaded, flushed)
+                compare_pin_archives(reloaded_pins, flushed_pins)
+                screen("before-crash")
+                if process_id(self.executable) != self.pid:
+                    raise RuntimeError("Lost the disposable browser process before mixed termination")
+                os.kill(self.pid, 9)
+                self.wait(lambda: process_id(self.executable) is None, "forced exit from mixed session")
+                self.start()
+                time.sleep(1.5)
+                visible_panes()
+                screen("after-crash")
+                restored, restored_pins = expect_snapshot("after-crash")
+                compare_sessions(reloaded, restored)
+                compare_pin_archives(reloaded_pins, restored_pins)
+
+                self.key(12, "command")
+                self.wait(lambda: process_id(self.executable) is None, "clean exit before history inspection")
+                history = Path.home() / "Library/Application Support" / bundle / "CefSwift/Default/History"
+                if not history.exists():
+                    raise RuntimeError("Missing history database; cannot prove private absence")
+                with sqlite3.connect(history.as_uri() + "?mode=ro", uri=True) as db:
+                    urls = [url for url, in db.execute("SELECT url FROM urls")]
+                if not any("/r2/" in url for url in urls):
+                    raise RuntimeError("Ordinary mixed pages left no history")
+                if any(marker in url for url in urls):
+                    raise RuntimeError("Private marker reached ordinary history")
+                exported = self.out / "mixed-after-shutdown.plist"
+                run(["swift", prefs, bundle, "--export", str(exported)], timeout=60)
+                stored = plistlib.loads(exported.read_bytes())
+                if "kestrel.tabs.session.v1" not in stored:
+                    raise RuntimeError("Failed export cannot prove private absence")
+                for key, value in stored.items():
+                    if marker in str(value):
+                        raise RuntimeError("Private marker persisted in " + key)
+                partial = Path.home() / "Downloads" / download_name
+                if partial.exists() and partial.stat().st_size >= total:
+                    raise RuntimeError("Partial transfer was reported complete")
+                record(self.out, self.events, "mixed_session_passed",
+                       ordinary_pages=4, pins=1, private_marker_absent=True, partial_complete=False)
+            finally:
+                release_transfer.set()
+                server.shutdown()
+
     def download_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -1393,51 +1575,121 @@ class MenuAudit:
                 server.shutdown()
 
     def upgrade_checks(self):
-        """Use only the checksum-verified copy in the disposable runner directory."""
+        """Verify four launches of the checksum-verified preview and candidate."""
+        from session_snapshot import compare_sessions
+
         previous = os.environ.get("KESTREL_UPGRADE_FROM")
         if not previous:
+            record(self.out, self.events, "upgrade_checks_skipped", reason="no verified preview")
             return
-        self.close()
+        preview = Path(previous)
+        if not (preview / "Contents/Info.plist").is_file():
+            raise RuntimeError("Missing verified preview bundle")
         current = self.app
         prefs = str(Path(__file__).with_name("seed-macos-preferences.swift"))
         bundle = plistlib.loads((current / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
-        fixture = self.out / "upgrade.plist"
-        page = {"id": str(uuid.uuid4()).upper(), "address": "https://example.org/"}
-        session = {"pages": [page], "selected": page["id"], "sidebar": True, "pairs": []}
-        pins = [{"page": {"id": str(uuid.uuid4()), "title": "Upgrade", "urlString": "https://example.com/"}}]
-        fixture.write_bytes(plistlib.dumps({"Kestrel.tabs.pinned.v1": json.dumps(pins).encode(),
-                                           "kestrel.tabs.restoreOnLaunch": False}))
-        run(["swift", prefs, bundle, str(fixture)])
+        profile_suite = bundle + ".profile.12121212-1212-4212-8212-121212121212"
+        pin_id = str(uuid.uuid4()).upper()
+        page_id = str(uuid.uuid4()).upper()
+        pin = {"page": {"id": pin_id, "title": "Upgrade", "urlString": "https://example.com/"}}
+        page = {"id": page_id, "address": "https://example.org/"}
+        session = {"pages": [page], "selected": page_id, "sidebar": True, "pairs": []}
+        original_bookmark = {"id": str(uuid.uuid4()), "title": "Original bookmark",
+                             "urlString": "https://example.org/original"}
+        profile_bookmark = {"id": str(uuid.uuid4()), "title": "Separate profile bookmark",
+                            "urlString": "https://example.net/profile"}
+        edited_bookmark = {**original_bookmark, "title": "Edited bookmark"}
+        unsupported = b'{"future":true}'
+
+        def bundle_info(path):
+            info = plistlib.loads((path / "Contents/Info.plist").read_bytes())
+            if info["CFBundleIdentifier"] != bundle or info["CFBundleExecutable"] != self.executable:
+                raise RuntimeError("Incompatible preview identity")
+            return info["CFBundleShortVersionString"]
+
+        baseline_version = bundle_info(preview)
+        candidate_version = bundle_info(current)
+        record(self.out, self.events, "upgrade_baseline_identified", path=str(preview.resolve()),
+               bundle=bundle, version=baseline_version, candidate=candidate_version)
+
+        def seed(values, suite=bundle):
+            fixture = self.out / ("upgrade-profile.plist" if suite != bundle else "upgrade.plist")
+            fixture.write_bytes(plistlib.dumps(values))
+            run(["swift", prefs, suite, str(fixture)], timeout=60)
+
+        def exported(suite=bundle):
+            path = self.out / ("upgrade-profile-export.plist" if suite != bundle else "upgrade-export.plist")
+            path.unlink(missing_ok=True)
+            run(["swift", prefs, suite, "--export", str(path)], timeout=60)
+            return plistlib.loads(path.read_bytes())
+
+        def bookmarks(values):
+            return json.loads(values["kestrel.browser.bookmarks.v1"])
+
+        def check_stage(stage, restore, edited, values):
+            saved_pins = json.loads(values["Kestrel.tabs.pinned.v1"])
+            if saved_pins != [pin]:
+                raise RuntimeError(f"{stage} lost or changed the original shortcut")
+            expected_bookmark = edited_bookmark if edited else original_bookmark
+            if bookmarks(values) != [expected_bookmark]:
+                raise RuntimeError(f"{stage} lost the expected bookmark")
+            if values.get("kestrel.future.unsupported.v1") != unsupported:
+                raise RuntimeError(f"{stage} discarded unsupported data")
+            if bool(values.get("kestrel.tabs.restoreOnLaunch", False)) != restore:
+                raise RuntimeError(f"{stage} changed the restoration preference")
+            if stage != "baseline" and not values.get("kestrel.video.window"):
+                raise RuntimeError(f"{stage} lost the media preference")
+            if restore and stage != "baseline":
+                saved = json.loads(values["kestrel.tabs.session.v1"])
+                compare_sessions(session, saved)
+            elif not restore and values.get("kestrel.tabs.session.v1") not in (None, b""):
+                raise RuntimeError(f"{stage} saved a session while restoration was disabled")
+            other = exported(profile_suite)
+            if bookmarks(other) != [profile_bookmark]:
+                raise RuntimeError(f"{stage} changed the separate profile bookmark")
+
         try:
-            for stage, path in [("baseline", Path(previous)), ("upgrade", current),
-                                ("rollback", Path(previous)), ("return", current)]:
-                self.app = path
-                info = plistlib.loads((path / "Contents/Info.plist").read_bytes())
-                if info["CFBundleIdentifier"] != bundle or info["CFBundleExecutable"] != self.executable:
-                    raise RuntimeError("Incompatible preview identity")
-                if stage == "upgrade":
-                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True,
-                        "kestrel.tabs.session.v1": json.dumps(session).encode(), "kestrel.video.window": True}))
-                    run(["swift", prefs, bundle, str(fixture)])
-                self.start()
-                time.sleep(2)
-                process = run(["ps", "-p", str(self.pid), "-o", "command="])
-                if str(path.resolve()) not in process:
-                    raise RuntimeError(f"{stage} started a different bundle")
-                capture_screenshot(self.out / f"screens/kestrel-settings-upgrade-{stage}.jpg", quality=88)
-                self.key(12, "command")
-                self.wait(lambda: process_id(self.executable) is None, f"{stage} quit")
-                exported = self.out / "upgrade-export.plist"
-                run(["swift", prefs, bundle, "--export", str(exported)])
-                values = plistlib.loads(exported.read_bytes())
-                if json.loads(values["Kestrel.tabs.pinned.v1"])[0]["page"]["title"] != "Upgrade":
-                    raise RuntimeError(f"{stage} lost the original shortcut")
-                if stage != "baseline":
-                    saved = json.loads(values["kestrel.tabs.session.v1"])
-                    if saved["pages"] != [page] or not values.get("kestrel.video.window"):
-                        raise RuntimeError(f"{stage} lost saved tab or media preference")
+            for restore in (True, False):
+                label = "restore" if restore else "optout"
+                self.close()
+                baseline = {"Kestrel.tabs.pinned.v1": json.dumps([pin]).encode(),
+                            "kestrel.browser.bookmarks.v1": json.dumps([original_bookmark]).encode(),
+                            "kestrel.tabs.restoreOnLaunch": restore,
+                            "kestrel.future.unsupported.v1": unsupported}
+                if restore:
+                    baseline["kestrel.tabs.session.v1"] = json.dumps(session).encode()
+                seed(baseline)
+                seed({"kestrel.browser.bookmarks.v1": json.dumps([profile_bookmark]).encode()}, profile_suite)
+                check_stage("baseline", restore, False, exported())
+                for stage, path in [("baseline", preview), ("upgrade", current),
+                                    ("rollback", preview), ("return", current)]:
+                    self.app = path
+                    version = bundle_info(path)
+                    if stage == "upgrade":
+                        check_stage("before-edit", restore, False, exported())
+                        seed({"kestrel.browser.bookmarks.v1": json.dumps([edited_bookmark]).encode()})
+                    if stage == "upgrade" and restore:
+                        seed({"kestrel.tabs.session.v1": json.dumps(session).encode(),
+                              "kestrel.video.window": True})
+                    elif stage == "upgrade":
+                        seed({"kestrel.video.window": True})
+                    self.start()
+                    time.sleep(2)
+                    process = run(["ps", "-p", str(self.pid), "-o", "command="])
+                    if str(path.resolve()) not in process:
+                        raise RuntimeError(f"{label}/{stage} started a different bundle")
+                    capture_screenshot(
+                        self.out / f"screens/kestrel-settings-upgrade-{label}-{stage}.jpg", quality=88)
+                    self.key(12, "command")
+                    self.wait(lambda: process_id(self.executable) is None, f"{label}/{stage} quit")
+                    check_stage(stage, restore, stage in ("upgrade", "rollback", "return"), exported())
+                    record(self.out, self.events, "upgrade_stage_passed", mode=label, stage=stage,
+                           version=version, bundle=str(path.resolve()))
+                record(self.out, self.events, f"upgrade_{label}_passed", stages=4,
+                       pin_id=pin_id, bookmark_id=original_bookmark["id"])
         finally:
             self.app = current
+        record(self.out, self.events, "upgrade_rehearsal_passed", modes=2, stages=8)
 
     def audio_checks(self):
         from loopback_fixture import LoopbackServer
@@ -2442,7 +2694,8 @@ class MenuAudit:
                 elif os.getenv("KESTREL_WINDOWS_ONLY") == "true":
                     checks = [self.reading_checks]
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
-                    checks = [self.download_checks, self.session_checks, self.crowded_rail_checks, self.reading_checks]
+                    checks = [self.download_checks, self.session_checks, self.mixed_session_checks,
+                              self.crowded_rail_checks, self.reading_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     checks.append(self.reading_checks)
                     self.capture_settings(focused=True)

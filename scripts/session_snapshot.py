@@ -81,6 +81,47 @@ def session_snapshot(session):
             "sidebar": bool(session.get("sidebar"))}
 
 
+def pin_snapshot(archive):
+    """Return a canonical snapshot of a decoded Kestrel pinned-tab archive."""
+    if not isinstance(archive, list):
+        raise SessionSnapshotError("pins: expected an array")
+    pins = []
+    ids = set()
+    for index, record in enumerate(archive):
+        if not isinstance(record, dict):
+            raise SessionSnapshotError(f"pins[{index}]: expected an object")
+        page = record.get("page")
+        if not isinstance(page, dict):
+            raise SessionSnapshotError(f"pins[{index}].page: expected an object")
+        page_id = page.get("id")
+        address = page.get("urlString")
+        if not isinstance(page_id, str) or not page_id:
+            raise SessionSnapshotError(f"pins[{index}].page.id: missing or invalid")
+        if page_id in ids:
+            raise SessionSnapshotError(f"pins[{index}].page.id: duplicated")
+        ids.add(page_id)
+        if not isinstance(address, str) or not address:
+            raise SessionSnapshotError(f"pins[{index}].page.urlString: missing or invalid")
+        pins.append((page_id, address, page.get("title"), record.get("customTitle")))
+    return tuple(pins)
+
+
+def compare_pin_archives(before, after):
+    """Compare two decoded pinned-tab archives by identity, not by count."""
+    expected = pin_snapshot(before)
+    actual = pin_snapshot(after)
+    if expected != actual:
+        if len(expected) != len(actual):
+            raise SessionSnapshotError("pins: count changed across relaunch")
+        fields = ("id", "urlString", "title", "customTitle")
+        for index, (left, right) in enumerate(zip(expected, actual)):
+            for field, first, second in zip(fields, left, right):
+                if first != second:
+                    raise SessionSnapshotError(f"pins[{index}].{field}: changed across relaunch")
+        raise SessionSnapshotError("pins: identity changed across relaunch")
+    return expected
+
+
 def compare_sessions(before, after):
     """Compare two decoded session dictionaries by identity, not by count."""
     expected = session_snapshot(before)
