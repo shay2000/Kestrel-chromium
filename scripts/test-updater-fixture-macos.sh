@@ -60,5 +60,7 @@ if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
     -Wl,-rpath,"$APP/Contents/Frameworks" "$SOURCE/ArchiveDriver.m" -o "$TEMP_DIR/archive-driver"
   xcrun swiftc "$SOURCE/ArchiveProbe.swift" -o "$TEMP_DIR/original"
   xcrun swiftc -D UPDATED "$SOURCE/ArchiveProbe.swift" -o "$TEMP_DIR/updated"
+  export SPARKLE_GENERATOR="$(find "$ROOT/.build/artifacts" -type f -path '*/bin/generate_appcast' -print -quit)"
+  test -x "$SPARKLE_GENERATOR"
   python3 "$ROOT/scripts/run_archive_fixture.py" "$TEMP_DIR"
 fi

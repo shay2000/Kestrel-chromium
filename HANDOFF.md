@@ -2,7 +2,9 @@
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
-## In progress · R5 archive recovery
+## In progress · R5 staging
+
+Generated feed check implemented in scripts/run_archive_fixture.py. Focused Mac verification pending. Expect 1.2.2 → 1.3.1 → no update, followed by an offline marker check. The full Mac build at 269fa96 covers the packaging gate separately.
 
 [Focused Mac run 50427719888](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) passed all 12 controls and six ZIP scenarios at `f9de239`. Sparkle installed signed bytes with a wrong advertised length and a same-name app with a mismatched bundle ID. The preflight rejected both. A different filename forced ID lookup and rejection. Only disposable negative cases continue past a failed preflight. Offline rollback and return, interrupted retry and modified ZIP rejection passed.
 

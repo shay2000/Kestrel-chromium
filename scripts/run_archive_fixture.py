@@ -10,10 +10,11 @@ import sys
 import tempfile
 import threading
 import uuid
+import xml.etree.ElementTree as ET
 import zipfile
 
 from check_update_archive import check_archive
-from run_updater_fixture import fixture, require
+from run_updater_fixture import crypto, fixture, require
 
 
 def build_probe(app, binary, info):
@@ -24,27 +25,64 @@ def build_probe(app, binary, info):
     subprocess.run(["codesign", "--force", "--sign", "-", app], check=True, timeout=15)
 
 
-def prepare(root, home, server, scenario):
+def probes(root, home, server, scenario, key, current, target):
     identifier = "com.shayprasad.Kestrel.ArchiveProbe." + uuid.uuid4().hex
     app = home / "ArchiveProbe.app"
+    info = dict(CFBundleIdentifier=identifier, CFBundleName="ArchiveProbe",
+                CFBundleExecutable="ArchiveProbe", CFBundlePackageType="APPL",
+                CFBundleVersion=current, CFBundleShortVersionString=current, LSMinimumSystemVersion="14.0",
+                SUFeedURL=server.appcast_url, SUPublicEDKey=key, SUEnableAutomaticChecks=False,
+                SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True,
+                SUSignedFeedFailureExpirationInterval=0)
+    build_probe(app, root / "original", info)
+    # Sparkle searches by filename first. Force identifier matching in both cases.
+    candidate = home / "incoming" / ("ArchiveProbe.app" if scenario == "same-name" else "Candidate.app")
+    info.update(CFBundleVersion=target, CFBundleShortVersionString=target)
+    if scenario in ("wrong-id", "same-name"):
+        info["CFBundleIdentifier"] += ".different"
+    build_probe(candidate, root / "updated", info)
+    return app, identifier, candidate
+
+
+def generated_feed(root, home, server, env, current, target):
+    # No Keychain or private key file. Never include the seed in argv or logs.
+    seed = os.urandom(32)
+    helper = root / "fixture-signing"
+    key = subprocess.check_output([helper, "--public-key"], input=seed, timeout=10).decode().strip()
+    app, identifier, candidate = probes(root, home, server, "generated", key, current, target)
+    staging = home / "staging"
+    staging.mkdir()
+    archive = staging / "payload.zip"
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=15)
+    subprocess.run([env["SPARKLE_GENERATOR"], "--ed-key-file", "-", "--download-url-prefix",
+                    server.base_url + "/", staging], input=base64.b64encode(seed) + b"\n",
+                   check=True, env=env, timeout=60)
+    feed = (staging / "appcast.xml").read_bytes()
+    item, = fixture.appcast_fixture.validate_appcast(feed.decode())
+    enclosure = ET.fromstring(feed).find("channel/item/enclosure")
+    ns = fixture.appcast_fixture.SPARKLE
+    # Sparkle 2.10 treats omitted sparkle:os as macOS.
+    require(enclosure.get(ns + "os", "macos") == "macos", "unexpected platform")
+    require(item["minimum_system_version"] == "14.0", "unexpected minimum OS")
+    require(item["version"] == item["short_version"] == target, "wrong generated versions")
+    require(item["url"] == server.base_url + "/payload.zip", "wrong generated URL")
+    check_archive(archive, length=item["length"], identifier=identifier,
+                  version=target, display_version=target)
+    payload = archive.read_bytes()
+    require(crypto(helper, payload, publicKey=key, signature=enclosure.attrib[ns + "edSignature"])
+            == "valid", "invalid generated archive signature")
+    server.set_archive(payload)
+    server.appcast_bytes = feed
+    return app, identifier, candidate
+
+
+def prepare(root, home, server, scenario):
     helper = root / "fixture-signing"
     with subprocess.Popen([helper, "--archive"], text=True, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as signer:
         key = signer.stdout.readline().strip()
         require(len(base64.b64decode(key, validate=True)) == 32, "missing fixture key")
-        info = dict(CFBundleIdentifier=identifier, CFBundleName="ArchiveProbe",
-                    CFBundleExecutable="ArchiveProbe", CFBundlePackageType="APPL",
-                    CFBundleVersion="1.0.0", CFBundleShortVersionString="1.0.0",
-                    SUFeedURL=server.appcast_url, SUPublicEDKey=key, SUEnableAutomaticChecks=False,
-                    SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True,
-                    SUSignedFeedFailureExpirationInterval=0)
-        build_probe(app, root / "original", info)
-        # Sparkle searches by filename first. Force identifier matching in both cases.
-        candidate = home / "incoming" / ("ArchiveProbe.app" if scenario == "same-name" else "Candidate.app")
-        info.update(CFBundleVersion="2.0.0", CFBundleShortVersionString="2.0.0")
-        if scenario in ("wrong-id", "same-name"):
-            info["CFBundleIdentifier"] += ".different"
-        build_probe(candidate, root / "updated", info)
+        app, identifier, candidate = probes(root, home, server, scenario, key, "1.0.0", "2.0.0")
         archive = home / "candidate.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive],
                        check=True, timeout=15)
@@ -85,7 +123,14 @@ def exercise(root, scenario):
         env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
         transport = scenario if scenario in ("interrupted", "bad-length") else "valid"
         with fixture.create_server(scenario=transport) as server:
-            app, identifier, candidate = prepare(root, home, server, scenario)
+            if scenario == "generated":
+                current, target = "1.2.2", "1.3.1"
+                env["KESTREL_STAGE_ORDERING"] = "1"
+                app, identifier, candidate = generated_feed(root, home, server, env, current, target)
+            else:
+                current, target = "1.0.0", "2.0.0"
+                env["KESTREL_STAGE_ORDERING"] = "0"
+                app, identifier, candidate = prepare(root, home, server, scenario)
             marker = home / "Library/Application Support" / identifier / "marker"
             marker.parent.mkdir(parents=True)
             token = uuid.uuid4().hex
@@ -93,7 +138,7 @@ def exercise(root, scenario):
 
             def launch(updated):
                 binary = "updated" if updated else "original"
-                version = "2.0.0" if updated else "1.0.0"
+                version = target if updated else current
                 executable = app / "Contents/MacOS/ArchiveProbe"
                 require(executable.read_bytes() == binaries[binary], "unexpected executable")
                 observed = json.loads(subprocess.check_output([executable], env=env, timeout=10))
@@ -117,6 +162,13 @@ def exercise(root, scenario):
             thread.start()
             try:
                 result = install()
+                if scenario == "generated":
+                    require(result.returncode == 0, "generated appcast installation failed")
+                    launch(True)
+                    latest = install()
+                    require(latest.returncode == 3 and "Already on latest version" in latest.stderr,
+                            "expected no update after installation")
+                    print(f"Generated signed feed {current} -> {target} -> no update passed", flush=True)
                 if scenario == "interrupted":
                     require(server.interrupted and result.returncode == 1 and
                             "SUSparkleErrorDomain 2001 " in result.stderr, "expected download failure")
@@ -162,5 +214,5 @@ def exercise(root, scenario):
 
 if __name__ == "__main__":
     require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted", "hosted runner required")
-    for case in ("wrong-id", "valid", "tampered", "interrupted", "bad-length", "same-name"):
+    for case in ("wrong-id", "valid", "tampered", "interrupted", "bad-length", "same-name", "generated"):
         exercise(Path(sys.argv[1]), case)

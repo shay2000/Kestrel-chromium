@@ -14,6 +14,13 @@ struct SignedFeed: Encodable {
     let appcast: Data
 }
 
+// Supply the same disposable seed to generate_appcast over stdin only.
+if CommandLine.arguments.contains("--public-key") {
+    let key = try Curve25519.Signing.PrivateKey(rawRepresentation: FileHandle.standardInput.readDataToEndOfFile())
+    print(key.publicKey.rawRepresentation.base64EncodedString())
+    exit(0)
+}
+
 // For archives, the embedded public key must be known before packaging.
 let archiveKey = CommandLine.arguments.contains("--archive") ? Curve25519.Signing.PrivateKey() : nil
 if let archiveKey {

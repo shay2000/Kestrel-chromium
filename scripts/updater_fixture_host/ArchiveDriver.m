@@ -4,18 +4,26 @@
 
 @interface ArchiveDriver : NSObject <SPUUpdaterDelegate, SPUUserDriver>
 @property(nonatomic, copy) NSString *enclosure;
+@property(nonatomic, copy) NSString *version;
 @end
 
 @implementation ArchiveDriver
 - (void)showUpdatePermissionRequest:(SPUUpdatePermissionRequest *)request reply:(void (^)(SUUpdatePermissionResponse *))reply { exit(2); }
 - (void)showUserInitiatedUpdateCheckWithCancellation:(void (^)(void))cancel {}
 - (void)showUpdateFoundWithAppcastItem:(SUAppcastItem *)item state:(SPUUserUpdateState *)state reply:(void (^)(SPUUserUpdateChoice))reply {
-    if (![item.fileURL.absoluteString isEqual:self.enclosure] || ![item.versionString isEqual:@"2.0.0"]) exit(2);
+    if (![item.fileURL.absoluteString isEqual:self.enclosure] || ![item.versionString isEqual:self.version]) exit(2);
     reply(SPUUserUpdateChoiceInstall);
 }
 - (void)showUpdateReleaseNotesWithDownloadData:(SPUDownloadData *)data {}
 - (void)showUpdateReleaseNotesFailedToDownloadWithError:(NSError *)error {}
-- (void)showUpdateNotFoundWithError:(NSError *)error acknowledgement:(void (^)(void))done { exit(3); }
+- (void)showUpdateNotFoundWithError:(NSError *)error acknowledgement:(void (^)(void))done {
+    NSNumber *reason = error.userInfo[SPUNoUpdateFoundReasonKey];
+    if (error.code == SUNoUpdateError && reason && reason.integerValue == SPUNoUpdateFoundReasonOnLatestVersion) {
+        fprintf(stderr, "Already on latest version\n");
+        exit(3);
+    }
+    exit(2);
+}
 - (void)showUpdaterError:(NSError *)error acknowledgement:(void (^)(void))done {
     for (NSError *cause = error; cause; cause = cause.userInfo[NSUnderlyingErrorKey]) {
         fprintf(stderr, "%s %ld %s\n", cause.domain.UTF8String, (long)cause.code, cause.localizedDescription.UTF8String);
@@ -51,6 +59,7 @@ int main(void) {
             ![[bundle objectForInfoDictionaryKey:@"SURequireSignedFeed"] boolValue] ||
             ![bundle.bundlePath.stringByResolvingSymlinksInPath isEqual:path.stringByStandardizingPath.stringByResolvingSymlinksInPath]) return 2;
         ArchiveDriver *driver = [ArchiveDriver new];
+        driver.version = [env[@"KESTREL_STAGE_ORDERING"] isEqual:@"1"] ? @"1.3.1" : @"2.0.0";
         driver.enclosure = [[feed.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"payload.zip"] absoluteString];
         SPUUpdater *updater = [[SPUUpdater alloc] initWithHostBundle:bundle applicationBundle:bundle userDriver:driver delegate:driver];
         NSError *error = nil;
