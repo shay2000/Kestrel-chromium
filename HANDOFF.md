@@ -2,12 +2,16 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Next task · UI polish
+
+Follow [the visual brief and implementation checklist](docs/roadmap/124.md#c-keep-the-last-bookmark-reachable). Start with C1 in `scripts/macos-interaction-audit.py` → `test_laptop`. Capture native full screen and reproduce the narrow New Tab shelf. The brief is documentation only. No UI fix or new runner result has been claimed.
+
 ## R5 and privacy · 19 December 2026
 
 - [Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50485142123) at `c7ea69e` and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484334005) at `b486cdc` passed. The generated feed, identity guard and no-update checks passed. Two builds shared one disposable profile across seven launches, including interrupted extraction, manual rollback and return. See [replay criteria](docs/roadmap/NEXT.md#r5-archive-recovery).
 - [Timed deletion](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484084703) at `df7a17a` preserved 16-minute-old visits. [Two-profile replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50485466923) at `b499699` passed both directions of blocking and resetting camera, microphone, location and notifications. Synthetic audio and video requests failed as expected on blocked sites. Keep Chromium in charge of media access. The earlier CefSwift callback intercepted requests before site policy and conflated screen and camera access.
 - [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484929249) at `c7ea69e` passed native full screen and a 1,444-file private marker scan. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50485184333) at `edfcefa` and [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482554365) at `dea49da` passed live extension isolation. [Clients](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482472049) passed at `17904e1`.
-- Next hosted target is [narrow bookmark overflow](docs/roadmap/124.md). Keep [remaining privacy checks](docs/roadmap/130-132.md#b-site-permissions-and-deletion) open. Device approvals and screen sharing require a physical Mac. Keep signing, notarisation and public distribution separate.
+- Keep [remaining privacy checks](docs/roadmap/130-132.md#b-site-permissions-and-deletion) open. Device approvals and screen sharing require a physical Mac. Keep signing, notarisation and public distribution separate.
 
 ## Incognito · 1.3.2
 

@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · R5 / 1.3.2** — Follow [site permissions and deletion](130-132.md#b-site-permissions-and-deletion) and check [the handoff](../../HANDOFF.md) for running jobs. Keep the packaged recovery rehearsal in the release checklist.
+**Next task · UI polish** — Start at [C1 in the visual guide](124.md#c-keep-the-last-bookmark-reachable). Reproduce bookmark overflow at 780 × 620 before changing Swift. Complete the shelf, then review panels, splits and Incognito. Keep the [privacy follow-ups](130-132.md#b-site-permissions-and-deletion) open.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 

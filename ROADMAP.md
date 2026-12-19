@@ -17,7 +17,7 @@ Start with the [setup, command list and completion checklist](docs/roadmap/READM
 | 1.3.0–1.3.2 | [Release rehearsal, signed updates, private tabs and permissions](docs/roadmap/130-132.md) |
 | 1.3.3–1.3.7 | [Extension compatibility, files, navigation, real sites, accessibility and organisation](docs/roadmap/133-137.md) |
 
-**Next hosted assignment** — Follow [the execution queue](docs/roadmap/NEXT.md). R1–R4 and packaged Kestrel recovery have passing evidence. Next reproduce the 780 × 620 bookmark overflow. Keep the earlier hardware and approval items open.
+**Next hosted assignment** — Follow [the execution queue](docs/roadmap/NEXT.md). R1–R4 and packaged Kestrel recovery have passing evidence. Start [UI polish](docs/roadmap/124.md#c-keep-the-last-bookmark-reachable) with the 780 × 620 bookmark overflow. Keep the earlier hardware and approval items open.
 
 **Physical Mac assignment** — Profile cold and warm tab sidebar transitions using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
 
