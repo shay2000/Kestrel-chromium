@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 archive recovery
 
-The 12 controls passed in run 50427222779. New hosted-only archive cases are implemented in scripts/run_archive_fixture.py and scripts/updater_fixture_host/ArchiveDriver.m. Runner verification pending. Inspect the underlying Sparkle error for wrong ID and require a real 2.0.0 binary after the matching install.
+[Mac run 50427370346](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427370346) passed at `2e4d697`. The 12 controls passed. Sparkle 2.10 rejected the alternate-name ZIP with the wrong ID (3002, no suitable install) and installed the matching ZIP. Both offline launches verified the exact executable, version, identifier and profile marker. All 41 Python tests passed locally including the new ZIP route check. Next test a modified ZIP against Sparkle’s own validation and rehearse rollback in scripts/run_archive_fixture.py.
 
 Run `gh workflow run macos-updater.yml --ref main` for a focused Mac check. Both ZIPs use Candidate.app to force bundle ID matching. Same-name replacement remains separate.
 

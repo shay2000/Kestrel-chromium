@@ -46,6 +46,19 @@ def fetch(url):
 
 
 class ServeAppcastFixtureTests(unittest.TestCase):
+    def test_archive_advertises_exact_bytes_and_only_zip_route(self):
+        with RunningFixture() as server:
+            old_url = server.payload_url
+            archive = b"PK\x03\x04synthetic archive"
+            server.set_archive(archive)
+            item, = appcast_fixture.validate_appcast(fetch(server.appcast_url)[2].decode())
+            self.assertEqual(item["url"], old_url + ".zip")
+            self.assertEqual(item["length"], len(archive))
+            self.assertEqual(fetch(item["url"])[2], archive)
+            with self.assertRaises(HTTPError) as error:
+                fetch(old_url)
+            self.assertEqual(error.exception.code, 404)
+
     def test_valid_scenario_serves_loopback_appcast_and_payload(self):
         with RunningFixture("valid") as server:
             self.assertEqual(server.bind_host, "127.0.0.1")
