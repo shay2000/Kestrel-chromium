@@ -2168,9 +2168,9 @@ class MenuAudit:
                 probe("shared", "other", "false")
                 screen("incognito-tabs", "Storage test")
                 self.key(18, "command")  # Select the first tab and close only that tab.
-                time.sleep(0.5)
+                screen("incognito-first-tab", "Storage test")
                 self.key(13, "command")
-                time.sleep(0.7)
+                screen("incognito-remaining-tab", "Storage test")
                 probe("remaining", "shared", "true")
                 # Both windows are open. Closing the second must not clear the first.
                 self.key(13, "command")

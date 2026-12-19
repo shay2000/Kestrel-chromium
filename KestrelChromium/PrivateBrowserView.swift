@@ -88,6 +88,9 @@ final class IncognitoSession: ObservableObject {
         guard let index = pages.firstIndex(where: { $0.id == id }) else { return }
         guard pages.count > 1 else { last(); return }
         if selectedID == id { selectedID = pages[index + 1 < pages.count ? index + 1 : index - 1].id }
+        // Alloy sends performClose: to the enclosing NSWindow when its native
+        // view is still attached. Tear down only the outgoing child first.
+        pages[index].model.browser?.nativeView?.removeFromSuperview()
         pages.remove(at: index)
     }
 
@@ -289,12 +292,25 @@ private struct PrivatePage: View {
             .onChange(of: active) { page.model.browser?.nativeView?.isHidden = !active }
             .overlay {
                 if page.address.isEmpty {
-                    ContentUnavailableView {
-                        Label(ready ? "Private Browsing" : "Waiting for an isolated session", systemImage: "eyeglasses")
-                    } description: {
-                        Text("Tabs in this window share temporary site data. Close the window to clear it.\nWebsites and your network can still see your activity.")
+                    ZStack {
+                        LinearGradient(colors: [Color(red: 0.115, green: 0.105, blue: 0.165),
+                                                Color(red: 0.065, green: 0.065, blue: 0.093)],
+                                       startPoint: .top, endPoint: .bottom)
+                        VStack(spacing: 14) {
+                            Image(systemName: "eyeglasses")
+                                .font(.system(size: 44, weight: .light))
+                                .foregroundStyle(Color(red: 0.76, green: 0.70, blue: 1))
+                                .accessibilityHidden(true)
+                            Text(ready ? "Private Browsing" : "Waiting for an isolated session")
+                                .font(.system(size: 24, weight: .semibold))
+                            Text("Tabs in this window share temporary site data. Close the window to clear it.")
+                                .font(.system(size: 15)).foregroundStyle(.primary.opacity(0.85))
+                            Text("Websites and your network can still see your activity.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                        .multilineTextAlignment(.center).frame(maxWidth: 380).padding(30)
                     }
-                    .background(Color(red: 0.075, green: 0.074, blue: 0.105))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .opacity(active ? 1 : 0).allowsHitTesting(active).accessibilityHidden(!active)

@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Dark Incognito UI and session ownership implemented in ee899b3. Mac build 50431271192 pending. Windows diagnostic now checks shared tabs, window separation, IndexedDB, Cache Storage, cookie and local storage isolation plus a post-quit marker scan. Verify incognito_storage_passed, private_agent_access and screenshots. These are synthetic checks, not a guarantee against OS or network traces.
+Windows run 50431350617 confirmed two tabs share storage but closing one closed the parent window. Detach the outgoing Alloy view before SwiftUI tears down its host. Darkened the entire start page. Recheck incognito-remaining-tab and incognito_storage_passed on the Mac runner. Build verification pending.
 
 ## Last verified build
 
