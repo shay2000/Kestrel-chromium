@@ -22,6 +22,33 @@ def run(argv, timeout=30, input_text=None):
     return completed.stdout.strip()
 
 
+def check_private_marker(bundle, marker):
+    """Scan only the disposable runner's Kestrel files after shutdown."""
+    import mmap
+    if os.getenv("RUNNER_ENVIRONMENT") != "github-hosted" or bundle != "com.shayprasad.Kestrel":
+        raise RuntimeError("Expected the disposable hosted Kestrel app")
+    library = Path.home() / "Library"
+    roots = (library / "Application Support" / bundle, library / "Caches" / bundle,
+             library / "Saved Application State" / (bundle + ".savedState"),
+             library / "Logs" / bundle, library / "Logs/Kestrel_debug.log",
+             library / "Preferences" / (bundle + ".plist"))
+    needles = [marker.encode(codec) for codec in ("utf8", "utf-16le", "utf-16be")]
+    count = 0
+    for root in roots:
+        if root.is_symlink():
+            continue
+        for path in (root.rglob("*") if root.is_dir() else [root]):
+            if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+                continue
+            with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                if any(data.find(needle) >= 0 for needle in needles):
+                    raise RuntimeError("Private marker found in " + path.name)
+            count += 1
+    if not count:
+        raise RuntimeError("Missing disposable profile files")
+    return count
+
+
 def capture_screenshot(path, quality=72):
     """Keep a readable native capture without inflating the CI artifact."""
     image = Path(path).with_suffix(".jpg")
@@ -1062,16 +1089,29 @@ class MenuAudit:
         partial_started = threading.Event()
         release_transfer = threading.Event()
         total = 1024 * 1024
-        download_name = "kestrel-mixed-" + marker + ".bin"
+        download_name = "kestrel-mixed-" + uuid.uuid4().hex + ".bin"
 
         class MixedFixture(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if self.path.startswith("/state/"):
+                    visits.append(self.path)
+                    self.send_response(204)
+                    self.end_headers()
+                    return
                 if self.path.startswith("/private/"):
                     visits.append(self.path)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.end_headers()
-                    self.wfile.write(f"<title>Private marker</title><h1>{marker}</h1>".encode())
+                    self.wfile.write(b"""<title>Private marker</title><h1>Private marker</h1>
+                        <script>
+                        const token = location.pathname.split('/').pop();
+                        const clean = !localStorage.getItem('test') && !document.cookie.includes('crash=');
+                        localStorage.setItem('test', token);
+                        document.cookie = 'crash=' + token + '; Max-Age=600; Path=/';
+                        if (localStorage.getItem('test') === token && document.cookie.includes(token))
+                            fetch('/state/' + token + '/' + clean);
+                        </script>""")
                     return
                 if self.path == "/partial.bin":
                     self.send_response(200)
@@ -1112,7 +1152,7 @@ class MenuAudit:
                 time.sleep(1)
                 helper_call(self.helper, self.pid, "native-key", base + "/private/" + marker)
                 self.key(36)
-                self.wait(lambda: any(marker in path for path in visits), "private marker request", timeout=25)
+                self.wait(lambda: "/state/" + marker + "/true" in visits, "private storage seeded", timeout=25)
                 screen("private")
                 precrash, precrash_pins = expect_snapshot("pre-crash", reloaded)
                 compare_pin_archives(reloaded_pins, precrash_pins)
@@ -1126,7 +1166,15 @@ class MenuAudit:
                 screen("after-crash")
                 restored, restored_pins = expect_snapshot("after-crash", reloaded)
                 compare_pin_archives(reloaded_pins, restored_pins)
-
+                if visits.count("/private/" + marker) != 1:
+                    raise RuntimeError("Private page was restored after termination")
+                helper_call(self.helper, self.pid, "menu_click_path", "File|New Private Window")
+                time.sleep(1)
+                helper_call(self.helper, self.pid, "native-key", base + "/private/restarted")
+                self.key(36)
+                self.wait(lambda: "/state/restarted/true" in visits, "fresh private storage after crash")
+                self.key(13, "command")
+                time.sleep(0.8)
                 self.key(12, "command")
                 self.wait(lambda: process_id(self.executable) is None, "clean exit before history inspection")
                 history = Path.home() / "Library/Application Support" / bundle / "CefSwift/Default/History"
@@ -1146,6 +1194,9 @@ class MenuAudit:
                 for key, value in stored.items():
                     if marker in str(value):
                         raise RuntimeError("Private marker persisted in " + key)
+                if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
+                    record(self.out, self.events, "incognito_crash_passed",
+                           files_checked=check_private_marker(bundle, marker))
                 partial = Path.home() / "Downloads" / download_name
                 if partial.exists() and partial.stat().st_size >= total:
                     raise RuntimeError("Partial transfer was reported complete")
@@ -2206,24 +2257,8 @@ class MenuAudit:
                                                   for name in ("first", "second", "other")):
                         raise RuntimeError("Private URL persisted in " + key)
                 if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
-                    # Read only the disposable app's files after shutdown. Never log file contents.
-                    import mmap
-                    library = Path.home() / "Library"
-                    roots = (history.parents[2], library / "Caches" / bundle,
-                             library / "Saved Application State" / (bundle + ".savedState"),
-                             library / "Logs" / bundle)
-                    count = 0
-                    for root in roots:
-                        for path in root.rglob("*"):
-                            if path.is_symlink() or not path.is_file() or not path.stat().st_size:
-                                continue
-                            with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-                                if any(data.find(marker.encode(codec)) >= 0 for codec in ("utf8", "utf-16le")):
-                                    raise RuntimeError("Private marker found in " + path.name)
-                            count += 1
-                    if not count:
-                        raise RuntimeError("Missing disposable profile files")
-                    record(self.out, self.events, "incognito_storage_passed", files_checked=count)
+                    record(self.out, self.events, "incognito_storage_passed",
+                           files_checked=check_private_marker(bundle, marker))
 
             def library():
                 load("/meadow")

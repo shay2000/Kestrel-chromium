@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Windows run 50431350617 confirmed two tabs share storage but closing one closed the parent window. Detach the outgoing Alloy view before SwiftUI tears down its host. Darkened the entire start page. Recheck incognito-remaining-tab and incognito_storage_passed on the Mac runner. Build verification pending.
+Recheck tab close in Windows run 50432445524 at 4a5d627. Added forced termination and restart checks to the Reading audit. Verify incognito_crash_passed, incognito_storage_passed, mixed_session_passed and private_agent_access. The marker scan includes application support, cache, saved state, preferences and CEF debug log on disposable hosted Macs.
 
 ## Last verified build
 
