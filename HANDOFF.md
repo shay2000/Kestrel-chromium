@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 archive recovery
 
-Verified at 2e4d697 in [run 50427370346](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427370346). Sparkle rejected the mismatched bundle (3002) and installed the matching ZIP. Both passed offline binary, version, ID and profile checks. New tampered ZIP, interrupted retry, length mismatch and manual rollback checks await the focused runner. Inspect scripts/run_archive_fixture.py for the expected errors. The length case characterises Sparkle 2.10 behaviour.
+[Run 50427516516](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427516516) passed at `92412e1`. All 12 earlier controls and five installer cases passed. Sparkle rejected the mismatched ID and modified archive, retried a truncated download after error 2001 and preserved the synthetic profile through offline manual rollback and return. **Sparkle installed a signed ZIP despite a wrong declared length.** Next add staging preflight checks for identity and length and test the same-name case.
 
 Run `gh workflow run macos-updater.yml --ref main` for a focused Mac check. Both ZIPs use Candidate.app to force bundle ID matching. Same-name replacement remains separate.
 
