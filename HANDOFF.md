@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-User prioritised dark Incognito with the regular Kestrel layout and no Assistant. Added CefSwift guards for private console logging, downloads and new windows plus a memory-only context check. Patch applies twice on the pinned source. Next connect the check to PrivateBrowserView, implement per-window tabs and run Mac Windows diagnostics. Mac verification pending.
+Implemented dark Incognito with a private sidebar, tab switching, Incognito details in place of Assistant and one memory-only CEF context per window. No ordinary tab store. Swift tests cover per-window ownership and closure. Build pending. Next run the Windows audit and extend its storage checks.
 
 ## Last verified build
 

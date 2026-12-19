@@ -329,13 +329,14 @@ struct KestrelChromiumApp: CefSwiftApp {
 
         WindowGroup("Private Browsing", id: "private") {
             PrivateBrowserView(searchEngine: settings.searchEngine)
-                .preferredColorScheme(branding.colorScheme)
+                .preferredColorScheme(.dark)
                 .focusedSceneValue(\.isBrowserWindow, false)
                 .onAppear { mcpServer.control.revokeForPrivateWindow() }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
                     if BrowserWindowFocus.privateWindowActive { mcpServer.control.revokeForPrivateWindow() }
                 }
         }
+        .windowStyle(.hiddenTitleBar)
         .commandsRemoved()
         .handlesExternalEvents(matching: [])
         .defaultSize(width: 1000, height: 700)

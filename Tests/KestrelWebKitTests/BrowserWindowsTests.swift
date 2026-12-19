@@ -3,6 +3,37 @@ import XCTest
 @testable import KestrelWebKit
 
 final class BrowserWindowsTests: XCTestCase {
+    @MainActor
+    func testIncognitoSessionIsPerWindowAndNeverReopensClosedTabs() throws {
+        let first = IncognitoSession()
+        let other = IncognitoSession()
+        let original = try XCTUnwrap(first.selected)
+        XCTAssertFalse(first.profile === other.profile)
+        first.newTab()
+        let added = try XCTUnwrap(first.selected)
+        XCTAssertNotEqual(original.id, added.id)
+        XCTAssertTrue(original.model.options.profile === first.profile)
+        XCTAssertTrue(added.model.options.profile === first.profile)
+        XCTAssertFalse(original.model === added.model)
+        first.step(1)
+        XCTAssertEqual(first.selectedID, original.id)
+        first.step(-1)
+        XCTAssertEqual(first.selectedID, added.id)
+        first.select(other.selectedID)
+        XCTAssertEqual(first.selectedID, added.id)
+        first.close(added.id) { XCTFail("Other page is still open") }
+        XCTAssertEqual(first.selectedID, original.id)
+        first.select(added.id)
+        XCTAssertEqual(first.selectedID, original.id)
+        var closed = false
+        first.close(original.id) { closed = true }
+        XCTAssertTrue(closed)
+        first.end()
+        XCTAssertNil(first.selected)
+        XCTAssertTrue(first.pages.isEmpty)
+        XCTAssertEqual(other.pages.count, 1)
+    }
+
     func testPrivateNavigationDoesNotSearchForDisallowedAddresses() {
         for address in ["file:///tmp/document", "/tmp/document", "~/Downloads/page.html",
                         "data:text/html,hello", "javascript:alert(1)", "chrome://history", "mailto:person@example.org",
