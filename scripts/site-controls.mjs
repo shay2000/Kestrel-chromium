@@ -78,7 +78,7 @@ async function connect(port) {
 async function launch(profile, test) {
   const port = 18000 + Math.floor(Math.random()*10000);
   const child = spawn(app+'/Contents/MacOS/'+binary,['--kestrel-profile='+profile,'--kestrel-desktop-audit',
-    '--use-mock-keychain','--remote-debugging-port='+port],{stdio:'ignore'});
+    '--use-mock-keychain','--use-fake-device-for-media-stream','--remote-debugging-port='+port],{stdio:'ignore'});
   const exited = once(child,'exit');
   try {
     await wait('startup',async()=>{
@@ -165,6 +165,23 @@ async function deleteData(client,range,cancel=false) {
   })()`));
 }
 
+// Only test denials, using Chromium synthetic devices in a disposable profile.
+// Never accept a system prompt or request a display source.
+async function verifyBlockedMedia(client) {
+  for (const kind of ['audio','video']) {
+    const rejected = await client.evaluate(`(async()=>{
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({${kind}:true});
+        stream.getTracks().forEach(track=>track.stop());
+        return false;
+      } catch(error) {
+        return error.name==='NotAllowedError';
+      }
+    })()`);
+    assert(rejected,'Expected browser denial for blocked synthetic '+kind);
+  }
+}
+
 const primary = fixtureProfile(root);
 const other = fixtureProfile(root);
 const primaryData = sites.map(()=>randomUUID());
@@ -188,18 +205,26 @@ try {
     for (const site of sites) profile.history(site,true);
   }
   console.log('two_profile_seed_passed');
-  await launch(primary.id,async client=>{
-    await setPermissions(client,sites[0],'block');
-    await checkPermissions(client,sites[0],'denied');
-    await checkPermissions(client,sites[1],'prompt');
-  });
-  await launch(other.id,client=>verify(client,otherData));
-  await launch(primary.id,async client=>{
-    await checkPermissions(client,sites[0],'denied');
-    await setPermissions(client,sites[0],'default');
-    await checkPermissions(client,sites[0],'prompt');
-  });
-  await launch(primary.id,client=>verify(client,primaryData));
+  for (const [target,control,tokens,controlTokens,index] of [
+    [primary,other,primaryData,otherData,0],
+    [other,primary,otherData,primaryData,1],
+  ]) {
+    const site=sites[index];
+    await launch(target.id,async client=>{
+      await setPermissions(client,site,'block');
+      await checkPermissions(client,site,'denied');
+      await checkPermissions(client,sites[1-index],'prompt');
+    });
+    await launch(control.id,client=>verify(client,controlTokens));
+    await launch(target.id,async client=>{
+      await checkPermissions(client,site,'denied');
+      await verifyBlockedMedia(client);
+      await setPermissions(client,site,'default');
+      await checkPermissions(client,site,'prompt');
+    });
+    await launch(target.id,client=>verify(client,tokens));
+    console.log('blocked_media_and_profile_isolation_passed',index);
+  }
   console.log('permission_restart_reset_passed');
   await launch(primary.id,async client=>{
     await deleteData(client,'all time',true);
