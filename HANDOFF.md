@@ -1,16 +1,13 @@
 # Kestrel handoff
 
+Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
+
 ## Active checkpoint · R5 and privacy
 
-[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50483502749) passed at `2b4006c` with two distinct builds and seven launches. The test verified the original profile after truncated download, invalid signature, interrupted extraction, installation, manual rollback and return. Check runs 50484331683 and 50484334005 at b486cdc for the generated feed, identity rejection, no-update and small host cases.
-
-Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
-
-Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Track the timed deletion and device checks below.
-
-Quick deletion run 50483782921 passed at ab27225 using build 50477121864. The workflow now builds the current checkout. Two-profile replay now checks cookies, cache, local storage, history, bookmark and four permission types. 50483543147 passed both profile seeds plus block, restart and reset after switching from SIGTERM to Command-Q. Timed run 50484084703 at df7a17a checks both sides of the 15-minute boundary. Run 50484139060 stalled while exercising actual synthetic devices after a successful permission status check. Retest macos-privacy.yml with age_fixture=false after routing media to Chromium. The old CefSwift media callback handled requests before Chromium and mapped screen sharing to camera. Clients 50482472049 passed at 17904e1. Windows 50482469899 passed including native full screen and 1,445 files checked. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
-
-Permission sheets now show scheme, host and port. Only explicit Allow on the same selected document and window can grant access. Verify Swift tests and device denial on the hosted Mac.
+- [Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484331683) and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484334005) passed at `b486cdc`. The generated feed, identity guard and no-update checks passed. Both app revisions used the same disposable profile across seven launches, including interrupted extraction, manual rollback and return. See [replay criteria](docs/roadmap/NEXT.md#r5-archive-recovery).
+- [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482554365) at `dea49da` passed live extension isolation, profile history, image exception, native full screen and a 3,744-file private marker scan. [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482469899) and [Clients](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482472049) passed at `17904e1`.
+- Quick site control replay 50483782921 passed using build 50477121864. Check 50484084703 at `df7a17a` for the 16-minute control. Synthetic devices exposed a stall in 50484139060. The old CefSwift media callback preceded Chromium site policy and treated screen sharing as camera. `c7ea69e` defers media handling to Chromium. Both clean and cached patch checks passed.
+- Check `c7ea69e` runs 50484905249 (both profiles and synthetic media), 50484929249 (Windows), 50485142123 (packaged recovery) and 50484906063 (full build). Require both blocked_media_and_profile_isolation_passed events. Update artifact links once verified. Do not approve hardware prompts.
 
 ## Incognito · 1.3.2
 
@@ -18,7 +15,7 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864) at `3c90eee` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864/artifacts/17306260856).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482826489) at `8741d4f` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50482826489/artifacts/17308456221).
 
 The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed 19 cases including a Sparkle-generated 1.2.2 → 1.3.1 → no update sequence. The disposable app preserved its profile marker through offline relaunch, manual rollback and return. Repeat with `gh workflow run macos-updater.yml --ref main`.
 
