@@ -12,7 +12,8 @@ enum PrivateNavigation {
     static func destination(_ input: String, searchEngine: SearchEngine) -> URL? {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
         // Never send an unsupported scheme or a file path to a search provider.
-        guard !value.hasPrefix("/"), !value.hasPrefix("~/") else { return nil }
+        guard !["/", "~/", "./", "../", "\\"].contains(where: value.hasPrefix),
+              !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return nil }
         if let scheme = URLNormalisation.schemePrefix(in: value)?.lowercased() {
             let direct = ["http", "https"].contains(scheme)
                 ? URLNormalisation.explicitHTTPURL(from: value)
@@ -51,7 +52,7 @@ final class IncognitoSession: ObservableObject {
         }
     }
 
-    let profile: CefProfile
+    private(set) var profile: CefProfile?
     @Published private(set) var pages: [Page]
     @Published private(set) var selectedID: UUID
     @Published var showSidebar = true
@@ -68,6 +69,7 @@ final class IncognitoSession: ObservableObject {
     var selected: Page? { pages.first { $0.id == selectedID } }
 
     func newTab() {
+        guard let profile else { return }
         let page = Page(profile: profile)
         pages.append(page)
         selectedID = page.id
@@ -94,7 +96,12 @@ final class IncognitoSession: ObservableObject {
         pages.remove(at: index)
     }
 
-    func end() { pages.removeAll() }
+    func end() {
+        // SwiftUI may retain the scene after AppKit closes the window. The
+        // outgoing page hosts keep their own references through CEF teardown.
+        profile = nil
+        pages.removeAll()
+    }
 }
 
 struct PrivateBrowserView: View {
@@ -127,8 +134,8 @@ struct PrivateBrowserView: View {
         invalidAddress = false
         let id = page.id
         DispatchQueue.main.async { [weak session] in
-            guard let session, session.selectedID == id, let browser = session.selected?.model.browser,
-                  browser.usesPrivateProfile(session.profile) else { return }
+            guard let session, session.selectedID == id, let profile = session.profile,
+                  let browser = session.selected?.model.browser, browser.usesPrivateProfile(profile) else { return }
             browser.load(url)
         }
     }
@@ -235,9 +242,9 @@ struct PrivateBrowserView: View {
             VStack(spacing: 0) {
                 if let page = session.selected { toolbar(page) }
                 ZStack {
-                    if isolated {
+                    if isolated, let profile = session.profile {
                         ForEach(session.pages) { page in
-                            PrivatePage(page: page, profile: session.profile,
+                            PrivatePage(page: page, profile: profile,
                                         active: page.id == session.selectedID)
                         }
                     } else {
@@ -250,7 +257,7 @@ struct PrivateBrowserView: View {
         .background(Color(red: 0.065, green: 0.065, blue: 0.093))
         .frame(minWidth: 700, minHeight: 520)
         .background(PrivateWindowMarker(session: session).frame(width: 0, height: 0))
-        .onAppear { isolated = CefRuntime.shared.isAcceptingBrowsers && session.profile.hasMemoryOnlyContext }
+        .onAppear { isolated = CefRuntime.shared.isAcceptingBrowsers && session.profile?.hasMemoryOnlyContext == true }
         .onChange(of: session.selectedID) {
             editing = false
             invalidAddress = false
@@ -262,7 +269,7 @@ struct PrivateBrowserView: View {
         }
         .onChange(of: session.focusRequest) { focusAddress() }
         .onChange(of: session.selected?.address) {
-            if !editing { address = session.selected?.address ?? "" }
+            if !editing || session.pages.isEmpty { address = session.selected?.address ?? "" }
         }
     }
 }
@@ -341,7 +348,7 @@ private struct PrivateWindowMarker: NSViewRepresentable {
             NotificationCenter.default.addObserver(self, selector: #selector(beginEditing(_:)),
                 name: NSText.didBeginEditingNotification, object: nil)
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                MainActor.assumeIsolated { self?.handle(event) == true ? nil : event }
+                self?.handle(event) == true ? nil : event
             }
         }
 

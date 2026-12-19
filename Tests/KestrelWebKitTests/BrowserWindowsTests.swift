@@ -29,6 +29,8 @@ final class BrowserWindowsTests: XCTestCase {
         first.close(original.id) { closed = true }
         XCTAssertTrue(closed)
         first.end()
+        XCTAssertNil(first.profile)
+        first.newTab()
         XCTAssertNil(first.selected)
         XCTAssertTrue(first.pages.isEmpty)
         XCTAssertEqual(other.pages.count, 1)
@@ -36,6 +38,7 @@ final class BrowserWindowsTests: XCTestCase {
 
     func testPrivateNavigationDoesNotSearchForDisallowedAddresses() {
         for address in ["file:///tmp/document", "/tmp/document", "~/Downloads/page.html",
+                        "./private", "../private", "\\server\\name", "path\nsecret",
                         "data:text/html,hello", "javascript:alert(1)", "chrome://history", "mailto:person@example.org",
                         "https://person:secret@example.org", "https://", ""] {
             XCTAssertNil(PrivateNavigation.destination(address, searchEngine: .default), address)

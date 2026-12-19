@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Recheck tab close in Windows run 50432445524 at 4a5d627. Added forced termination and restart checks to the Reading audit. Verify incognito_crash_passed, incognito_storage_passed, mixed_session_passed and private_agent_access. The marker scan includes application support, cache, saved state, preferences and CEF debug log on disposable hosted Macs.
+Windows audit [50432445524](https://github.com/shay2000/Kestrel-chromium/actions/runs/50432445524) passed on 4a5d627. Incognito tabs shared temporary state, closing one kept its sibling alive, and 1,442 files contained no synthetic marker. Fresh windows were empty and the private agent check passed. New cleanup drops the session profile on close and rejects more path-like input. Verify the build and Reading crash replay on this revision.
 
 ## Last verified build
 
