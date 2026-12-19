@@ -2,6 +2,10 @@
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
+## In progress · R5 archive recovery
+
+Starting from `a33a24b`. Run `gh workflow run macos-updater.yml --ref main` for a focused hosted Mac check. Next add real ZIPs in `scripts/run_updater_fixture.py` and a disposable installer driver. Use the same alternate app filename in both archives so Sparkle 2.10 must match the bundle ID. Same-name replacements need a separate check. Preserve the 12 existing controls. No archive results yet.
+
 ## Last verified build
 
 The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414595059) at `a33a24b` passed on macOS 26.7.3 arm64 with Xcode 26.6. Of 685 Swift tests, 680 passed and five provider checks were skipped. All 12 updater scenarios passed. The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414593267) at the same revision passed recovery and all 16 Reading cases. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414595059/artifacts/17280171044).
