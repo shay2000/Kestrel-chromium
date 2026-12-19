@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 archive recovery
 
-[Mac run 50427370346](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427370346) passed at `2e4d697`. The 12 controls passed. Sparkle 2.10 rejected the alternate-name ZIP with the wrong ID (3002, no suitable install) and installed the matching ZIP. Both offline launches verified the exact executable, version, identifier and profile marker. All 41 Python tests passed locally including the new ZIP route check. Next test a modified ZIP against Sparkle’s own validation and rehearse rollback in scripts/run_archive_fixture.py.
+Verified at 2e4d697 in [run 50427370346](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427370346). Sparkle rejected the mismatched bundle (3002) and installed the matching ZIP. Both passed offline binary, version, ID and profile checks. New tampered ZIP, interrupted retry, length mismatch and manual rollback checks await the focused runner. Inspect scripts/run_archive_fixture.py for the expected errors. The length case characterises Sparkle 2.10 behaviour.
 
 Run `gh workflow run macos-updater.yml --ref main` for a focused Mac check. Both ZIPs use Candidate.app to force bundle ID matching. Same-name replacement remains separate.
 
