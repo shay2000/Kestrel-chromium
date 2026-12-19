@@ -34,17 +34,18 @@
 - (void)showDownloadInitiatedWithCancellation:(void (^)(void))cancel {}
 - (void)showDownloadDidReceiveExpectedContentLength:(uint64_t)length {}
 - (void)showDownloadDidReceiveDataOfLength:(uint64_t)length {}
-- (void)showDownloadDidStartExtractingUpdate { fprintf(stderr, "Extracting archive\n"); }
-- (void)showExtractionReceivedProgress:(double)progress {}
-- (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply {
-    // Stop this isolated driver after extraction, before authorising replacement.
+- (void)showDownloadDidStartExtractingUpdate {
+    fprintf(stderr, "Extracting archive\n");
+    // A stopped external host skips the ready-to-relaunch prompt. Interrupt
+    // the disposable driver at extraction, after the download has completed.
     if ([NSProcessInfo.processInfo.environment[@"KESTREL_INTERRUPT_STAGING"] isEqual:@"1"]) {
-        fprintf(stderr, "Interrupted at install handoff\n");
+        fprintf(stderr, "Interrupted at extraction\n");
         fflush(stderr);
         _Exit(5);
     }
-    reply(SPUUserUpdateChoiceInstall);
 }
+- (void)showExtractionReceivedProgress:(double)progress {}
+- (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply { reply(SPUUserUpdateChoiceInstall); }
 - (void)showInstallingUpdateWithApplicationTerminated:(BOOL)terminated retryTerminatingApplication:(void (^)(void))retry {}
 - (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched acknowledgement:(void (^)(void))done {
     done();

@@ -135,14 +135,14 @@ def exercise(root, home, server):
     try:
         for scenario, error in [("interrupted", "SUSparkleErrorDomain 2001 "),
                                 ("tampered-payload", "signature validation before unarchiving failed"),
-                                ("staging", "Interrupted at install handoff"),
+                                ("staging", "Interrupted at extraction"),
                                 ("valid", None)]:
             staging = scenario == "staging"
             server.scenario = "valid" if staging else scenario
             driver_env = dict(env, KESTREL_INTERRUPT_STAGING="1" if staging else "0")
             result = subprocess.run([root / "archive-driver"], env=driver_env, text=True,
                                     stderr=subprocess.PIPE, timeout=90)
-            print(result.stderr)
+            print(scenario, result.returncode, result.stderr)
             if error:
                 require(result.returncode == (5 if staging else 1) and error in result.stderr,
                         "unexpected " + scenario)
