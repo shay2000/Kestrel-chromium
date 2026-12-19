@@ -12,6 +12,7 @@ import threading
 import uuid
 import zipfile
 
+from check_update_archive import check_archive
 from run_updater_fixture import fixture, require
 
 
@@ -39,9 +40,9 @@ def prepare(root, home, server, scenario):
                     SUSignedFeedFailureExpirationInterval=0)
         build_probe(app, root / "original", info)
         # Sparkle searches by filename first. Force identifier matching in both cases.
-        candidate = home / "Candidate.app"
+        candidate = home / "incoming" / ("ArchiveProbe.app" if scenario == "same-name" else "Candidate.app")
         info.update(CFBundleVersion="2.0.0", CFBundleShortVersionString="2.0.0")
-        if scenario == "wrong-id":
+        if scenario in ("wrong-id", "same-name"):
             info["CFBundleIdentifier"] += ".different"
         build_probe(candidate, root / "updated", info)
         archive = home / "candidate.zip"
@@ -52,6 +53,18 @@ def prepare(root, home, server, scenario):
         with zipfile.ZipFile(archive, "a") as package:
             package.comment = b"fixture-A"
         server.set_archive(archive.read_bytes())
+        item, = fixture.appcast_fixture.validate_appcast(server.appcast_bytes.decode())
+        expected_error = {"wrong-id": "CFBundleIdentifier mismatch", "same-name": "CFBundleIdentifier mismatch",
+                          "bad-length": "enclosure length mismatch"}.get(scenario)
+        try:
+            check_archive(archive, length=item["length"], identifier=identifier,
+                          version=item["version"], display_version=item["short_version"])
+        except ValueError as error:
+            # Only deliberately invalid hosted fixtures may continue to signing.
+            require(expected_error and str(error) == expected_error, str(error))
+            print(f"Preflight rejected {scenario}: {error}", flush=True)
+        else:
+            require(expected_error is None, "preflight accepted invalid metadata")
         xml = server.appcast_bytes.decode().replace(
             "<enclosure ", '<enclosure sparkle:edSignature="__PAYLOAD_SIGNATURE__" ')
         request = dict(payload=base64.b64encode(server.payload_bytes).decode(), feed=xml)
@@ -63,7 +76,7 @@ def prepare(root, home, server, scenario):
         if scenario == "tampered":
             require(server.payload_bytes.endswith(b"fixture-A"), "ZIP comment missing")
             server.payload_bytes = server.payload_bytes[:-1] + b"B"
-    return app, identifier
+    return app, identifier, candidate
 
 
 def exercise(root, scenario):
@@ -72,7 +85,7 @@ def exercise(root, scenario):
         env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
         transport = scenario if scenario in ("interrupted", "bad-length") else "valid"
         with fixture.create_server(scenario=transport) as server:
-            app, identifier = prepare(root, home, server, scenario)
+            app, identifier, candidate = prepare(root, home, server, scenario)
             marker = home / "Library/Application Support" / identifier / "marker"
             marker.parent.mkdir(parents=True)
             token = uuid.uuid4().hex
@@ -88,8 +101,8 @@ def exercise(root, scenario):
                                          marker=token), "offline identity or profile mismatch")
                 require(marker.read_text() == token, "profile marker changed")
 
-            binaries = {name: (home / directory / "Contents/MacOS/ArchiveProbe").read_bytes()
-                        for name, directory in [("original", "ArchiveProbe.app"), ("updated", "Candidate.app")]}
+            binaries = {name: (bundle / "Contents/MacOS/ArchiveProbe").read_bytes()
+                        for name, bundle in [("original", app), ("updated", candidate)]}
             launch(False)
             backup = home / "backup/ArchiveProbe.app"
             shutil.copytree(app, backup)
@@ -116,6 +129,17 @@ def exercise(root, scenario):
             "wrong-id": "SUSparkleErrorDomain 3002 No suitable install",
             "tampered": "signature validation before unarchiving failed",
         }
+        if scenario == "same-name":
+            # Sparkle 2.10 looks for a filename match before comparing IDs.
+            # Characterise that behaviour only on a synthetic, disposable app.
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            require(result.returncode == 0 and info["CFBundleIdentifier"] == identifier + ".different"
+                    and info["CFBundleVersion"] == "2.0.0", "unexpected same-name installer result")
+            app.rename(home / "mismatched.app")
+            backup.rename(app)
+            launch(False)
+            print("Sparkle installed same-name mismatched ID. Original restored offline.", flush=True)
+            return
         if scenario in rejected:
             require(result.returncode == 1 and rejected[scenario] in result.stderr,
                     f"missing expected {scenario} validation failure")
@@ -138,5 +162,5 @@ def exercise(root, scenario):
 
 if __name__ == "__main__":
     require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted", "hosted runner required")
-    for case in ("wrong-id", "valid", "tampered", "interrupted", "bad-length"):
+    for case in ("wrong-id", "valid", "tampered", "interrupted", "bad-length", "same-name"):
         exercise(Path(sys.argv[1]), case)
