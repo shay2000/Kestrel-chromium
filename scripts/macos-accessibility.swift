@@ -466,11 +466,21 @@ if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contai
         }
         guard rows.count == 1 else { fail("Expected one Images row, found \(rows.count)") }
         let row = rows[0].1
-        buttons = lines.filter { label, box in
-            (label.hasPrefix("Allow") || label.hasPrefix("Block")) &&
-                box.minX > row.maxX && abs(box.midY - row.midY) < row.height
+        func imageChoices(_ labels: [(String, CGRect)]) -> [(String, CGRect)] {
+            labels.filter { label, box in
+                (label.hasPrefix("Allow") || label.hasPrefix("Block")) &&
+                    box.minX > row.maxX && abs(box.midY - row.midY) < row.height
+            }
         }
-        guard buttons.count == 1 else { fail("Ambiguous Images selection") }
+        buttons = imageChoices(lines)
+        if buttons.isEmpty {
+            // Vision sometimes omits the dropdown text at desktop scale.
+            // Re-read the same row and preserve the one-target requirement.
+            let region = CGRect(x: row.maxX, y: row.midY - 1.5 * row.height,
+                                width: 1 - row.maxX, height: 3 * row.height)
+            buttons = imageChoices(try croppedLabels(url, in: region))
+        }
+        guard buttons.count == 1 else { fail("Expected one Images selection, found \(buttons.count)") }
     }
     if words.contains("kestrel"), matchesPrompt || imageSetting, buttons.count == 1 {
         let screen = CGDisplayBounds(CGMainDisplayID())

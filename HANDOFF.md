@@ -4,11 +4,11 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Dark Incognito and per-window sessions passed [Windows 50432445524](https://github.com/shay2000/Kestrel-chromium/actions/runs/50432445524) after fixing child teardown. Full build 50433519343, Reading 50433518717 and Clients 50433538104 at ab99219 pending. Latest scanner tests pass locally (48 total). Check incognito_crash_passed and incognito_storage_passed, then update roadmap and README.
+The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50433618308 passed private checks but missed the Images selection in OCR. Retrying the same row on a cropped screenshot. Verify the Windows rerun before closing this item. All 48 Python tests passed.
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427923614) at `269fa96` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 680 passes, five skips and zero failures. All 45 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427923614/artifacts/17285647432).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343) at `ab99219` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343/artifacts/17287499553).
 
 The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed 19 cases including a Sparkle-generated 1.2.2 → 1.3.1 → no update sequence. The disposable app preserved its profile marker through offline relaunch, manual rollback and return. Repeat with `gh workflow run macos-updater.yml --ref main`.
 
