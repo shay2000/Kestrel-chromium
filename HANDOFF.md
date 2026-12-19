@@ -2,13 +2,13 @@
 
 ## Active checkpoint · R5 and privacy
 
-[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50483502749) passed at `2b4006c` with two distinct builds and seven launches. The test verified the original profile after truncated download, invalid signature, interrupted extraction, installation, manual rollback and return. Replay `gh workflow run macos-recovery.yml --ref main` for the new generated feed, identity rejection and no-update checks.
+[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50483502749) passed at `2b4006c` with two distinct builds and seven launches. The test verified the original profile after truncated download, invalid signature, interrupted extraction, installation, manual rollback and return. Check runs 50484331683 and 50484334005 at b486cdc for the generated feed, identity rejection, no-update and small host cases.
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
-Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Two-profile permission/reset and deletion replay still pending.
+Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Track the timed deletion and device checks below.
 
-Quick deletion run 50483782921 passed at ab27225 using build 50477121864. The workflow now builds the current checkout. Two-profile replay now checks cookies, cache, local storage, history, bookmark and four permission types. 50483543147 passed both profile seeds plus block, restart and reset after switching from SIGTERM to Command-Q. Timed run 50484084703 at df7a17a checks both sides of the 15-minute boundary. Run macos-privacy.yml with age_fixture=false on this checkpoint for both directions of profile isolation and blocked synthetic device calls. Clients 50482472049 passed at 17904e1. Windows 50482469899 passed including native full screen and 1,445 files checked. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
+Quick deletion run 50483782921 passed at ab27225 using build 50477121864. The workflow now builds the current checkout. Two-profile replay now checks cookies, cache, local storage, history, bookmark and four permission types. 50483543147 passed both profile seeds plus block, restart and reset after switching from SIGTERM to Command-Q. Timed run 50484084703 at df7a17a checks both sides of the 15-minute boundary. Run 50484139060 checks both directions of profile isolation and blocked synthetic device calls. Clients 50482472049 passed at 17904e1. Windows 50482469899 passed including native full screen and 1,445 files checked. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
 
 Permission sheets now show scheme, host and port. Only explicit Allow on the same selected document and window can grant access. Verify Swift tests and device denial on the hosted Mac.
 

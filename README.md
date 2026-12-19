@@ -4,6 +4,8 @@
 
 [1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864/artifacts/17305573196) · [Changes](CHANGELOG.md)
 
+**Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
+
 **Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.
 
 Tabs in one private window share temporary cookies and site storage. Other private windows and ordinary profiles stay separate. Private pages stay out of Kestrel history, suggestions, recently closed tabs, workspace saves and session restore. Downloads and pop-ups are disabled. Opening or focusing a private window revokes agent page access.

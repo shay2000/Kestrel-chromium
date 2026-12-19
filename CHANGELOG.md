@@ -2,6 +2,9 @@
 
 ## Staged for later milestones
 
+- Open site permissions, stored data and time-based deletion for the current profile from Settings → Privacy.
+- Show the requesting origin in permission prompts and reject approvals if the document, selected tab or window no longer matches.
+
 - Add dark Incognito windows with temporary tabs, a private address field and an Incognito control in place of Assistant. Share in-memory site data only within one window and suppress private page console logging.
 
 - End local agent access when opening or focusing a private window. Returning to Personal requires a new grant, even when automatic page access was enabled.
