@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**First task on a hosted Mac or Linux checkout with Actions access — R5.** R1–R4 have passing evidence on the candidate SHA. Start the first outstanding compatibility check from the milestone guides. Leave browser behaviour alone until a test shows a defect.
+**Next task · R5 / 1.3.1** — Test wrong-bundle rejection and offline recovery in a disposable Mac app. Go to [R5](#r5-archive-recovery) for the files and pass criteria. R1–R4 have passing evidence. Leave browser behaviour alone until a test shows a defect.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
@@ -12,9 +12,15 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 | R2 | Recover a mixed session while excluding private state | Same script, separate scenario | **Passed** at `7c38e07`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50294548172), `mixed_ordinary_passed` and `mixed_session_passed`, private marker absent and partial download incomplete |
 | R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | **Passed** at `6074aa0`: [Full settings run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313), eight stages across restore and opt-out modes, `upgrade_rehearsal_passed` |
 | R4 | Rehearse the candidate and list remaining release blockers | [Release rehearsal report](../RELEASE_REHEARSAL_2026-12-18.md) | **Passed** at `6074aa0`: [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) and [diagnostic](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) share the SHA; 682 tests, five named skips, zero failures, DMG checksum verified |
-| R5 | Start the first outstanding compatibility check | [Update inventory](../UPDATE_CONFIGURATION_2026-12-18.md), [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Extension matrix passed at `79fad51`; [update inventory](../UPDATE_CONFIGURATION_2026-12-18.md) at `6074aa0` found the configured feed unreachable and added an offline consistency test. Kilo-assisted work added a `DEBUG`-only updater feed seam, a loopback appcast generator/validator and a loopback HTTP fixture server; local checks are 37 Python, 3 filtered Swift and 4 disposable-host scenarios. The loopback-server commit `117865c` passed [hosted build 50363692590](https://github.com/shay2000/Kestrel-chromium/actions/runs/50363692590) with 685 Swift tests, five skips and zero failures. The disposable-host commit `ab26013` passed [hosted build 50373687066](https://github.com/shay2000/Kestrel-chromium/actions/runs/50373687066), including all four scenario checks on the runner. Feed precedence, valid/no-update/missing-feed decisions and bad-length appcast acceptance are evidenced; signed updates, download-time enforcement, installation and profile recovery remain open. See [the Kilo work log](../R5_KILO_WORK_LOG_2026-12-18.md). |
+| R5 | Verify update installation and recovery | [Update inventory](../UPDATE_CONFIGURATION_2026-12-18.md), [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Extension matrix passed at `79fad51`. [Mac run at `d8d5a5a`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50403755295) covers signed feed decisions, interrupted download and retry. The harness verifies cached bytes before extraction. Installation and profile recovery remain open. |
 
 Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
+
+## Recovery regression check · 19 December 2026
+
+[Reading at `a33a24b`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414593267) passed with [79 screenshots and a clean result.json](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414593267/artifacts/17279708617). The session comparison rejects malformed sidebar and split orientation flags. The log confirms clean and crash identity, 200 restored pages, four ordinary pages and one pin in mixed recovery, an absent private marker and an incomplete partial transfer.
+
+All 16 Reading cases passed. Earlier runner screenshots showed [missing OCR labels](https://github.com/shay2000/Kestrel-chromium/actions/runs/50406393307), [Connections already selected](https://github.com/shay2000/Kestrel-chromium/actions/runs/50409304919) and [a late Save sheet](https://github.com/shay2000/Kestrel-chromium/actions/runs/50411585257). The audit now retries small labels on a crop, recognises a restored Connections panel and waits for Save without repeating the PDF click. It still checks the actual image requests, revoked grant and saved PDF contents.
 
 ## R1 · Compare identity across relaunch
 
@@ -63,7 +69,15 @@ Retain the current media preference check. The existing upgrade step explicitly 
 
 **R4 passed** in [the release rehearsal report](../RELEASE_REHEARSAL_2026-12-18.md). Candidate `6074aa0` has matching [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) and [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) runs, 682 tests with the same five named skips and zero failures, 178 screenshots at 1920 × 1200, artifact IDs and a recomputed DMG checksum. The previous verified build had 677 passes; no Swift test file changed in that range, so the difference is test-discovery count movement rather than added Swift coverage. The report records ad-hoc signing only and leaves Developer ID, notarisation, Gatekeeper and signed updates explicitly open.
 
-R5 update configuration was inventoried in [the 18 December report](../UPDATE_CONFIGURATION_2026-12-18.md): the built 1.2.2 app targets the Chromium repository feed, but that feed returns Not Found and no release exists. The source plist now matches the built feed, an offline test checks feed/key/bundle/version assignments, and [the Kilo work log](../R5_KILO_WORK_LOG_2026-12-18.md) records the feed seam, loopback appcast generator, loopback HTTP server and disposable host implementation. The host proved feed precedence and valid/no-update/missing-feed decisions with a throwaway bundle; next test signed appcast acceptance and rejection, download-time enforcement, interrupted download, installation and profile recovery. Keep signing, publishing and live account changes separate. Continue in milestone order through private tabs and permissions, extensions, downloads, navigation, real sites and accessibility, then organisation. For each row, use the specific fixture and acceptance criteria in the linked guide before changing implementation.
+### R5 archive recovery
+
+The [update inventory](../UPDATE_CONFIGURATION_2026-12-18.md) records the missing appcast and [fixture results](../UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks). Keep the shipped URL and public key unchanged. Use disposable keys, loopback and a fresh temporary home.
+
+1. Start in `scripts/run_updater_fixture.py`. Keep all 12 existing scenarios and add a separate archive test with a known profile marker. Build two test archives with matching versions and valid test signatures. Change only the bundle identity for the negative case.
+2. In `scripts/updater_fixture_host/`, keep the existing stop before extraction for inert payloads. Permit installer testing only for the disposable app. Prove that the valid archive upgrades it and the wrong bundle fails for the expected reason.
+3. Relaunch offline. Compare the installed bundle ID, version and marker contents with the expected values in each case. Capture the installer error, relaunch result and tested SHA in the Mac log. A download callback alone cannot pass this check.
+
+Then follow [1.3.1](130-132.md) for packaged recovery and remaining distribution checks. Keep publishing, release signing and live accounts separate.
 
 ## Work requiring a different environment or decision
 
