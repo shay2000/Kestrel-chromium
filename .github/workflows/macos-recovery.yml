@@ -29,7 +29,9 @@ jobs:
           baseline=3c90eeede0b180478562bbe79b4e53477931c72f
           git fetch --no-tags --depth=1 origin "$baseline"
           git checkout --detach "$baseline"
-          KESTREL_BUILD_DIR="$RUNNER_TEMP/baseline" ./build.sh release
+          ./build.sh release
+          mkdir "$RUNNER_TEMP/baseline"
+          mv build/Kestrel.app "$RUNNER_TEMP/baseline/"
           git checkout --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Run Sparkle against isolated copies of the packaged browser
