@@ -75,7 +75,7 @@ Retain the current media preference check. The existing upgrade step explicitly 
 
 [Generated appcast ordering](../UPDATE_CONFIGURATION_2026-12-18.md#generated-feed-ordering) passed at `ff59c0f`. Keep the 19 hosted checks.
 
-[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484331683) passed at `b486cdc` on 19 December 2026. Repeat with `gh workflow run macos-recovery.yml --ref main`. The runner builds baseline `3c90eee` and the workflow revision. `scripts/packaged_recovery.py` stages copies with a unique test identifier, synthetic version numbers, a loopback feed and an ephemeral signing key. Keep the ArchiveProbe allowlist intact.
+[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50485142123) passed at `c7ea69e` on 19 December 2026. Repeat with `gh workflow run macos-recovery.yml --ref main`. The runner builds baseline `3c90eee` and the workflow revision. `scripts/packaged_recovery.py` stages copies with a unique test identifier, synthetic version numbers, a loopback feed and an ephemeral signing key. Keep the ArchiveProbe allowlist intact.
 
 Check `packaged_identity_guard_passed` for rejection of the wrong expected ID and `packaged_no_update_passed` for no update on the installed version. Require seven `packaged_profile_passed` events in order — original, interrupted download, tampered payload, interrupted extraction, upgraded, manual rollback and return. Each launch verifies the signed app seal, executable digest, profile root, seeded bookmark, tab IDs, split layout and live right-pane selection. A failure before installation must leave the baseline launchable. Never reseed between stages.
 
