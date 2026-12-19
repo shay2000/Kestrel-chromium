@@ -90,8 +90,13 @@ async function launch(profile, test) {
     const client = await connect(port);
     try { await test(client); } finally { client.close(); }
   } finally {
-    child.kill('SIGTERM');
-    await exited;
+    const timeout = setTimeout(()=>child.kill('SIGKILL'),15000);
+    try {
+      if (child.exitCode===null && child.signalCode===null)
+        execFileSync(root+'/ax',[String(child.pid),'native-keycode','12','command']);
+      const [code] = await exited;
+      assert.equal(code,0,'Expected clean browser shutdown');
+    } finally { clearTimeout(timeout); }
   }
 }
 
@@ -121,11 +126,12 @@ async function setPermissions({navigate,evaluate},site,value) {
 async function inspect(client) {
   for (const address of [details(sites[0]),clear]) {
     await client.navigate(address);
+    await delay(1600);
     // Diagnostic control identifiers only. Never record page or permission values.
     console.log(await client.evaluate(`(()=>{
       ${controls}
-      return all().filter(e=>e.getClientRects().length && (e.matches('settings-checkbox,cr-button,cr-chip,cr-tab-box,cr-radio-button,cr-action-menu,cr-menu-selector,button') || /timeRange|timePeriod|clearStorage/i.test(e.id)))
-        .map(e=>[e.tagName,e.id,e.className,e.pref?.key||'',e.getRootNode().host?.id].join(':')).slice(-32)
+      return all().filter(e=>e.getClientRects().length && (e.matches('settings-checkbox,cr-button,cr-chip,cr-tab-box,cr-radio-button,cr-action-menu,cr-menu-selector,button,cr-icon-button,site-details,site-data,site-data-entry,cr-link-row') || /timeRange|timePeriod|clearStorage/i.test(e.id)))
+        .map(e=>[e.tagName,e.id,e.className,e.matches('cr-chip')?e.textContent.trim():'',e.pref?.key||'',e.getRootNode().host?.id].join(':')).slice(-32)
     })()`));
   }
 }
@@ -143,7 +149,10 @@ async function verify(client, tokens) {
 try {
   for (const [profile,tokens] of [[other,otherData],[primary,primaryData]]) {
     await launch(profile.id,async client=>{
-      for (const [i,site] of sites.entries()) await seedSite(client,site,tokens[i]);
+      for (const [i,site] of sites.entries()) {
+        await seedSite(client,site,tokens[i]);
+        await delay(700);
+      }
       if (profile===other) await inspect(client);
       await verify(client,tokens);
     });

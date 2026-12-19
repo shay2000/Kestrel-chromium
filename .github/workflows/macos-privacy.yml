@@ -26,4 +26,5 @@ jobs:
           ditto -x -k "$root/Kestrel-Chromium-macOS.zip" "$root"
           codesign --verify --deep --strict "$root/Kestrel.app"
           swiftc scripts/seed-macos-preferences.swift -o "$root/prefs"
+          swiftc scripts/macos-accessibility.swift -o "$root/ax"
           node scripts/site-controls.mjs "$root"

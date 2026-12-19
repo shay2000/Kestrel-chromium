@@ -32,7 +32,11 @@ export function fixtureProfile(root) {
     if (!['127.0.0.1','localhost'].includes(address.hostname)) throw Error('Expected local fixture');
     const count = execFileSync('sqlite3',['-readonly',db,
       "SELECT COUNT(*) FROM urls WHERE url='"+address.href+"';"],{encoding:'utf8'});
-    if (Boolean(Number(count))!==present) throw Error('Visit history mismatch');
+    if (Boolean(Number(count))!==present) {
+      const rows=execFileSync('sqlite3',['-readonly',db,
+        "SELECT COUNT(*) FROM urls WHERE url LIKE '"+address.origin+"/%';"],{encoding:'utf8'});
+      throw Error('Visit history mismatch for '+address.hostname+' (fixture count '+rows.trim()+')');
+    }
   }
   return {id,verifyBookmark,history};
 }
