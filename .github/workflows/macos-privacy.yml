@@ -1,0 +1,29 @@
+name: macOS site control replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  privacy:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: Kestrel-Chromium-macOS
+          github-token: ${{ github.token }}
+          run-id: 50477121864
+          path: ${{ runner.temp }}/package
+      - name: Exercise native Chromium controls on disposable profiles
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/package"
+          ditto -x -k "$root/Kestrel-Chromium-macOS.zip" "$root"
+          codesign --verify --deep --strict "$root/Kestrel.app"
+          swiftc scripts/seed-macos-preferences.swift -o "$root/prefs"
+          node scripts/site-controls.mjs "$root"
