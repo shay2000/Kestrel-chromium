@@ -557,6 +557,17 @@ let matches = nodes.filter { node in
 }
 let output: Any
 switch arguments[2] {
+case "fullscreen-state":
+    guard let focusedWindow, CFEqual(focusedWindow, window),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          let bounds = frame(window),
+          let full = attribute(window, "AXFullScreen") as? NSNumber else {
+        fail("Missing frontmost window or native full-screen state")
+    }
+    let display = CGDisplayBounds(CGMainDisplayID())
+    output = ["full": full.boolValue, "width": bounds.width, "height": bounds.height,
+              "coversDisplay": abs(bounds.width - display.width) < 2 &&
+                  abs(bounds.height - display.height) < 2]
 case "window-bounds":
     guard let bounds = frame(window) else { fail("No window frame") }
     output = ["x": bounds.minX, "y": bounds.minY, "width": bounds.width, "height": bounds.height,

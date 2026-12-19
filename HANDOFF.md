@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50433618308 passed private checks but missed the Images selection in OCR. Retrying the same row on a cropped screenshot. Verify the Windows rerun before closing this item. All 48 Python tests passed.
+The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50433618308 passed private checks but missed the Images selection in OCR. Rechecking the same row on a cropped screenshot. Also verify native full-screen entry, tab selection, closing a tab and return to windowed mode. Inspect incognito_fullscreen_passed and the full-screen screenshots. All 48 Python tests passed.
 
 ## Last verified build
 

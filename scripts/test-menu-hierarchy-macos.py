@@ -2216,8 +2216,20 @@ class MenuAudit:
                     self.wait(lambda: f"/stores/{name}/{has_data}/{has_data}" in visits,
                               "private IndexedDB and cache storage " + name)
 
+                def fullscreen(enabled):
+                    def settled():
+                        state = helper_call(self.helper, self.pid, "fullscreen-state")
+                        if state["full"] == enabled and (not enabled or state["coversDisplay"]):
+                            return state
+                        return False
+
+                    self.key(3, "command,control")
+                    return self.wait(settled, "native full screen " + str(enabled), timeout=12)
+
                 self.key(17, "command")
                 screen("incognito-new-tab", "Private Browsing", "Incognito")
+                full = fullscreen(True)
+                screen("incognito-fullscreen", "Private Browsing", "Incognito")
                 probe("shared", "other", "false")
                 screen("incognito-tabs", "Storage test")
                 self.key(18, "command")  # Select the first tab and close only that tab.
@@ -2225,6 +2237,12 @@ class MenuAudit:
                 self.key(13, "command")
                 screen("incognito-remaining-tab", "Storage test")
                 probe("remaining", "shared", "true")
+                if not helper_call(self.helper, self.pid, "fullscreen-state")["full"]:
+                    raise RuntimeError("Closing a private tab left full screen")
+                fullscreen(False)
+                screen("incognito-exit-fullscreen", "Storage test")
+                record(self.out, self.events, "incognito_fullscreen_passed",
+                       width=full["width"], height=full["height"])
                 # Both windows are open. Closing the second must not clear the first.
                 self.key(13, "command")
                 time.sleep(0.9)
