@@ -7,6 +7,10 @@ test "$(git -C "$CHECKOUT" rev-parse HEAD)" = "$PIN" || {
   echo "error: CefSwift lifecycle patch requires the reviewed pinned revision $PIN" >&2
   exit 1
 }
+MEDIA="$ROOT/patches/cefswift-media-policy.patch"
+if git -C "$CHECKOUT" apply --reverse --check "$MEDIA" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --reverse "$MEDIA"
+fi
 # The privacy callbacks overlap the lifecycle patch. Peel this exact layer
 # before verifying the pinned base and reapply it last on cached checkouts.
 INCOGNITO="$ROOT/patches/cefswift-incognito.patch"
@@ -42,3 +46,6 @@ fi
 
 git -C "$CHECKOUT" apply --check "$INCOGNITO"
 git -C "$CHECKOUT" apply "$INCOGNITO"
+
+git -C "$CHECKOUT" apply --check "$MEDIA"
+git -C "$CHECKOUT" apply "$MEDIA"

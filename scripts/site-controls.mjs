@@ -88,7 +88,14 @@ async function launch(profile, test) {
     await delay(1500);
     execFileSync('open',['-a',app,sites[0]+'/start']);
     const client = await connect(port);
-    try { await test(client); } finally { client.close(); }
+    try {
+      await test(client);
+    } catch (error) {
+      // Keep the first failure visible even if a modal prompt prevents quit.
+      console.error('Site check failed:',error.message);
+      execFileSync(root+'/ax',[String(child.pid),'native-keycode','53']);
+      throw error;
+    } finally { client.close(); }
   } finally {
     const timeout = setTimeout(()=>child.kill('SIGKILL'),15000);
     try {
@@ -169,6 +176,7 @@ async function deleteData(client,range,cancel=false) {
 // Never accept a system prompt or request a display source.
 async function verifyBlockedMedia(client) {
   for (const kind of ['audio','video']) {
+    console.log('Checking blocked synthetic '+kind);
     const rejected = await client.evaluate(`(async()=>{
       try {
         const stream = await navigator.mediaDevices.getUserMedia({${kind}:true});

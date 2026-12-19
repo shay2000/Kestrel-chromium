@@ -1,0 +1,36 @@
+--- a/Sources/CefKit/BrowserClient.swift
++++ b/Sources/CefKit/BrowserClient.swift
+@@ -663,29 +663,8 @@
+     private func makePermissionHandler() {
+         let handler = cefAllocate(cef_permission_handler_t.self, owner: self)
+-        handler.pointee.on_request_media_access_permission = {
+-            handlerSelf, browser, frame, requestingOrigin, requestedPermissions, callback in
+-            defer { cefRelease(browser.map(UnsafeMutableRawPointer.init)) }
+-            cefRelease(frame.map(UnsafeMutableRawPointer.init))
+-            guard let callback else { return 0 }
+-            let kinds = CefPermissionKind.fromMediaTypes(requestedPermissions)
+-            let request = CefPermissionRequest(kinds: kinds, origin: CefStringUtil.string(from: requestingOrigin))
+-            let handled = BrowserClientCallbacks.run(handlerSelf, browser: browser, default: Int32(0)) { _, cefBrowser in
+-                let promptID = CefRuntime.shared.beginPrompt()
+-                var resolved = false
+-                let completion: @MainActor (CefPermissionDecision) -> Void = { decision in
+-                    guard !resolved else { return }
+-                    resolved = true
+-                    if decision == .allow { callback.pointee.cont?(callback, kinds.mediaMask(within: requestedPermissions)) }
+-                    else { callback.pointee.cancel?(callback) }
+-                    cefRelease(UnsafeMutableRawPointer(callback))
+-                    CefRuntime.shared.endPrompt(promptID)
+-                }
+-                if cefBrowser.delegate?.browser(cefBrowser, requestsPermission: request, completion: completion) == true { return 1 }
+-                completion(cefBrowser.delegate?.browser(cefBrowser, requestsPermission: request) ?? .deny)
+-                return 1
+-            }
+-            if handled == 0 { cefRelease(UnsafeMutableRawPointer(callback)) }
+-            return handled
+-        }
++        // Let Chromium apply the requesting profile's media rules and use its
++        // display-source picker. Intercepting the earlier media callback can
++        // prompt even for a blocked device and conflates camera with screen.
++        // CEF denies media by default in Alloy (private windows).
+         handler.pointee.on_show_permission_prompt = {
+             handlerSelf, browser, _, requestingOrigin, requestedPermissions, callback in
