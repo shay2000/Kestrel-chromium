@@ -23,6 +23,15 @@ jobs:
           path: .build
           restore-keys: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-
           key: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-${{ hashFiles('Package.swift', 'KestrelChromium/**/*.swift', 'KestrelWebKit/**/*.swift', 'build.sh', 'patches/**') }}
+      - name: Package the last verified Incognito baseline
+        run: |
+          set -euo pipefail
+          baseline=3c90eeede0b180478562bbe79b4e53477931c72f
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git checkout --detach "$baseline"
+          KESTREL_BUILD_DIR="$RUNNER_TEMP/baseline" ./build.sh release
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Run Sparkle against isolated copies of the packaged browser
         run: |
           set -euo pipefail

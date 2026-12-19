@@ -1,4 +1,5 @@
 """Hosted Sparkle rehearsal with two disposable versions of the packaged app."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,12 +15,23 @@ from run_archive_fixture import fixture, prepare, require
 from session_snapshot import compare_sessions
 
 
+def baseline():
+    return Path(os.environ["RUNNER_TEMP"]) / "baseline/Kestrel.app"
+
+
+def digest(app):
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
+    return hashlib.sha256(binary.read_bytes()).digest()
+
+
 def packaged(root, home, server, scenario, key, current, target):
     identifier = "com.shayprasad.Kestrel.ArchiveProbe." + uuid.uuid4().hex
     app = home / "ArchiveProbe.app"
     incoming = home / "incoming/ArchiveProbe.app"
     for path, version in [(app, current), (incoming, target)]:
-        subprocess.run(["ditto", "build/Kestrel.app", path], check=True)
+        source = baseline() if version == current else Path("build/Kestrel.app")
+        subprocess.run(["ditto", source, path], check=True)
         plist = path / "Contents/Info.plist"
         info = plistlib.loads(plist.read_bytes())
         require(info["CFBundleIdentifier"] == "com.shayprasad.Kestrel", "unexpected build")
@@ -49,7 +61,9 @@ def visible(rows):
 
 def exercise(root, home, server):
     env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), KESTREL_STAGE_ORDERING="0")
-    app, bundle, _ = prepare(root, home, server, "valid", packaged)
+    require(digest(baseline()) != digest(Path("build/Kestrel.app")), "expected distinct browser builds")
+    app, bundle, incoming = prepare(root, home, server, "valid", packaged)
+    expected = {"1.0.0": digest(app), "2.0.0": digest(incoming)}
     backup = home / "backup/ArchiveProbe.app"
     subprocess.run(["ditto", app, backup], check=True)
     profile, left, right = [str(uuid.uuid4()).upper() for _ in range(3)]
@@ -73,6 +87,7 @@ def exercise(root, home, server):
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         require(info["CFBundleIdentifier"] == bundle and
                 info["CFBundleVersion"] == info["CFBundleShortVersionString"] == version, stage)
+        require(digest(app) == expected[version], "unexpected installed browser executable")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
         binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
         with subprocess.Popen([binary, "--kestrel-desktop-audit", "--use-mock-keychain",

@@ -2,13 +2,13 @@
 
 ## Active checkpoint · R5 and privacy
 
-Recovery run 50482341475 passed six launches on 5a7c940. Run 50482870576 at 8741d4f adds interrupted staging. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. It uses synthetic version labels on two copies of one packaged build. It interrupts the driver after extraction before permission to replace, separate from truncated download and rejected signature. No simulation of power loss during filesystem swap. All 50 Python tests pass.
+Recovery run 50482341475 passed six launches on 5a7c940. Run 50482870576 at 8741d4f adds interrupted staging. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. The first rehearsals used two copies of one build. The latest workflow builds 3c90eee and the current commit separately and compares executable digests on each launch. Only the disposable copies use synthetic version labels. It interrupts the driver after extraction before permission to replace, separate from truncated download and rejected signature. No simulation of power loss during filesystem swap. All 50 Python tests pass.
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
 Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Two-profile permission/reset and deletion replay still pending.
 
-Hosted discovery in macos-privacy.yml uses build 50477121864 to identify Chromium controls in a synthetic profile. Two-profile replay now checks cookies, cache, local storage, history, bookmark and four permission types. Run macos-privacy.yml and implement deletion using observed control identifiers. Pin the new passing build when available. Windows 50482469899 and Clients 50482472049 started at 17904e1. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
+Hosted discovery in macos-privacy.yml uses build 50477121864 to identify Chromium controls in a synthetic profile. Two-profile replay now checks cookies, cache, local storage, history, bookmark and four permission types. Run macos-privacy.yml and implement deletion using observed control identifiers. Pin the new passing build when available. Clients 50482472049 passed at 17904e1. Windows 50482469899 pending. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
 
 Permission sheets now show scheme, host and port. Only explicit Allow on the same selected document and window can grant access. Verify Swift tests and device denial on the hosted Mac.
 
