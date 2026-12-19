@@ -46,4 +46,6 @@ jobs:
           swiftc scripts/updater_fixture_host/FixtureSigning.swift -o "$root/fixture-signing"
           clang -fobjc-arc -fmodules -F "$(dirname "$framework")" -framework Sparkle -framework AppKit \
             -Wl,-rpath,"$(dirname "$framework")" scripts/updater_fixture_host/ArchiveDriver.m -o "$root/archive-driver"
+          export SPARKLE_GENERATOR="$(find "$PWD/.build/artifacts" -type f -path '*/bin/generate_appcast' -print -quit)"
+          test -x "$SPARKLE_GENERATOR"
           python3 -u scripts/packaged_recovery.py "$root"

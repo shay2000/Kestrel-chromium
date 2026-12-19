@@ -20,7 +20,7 @@ def require(condition, message):
 
 def crypto(helper, payload, **fields):
     fields["payload"] = base64.b64encode(payload).decode("ascii")
-    return subprocess.check_output([helper], input=json.dumps(fields), text=True, timeout=10).strip()
+    return subprocess.check_output([helper], input=json.dumps(fields), text=True, timeout=120).strip()
 
 
 def sign_fixture(server, helper, scenario):

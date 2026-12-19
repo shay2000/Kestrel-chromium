@@ -2,7 +2,7 @@
 
 ## Active checkpoint · R5 and privacy
 
-Recovery run 50482341475 passed six launches on 5a7c940. 50482870576 exposed a skipped ready-to-relaunch callback for a stopped target. 50483027652 exposed a SwiftPM sandbox restriction on external output. Build in the workspace before moving the baseline. Check 50483502749 for separate builds and extraction interruption. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. The first rehearsals used two copies of one build. The latest workflow builds 3c90eee and the current commit separately and compares executable digests on each launch. Only the disposable copies use synthetic version labels. It interrupts the driver at extraction start, separate from truncated download and rejected signature. No simulation of power loss during filesystem swap. All 50 Python tests pass.
+[Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50483502749) passed at `2b4006c` with two distinct builds and seven launches. The test verified the original profile after truncated download, invalid signature, interrupted extraction, installation, manual rollback and return. Replay `gh workflow run macos-recovery.yml --ref main` for the new generated feed, identity rejection and no-update checks.
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
@@ -22,7 +22,7 @@ The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/5
 
 The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed 19 cases including a Sparkle-generated 1.2.2 → 1.3.1 → no update sequence. The disposable app preserved its profile marker through offline relaunch, manual rollback and return. Repeat with `gh workflow run macos-updater.yml --ref main`.
 
-**Resume after Incognito** — [Rehearse packaged Kestrel recovery](docs/roadmap/NEXT.md#r5-archive-recovery). The probes do not exercise a real browser profile. Keep [archive checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#packaging-checks) before signing and publishing. Sparkle 2.10 installed a signed same-name app with a different ID and accepted an incorrect advertised length. Our metadata checks caught both. The build checks the ID and versions. Compare length against the staging appcast once available.
+**Distribution** — Keep [archive checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#packaging-checks) before signing and publishing. Sparkle 2.10 installed a signed same-name app with a different ID and accepted an incorrect advertised length. Our metadata checks caught both. The build checks the ID and versions. Compare length against the staging appcast once available.
 
 - The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414593267) at `a33a24b` passed recovery and all 16 Reading cases.
 - [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) passed at `6074aa0`. [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) at that SHA has `result.json` `{"errors": [], "passed": true}`, eight four-launch upgrade stages and 178 screenshots at 1920 × 1200.

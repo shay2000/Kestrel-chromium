@@ -11,7 +11,7 @@ import threading
 import time
 import uuid
 
-from run_archive_fixture import fixture, prepare, require
+from run_archive_fixture import check_archive, fixture, generated_feed, require
 from session_snapshot import compare_sessions
 
 
@@ -60,10 +60,20 @@ def visible(rows):
 
 
 def exercise(root, home, server):
-    env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), KESTREL_STAGE_ORDERING="0")
+    env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), KESTREL_STAGE_ORDERING="1")
     require(digest(baseline()) != digest(Path("build/Kestrel.app")), "expected distinct browser builds")
-    app, bundle, incoming = prepare(root, home, server, "valid", packaged)
-    expected = {"1.0.0": digest(app), "2.0.0": digest(incoming)}
+    current, target = "1.2.2", "1.3.1"
+    app, bundle, incoming = generated_feed(root, home, server, env, current, target, build=packaged)
+    archive = home / "staging/payload.zip"
+    try:
+        check_archive(archive, length=archive.stat().st_size, identifier=bundle + ".different",
+                      version=target, display_version=target)
+    except ValueError as error:
+        require(str(error) == "CFBundleIdentifier mismatch", "unexpected metadata rejection")
+    else:
+        raise AssertionError("accepted unexpected app identity")
+    print("packaged_identity_guard_passed")
+    expected = {current: digest(app), target: digest(incoming)}
     backup = home / "backup/ArchiveProbe.app"
     subprocess.run(["ditto", app, backup], check=True)
     profile, left, right = [str(uuid.uuid4()).upper() for _ in range(3)]
@@ -82,7 +92,7 @@ def exercise(root, home, server):
 
     profile_root = None
 
-    def launch(stage, version="1.0.0"):
+    def launch(stage, version=current):
         nonlocal profile_root
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         require(info["CFBundleIdentifier"] == bundle and
@@ -151,17 +161,22 @@ def exercise(root, home, server):
                 launch(scenario)
             else:
                 require(result.returncode == 0, "installation failed")
+                latest = subprocess.run([root / "archive-driver"], env=driver_env, text=True,
+                                        stderr=subprocess.PIPE, timeout=90)
+                require(latest.returncode == 3 and "Already on latest version" in latest.stderr,
+                        "installed version offered another update")
+                print("packaged_no_update_passed")
     finally:
         server.shutdown()
         thread.join()
-    launch("upgraded", "2.0.0")
+    launch("upgraded", target)
     installed = home / "installed.app"
     app.rename(installed)
     backup.rename(app)
     launch("manual-rollback")
     app.rename(backup)
     installed.rename(app)
-    launch("returned", "2.0.0")
+    launch("returned", target)
 
 
 if __name__ == "__main__":

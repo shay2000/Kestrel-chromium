@@ -44,19 +44,19 @@ def probes(root, home, server, scenario, key, current, target):
     return app, identifier, candidate
 
 
-def generated_feed(root, home, server, env, current, target):
+def generated_feed(root, home, server, env, current, target, build=probes):
     # No Keychain or private key file. Never include the seed in argv or logs.
     seed = os.urandom(32)
     helper = root / "fixture-signing"
     key = subprocess.check_output([helper, "--public-key"], input=seed, timeout=10).decode().strip()
-    app, identifier, candidate = probes(root, home, server, "generated", key, current, target)
+    app, identifier, candidate = build(root, home, server, "generated", key, current, target)
     staging = home / "staging"
     staging.mkdir()
     archive = staging / "payload.zip"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=15)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=120)
     subprocess.run([env["SPARKLE_GENERATOR"], "--ed-key-file", "-", "--download-url-prefix",
                     server.base_url + "/", staging], input=base64.b64encode(seed) + b"\n",
-                   check=True, env=env, timeout=60)
+                   check=True, env=env, timeout=120)
     feed = (staging / "appcast.xml").read_bytes()
     item, = fixture.appcast_fixture.validate_appcast(feed.decode())
     enclosure = ET.fromstring(feed).find("channel/item/enclosure")
@@ -76,16 +76,16 @@ def generated_feed(root, home, server, env, current, target):
     return app, identifier, candidate
 
 
-def prepare(root, home, server, scenario, build=probes):
+def prepare(root, home, server, scenario):
     helper = root / "fixture-signing"
     with subprocess.Popen([helper, "--archive"], text=True, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as signer:
         key = signer.stdout.readline().strip()
         require(len(base64.b64decode(key, validate=True)) == 32, "missing fixture key")
-        app, identifier, candidate = build(root, home, server, scenario, key, "1.0.0", "2.0.0")
+        app, identifier, candidate = probes(root, home, server, scenario, key, "1.0.0", "2.0.0")
         archive = home / "candidate.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive],
-                       check=True, timeout=120)
+                       check=True, timeout=15)
         # Change only a ZIP comment after signing. The negative fixture
         # remains a readable archive with the advertised byte count.
         with zipfile.ZipFile(archive, "a") as package:
@@ -106,7 +106,7 @@ def prepare(root, home, server, scenario, build=probes):
         xml = server.appcast_bytes.decode().replace(
             "<enclosure ", '<enclosure sparkle:edSignature="__PAYLOAD_SIGNATURE__" ')
         request = dict(payload=base64.b64encode(server.payload_bytes).decode(), feed=xml)
-        output, _ = signer.communicate(json.dumps(request), timeout=120)
+        output, _ = signer.communicate(json.dumps(request), timeout=10)
         require(signer.returncode == 0, "fixture signer failed")
         result = json.loads(output)
         require(result["publicKey"] == key, "archive key changed")
