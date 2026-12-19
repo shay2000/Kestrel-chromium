@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Windows audit [50432445524](https://github.com/shay2000/Kestrel-chromium/actions/runs/50432445524) passed on 4a5d627. Incognito tabs shared temporary state, closing one kept its sibling alive, and 1,442 files contained no synthetic marker. Fresh windows were empty and the private agent check passed. New cleanup drops the session profile on close and rejects more path-like input. Verify the build and Reading crash replay on this revision.
+Dark Incognito and per-window sessions passed [Windows 50432445524](https://github.com/shay2000/Kestrel-chromium/actions/runs/50432445524) after fixing child teardown. Full build 50433519343, Reading 50433518717 and Clients 50433538104 at ab99219 pending. Latest scanner tests pass locally (48 total). Check incognito_crash_passed and incognito_storage_passed, then update roadmap and README.
 
 ## Last verified build
 

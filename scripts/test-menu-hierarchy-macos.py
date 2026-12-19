@@ -38,11 +38,13 @@ def check_private_marker(bundle, marker):
         if root.is_symlink():
             continue
         for path in (root.rglob("*") if root.is_dir() else [root]):
+            if marker in path.name:
+                raise RuntimeError("Private marker found in a Kestrel filename")
             if path.is_symlink() or not path.is_file() or not path.stat().st_size:
                 continue
             with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
                 if any(data.find(needle) >= 0 for needle in needles):
-                    raise RuntimeError("Private marker found in " + path.name)
+                    raise RuntimeError("Private marker found in a Kestrel file")
             count += 1
     if not count:
         raise RuntimeError("Missing disposable profile files")
