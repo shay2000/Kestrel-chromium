@@ -22,7 +22,7 @@ def build_probe(app, binary, info):
     executable.parent.mkdir(parents=True)
     shutil.copy2(binary, executable)
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-    subprocess.run(["codesign", "--force", "--sign", "-", app], check=True, timeout=15)
+    subprocess.run(["codesign", "--force", "--sign", "-", app], check=True, timeout=120)
 
 
 def probes(root, home, server, scenario, key, current, target):
@@ -53,7 +53,7 @@ def generated_feed(root, home, server, env, current, target):
     staging = home / "staging"
     staging.mkdir()
     archive = staging / "payload.zip"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=15)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=120)
     subprocess.run([env["SPARKLE_GENERATOR"], "--ed-key-file", "-", "--download-url-prefix",
                     server.base_url + "/", staging], input=base64.b64encode(seed) + b"\n",
                    check=True, env=env, timeout=60)
@@ -76,16 +76,16 @@ def generated_feed(root, home, server, env, current, target):
     return app, identifier, candidate
 
 
-def prepare(root, home, server, scenario):
+def prepare(root, home, server, scenario, build=probes):
     helper = root / "fixture-signing"
     with subprocess.Popen([helper, "--archive"], text=True, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as signer:
         key = signer.stdout.readline().strip()
         require(len(base64.b64decode(key, validate=True)) == 32, "missing fixture key")
-        app, identifier, candidate = probes(root, home, server, scenario, key, "1.0.0", "2.0.0")
+        app, identifier, candidate = build(root, home, server, scenario, key, "1.0.0", "2.0.0")
         archive = home / "candidate.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive],
-                       check=True, timeout=15)
+                       check=True, timeout=120)
         # Change only a ZIP comment after signing. The negative fixture
         # remains a readable archive with the advertised byte count.
         with zipfile.ZipFile(archive, "a") as package:
@@ -106,7 +106,7 @@ def prepare(root, home, server, scenario):
         xml = server.appcast_bytes.decode().replace(
             "<enclosure ", '<enclosure sparkle:edSignature="__PAYLOAD_SIGNATURE__" ')
         request = dict(payload=base64.b64encode(server.payload_bytes).decode(), feed=xml)
-        output, _ = signer.communicate(json.dumps(request), timeout=10)
+        output, _ = signer.communicate(json.dumps(request), timeout=120)
         require(signer.returncode == 0, "fixture signer failed")
         result = json.loads(output)
         require(result["publicKey"] == key, "archive key changed")

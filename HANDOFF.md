@@ -1,5 +1,9 @@
 # Kestrel handoff
 
+## Active checkpoint · R5 and privacy
+
+Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. This is a new rehearsal pending verification. It uses synthetic version labels on two copies of one packaged build. Next cover interruption during installation separately, then 1.3.2 site controls and extension isolation.
+
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
 ## Incognito · 1.3.2

@@ -1,0 +1,38 @@
+name: macOS packaged profile recovery
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and report the runner
+        shell: bash
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort | tail -1)"
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          sw_vers
+          xcodebuild -version
+      - name: Restore pinned build dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          restore-keys: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-
+          key: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-${{ hashFiles('Package.swift', 'KestrelChromium/**/*.swift', 'KestrelWebKit/**/*.swift', 'build.sh', 'patches/**') }}
+      - name: Run Sparkle against isolated copies of the packaged browser
+        run: |
+          set -euo pipefail
+          ./build.sh release
+          root="$(mktemp -d "$RUNNER_TEMP/recovery.XXXXXX")"
+          framework="$(find "$PWD/.build/artifacts" -type d -name Sparkle.framework -print -quit)"
+          test -d "$framework"
+          swiftc scripts/macos-accessibility.swift -o "$root/ax"
+          swiftc scripts/seed-macos-preferences.swift -o "$root/prefs"
+          swiftc scripts/updater_fixture_host/FixtureSigning.swift -o "$root/fixture-signing"
+          clang -fobjc-arc -fmodules -F "$(dirname "$framework")" -framework Sparkle -framework AppKit \
+            -Wl,-rpath,"$(dirname "$framework")" scripts/updater_fixture_host/ArchiveDriver.m -o "$root/archive-driver"
+          python3 -u scripts/packaged_recovery.py "$root"
