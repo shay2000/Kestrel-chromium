@@ -7,7 +7,7 @@ import zipfile
 
 
 def check_archive(path, *, length, identifier, version, display_version):
-    if path.stat().st_size != length:
+    if length is not None and path.stat().st_size != length:
         raise ValueError("enclosure length mismatch")
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
@@ -41,7 +41,10 @@ def check_archive(path, *, length, identifier, version, display_version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
-    parser.add_argument("--length", type=int, required=True)
+    size = parser.add_mutually_exclusive_group(required=True)
+    size.add_argument("--length", type=int, help="length declared in the staging appcast")
+    size.add_argument("--before-appcast", dest="length", action="store_const", const=None,
+                      help="check the initial build before a feed exists")
     parser.add_argument("--identifier", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--display-version", required=True)

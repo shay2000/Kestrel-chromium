@@ -4,9 +4,9 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 archive recovery
 
-[Run 50427516516](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427516516) at 92412e1 passed five archive cases including tampered ZIP rejection, interruption and manual rollback. Sparkle accepted signed bytes with the wrong length. scripts/check_update_archive.py now checks length, ID and version metadata before signing. Only the deliberate negative fixtures continue on expected rejection. Same-name installer result pending.
+[Focused Mac run 50427719888](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) passed all 12 controls and six ZIP scenarios at `f9de239`. Sparkle installed signed bytes with a wrong advertised length and a same-name app with a mismatched bundle ID. The preflight rejected both. A different filename forced ID lookup and rejection. Only disposable negative cases continue past a failed preflight. Offline rollback and return, interrupted retry and modified ZIP rejection passed.
 
-Run `gh workflow run macos-updater.yml --ref main` for a focused Mac check. Both ZIPs use Candidate.app to force bundle ID matching. Same-name replacement remains separate.
+The clean Kestrel build now checks the final ZIP ID and versions before upload. Full Mac build verification pending. Check the “Remove the smoke fixture and prepare clean distribution files” step. There is no production appcast. Use --length from staging metadata once available. Run `gh workflow run macos-updater.yml --ref main` for focused installer checks.
 
 ## Last verified build
 

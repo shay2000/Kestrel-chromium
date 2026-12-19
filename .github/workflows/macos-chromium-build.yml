@@ -302,11 +302,15 @@ jobs:
           codesign --verify --deep --strict --verbose=2 build/Kestrel.app
           ditto -c -k --keepParent build/Kestrel.app "$RUNNER_TEMP/Kestrel-Chromium-macOS.zip"
 
+          VERSION="$(cat VERSION)"
+          python3 scripts/check_update_archive.py "$RUNNER_TEMP/Kestrel-Chromium-macOS.zip" \
+            --before-appcast --identifier com.shayprasad.Kestrel \
+            --version "$VERSION" --display-version "$VERSION"
+
           STAGING="$RUNNER_TEMP/Kestrel-Chromium-DMG"
           mkdir -p "$STAGING"
           ditto build/Kestrel.app "$STAGING/Kestrel.app"
           ln -s /Applications "$STAGING/Applications"
-          VERSION="$(cat VERSION)"
           DMG="$RUNNER_TEMP/Kestrel-Chromium-${VERSION}-arm64.dmg"
           hdiutil create -volname "Kestrel Chromium ${VERSION}" \
             -srcfolder "$STAGING" -ov -format UDZO "$DMG"
