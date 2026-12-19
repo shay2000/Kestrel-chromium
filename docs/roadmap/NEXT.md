@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · UI polish** — Start at [C1 in the visual guide](124.md#c-keep-the-last-bookmark-reachable). Reproduce bookmark overflow at 780 × 620 before changing Swift. Complete the shelf, then review panels, splits and Incognito. Keep the [privacy follow-ups](130-132.md#b-site-permissions-and-deletion) open.
+**Next task · UI polish** — The shelf implementation landed at `41ff8b0` and was verified locally on this Mac at Mac-sized windows: six defaults fit with no More, 100 synthetic bookmarks overflow, keyboard focus reaches the final chip, and More opens in saved order. See [local verification](124.md#local-mac-verification--19-december-2026). Continue with the remaining C2 variants and then [D review](124.md#d-review-the-rest-of-the-window). The 780 × 620, 900 × 647 and 944 × 647 reproductions stay paused by user direction; do not dispatch `laptop_only`. Keep the [privacy follow-ups](130-132.md#b-site-permissions-and-deletion) open.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
