@@ -1,17 +1,22 @@
 import Foundation
 
 enum SiteTools {
-    static func settingsURL(for url: URL) -> URL? {
+    static func origin(for url: URL) -> String? {
         guard var origin = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = origin.scheme?.lowercased(), ["http", "https"].contains(scheme),
               let host = origin.host, !host.isEmpty, origin.user == nil, origin.password == nil else { return nil }
+        origin.scheme = scheme
         origin.path = ""
         origin.query = nil
         origin.fragment = nil
         if (scheme == "https" && origin.port == 443) || (scheme == "http" && origin.port == 80) {
             origin.port = nil
         }
-        guard let address = origin.url?.absoluteString else { return nil }
+        return origin.url?.absoluteString
+    }
+
+    static func settingsURL(for url: URL) -> URL? {
+        guard let address = origin(for: url) else { return nil }
         var components = URLComponents(string: "chrome://settings/content/siteDetails")
         components?.queryItems = [URLQueryItem(name: "site", value: address)]
         return components?.url

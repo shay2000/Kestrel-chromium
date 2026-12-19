@@ -99,9 +99,10 @@ final class CefBrowserDelegateProxy: CefBrowserDelegate {
 
     func browser(_ browser: CefBrowser, requestsPermission request: CefPermissionRequest,
                  completion: @escaping @MainActor (CefPermissionDecision) -> Void) -> Bool {
-        let originURL = URL(string: request.origin)
-        guard let host = originURL?.host,
-              let scheme = originURL?.scheme?.lowercased(), ["http", "https"].contains(scheme) else { completion(.deny); return true }
+        guard let url = URL(string: request.origin), let origin = SiteTools.origin(for: url) else {
+            completion(.deny)
+            return true
+        }
         var labels: [String] = []
         if request.kinds.contains(.camera) { labels.append("camera") }
         if request.kinds.contains(.microphone) { labels.append("microphone") }
@@ -118,15 +119,25 @@ final class CefBrowserDelegateProxy: CefBrowserDelegate {
         guard !labels.isEmpty else { completion(.deny); return true }
 
         let alert = NSAlert()
-        alert.messageText = "Allow \(host) to use \(labels.joined(separator: ", "))?"
-        alert.informativeText = "Kestrel will allow this request for the current session. You can deny it if you did not expect this request."
+        alert.messageText = "Allow \(origin) to use \(labels.joined(separator: ", "))?"
+        alert.informativeText = "Only allow access if you expected this request. macOS may also ask for device access."
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Don’t Allow")
-        // A parked background page must not retain an invisible permission sheet.
-        guard let window = browser.nativeView?.window, window.isVisible else { completion(.dismiss); return true }
-        alert.beginSheetModal(for: window) { response in
-            completion(response == .alertFirstButtonReturn ? .allow : .deny)
+        let deny = alert.addButton(withTitle: "Don’t Allow")
+        deny.keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: "Allow").keyEquivalent = ""
+        guard let store, let tabs, tabs.selectedBrowser === store,
+              let window = browser.nativeView?.window, window.isVisible,
+              window.attachedSheet == nil else { completion(.dismiss); return true }
+        let document = store.documentID
+        alert.beginSheetModal(for: window) { [weak self, weak window, weak store, weak browser] response in
+            // A sheet can survive navigation, a tab transfer or a change of selection.
+            guard response == .alertSecondButtonReturn,
+                  let store, let window, window.isVisible, browser?.nativeView?.window === window,
+                  self?.tabs?.selectedBrowser === store, store.documentID == document else {
+                completion(.deny)
+                return
+            }
+            completion(.allow)
         }
         return true
     }

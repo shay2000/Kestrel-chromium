@@ -25,10 +25,12 @@ final class EverydayTests: XCTestCase {
     func testSiteDetailsOnlyReceiveOrigin() throws {
         for (address, expected) in [
             ("https://example.org:443/a?key=private#b", "https://example.org"),
+            ("HTTPS://example.org:8443/private?value=x", "https://example.org:8443"),
             ("http://localhost:8080/login", "http://localhost:8080"),
             ("https://[::1]:8080/path", "https://[::1]:8080")
         ] {
             let link = try XCTUnwrap(SiteTools.settingsURL(for: XCTUnwrap(URL(string: address))))
+            XCTAssertEqual(SiteTools.origin(for: try XCTUnwrap(URL(string: address))), expected)
             XCTAssertEqual(link.host, "settings")
             XCTAssertEqual(URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems,
                            [URLQueryItem(name: "site", value: expected)])

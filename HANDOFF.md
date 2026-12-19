@@ -10,6 +10,8 @@ Added native Chromium shortcuts in Privacy and a live MV3 negative control in pr
 
 Hosted discovery in macos-privacy.yml uses build 50477121864 to identify Chromium controls in a synthetic profile. Replace discovery with assertions and pin the new passing build. Windows 50482469899 and Clients 50482472049 started at 17904e1. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
 
+Permission sheets now show scheme, host and port. Only explicit Allow on the same selected document and window can grant access. Verify Swift tests and device denial on the hosted Mac.
+
 ## Incognito · 1.3.2
 
 The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50476112654 passed after retrying missing Images dropdown text on the same screenshot. The [full-screen audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121085) passed at `3c90eee` after fixing Control-Command-F with the private address field focused. The runner verified native full screen at 1920 × 1200, switched and closed tabs, returned to windowed mode and found no private marker in 1,442 files. All 48 Python tests passed.
