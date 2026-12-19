@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50476112654 passed after retrying missing Images dropdown text on the same screenshot. Run 50476233032 exposed a missing full-screen shortcut in the private address field. Added private-window routing to toggleFullScreen. Check incognito_fullscreen_passed and the full-screen screenshots on the new build. All 48 Python tests passed.
+The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50476112654 passed after retrying missing Images dropdown text on the same screenshot. The [full-screen audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121085) passed at `3c90eee` after fixing Control-Command-F with the private address field focused. The runner verified native full screen at 1920 × 1200, switched and closed tabs, returned to windowed mode and found no private marker in 1,442 files. All 48 Python tests passed.
 
 ## Last verified build
 

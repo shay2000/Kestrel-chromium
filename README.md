@@ -2,7 +2,13 @@
 
 **Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/49674840969/artifacts/16943804793) · [Changes](CHANGELOG.md) · Shift-Command-N opens a private window with separate temporary site storage. Each window holds one page. Downloads and pop-ups are disabled.
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343/artifacts/17287584053) · [Changes](CHANGELOG.md)
+
+**Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.
+
+Tabs in one private window share temporary cookies and site storage. Other private windows and ordinary profiles stay separate. Private pages stay out of Kestrel history, suggestions, recently closed tabs, workspace saves and session restore. Downloads and pop-ups are disabled. Opening or focusing a private window revokes agent page access.
+
+Incognito does not hide requests from sites, search providers or network operators. Anything you copy or submit can outlive the session. macOS, input tools and other software may keep their own records. See [what the Mac tests cover](docs/roadmap/130-132.md#incognito-checks).
 
 Kestrel Chromium is the Chromium-engine build of the Kestrel macOS browser. It embeds the Chrome-style Chromium runtime through [CEF](https://bitbucket.org/chromiumembedded/cef/) and [CefSwift](https://github.com/Rajaniraiyn/CefSwift); web pages are rendered by Chromium, not `WKWebView`.
 

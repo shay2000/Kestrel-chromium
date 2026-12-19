@@ -2,6 +2,8 @@
 
 ## Staged for later milestones
 
+- Add dark Incognito windows with temporary tabs, a private address field and an Incognito control in place of Assistant. Share in-memory site data only within one window and suppress private page console logging.
+
 - End local agent access when opening or focusing a private window. Returning to Personal requires a new grant, even when automatic page access was enabled.
 - Add play, pause and seek commands for supported pages.
 - Edit bookmark names, addresses and tags, filter the whole list and confirm removals. Export eligible links and tags as local JSON.
