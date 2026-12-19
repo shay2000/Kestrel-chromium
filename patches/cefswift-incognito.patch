@@ -1,0 +1,69 @@
+diff --git a/Sources/CefKit/BrowserClient.swift b/Sources/CefKit/BrowserClient.swift
+index fb08cd7..eb64dcd 100644
+--- a/Sources/CefKit/BrowserClient.swift
++++ b/Sources/CefKit/BrowserClient.swift
+@@ -15,4 +15,5 @@ final class BrowserClient {
+     var isSynchronousCreation = false
+     var isChromeUIClient = false
++    var isIncognito = false
+
+     // Buffered early state (pre-attach).
+@@ -150,5 +151,5 @@ final class BrowserClient {
+             // an OSR browser never gets a render-handler-less popup created.
+             return MainActor.assumeIsolated {
+-                guard CefRuntime.shared.isAcceptingBrowsers else { return 1 }
++                guard !client.isIncognito, CefRuntime.shared.isAcceptingBrowsers else { return 1 }
+                 guard let cefBrowser = client.browser else { return 1 }
+                 let isOSR = client.osrHost != nil
+@@ -278,4 +279,6 @@ final class BrowserClient {
+             defer { cefRelease(browser.map(UnsafeMutableRawPointer.init)) }
+             guard let client = BrowserClient.owner(handlerSelf.map(UnsafeMutableRawPointer.init), for: browser) else { return 0 }
++            // A handled message is not copied into Chromium's default log.
++            if MainActor.assumeIsolated({ client.isIncognito }) { return 1 }
+             let message = CefStringUtil.string(from: message)
+             let source = CefStringUtil.string(from: source)
+@@ -344,4 +347,5 @@ final class BrowserClient {
+             return MainActor.assumeIsolated {
+                 defer { cefRelease(UnsafeMutableRawPointer(callback)) }
++                if client.isIncognito { return 1 }
+                 guard let cefBrowser = client.browser else { return 0 }
+                 let decision = cefBrowser.delegate?.browser(
+@@ -742,6 +746,7 @@ extension BrowserClient {
+             cefRelease(frame.map(UnsafeMutableRawPointer.init))
+             let url = URL(string: CefStringUtil.string(from: targetURL))
+-            return BrowserClientCallbacks.run(handlerSelf, browser: browser, default: Int32(0)) { _, cefBrowser in
+-                (cefBrowser.delegate?.browser(cefBrowser, didRequestNewTab: url) ?? false) ? 1 : 0
++            return BrowserClientCallbacks.run(handlerSelf, browser: browser, default: Int32(0)) { client, cefBrowser in
++                if client.isIncognito { return 1 }
++                return (cefBrowser.delegate?.browser(cefBrowser, didRequestNewTab: url) ?? false) ? 1 : 0
+             }
+         }
+diff --git a/Sources/CefKit/CefBrowser.swift b/Sources/CefKit/CefBrowser.swift
+index 87b67cc..8998f5b 100644
+--- a/Sources/CefKit/CefBrowser.swift
++++ b/Sources/CefKit/CefBrowser.swift
+@@ -344,4 +344,5 @@ extension CefBrowser {
+
+         let client = BrowserClient()
++        client.isIncognito = options.profile?.kind == .incognito
+         let clientPointer = client.makeClient()
+
+diff --git a/Sources/CefKit/CefProfile.swift b/Sources/CefKit/CefProfile.swift
+index fead94b..7fc070a 100644
+--- a/Sources/CefKit/CefProfile.swift
++++ b/Sources/CefKit/CefProfile.swift
+@@ -110,4 +110,14 @@ public final class CefProfile {
+     }
+
++    /// Verify the actual context before creating a native page. Passing a
++    /// missing context to CEF would silently select the global profile.
++    public var hasMemoryOnlyContext: Bool {
++        guard kind == .incognito, let context = makeRequestContext() else { return false }
++        defer { cefRelease(UnsafeMutableRawPointer(context)) }
++        guard context.pointee.is_global?(context) == 0,
++              let cachePath = context.pointee.get_cache_path else { return false }
++        return CefStringUtil.takingUserFree(cachePath(context))?.isEmpty ?? true
++    }
++
+     private func createContext() -> UnsafeMutablePointer<cef_request_context_t>? {
+         var settings = cef_request_context_settings_t()

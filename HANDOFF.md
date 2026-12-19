@@ -2,13 +2,17 @@
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
+## Incognito · 1.3.2
+
+User prioritised dark Incognito with the regular Kestrel layout and no Assistant. Added CefSwift guards for private console logging, downloads and new windows plus a memory-only context check. Patch applies twice on the pinned source. Next connect the check to PrivateBrowserView, implement per-window tabs and run Mac Windows diagnostics. Mac verification pending.
+
 ## Last verified build
 
 The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427923614) at `269fa96` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 680 passes, five skips and zero failures. All 45 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427923614/artifacts/17285647432).
 
 The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed 19 cases including a Sparkle-generated 1.2.2 → 1.3.1 → no update sequence. The disposable app preserved its profile marker through offline relaunch, manual rollback and return. Repeat with `gh workflow run macos-updater.yml --ref main`.
 
-**Next work** — [Rehearse packaged Kestrel recovery](docs/roadmap/NEXT.md#r5-archive-recovery). The probes do not exercise a real browser profile. Keep [archive checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#packaging-checks) before signing and publishing. Sparkle 2.10 installed a signed same-name app with a different ID and accepted an incorrect advertised length. Our metadata checks caught both. The build checks the ID and versions. Compare length against the staging appcast once available.
+**Resume after Incognito** — [Rehearse packaged Kestrel recovery](docs/roadmap/NEXT.md#r5-archive-recovery). The probes do not exercise a real browser profile. Keep [archive checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#packaging-checks) before signing and publishing. Sparkle 2.10 installed a signed same-name app with a different ID and accepted an incorrect advertised length. Our metadata checks caught both. The build checks the ID and versions. Compare length against the staging appcast once available.
 
 - The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414593267) at `a33a24b` passed recovery and all 16 Reading cases.
 - [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) passed at `6074aa0`. [Full settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) at that SHA has `result.json` `{"errors": [], "passed": true}`, eight four-launch upgrade stages and 178 screenshots at 1920 × 1200.
