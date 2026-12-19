@@ -115,6 +115,8 @@ const clear = 'chrome://settings/clearBrowserData';
 
 async function setPermissions({navigate,evaluate},site,value) {
   await navigate(details(site));
+  // Site details renders its dropdowns before the asynchronous origin lookup.
+  await delay(1600);
   for (const category of ['media-stream-camera','media-stream-mic','location','notifications']) {
     await wait('site setting '+category,()=>evaluate(`(()=>{
       ${controls}
@@ -126,8 +128,15 @@ async function setPermissions({navigate,evaluate},site,value) {
       select.dispatchEvent(new Event('change',{bubbles:true}));
       return true;
     })()`));
-    await delay(250);
+    await delay(500);
   }
+  await delay(800);
+  await wait('settled site controls',()=>evaluate(`(()=>{
+    ${controls}
+    return ['media-stream-camera','media-stream-mic','location','notifications'].every(category=>
+      all().some(e=>e.matches('site-details-permission') && e.category===category &&
+        e.shadowRoot?.querySelector('select')?.value==='${value}'));
+  })()`));
 }
 
 async function click(client,label,selector,match='true') {

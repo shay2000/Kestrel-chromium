@@ -43,9 +43,13 @@ export function fixtureProfile(root) {
 
 export async function checkPermissions({navigate,evaluate}, site, expected) {
   await navigate(site+'/permissions');
-  const ok = await evaluate(`Promise.all(${JSON.stringify(permissions)}.map(async name=>
-    (await navigator.permissions.query({name})).state===${JSON.stringify(expected)})).then(a=>a.every(Boolean))`);
-  if (!ok) throw Error('Browser permission scope mismatch');
+  for (let attempt=0;attempt<12;attempt++) {
+    const ok = await evaluate(`Promise.all(${JSON.stringify(permissions)}.map(async name=>
+      (await navigator.permissions.query({name})).state===${JSON.stringify(expected)}))`);
+    if (ok.every(Boolean)) return;
+    if (attempt===11) throw Error('Browser permission mismatch for '+permissions.filter((_,i)=>!ok[i]).join(', '));
+    await delay(250);
+  }
 }
 
 export async function seedSite({navigate,evaluate},site,token,path='/seed') {
