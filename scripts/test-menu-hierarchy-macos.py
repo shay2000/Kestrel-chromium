@@ -2002,6 +2002,24 @@ class MenuAudit:
                         localStorage.setItem('test', name);
                         document.cookie = 'kestrel_private=1; Path=/';
                         fetch('/observed/' + name + '/' + old + '/' + cookie);
+                        const marker = location.pathname.split('/')[2];
+                        if (marker.startsWith('incognito-')) (async () => {
+                            const before = (await indexedDB.databases()).some(d => d.name === marker);
+                            const cached = await caches.has(marker);
+                            if (name === 'shared') {
+                                console.error(marker);
+                                localStorage.setItem('private-marker', marker);
+                                document.cookie = 'private_marker=' + marker + '; Max-Age=600; Path=/';
+                                await new Promise((resolve, reject) => {
+                                    const request = indexedDB.open(marker, 1);
+                                    request.onsuccess = () => { request.result.close(); resolve(); };
+                                    request.onerror = reject;
+                                });
+                                const cache = await caches.open(marker);
+                                await cache.put('/private-data', new Response(marker));
+                            }
+                            fetch('/stores/' + name + '/' + before + '/' + cached);
+                        })();
                     </script>""")
                     return
                 if self.path == "/paper.pdf":
@@ -2132,6 +2150,28 @@ class MenuAudit:
                 type_text(base + "/isolation/other")
                 self.key(36)
                 self.wait(lambda: "/observed/other/second/set" in visits, "second private address")
+                marker = "incognito-" + uuid.uuid4().hex
+
+                def probe(name, previous, has_data):
+                    self.key(37, "command")
+                    time.sleep(0.4)
+                    type_text(base + "/isolation/" + marker + "/" + name)
+                    self.key(36)
+                    cookie = "empty" if previous == "empty" else "set"
+                    self.wait(lambda: f"/observed/{name}/{previous}/{cookie}" in visits,
+                              "private cookies and local storage " + name)
+                    self.wait(lambda: f"/stores/{name}/{has_data}/{has_data}" in visits,
+                              "private IndexedDB and cache storage " + name)
+
+                self.key(17, "command")
+                screen("incognito-new-tab", "Private Browsing", "Incognito")
+                probe("shared", "other", "false")
+                screen("incognito-tabs", "Storage test")
+                self.key(18, "command")  # Select the first tab and close only that tab.
+                time.sleep(0.5)
+                self.key(13, "command")
+                time.sleep(0.7)
+                probe("remaining", "shared", "true")
                 # Both windows are open. Closing the second must not clear the first.
                 self.key(13, "command")
                 time.sleep(0.9)
@@ -2140,6 +2180,11 @@ class MenuAudit:
                 self.wait(lambda: visits.count("/observed/first/first/set") > first_count, "first window retains its data")
                 self.key(13, "command")
                 time.sleep(0.9)
+                menu("File|New Private Window")
+                time.sleep(1)
+                probe("fresh", "empty", "false")
+                self.key(13, "command")
+                time.sleep(0.8)
                 load("/isolation/return")
                 self.wait(lambda: "/observed/return/ordinary/set" in visits, "ordinary session intact")
                 self.key(12, "command")
@@ -2157,8 +2202,28 @@ class MenuAudit:
                      bundle, "--export", str(prefs)], timeout=60)
                 stored = plistlib.loads(prefs.read_bytes())
                 for key, value in stored.items():
-                    if any("/isolation/" + name in str(value) for name in ("first", "second", "other")):
+                    if marker in str(value) or any("/isolation/" + name in str(value)
+                                                  for name in ("first", "second", "other")):
                         raise RuntimeError("Private URL persisted in " + key)
+                if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
+                    # Read only the disposable app's files after shutdown. Never log file contents.
+                    import mmap
+                    library = Path.home() / "Library"
+                    roots = (history.parents[2], library / "Caches" / bundle,
+                             library / "Saved Application State" / (bundle + ".savedState"),
+                             library / "Logs" / bundle)
+                    count = 0
+                    for root in roots:
+                        for path in root.rglob("*"):
+                            if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+                                continue
+                            with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                                if any(data.find(marker.encode(codec)) >= 0 for codec in ("utf8", "utf-16le")):
+                                    raise RuntimeError("Private marker found in " + path.name)
+                            count += 1
+                    if not count:
+                        raise RuntimeError("Missing disposable profile files")
+                    record(self.out, self.events, "incognito_storage_passed", files_checked=count)
 
             def library():
                 load("/meadow")

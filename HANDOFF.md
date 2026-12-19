@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## Incognito · 1.3.2
 
-Implemented dark Incognito with a private sidebar, tab switching, Incognito details in place of Assistant and one memory-only CEF context per window. No ordinary tab store. Swift tests cover per-window ownership and closure. Build pending. Next run the Windows audit and extend its storage checks.
+Dark Incognito UI and session ownership implemented in ee899b3. Mac build 50431271192 pending. Windows diagnostic now checks shared tabs, window separation, IndexedDB, Cache Storage, cookie and local storage isolation plus a post-quit marker scan. Verify incognito_storage_passed, private_agent_access and screenshots. These are synthetic checks, not a guarantee against OS or network traces.
 
 ## Last verified build
 
