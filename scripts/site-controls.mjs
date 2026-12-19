@@ -182,7 +182,6 @@ try {
         await seedSite(client,site,tokens[i]);
         await delay(700);
       }
-
       await verify(client,tokens);
     });
     profile.verifyBookmark();
@@ -223,12 +222,14 @@ try {
   await launch(primary.id,async client=>{
     await seedSite(client,sites[0],primaryData[0],'/recent');
     await delay(800);
+  });
+  primary.history(sites[0],true,'/recent');
+  await launch(primary.id,async client=>{
     await deleteData(client,'last 15 min');
     await verify(client,primaryData);
   });
   primary.history(sites[0],false,'/recent');
-  primary.history(sites[0],process.env.AGE_FIXTURE==='true');
-  primary.history(sites[1],process.env.AGE_FIXTURE==='true');
+  for (const site of sites) primary.history(site,process.env.AGE_FIXTURE==='true');
   primary.verifyBookmark();
   console.log('history_range_passed',process.env.AGE_FIXTURE==='true'?'aged control':'recent only');
   await launch(primary.id,async client=>{

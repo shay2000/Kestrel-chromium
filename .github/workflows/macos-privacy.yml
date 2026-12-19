@@ -8,7 +8,6 @@ on:
         default: true
 permissions:
   contents: read
-  actions: read
 jobs:
   privacy:
     runs-on: macos-26
@@ -18,17 +17,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - name: Select Xcode and report the runner
+        shell: bash
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort | tail -1)"
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          sw_vers
+          xcodebuild -version
+      - name: Restore pinned build dependencies
+        uses: actions/cache/restore@v4
         with:
-          name: Kestrel-Chromium-macOS
-          github-token: ${{ github.token }}
-          run-id: 50477121864
-          path: ${{ runner.temp }}/package
+          path: .build
+          restore-keys: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-
+          key: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-${{ hashFiles('Package.swift', 'KestrelChromium/**/*.swift', 'KestrelWebKit/**/*.swift', 'build.sh', 'patches/**') }}
       - name: Exercise native Chromium controls on disposable profiles
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/package"
-          ditto -x -k "$root/Kestrel-Chromium-macOS.zip" "$root"
+          ./build.sh release
+          mkdir "$root"
+          ditto build/Kestrel.app "$root/Kestrel.app"
           codesign --verify --deep --strict "$root/Kestrel.app"
           swiftc scripts/seed-macos-preferences.swift -o "$root/prefs"
           swiftc scripts/macos-accessibility.swift -o "$root/ax"
