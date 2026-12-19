@@ -2,7 +2,7 @@
 
 **Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343/artifacts/17287584053) · [Changes](CHANGELOG.md)
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864/artifacts/17305573196) · [Changes](CHANGELOG.md)
 
 **Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.
 

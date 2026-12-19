@@ -8,7 +8,7 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343) at `ab99219` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433519343/artifacts/17287499553).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864) at `3c90eee` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864/artifacts/17306260856).
 
 The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed 19 cases including a Sparkle-generated 1.2.2 → 1.3.1 → no update sequence. The disposable app preserved its profile marker through offline relaunch, manual rollback and return. Repeat with `gh workflow run macos-updater.yml --ref main`.
 
