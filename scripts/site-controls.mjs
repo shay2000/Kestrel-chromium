@@ -123,17 +123,46 @@ async function setPermissions({navigate,evaluate},site,value) {
   }
 }
 
-async function inspect(client) {
-  for (const address of [details(sites[0]),clear]) {
-    await client.navigate(address);
-    await delay(1600);
-    // Diagnostic control identifiers only. Never record page or permission values.
-    console.log(await client.evaluate(`(()=>{
+async function click(client,label,selector,match='true') {
+  await wait(label,()=>client.evaluate(`(()=>{
+    ${controls}
+    const matches=all().filter(e=>e.matches(${JSON.stringify(selector)}) &&
+      e.getClientRects().length && !e.disabled && (${match}));
+    if (matches.length!==1) return false;
+    matches[0].click();
+    return true;
+  })()`));
+  await delay(400);
+}
+
+async function deleteData(client,range,cancel=false) {
+  await client.navigate(clear);
+  if (range==='all time') await click(client,'more ranges','#moreButton');
+  await click(client,'range',range==='all time'?'.dropdown-item':'cr-chip.time-period-chip',
+              'e.textContent.trim().toLowerCase()==='+JSON.stringify(range));
+  const wanted = range==='all time' ? ['browsing_history','cookies','cache'] : ['browsing_history'];
+  for (const change of [true,false]) {
+    const ready=await client.evaluate(`(()=>{
       ${controls}
-      return all().filter(e=>e.getClientRects().length && (e.matches('settings-checkbox,cr-button,cr-chip,cr-tab-box,cr-radio-button,cr-action-menu,cr-menu-selector,button,cr-icon-button,site-details,site-data,site-data-entry,cr-link-row') || /timeRange|timePeriod|clearStorage/i.test(e.id)))
-        .map(e=>[e.tagName,e.id,e.className,e.matches('cr-chip')?e.textContent.trim():'',e.pref?.key||'',e.getRootNode().host?.id].join(':')).slice(-32)
-    })()`));
+      const rows=all().filter(e=>e.matches('settings-checkbox') && e.getClientRects().length);
+      const keys=${JSON.stringify(wanted)}.map(k=>'browser.clear_data.'+k);
+      if (!keys.every(k=>rows.some(row=>row.pref?.key===k))) return false;
+      for (const row of rows) {
+        if (row.checked!==keys.includes(row.pref?.key)) {
+          if (!${change}) return false;
+          row.shadowRoot.querySelector('cr-checkbox').click();
+        }
+      }
+      return true;
+    })()`);
+    assert(ready,'Unexpected data types in Chromium dialog');
+    await delay(450);
   }
+  await click(client,'dialog action',cancel?'#cancelButton':'#deleteButton');
+  await wait('dialog dismissal',()=>client.evaluate(`(()=>{
+    ${controls}
+    return !all().some(e=>e.id==='deleteBrowsingDataDialog' && e.open);
+  })()`));
 }
 
 const primary = fixtureProfile(root);
@@ -153,7 +182,7 @@ try {
         await seedSite(client,site,tokens[i]);
         await delay(700);
       }
-      if (profile===other) await inspect(client);
+
       await verify(client,tokens);
     });
     profile.verifyBookmark();
@@ -173,4 +202,43 @@ try {
   });
   await launch(primary.id,client=>verify(client,primaryData));
   console.log('permission_restart_reset_passed');
+  await launch(primary.id,async client=>{
+    await deleteData(client,'all time',true);
+    await verify(client,primaryData);
+    await client.navigate(details(sites[0]));
+    await click(client,'one site','#clearStorage');
+    await click(client,'confirm storage','#confirmClearStorage .action-button');
+    await delay(1500);
+    await checkSite(client,sites[0],null,hits,true);
+    await checkSite(client,sites[1],primaryData[1],hits,true);
+  });
+  for (const site of sites) primary.history(site,true);
+  primary.verifyBookmark();
+  console.log('cancel_and_site_deletion_passed');
+
+  if (process.env.AGE_FIXTURE==='true') {
+    console.log('Waiting until the first visits fall outside the 15 minute interval');
+    await delay(16*60*1000);
+  }
+  await launch(primary.id,async client=>{
+    await seedSite(client,sites[0],primaryData[0],'/recent');
+    await delay(800);
+    await deleteData(client,'last 15 min');
+    await verify(client,primaryData);
+  });
+  primary.history(sites[0],false,'/recent');
+  primary.history(sites[0],process.env.AGE_FIXTURE==='true');
+  primary.history(sites[1],process.env.AGE_FIXTURE==='true');
+  primary.verifyBookmark();
+  console.log('history_range_passed',process.env.AGE_FIXTURE==='true'?'aged control':'recent only');
+  await launch(primary.id,async client=>{
+    await deleteData(client,'all time');
+    for (const site of sites) await checkSite(client,site,null,hits,false);
+  });
+  for (const site of sites) primary.history(site,false);
+  primary.verifyBookmark();
+  await launch(other.id,client=>verify(client,otherData));
+  other.verifyBookmark();
+  for (const site of sites) other.history(site,true);
+  console.log('all_time_and_untouched_profile_passed');
 } finally {server.close();}

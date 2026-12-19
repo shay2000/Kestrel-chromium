@@ -26,9 +26,9 @@ export function fixtureProfile(root) {
     if (observed.length!==1 || !Object.keys(bookmark[0]).every(k=>observed[0][k]===bookmark[0][k]))
       throw Error('Unrelated bookmark changed');
   }
-  function history(site, present) {
+  function history(site, present, path='/seed') {
     const db = homedir()+'/Library/Application Support/'+bundle+'/Profiles/'+id+'/CefSwift/Default/History';
-    const address = new URL('/seed',site);
+    const address = new URL(path,site);
     if (!['127.0.0.1','localhost'].includes(address.hostname)) throw Error('Expected local fixture');
     const count = execFileSync('sqlite3',['-readonly',db,
       "SELECT COUNT(*) FROM urls WHERE url='"+address.href+"';"],{encoding:'utf8'});
@@ -48,8 +48,8 @@ export async function checkPermissions({navigate,evaluate}, site, expected) {
   if (!ok) throw Error('Browser permission scope mismatch');
 }
 
-export async function seedSite({navigate,evaluate},site,token) {
-  await navigate(site+'/seed');
+export async function seedSite({navigate,evaluate},site,token,path='/seed') {
+  await navigate(site+path);
   await evaluate(`(async()=> {
     const token=${JSON.stringify(token)};
     document.cookie='sample='+token+'; Max-Age=7200; Path=/';
