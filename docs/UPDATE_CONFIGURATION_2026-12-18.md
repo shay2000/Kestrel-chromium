@@ -24,7 +24,7 @@ The values below were read from `Kestrel.app/Contents/Info.plist` inside the nes
 | CEF framework | 156.0.14.0 |
 | Helper bundle IDs | `com.shayprasad.Kestrel.helper`, `.helper.alerts`, `.helper.gpu`, `.helper.renderer`, `.helper.plugin` |
 
-The build sets `CFBundleShortVersionString` and `CFBundleVersion` from the single `VERSION` file. That produces `1.2.2` for both fields. It is not the increasing numeric build number described in `docs/releases/public-binary-releases.md`, so Sparkle ordering from the current artifact to a future one is unverified. Do not assume `1.3.1` will compare correctly until a staged appcast proves it.
+The build sets `CFBundleShortVersionString` and `CFBundleVersion` from the single `VERSION` file. That produces `1.2.2` for both fields. This differs from the numeric build sequence described in `docs/releases/public-binary-releases.md`. [The generated feed test](#generated-feed-ordering) confirms Sparkle orders 1.2.2 below 1.3.1. Ordering between two packages with the same version is still unverified.
 
 ## Feed and repository findings
 
@@ -88,6 +88,12 @@ python3 scripts/check_update_archive.py "$ZIP" --length "$ENCLOSURE_LENGTH" \
 
 The metadata check does not validate cryptographic signatures. Only the hosted negative fixtures proceed after an expected mismatch. No production update was published or installed.
 
+## Generated feed ordering
+
+[Mac run 50428132029](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) at `ff59c0f` passed all 19 cases. The seventh ZIP case uses the pinned Sparkle `generate_appcast` with an ephemeral key supplied on stdin. It checks the exact loopback URL, byte count, bundle ID, build and display versions, macOS eligibility, minimum OS 14.0 and archive signature before serving the unmodified signed appcast. Sparkle treats an omitted OS attribute as macOS.
+
+The disposable host upgraded from 1.2.2 to 1.3.1, then reported `SPUNoUpdateFoundReasonOnLatestVersion`. The updated probe relaunched with the server closed and read the original profile marker. These are test versions. Kestrel itself remains at 1.2.2.
+
 ## Next action
 
-Test the 1.2.2 → 1.3.1 ordering and a no-update control using a staging appcast generated with Sparkle tools. Verify the final URL, minimum OS, platform, archive metadata and signature. Rehearse packaged Kestrel profile recovery, including interruption during installation and rollback from the last public preview. Developer ID, notarisation, Gatekeeper and the CEF security update owner and cadence remain open.
+Rehearse packaged Kestrel profile recovery, including interruption during installation and rollback from the last public preview. Developer ID, notarisation, Gatekeeper and the CEF security update owner and cadence remain open.

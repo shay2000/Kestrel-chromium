@@ -4,7 +4,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 staging
 
-Generated feed check implemented in scripts/run_archive_fixture.py. Focused Mac verification pending. Expect 1.2.2 → 1.3.1 → no update, followed by an offline marker check. The full Mac build at 269fa96 covers the packaging gate separately.
+[Generated feed run 50428132029](https://github.com/shay2000/Kestrel-chromium/actions/runs/50428132029) passed at `ff59c0f`. All 19 cases passed, including Sparkle-generated 1.2.2 → 1.3.1 → no update and offline relaunch. This covers a disposable app. Next rehearse packaged Kestrel recovery with a synthetic browser profile.
 
 [Focused Mac run 50427719888](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) passed all 12 controls and six ZIP scenarios at `f9de239`. Sparkle installed signed bytes with a wrong advertised length and a same-name app with a mismatched bundle ID. The preflight rejected both. A different filename forced ID lookup and rejection. Only disposable negative cases continue past a failed preflight. Offline rollback and return, interrupted retry and modified ZIP rejection passed.
 
@@ -22,7 +22,7 @@ The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414
 ## Release and testing limits
 
 - Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
-- The release feed returns 404. All seven releases are previews without an appcast. [Signed loopback checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks) cover invalid feeds and retry after interruption. The test harness checks cached bytes before extraction. Next, [verify staged appcast generation and version ordering](docs/roadmap/NEXT.md#r5-archive-recovery).
+- The release feed returns 404. All seven releases are previews without an appcast. [Signed loopback checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks) cover invalid feeds and retry after interruption. The test harness checks cached bytes before extraction. Next, [rehearse packaged Kestrel recovery](docs/roadmap/NEXT.md#r5-archive-recovery).
 - The checked-in preview manifest describes 1.0.4. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
 
 ## Evidence
