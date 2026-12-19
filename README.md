@@ -2,7 +2,7 @@
 
 **Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121864/artifacts/17305573196) · [Changes](CHANGELOG.md)
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484906063/artifacts/17309545292) · [Changes](CHANGELOG.md)
 
 **Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
 
