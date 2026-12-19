@@ -2,9 +2,11 @@
 
 ## Active checkpoint · R5 and privacy
 
-Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. This is a new rehearsal pending verification. It uses synthetic version labels on two copies of one packaged build. Next cover interruption during installation separately, then 1.3.2 site controls and extension isolation.
+Recovery run 50482341475 started on 5a7c940. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. This is a new rehearsal pending verification. It uses synthetic version labels on two copies of one packaged build. Next cover interruption during installation separately, then 1.3.2 site controls and extension isolation.
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
+
+Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Two-profile permission/reset and deletion replay still pending.
 
 ## Incognito · 1.3.2
 

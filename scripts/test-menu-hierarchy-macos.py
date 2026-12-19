@@ -2781,6 +2781,7 @@ class MenuAudit:
         import sqlite3
 
         seen = []
+        private_checks = []
         profile = str(uuid.uuid4()).upper()
         marker = uuid.uuid4().hex
         self.close()
@@ -2805,7 +2806,10 @@ class MenuAudit:
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
                 if self.path.startswith("/seen/"):
-                    seen.append(self.path[6:])
+                    if self.path.startswith("/seen/disposable-"):
+                        private_checks.append(self.path == "/seen/disposable-none-none-no-no")
+                    else:
+                        seen.append(self.path[6:])
                     return
                 self.wfile.write(("""<title>Profile test</title><script>
                 const key = 'testMARKER', stage = location.pathname.split('/').pop();
@@ -2833,6 +2837,20 @@ class MenuAudit:
                     time.sleep(1)
                     capture_screenshot(self.out / f"screens/kestrel-settings-profile-{stage}.jpg", quality=88)
                     self.wait(lambda: any(entry.startswith(stage+"-") for entry in seen), stage+" page")
+                    if stage == "primary":
+                        # Same origin as the positive control. No private URL or values in events.
+                        if seen != ["primary-none-none-yes-no"]:
+                            raise RuntimeError("Personal extension positive control failed")
+                        self.key(45, "command,shift")
+                        time.sleep(1)
+                        helper_call(self.helper, self.pid, "native-key",
+                                    f"http://127.0.0.1:{server.server_port}/{marker}/disposable")
+                        self.key(36)
+                        self.wait(lambda: private_checks, "private extension check")
+                        if private_checks != [True]:
+                            raise RuntimeError("Private extension or storage isolation failed")
+                        self.key(13, "command")
+                        record(self.out, self.events, "private_extension_isolation_passed")
                     time.sleep(2)
                     self.key(12, "command")
                     self.wait(lambda: not process_id(self.executable), "profile quit")

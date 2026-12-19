@@ -315,11 +315,22 @@ struct SettingsView: View {
             cookieSection
             operatorSection
             SettingsCard("Site permissions") {
-                Text("Review blocked sites and reset access before retrying. macOS Privacy & Security also controls device access.").settingsSupportingCopy()
+                Text("Review or reset access for \(BrowserProfile.label). macOS Privacy & Security also controls device and screen access. Websites must request screen sharing each time.").settingsSupportingCopy()
                 HStack {
-                    Button("Camera") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/camera") }
-                    Button("Microphone") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/microphone") }
-                    Button("All sites") { NSApp.keyWindow?.orderOut(nil); windows.active.openChromiumPage("chrome://settings/content/all") }
+                    privacyLink("Camera", "content/camera")
+                    privacyLink("Microphone", "content/microphone")
+                    privacyLink("Location", "content/location")
+                }
+                HStack {
+                    privacyLink("Notifications", "content/notifications")
+                    privacyLink("All sites", "content/all")
+                }
+            }
+            SettingsCard("Browsing data") {
+                Text("Choose a site to remove its stored data, or select a time range and data types for \(BrowserProfile.label). Clearing cookies may sign you out.").settingsSupportingCopy()
+                HStack {
+                    privacyLink("Manage site data", "content/all")
+                    privacyLink("Delete browsing data…", "clearBrowserData")
                 }
             }
             passkeysSection
@@ -333,6 +344,13 @@ struct SettingsView: View {
             exaSection
         case .extensions:
             extensionsSection
+        }
+    }
+
+    private func privacyLink(_ title: String, _ path: String) -> some View {
+        Button(title) {
+            NSApp.keyWindow?.orderOut(nil)
+            windows.active.openChromiumPage("chrome://settings/" + path)
         }
     }
 
