@@ -14,9 +14,15 @@ struct SignedFeed: Encodable {
     let appcast: Data
 }
 
+// For archives, the embedded public key must be known before packaging.
+let archiveKey = CommandLine.arguments.contains("--archive") ? Curve25519.Signing.PrivateKey() : nil
+if let archiveKey {
+    let line = archiveKey.publicKey.rawRepresentation.base64EncodedString() + "\n"
+    FileHandle.standardOutput.write(Data(line.utf8))
+}
 let request = try JSONDecoder().decode(Request.self, from: FileHandle.standardInput.readDataToEndOfFile())
 if let feed = request.feed {
-    let key = Curve25519.Signing.PrivateKey()
+    let key = archiveKey ?? Curve25519.Signing.PrivateKey()
     let enclosure = try key.signature(for: request.payload).base64EncodedString()
     let xml = feed.replacingOccurrences(of: "__PAYLOAD_SIGNATURE__", with: enclosure)
     var bytes = Data(xml.utf8)

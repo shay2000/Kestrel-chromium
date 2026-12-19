@@ -53,3 +53,12 @@ fi
 xcrun swiftc -swift-version 5 "$ROOT/scripts/updater_fixture_host/FixtureSigning.swift" \
   -o "$TEMP_DIR/fixture-signing"
 python3 "$ROOT/scripts/run_updater_fixture.py" "$APP" "$TEMP_DIR/fixture-signing"
+
+if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  SOURCE="$ROOT/scripts/updater_fixture_host"
+  xcrun clang -fobjc-arc -fmodules -F "$FRAMEWORK_SEARCH_DIR" -framework Sparkle -framework AppKit \
+    -Wl,-rpath,"$APP/Contents/Frameworks" "$SOURCE/ArchiveDriver.m" -o "$TEMP_DIR/archive-driver"
+  xcrun swiftc "$SOURCE/ArchiveProbe.swift" -o "$TEMP_DIR/original"
+  xcrun swiftc -D UPDATED "$SOURCE/ArchiveProbe.swift" -o "$TEMP_DIR/updated"
+  python3 "$ROOT/scripts/run_archive_fixture.py" "$TEMP_DIR"
+fi

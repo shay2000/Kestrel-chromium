@@ -88,7 +88,7 @@ class AppcastFixtureHandler(http.server.BaseHTTPRequestHandler):
                 include_body,
             )
             return
-        if path == "/payload":
+        if path == urlsplit(self.server.payload_url).path:
             payload = self.server.payload_bytes
             if self.server.scenario == "interrupted" and include_body:
                 with self.server.transfer_lock:
@@ -139,6 +139,11 @@ class AppcastFixtureServer(http.server.ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name = self.bind_host
         self.server_port = self.server_address[1]
+
+    def set_archive(self, payload):
+        self.payload_bytes = payload
+        self.payload_url = self.base_url + "/payload.zip"
+        self.appcast_bytes = self._build_appcast()
 
     def _declared_length(self):
         if self.scenario == "bad-length":

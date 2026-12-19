@@ -4,7 +4,9 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 ## In progress · R5 archive recovery
 
-Starting from `a33a24b`. Run `gh workflow run macos-updater.yml --ref main` for a focused hosted Mac check. Next add real ZIPs in `scripts/run_updater_fixture.py` and a disposable installer driver. Use the same alternate app filename in both archives so Sparkle 2.10 must match the bundle ID. Same-name replacements need a separate check. Preserve the 12 existing controls. No archive results yet.
+The 12 controls passed in run 50427222779. New hosted-only archive cases are implemented in scripts/run_archive_fixture.py and scripts/updater_fixture_host/ArchiveDriver.m. Runner verification pending. Inspect the underlying Sparkle error for wrong ID and require a real 2.0.0 binary after the matching install.
+
+Run `gh workflow run macos-updater.yml --ref main` for a focused Mac check. Both ZIPs use Candidate.app to force bundle ID matching. Same-name replacement remains separate.
 
 ## Last verified build
 
