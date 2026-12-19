@@ -442,7 +442,7 @@ if ["dismiss-local-network", "deny-test-device", "fixture-image-setting"].contai
     var dismissed = false
     let device = arguments[2] == "deny-test-device"
     let matchesPrompt = device
-        ? (ProcessInfo.processInfo.environment["CI"] == "true" && (words.contains("would like to access") || words.contains("this request for the current session"))
+        ? (ProcessInfo.processInfo.environment["CI"] == "true" && (words.contains("would like to access") || words.contains("only allow access if you expected"))
             && (words.contains("microphone") || words.contains("camera")))
         : (words.contains("find") && words.contains("devices") && words.contains("local networks"))
     if imageSetting {

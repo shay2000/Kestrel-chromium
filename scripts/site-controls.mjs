@@ -6,14 +6,23 @@ import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {randomUUID} from 'node:crypto';
-import {writeFileSync} from 'node:fs';
+import {fixtureProfile,checkPermissions,seedSite,checkSite} from './site-state.mjs';
 
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 const root = process.argv[2];
 assert.equal(root, process.env.RUNNER_TEMP + '/package');
 const app = root + '/Kestrel.app';
 const binary = execFileSync('plutil', ['-extract','CFBundleExecutable','raw',app+'/Contents/Info.plist'], {encoding:'utf8'}).trim();
+const hits = new Map();
 const server = createServer((req, res) => {
+  if (req.url==='/resource') {
+    const site = 'http://'+req.headers.host;
+    hits.set(site,(hits.get(site)||0)+1);
+    res.setHeader('Cache-Control','public, max-age=7200');
+    res.end('fixture');
+    return;
+  }
+  res.setHeader('Content-Type','text/html');
   res.setHeader('Cache-Control','no-store');
   res.end('<title>Site test</title>Fixture');
 });
@@ -91,14 +100,68 @@ const controls = `function all(node=document) {
 }`;
 const details = site=>'chrome://settings/content/siteDetails?site='+encodeURIComponent(site);
 const clear = 'chrome://settings/clearBrowserData';
+
+async function setPermissions({navigate,evaluate},site,value) {
+  await navigate(details(site));
+  for (const category of ['media-stream-camera','media-stream-mic','location','notifications']) {
+    await wait('site setting '+category,()=>evaluate(`(()=>{
+      ${controls}
+      const permission=all().find(e=>e.matches('site-details-permission') &&
+          e.category===${JSON.stringify(category)} && e.getClientRects().length);
+      const select=permission?.shadowRoot?.querySelector('select');
+      if (!select || select.disabled || ![...select.options].some(o=>o.value==='${value}')) return false;
+      select.value='${value}';
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      return true;
+    })()`));
+    await delay(250);
+  }
+}
+
+async function inspect(client) {
+  for (const address of [details(sites[0]),clear]) {
+    await client.navigate(address);
+    // Diagnostic control identifiers only. Never record page or permission values.
+    console.log(await client.evaluate(`(()=>{
+      ${controls}
+      return all().filter(e=>e.getClientRects().length && (e.matches('settings-checkbox,cr-button,cr-chip,cr-tab-box,cr-radio-button,cr-action-menu,cr-menu-selector,button') || /timeRange|timePeriod|clearStorage/i.test(e.id)))
+        .map(e=>[e.tagName,e.id,e.className,e.pref?.key||'',e.getRootNode().host?.id].join(':')).slice(-32)
+    })()`));
+  }
+}
+
+const primary = fixtureProfile(root);
+const other = fixtureProfile(root);
+const primaryData = sites.map(()=>randomUUID());
+const otherData = sites.map(()=>randomUUID());
+async function verify(client, tokens) {
+  for (const [i,site] of sites.entries()) {
+    await checkPermissions(client,site,'prompt');
+    await checkSite(client,site,tokens[i],hits,true);
+  }
+}
 try {
-  await launch(randomUUID().toUpperCase(),async ({navigate,evaluate})=>{
-    for (const address of [details(sites[0]),clear]) {
-      await navigate(address);
-      console.log(await evaluate(`(()=>{ ${controls}
-        return all().filter(e=>e.getClientRects().length && e.matches('select,cr-button,cr-checkbox,cr-toggle,site-details-permission,settings-checkbox,cr-dialog,settings-dropdown-menu'))
-          .map(e=>[e.tagName,e.id,e.category||'',e.getRootNode().host?.id].join(':'))
-      })()`));
-    }
+  for (const [profile,tokens] of [[other,otherData],[primary,primaryData]]) {
+    await launch(profile.id,async client=>{
+      for (const [i,site] of sites.entries()) await seedSite(client,site,tokens[i]);
+      if (profile===other) await inspect(client);
+      await verify(client,tokens);
+    });
+    profile.verifyBookmark();
+    for (const site of sites) profile.history(site,true);
+  }
+  console.log('two_profile_seed_passed');
+  await launch(primary.id,async client=>{
+    await setPermissions(client,sites[0],'block');
+    await checkPermissions(client,sites[0],'denied');
+    await checkPermissions(client,sites[1],'prompt');
   });
+  await launch(other.id,client=>verify(client,otherData));
+  await launch(primary.id,async client=>{
+    await checkPermissions(client,sites[0],'denied');
+    await setPermissions(client,sites[0],'default');
+    await checkPermissions(client,sites[0],'prompt');
+  });
+  await launch(primary.id,client=>verify(client,primaryData));
+  console.log('permission_restart_reset_passed');
 } finally {server.close();}
