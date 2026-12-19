@@ -561,6 +561,7 @@ struct ContentView: View {
                 tabs.select(id: tab.id)
             },
             onRemoveBookmark: settings.removeBookmark,
+            onFocusSearch: { activeAddressField = .newTab },
             tabSnapshot: { tab in await tabs.captureTabSnapshot(for: tab.id) },
             onPreview: tabs.previewPage,
             localTabs: tabs, showsLabel: showsLabel
@@ -2817,6 +2818,7 @@ private struct FloatingNewTabSearch: View {
     let onOpenBookmark: (BrowserBookmark) -> Void
     let onSelectTab: (BrowserTab) -> Void
     let onRemoveBookmark: (UUID) -> Void
+    let onFocusSearch: () -> Void
     /// Reads another tab's visible text. Supplied by the frame, which owns the
     /// web views.
     let tabSnapshot: (BrowserTab) async -> (title: String, url: String, text: String)?
@@ -2976,7 +2978,8 @@ private struct FloatingNewTabSearch: View {
             }
 
             if !bookmarks.isEmpty {
-                BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark)
+                BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
+                              onFocusSearch: onFocusSearch)
                     .frame(height: 36)
                     .opacity(hasQuery ? 0 : 1)
                     .scaleEffect(hasQuery ? 0.985 : 1, anchor: .top)
@@ -3209,6 +3212,34 @@ private struct FloatingNewTabSearch: View {
     }
 }
 
+enum BookmarkShelfGeometry {
+    static let overflowTolerance: CGFloat = 0.5
+    static let moreButtonWidth: CGFloat = 36
+    static let moreButtonGap: CGFloat = 8
+    static let fadeReach: CGFloat = 18
+
+    static func needsMoreButton(naturalWidth: CGFloat, viewportWidth: CGFloat) -> Bool {
+        naturalWidth > viewportWidth + overflowTolerance
+    }
+
+    static func revealAnchor(frame: CGRect, viewportWidth: CGFloat) -> UnitPoint? {
+        if frame.maxX > viewportWidth - fadeReach {
+            return .trailing
+        }
+        if frame.minX < fadeReach {
+            return .leading
+        }
+        return nil
+    }
+
+    static func menuTitle(_ title: String, host: String?, isDuplicate: Bool) -> String {
+        if !isDuplicate || host?.isEmpty != false {
+            return title
+        }
+        return title + " — " + (host ?? "")
+    }
+}
+
 /// A horizontal scroller that fades an edge only when that edge is really hiding
 /// something.
 ///
@@ -3283,44 +3314,216 @@ private struct BookmarkShelf: View {
     let bookmarks: [BrowserBookmark]
     let open: (BrowserBookmark) -> Void
     let remove: (UUID) -> Void
+    let onFocusSearch: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedID: BrowserBookmark.ID?
+    @State private var viewportWidth: CGFloat = 0
+    @State private var itemWidths: [BrowserBookmark.ID: CGFloat] = [:]
+    @State private var itemFrames: [BrowserBookmark.ID: CGRect] = [:]
+
+    private static let coordinateSpace = "bookmark-shelf-scroll"
+
+    /// Natural width is measured from the chips themselves, before the
+    /// expanding frame stretches a short row to fill the shelf.
+    private var naturalWidth: CGFloat {
+        guard !bookmarks.isEmpty else { return 0 }
+        let chips = bookmarks.reduce(CGFloat(0)) { total, bookmark in
+            total + (itemWidths[bookmark.id] ?? 0)
+        }
+        return chips + CGFloat(bookmarks.count - 1) * 8 + 8
+    }
+
+    private var needsMore: Bool {
+        BookmarkShelfGeometry.needsMoreButton(naturalWidth: naturalWidth,
+                                              viewportWidth: viewportWidth)
+    }
+
+    private var scrollViewportWidth: CGFloat {
+        max(0, viewportWidth - (needsMore
+            ? BookmarkShelfGeometry.moreButtonWidth + BookmarkShelfGeometry.moreButtonGap
+            : 0))
+    }
+
+    private var leadingIsHidden: Bool {
+        itemFrames.values.contains { $0.minX < -0.5 }
+    }
+
+    private var trailingIsHidden: Bool {
+        itemFrames.values.contains { $0.maxX > scrollViewportWidth + 0.5 }
+    }
+
+    private var maskGradient: LinearGradient {
+        let width = max(scrollViewportWidth, 1)
+        let leading = leadingIsHidden ? min(BookmarkShelfGeometry.fadeReach / width, 0.45) : 0
+        let trailing = trailingIsHidden ? max(1 - BookmarkShelfGeometry.fadeReach / width, 0.55) : 1
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .black, location: leading),
+                .init(color: .black, location: trailing),
+                .init(color: .clear, location: 1)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var duplicateTitleCounts: [String: Int] {
+        Dictionary(grouping: bookmarks, by: { $0.displayTitle }).mapValues(\.count)
+    }
 
     var body: some View {
-        FadingHorizontalScroll {
-            HStack(spacing: 8) {
-                ForEach(bookmarks) { bookmark in
-                    Button { open(bookmark) } label: {
-                        HStack(spacing: 7) {
-                            favicon(for: bookmark)
-                                .frame(width: 26, height: 26)
-                            Text(bookmark.displayTitle)
-                                .font(KestrelTypography.chromeDetail.weight(.medium))
-                                .lineLimit(1)
+        HStack(spacing: needsMore ? BookmarkShelfGeometry.moreButtonGap : 0) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(bookmarks) { bookmark in
+                            Button { open(bookmark) } label: {
+                                HStack(spacing: 7) {
+                                    favicon(for: bookmark)
+                                        .frame(width: 26, height: 26)
+                                    Text(bookmark.displayTitle)
+                                        .font(KestrelTypography.chromeDetail.weight(.medium))
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                }
+                                .padding(.leading, 5)
+                                .padding(.trailing, 11)
+                                .frame(height: 36)
+                                .background(
+                                    .ultraThinMaterial,
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
+                                }
+                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .id(bookmark.id)
+                            .focusable(true)
+                            .focused($focusedID, equals: bookmark.id)
+                            .help("Open \(bookmark.displayTitle)")
+                            .accessibilityLabel(bookmark.displayTitle)
+                            .contextMenu { removeMenu(for: bookmark) }
+                            .onGeometryChange(for: CGRect.self) { geometry in
+                                geometry.frame(in: .named(Self.coordinateSpace))
+                            } action: { frame in
+                                if itemFrames[bookmark.id] != frame {
+                                    itemFrames[bookmark.id] = frame
+                                }
+                                if itemWidths[bookmark.id] != frame.width {
+                                    itemWidths[bookmark.id] = frame.width
+                                }
+                            }
                         }
-                        .padding(.leading, 5)
-                        .padding(.trailing, 11)
-                        .frame(height: 36)
-                        .background(
-                            .ultraThinMaterial,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .buttonStyle(.plain)
-                    .help("Open \(bookmark.displayTitle)")
-                    .contextMenu {
-                        Button("Remove Bookmark", systemImage: "bookmark.slash") { remove(bookmark.id) }
-                            .help("Remove this bookmark from the New Tab page")
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                }
+                .coordinateSpace(name: Self.coordinateSpace)
+                .frame(width: scrollViewportWidth)
+                .scrollIndicators(.never)
+                .mask { maskGradient }
+                .onChange(of: focusedID) { _, newID in
+                    reveal(newID, proxy: proxy)
+                }
+                .onChange(of: scrollViewportWidth) { _, _ in
+                    reveal(focusedID, proxy: proxy)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 4)
+            if needsMore {
+                moreButton
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.size.width
+        } action: { width in
+            if viewportWidth != width { viewportWidth = width }
+        }
+        .onChange(of: needsMore) { _, showing in
+            guard !showing, focusedID == nil, let first = bookmarks.first?.id else { return }
+            focusedID = first
+        }
+    }
+
+    @ViewBuilder
+    private var moreButton: some View {
+        Menu {
+            ForEach(bookmarks) { bookmark in
+                Button {
+                    open(bookmark)
+                } label: {
+                    Text(BookmarkShelfGeometry.menuTitle(
+                        bookmark.displayTitle,
+                        host: URL(string: bookmark.urlString)?.host,
+                        isDuplicate: (duplicateTitleCounts[bookmark.displayTitle] ?? 0) > 1
+                    ))
+                }
+            }
+        } label: {
+            Image(systemName: "chevron.right.2")
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: BookmarkShelfGeometry.moreButtonWidth,
+                       height: BookmarkShelfGeometry.moreButtonWidth)
+                .background(
+                    .ultraThinMaterial,
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
+        .help("More bookmarks")
+        .accessibilityLabel("More bookmarks")
+    }
+
+    @ViewBuilder
+    private func removeMenu(for bookmark: BrowserBookmark) -> some View {
+        Button("Remove Bookmark", systemImage: "bookmark.slash") {
+            removeBookmark(bookmark)
+        }
+        .help("Remove this bookmark from the New Tab page")
+    }
+
+    private func removeBookmark(_ bookmark: BrowserBookmark) {
+        let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) ?? 0
+        let remaining = bookmarks.filter { $0.id != bookmark.id }
+        let nextID: BrowserBookmark.ID?
+        if remaining.indices.contains(index) {
+            nextID = remaining[index].id
+        } else if index > 0 {
+            nextID = remaining[index - 1].id
+        } else {
+            nextID = nil
+        }
+        remove(bookmark.id)
+        DispatchQueue.main.async {
+            if let nextID {
+                focusedID = nextID
+            } else {
+                onFocusSearch()
+            }
+        }
+    }
+
+    private func reveal(_ id: BrowserBookmark.ID?, proxy: ScrollViewProxy) {
+        guard let id, let frame = itemFrames[id] else { return }
+        guard let anchor = BookmarkShelfGeometry.revealAnchor(
+            frame: frame,
+            viewportWidth: scrollViewportWidth
+        ) else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+            proxy.scrollTo(id, anchor: anchor)
+        }
     }
 
     @ViewBuilder

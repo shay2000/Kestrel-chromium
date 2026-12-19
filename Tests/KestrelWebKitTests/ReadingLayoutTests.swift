@@ -52,4 +52,43 @@ final class ReadingLayoutTests: XCTestCase {
         XCTAssertEqual(BrowserSplit.snapped(0.68), 2.0 / 3)
         XCTAssertEqual(BrowserSplit.snapped(0.61), 0.61)
     }
+
+    func testBookmarkShelfExactFitHasNoMoreButton() {
+        XCTAssertFalse(BookmarkShelfGeometry.needsMoreButton(naturalWidth: 300, viewportWidth: 300))
+    }
+
+    func testBookmarkShelfWithinToleranceHasNoMoreButton() {
+        XCTAssertFalse(BookmarkShelfGeometry.needsMoreButton(naturalWidth: 300.5, viewportWidth: 300))
+    }
+
+    func testBookmarkShelfBeyondToleranceNeedsMoreButton() {
+        XCTAssertTrue(BookmarkShelfGeometry.needsMoreButton(naturalWidth: 300.6, viewportWidth: 300))
+    }
+
+    func testBookmarkShelfFullyVisibleHasNilRevealAnchor() {
+        let frame = CGRect(x: 40, y: 0, width: 100, height: 30)
+        XCTAssertNil(BookmarkShelfGeometry.revealAnchor(frame: frame, viewportWidth: 300))
+    }
+
+    func testBookmarkShelfRightObscuredRevealsTrailing() {
+        let frame = CGRect(x: 190, y: 0, width: 120, height: 30)
+        XCTAssertEqual(BookmarkShelfGeometry.revealAnchor(frame: frame, viewportWidth: 300), .trailing)
+    }
+
+    func testBookmarkShelfLeftObscuredRevealsLeading() {
+        let frame = CGRect(x: 5, y: 0, width: 100, height: 30)
+        XCTAssertEqual(BookmarkShelfGeometry.revealAnchor(frame: frame, viewportWidth: 300), .leading)
+    }
+
+    func testBookmarkShelfRightWinsWhenBothObscured() {
+        let frame = CGRect(x: 5, y: 0, width: 320, height: 30)
+        XCTAssertEqual(BookmarkShelfGeometry.revealAnchor(frame: frame, viewportWidth: 300), .trailing)
+    }
+
+    func testBookmarkShelfMenuTitle() {
+        XCTAssertEqual(BookmarkShelfGeometry.menuTitle("Docs", host: "example.org", isDuplicate: true), "Docs — example.org")
+        XCTAssertEqual(BookmarkShelfGeometry.menuTitle("Docs", host: "example.org", isDuplicate: false), "Docs")
+        XCTAssertEqual(BookmarkShelfGeometry.menuTitle("Docs", host: "", isDuplicate: true), "Docs")
+        XCTAssertEqual(BookmarkShelfGeometry.menuTitle("Docs", host: nil, isDuplicate: true), "Docs")
+    }
 }
