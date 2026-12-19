@@ -22,7 +22,7 @@ def build_probe(app, binary, info):
     executable.parent.mkdir(parents=True)
     shutil.copy2(binary, executable)
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-    subprocess.run(["codesign", "--force", "--sign", "-", app], check=True, timeout=120)
+    subprocess.run(["codesign", "--force", "--sign", "-", app], check=True, timeout=15)
 
 
 def probes(root, home, server, scenario, key, current, target):
@@ -53,7 +53,7 @@ def generated_feed(root, home, server, env, current, target):
     staging = home / "staging"
     staging.mkdir()
     archive = staging / "payload.zip"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=120)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", candidate, archive], check=True, timeout=15)
     subprocess.run([env["SPARKLE_GENERATOR"], "--ed-key-file", "-", "--download-url-prefix",
                     server.base_url + "/", staging], input=base64.b64encode(seed) + b"\n",
                    check=True, env=env, timeout=60)

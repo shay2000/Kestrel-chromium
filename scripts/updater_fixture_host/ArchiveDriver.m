@@ -36,7 +36,15 @@
 - (void)showDownloadDidReceiveDataOfLength:(uint64_t)length {}
 - (void)showDownloadDidStartExtractingUpdate { fprintf(stderr, "Extracting archive\n"); }
 - (void)showExtractionReceivedProgress:(double)progress {}
-- (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply { reply(SPUUserUpdateChoiceInstall); }
+- (void)showReadyToInstallAndRelaunch:(void (^)(SPUUserUpdateChoice))reply {
+    // Stop this isolated driver after extraction, before authorising replacement.
+    if ([NSProcessInfo.processInfo.environment[@"KESTREL_INTERRUPT_STAGING"] isEqual:@"1"]) {
+        fprintf(stderr, "Interrupted at install handoff\n");
+        fflush(stderr);
+        _Exit(5);
+    }
+    reply(SPUUserUpdateChoiceInstall);
+}
 - (void)showInstallingUpdateWithApplicationTerminated:(BOOL)terminated retryTerminatingApplication:(void (^)(void))retry {}
 - (void)showUpdateInstalledAndRelaunched:(BOOL)relaunched acknowledgement:(void (^)(void))done {
     done();

@@ -2,13 +2,13 @@
 
 ## Active checkpoint · R5 and privacy
 
-Recovery run 50482341475 started on 5a7c940. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. This is a new rehearsal pending verification. It uses synthetic version labels on two copies of one packaged build. Next cover interruption during installation separately, then 1.3.2 site controls and extension isolation.
+Recovery run 50482341475 started on 5a7c940. Run `gh workflow run macos-recovery.yml --ref main` and inspect packaged_profile_passed stages. This is a new rehearsal pending verification. It uses synthetic version labels on two copies of one packaged build. Rerun this workflow after the staging checkpoint. It interrupts the driver after extraction before permission to replace, separate from truncated download and rejected signature. No simulation of power loss during filesystem swap. All 50 Python tests pass.
 
 Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next task, files and pass criteria. Use the [roadmap](ROADMAP.md#what-remains-on-main) for milestone status and the [command guide](docs/roadmap/README.md) for runner setup.
 
 Added native Chromium shortcuts in Privacy and a live MV3 negative control in profile_checks. Verify private_extension_isolation_passed in Organisation and Full settings. Two-profile permission/reset and deletion replay still pending.
 
-Hosted discovery in macos-privacy.yml uses build 50477121864 to identify Chromium controls in a synthetic profile. Replace discovery with assertions and pin the new passing build. Windows 50482469899 and Clients 50482472049 started at 17904e1. Restart Full settings on this commit.
+Hosted discovery in macos-privacy.yml uses build 50477121864 to identify Chromium controls in a synthetic profile. Replace discovery with assertions and pin the new passing build. Windows 50482469899 and Clients 50482472049 started at 17904e1. Full settings 50482554365 and control discovery 50482562100 started at dea49da.
 
 ## Incognito · 1.3.2
 

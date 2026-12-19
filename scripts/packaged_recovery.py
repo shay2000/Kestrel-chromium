@@ -66,7 +66,10 @@ def exercise(root, home, server):
     prefs = [root / "prefs", suite]
     subprocess.run([*prefs, seed], env=env, check=True)
 
+    profile_root = None
+
     def launch(stage, version="1.0.0"):
+        nonlocal profile_root
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         require(info["CFBundleIdentifier"] == bundle and
                 info["CFBundleVersion"] == info["CFBundleShortVersionString"] == version, stage)
@@ -101,6 +104,9 @@ def exercise(root, home, server):
                  for base in (home, Path.home())]
         observed = [path for path in roots if path.is_dir()]
         require(len(observed) == 1, "profile root missing or ambiguous")
+        if profile_root is None:
+            profile_root = observed[0].resolve()
+        require(observed[0].resolve() == profile_root, "profile root changed")
         export = home / (stage + ".plist")
         subprocess.run([*prefs, "--export", export], env=env, check=True)
         values = plistlib.loads(export.read_bytes())
@@ -114,13 +120,19 @@ def exercise(root, home, server):
     try:
         for scenario, error in [("interrupted", "SUSparkleErrorDomain 2001 "),
                                 ("tampered-payload", "signature validation before unarchiving failed"),
+                                ("staging", "Interrupted at install handoff"),
                                 ("valid", None)]:
-            server.scenario = scenario
-            result = subprocess.run([root / "archive-driver"], env=env, text=True,
+            staging = scenario == "staging"
+            server.scenario = "valid" if staging else scenario
+            driver_env = dict(env, KESTREL_INTERRUPT_STAGING="1" if staging else "0")
+            result = subprocess.run([root / "archive-driver"], env=driver_env, text=True,
                                     stderr=subprocess.PIPE, timeout=90)
             print(result.stderr)
             if error:
-                require(result.returncode == 1 and error in result.stderr, "unexpected " + scenario)
+                require(result.returncode == (5 if staging else 1) and error in result.stderr,
+                        "unexpected " + scenario)
+                if scenario == "interrupted":
+                    require(server.interrupted, "download never interrupted")
                 launch(scenario)
             else:
                 require(result.returncode == 0, "installation failed")
