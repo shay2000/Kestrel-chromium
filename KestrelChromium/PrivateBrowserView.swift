@@ -371,6 +371,12 @@ private struct PrivateWindowMarker: NSViewRepresentable {
             guard let window, let session, NSApp.keyWindow === window,
                   window.attachedSheet == nil, NSApp.modalWindow == nil else { return false }
             let modifiers = event.modifierFlags.intersection([.command, .control, .shift, .option])
+            // Private scenes remove the ordinary document commands. Keep
+            // native full screen available in both the field editor and CEF.
+            if modifiers == [.command, .control], event.keyCode == 3 {
+                if !event.isARepeat { window.toggleFullScreen(nil) }
+                return true
+            }
             if modifiers == .command {
                 switch event.charactersIgnoringModifiers?.lowercased() {
                 case "t": session.newTab()
