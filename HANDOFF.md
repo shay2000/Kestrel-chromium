@@ -6,7 +6,7 @@ Work on `main`. Open [the execution queue](docs/roadmap/NEXT.md) for the next ta
 
 [Focused Mac run 50427719888](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) passed all 12 controls and six ZIP scenarios at `f9de239`. Sparkle installed signed bytes with a wrong advertised length and a same-name app with a mismatched bundle ID. The preflight rejected both. A different filename forced ID lookup and rejection. Only disposable negative cases continue past a failed preflight. Offline rollback and return, interrupted retry and modified ZIP rejection passed.
 
-The clean Kestrel build now checks the final ZIP ID and versions before upload. Full Mac build verification pending. Check the “Remove the smoke fixture and prepare clean distribution files” step. There is no production appcast. Use --length from staging metadata once available. Run `gh workflow run macos-updater.yml --ref main` for focused installer checks.
+The clean Kestrel build now checks the final ZIP ID and versions before upload. [Full Mac build 50427923614](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427923614) at `269fa96` is pending. All 45 Python tests passed. Check the “Remove the smoke fixture and prepare clean distribution files” step. There is no production appcast. Use --length from staging metadata once available. Run `gh workflow run macos-updater.yml --ref main` for focused installer checks.
 
 ## Last verified build
 
@@ -20,7 +20,7 @@ The [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50414
 ## Release and testing limits
 
 - Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
-- The release feed returns 404. All seven releases are previews without an appcast. [Signed loopback checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks) cover invalid feeds and retry after interruption. The test harness checks cached bytes before extraction. Next, [test wrong-bundle rejection and offline recovery](docs/roadmap/NEXT.md#r5-archive-recovery).
+- The release feed returns 404. All seven releases are previews without an appcast. [Signed loopback checks](docs/UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks) cover invalid feeds and retry after interruption. The test harness checks cached bytes before extraction. Next, [verify staged appcast generation and version ordering](docs/roadmap/NEXT.md#r5-archive-recovery).
 - The checked-in preview manifest describes 1.0.4. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
 
 ## Evidence

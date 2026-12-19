@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · R5 / 1.3.1** — Test wrong-bundle rejection and offline recovery in a disposable Mac app. Go to [R5](#r5-archive-recovery) for the files and pass criteria. R1–R4 have passing evidence. Leave browser behaviour alone until a test shows a defect.
+**Next task · R5 / 1.3.1** — Verify staged update ordering and metadata with Sparkle tooling. Go to [R5](#r5-archive-recovery) for the files and pass criteria. R1–R4 have passing evidence. Leave browser behaviour alone until a test shows a defect.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
@@ -12,7 +12,7 @@ Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../H
 | R2 | Recover a mixed session while excluding private state | Same script, separate scenario | **Passed** at `7c38e07`: [Reading run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50294548172), `mixed_ordinary_passed` and `mixed_session_passed`, private marker absent and partial download incomplete |
 | R3 | Prove upgrade, rollback and return preserve data | Same script, `upgrade_checks` | **Passed** at `6074aa0`: [Full settings run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313), eight stages across restore and opt-out modes, `upgrade_rehearsal_passed` |
 | R4 | Rehearse the candidate and list remaining release blockers | [Release rehearsal report](../RELEASE_REHEARSAL_2026-12-18.md) | **Passed** at `6074aa0`: [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336872667) and [diagnostic](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313) share the SHA; 682 tests, five named skips, zero failures, DMG checksum verified |
-| R5 | Verify update installation and recovery | [Update inventory](../UPDATE_CONFIGURATION_2026-12-18.md), [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Extension matrix passed at `79fad51`. [Mac run at `d8d5a5a`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50403755295) covers signed feed decisions, interrupted download and retry. The harness verifies cached bytes before extraction. Installation and profile recovery remain open. |
+| R5 | Rehearse staged appcast generation | [Update inventory](../UPDATE_CONFIGURATION_2026-12-18.md), [1.3.1–1.3.2](130-132.md) and [1.3.3–1.3.7](133-137.md) | Store matrix passed at `79fad51`. [Disposable installer tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) passed at `f9de239`. Packaged Kestrel update and profile recovery remain open. |
 
 Read the latest handoff before choosing a row. If a row has passing evidence, move forward. If it failed, reproduce that failure first. When only external hardware, credentials or approval are missing, record exactly what remains and continue with an independent check. Keep incomplete milestone boxes open.
 
@@ -71,11 +71,11 @@ Retain the current media preference check. The existing upgrade step explicitly 
 
 ### R5 archive recovery
 
-The [update inventory](../UPDATE_CONFIGURATION_2026-12-18.md) records the missing appcast and [fixture results](../UPDATE_CONFIGURATION_2026-12-18.md#signed-loopback-checks). Keep the shipped URL and public key unchanged. Use disposable keys, loopback and a fresh temporary home.
+[Six archive scenarios](../UPDATE_CONFIGURATION_2026-12-18.md#disposable-archive-rehearsal--19-december-2026) passed. Sparkle accepted a signed ZIP with the wrong advertised length and a same-name app with the wrong ID. Keep the metadata checks in the build. The profile marker belongs to a small test app.
 
-1. Start in `scripts/run_updater_fixture.py`. Keep all 12 existing scenarios and add a separate archive test with a known profile marker. Build two test archives with matching versions and valid test signatures. Change only the bundle identity for the negative case.
-2. In `scripts/updater_fixture_host/`, keep the existing stop before extraction for inert payloads. Permit installer testing only for the disposable app. Prove that the valid archive upgrades it and the wrong bundle fails for the expected reason.
-3. Relaunch offline. Compare the installed bundle ID, version and marker contents with the expected values in each case. Capture the installer error, relaunch result and tested SHA in the Mac log. A download callback alone cannot pass this check.
+1. Start in `scripts/run_archive_fixture.py`. Keep all 18 checks. Add a separate staging case using the pinned Sparkle generation tools and disposable signing credentials. Use a temporary directory, loopback URLs and disposable bundles only.
+2. Exercise 1.2.2 → 1.3.1 and 1.3.1 → no update. Assert the enclosure URL, platform, minimum OS, both versions and signature. Run `scripts/check_update_archive.py` with the declared length. Reject any metadata mismatch before serving.
+3. Run `gh workflow run macos-updater.yml --ref main`. Capture the tested SHA, version decisions, signing status and offline relaunch. Do not change the app’s production feed or key.
 
 Then follow [1.3.1](130-132.md) for packaged recovery and remaining distribution checks. Keep publishing, release signing and live accounts separate.
 

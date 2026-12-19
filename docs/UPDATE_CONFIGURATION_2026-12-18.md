@@ -60,10 +60,34 @@ Run `bash scripts/test-updater-fixture-macos.sh` on a Mac after building. The sc
 
 - Retain four decision controls with unsigned feeds. Require Sparkle to accept signed update and no-update feeds and reject missing signatures, signatures from another key and same-length XML edits. Check the underlying validation error so network failures cannot count as rejections.
 - Download inert data through Sparkle. Close the connection halfway through one transfer and require a download error. Restart the host with the same temporary home and verify a fresh complete transfer. This checks retry, not byte-range resume.
-- Exit in `didDownloadUpdate` before extraction. Compare the cached bytes with the declared length and verify their signature independently with CryptoKit. The incorrect length and same-size corrupted payload must fail different checks. These assertions establish what the fixture detects. Installer enforcement remains open.
+- Exit in `didDownloadUpdate` before extraction. Compare the cached bytes with the declared length and verify their signature independently with CryptoKit. The incorrect length and same-size corrupted payload must fail different checks. These assertions establish what the fixture detects.
+
+## Disposable archive rehearsal · 19 December 2026
+
+[Mac run 50427719888](https://github.com/shay2000/Kestrel-chromium/actions/runs/50427719888) at `f9de239` passed 12 feed and download controls plus six ZIP scenarios. Repeat with `gh workflow run macos-updater.yml --ref main`. The separate `ArchiveDriver.m` uses Sparkle 2.10 to update an ad-hoc signed test app on a hosted Mac. Each case uses a unique ID, an in-memory signing key and a synthetic profile. After the server closes, the harness compares executable bytes and launches the app to read the ID, version and profile marker.
+
+| Case | Observed result |
+|---|---|
+| Matching ID, different filename | Installed 1.0.0 → 2.0.0. Manual offline rollback and return preserved the marker. |
+| Wrong ID, different filename | Sparkle reported no suitable installation (3002). Version 1.0.0 remained runnable. |
+| Modified ZIP comment after signing | Sparkle rejected the signature before unarchiving. The original app still worked. |
+| Connection closed halfway | Error 2001 left the original app usable. A new download succeeded with the same profile. |
+| Signed ZIP with incorrect advertised length | The preflight rejected the length. Sparkle installed the ZIP when the negative test deliberately continued. |
+| Signed ZIP with matching filename and wrong ID | The preflight rejected the ID. Sparkle matched the filename and installed the other ID. The harness restored the original app before relaunch. |
+
+### Packaging checks
+
+Run `python3 -m unittest discover -s scripts/tests` for local coverage. The clean build runs `scripts/check_update_archive.py` with `--before-appcast` to check the single top-level app, bundle ID and both version fields against the project settings. Nested helper apps are allowed. The check reads ZIP metadata without extracting the app.
+
+For staging, use the enclosure length and version fields from the appcast and the trusted ID from the build configuration. Fail on any mismatch. Never derive the expected length from the ZIP being checked.
+
+```bash
+python3 scripts/check_update_archive.py "$ZIP" --length "$ENCLOSURE_LENGTH" \
+  --identifier com.shayprasad.Kestrel --version "$BUILD" --display-version "$DISPLAY"
+```
+
+The metadata check does not validate cryptographic signatures. Only the hosted negative fixtures proceed after an expected mismatch. No production update was published or installed.
 
 ## Next action
 
-1. Extend `scripts/run_updater_fixture.py` and `scripts/updater_fixture_host/` with a separate disposable archive case. Start with a valid signed archive and a second one with the wrong bundle ID. Check that rejection leaves the original executable and a synthetic profile marker intact after offline restart. Keep the inert payload controls separate.
-2. Test Sparkle’s own archive signature and length handling. Exercise clean install, N → N+1, relaunch, interrupted installation and rollback with profile contents verified. Repeat against packaged Kestrel and the last public preview.
-3. Before distribution, verify the staging appcast against final bytes, URL, length, platform, minimum OS, build ordering and EdDSA signature. Confirm Developer ID, notarisation and Gatekeeper, and document the CEF security update owner and cadence. Keep release credentials and publishing separate from fixture work.
+Test the 1.2.2 → 1.3.1 ordering and a no-update control using a staging appcast generated with Sparkle tools. Verify the final URL, minimum OS, platform, archive metadata and signature. Rehearse packaged Kestrel profile recovery, including interruption during installation and rollback from the last public preview. Developer ID, notarisation, Gatekeeper and the CEF security update owner and cadence remain open.
