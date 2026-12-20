@@ -218,6 +218,8 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                     NSApp.terminate(nil)
                     return nil
                 }
+                if let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+                   editor.hasMarkedText(), [36, 53, 76].contains(event.keyCode) { return event }
                 #if canImport(CefSwiftUI)
                 if self.tabs.previewID != nil, NSApp.modalWindow == nil, window.attachedSheet == nil,
                    BrowserWindowFocus.keyboardOwner === window || self.tabs.previewOwnsKeyWindow(in: window) {

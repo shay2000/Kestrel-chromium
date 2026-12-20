@@ -1213,6 +1213,62 @@ class MenuAudit:
                 release_transfer.set()
                 server.shutdown()
 
+    def journal_checks(self):
+        from everyday_fixture import journal, DRAFT
+
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        def capture(stage, heading):
+            def painted():
+                image = capture_screenshot(self.out / f"screens/kestrel-settings-journal-{stage}.jpg", quality=92)
+                return subprocess.run([str(self.ocr_helper), str(image), heading], capture_output=True,
+                                      timeout=12).returncode == 0
+            self.wait(painted, heading, timeout=12)
+
+        with journal() as (base, visits):
+            try:
+                run(["open", "-a", str(self.app), base + "/start"])
+                self.wait(lambda: base + "/editor" in probe("fields", "Address bar"), "redirect destination")
+                if not probe("fullscreen-state")["full"]:
+                    probe("set-fullscreen", "on")
+                self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "journal native full screen")
+                time.sleep(1)
+                capture("editor", "Field journal")
+                probe("fixture-click")
+                # Use the disposable runner clipboard for exact Unicode input.
+                run(["pbcopy"], input_text=DRAFT)
+                self.key(9, "command")
+                saved = "/event/Draft%20saved"
+                empty = "/event/Empty%20editor"
+                self.wait(lambda: saved in visits, "Unicode paste")
+                before = visits.count(empty)
+                self.key(6, "command")
+                self.wait(lambda: visits.count(empty) > before, "undo paste")
+                self.key(9, "command")
+                capture("draft", "Draft saved")
+                self.key(36)
+                capture("review", "Review the journal")
+                before = visits.count(saved)
+                self.key(33, "command")
+                self.wait(lambda: visits.count(saved) > before, "restored mixed-script draft")
+                capture("back", "Draft saved")
+                self.key(30, "command")
+                capture("forward", "Review the journal")
+                probe("fixture-click")
+                capture("received", "Journal received")
+                self.key(125, "command")
+                capture("end", "End of field notes")
+                if any(visits.count(path) != 1 for path in ("/start", "/via", "POST")):
+                    raise RuntimeError("Duplicate navigation or submission")
+                record(self.out, self.events, "journal_passed", posts=1)
+            finally:
+                record(self.out, self.events, "journal_visits", visits=visits)
+                if probe("fullscreen-state")["full"]:
+                    probe("set-fullscreen", "off")
+                    self.wait(lambda: not probe("fullscreen-state")["coversDisplay"], "desktop restored")
+                    time.sleep(1)
+
     def download_checks(self):
         from loopback_fixture import LoopbackServer
         from download_fixture import DownloadFixture, payload
@@ -3367,7 +3423,7 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
-                    checks = [self.download_checks]
+                    checks = [self.journal_checks, self.download_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":
                     def private_windows():
                         self.reading_checks(isolation_only=True)

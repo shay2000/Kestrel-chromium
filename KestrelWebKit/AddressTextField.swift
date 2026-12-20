@@ -134,7 +134,9 @@ struct AddressTextField: NSViewRepresentable {
         }
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            if currentEditor() != nil, flags == .command, [36, 76].contains(event.keyCode) {
+            if let editor = currentEditor() as? NSTextView, flags == .command, [36, 76].contains(event.keyCode) {
+                // The input method owns Return while a candidate is being composed.
+                guard !editor.hasMarkedText() else { return false }
                 onAssistant?()
                 return true
             }

@@ -1,0 +1,81 @@
+"""Local pages shared by the Chromium control and macOS desktop replay."""
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler
+import json
+import threading
+from loopback_fixture import LoopbackServer
+
+DRAFT = "Café 東京 مرحبا 🪶"
+STYLE = """<!doctype html><meta charset="utf-8"><title>Field journal</title>
+<style>body{font:24px system-ui;margin:6vh 8vw;background:#edf5f7;color:#143544}
+input,button{font:inherit;position:fixed;left:10%;width:80%;height:20vh;top:37vh}
+article{margin-top:55vh;max-width:40em;line-height:1.6}</style>"""
+EDITOR = STYLE + """<h1>Field journal</h1><p id="status">Write a note</p>
+<form action="/review"><input aria-label="Journal note" autofocus></form>
+<script>
+const field = document.querySelector("input");
+function report(event) {
+    document.querySelector("#status").textContent = event;
+    fetch("/event/" + event, {method:"POST",keepalive:true});
+}
+function check() {
+    if (field.value === EXPECTED) report("Draft saved");
+    else if (!field.value) report("Empty editor");
+}
+field.oninput = check;
+window.onpageshow = () => setTimeout(check, 0);
+</script>""".replace("EXPECTED", json.dumps(DRAFT))
+REVIEW = STYLE + """<h1>Review the journal</h1>
+<form method="post" action="/submit"><button autofocus>Confirm test entry</button></form>"""
+ARTICLE = STYLE + """<h1>Journal received</h1><p>Scroll to read the field notes.</p><article>""" + (
+    "<p>The kestrel hovers over the meadow. Its wings hold steady in the wind.</p>" * 32
+) + """<h2>End of field notes</h2></article>"""
+
+
+class Journal(BaseHTTPRequestHandler):
+    def send_page(self, page):
+        data = page.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        route = self.path.split("?")[0]
+        self.server.visits.append(route)
+        if route in ("/start", "/via"):
+            self.send_response(302)
+            self.send_header("Location", "/via" if route == "/start" else "/editor")
+            self.end_headers()
+        elif route == "/editor":
+            self.send_page(EDITOR)
+        elif route == "/review":
+            self.send_page(REVIEW)
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        if self.path == "/submit":
+            self.server.visits.append("POST")
+            self.send_page(ARTICLE)
+        elif self.path in ("/event/Draft%20saved", "/event/Empty%20editor"):
+            self.server.visits.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+        else:
+            self.send_error(404)
+
+    def log_message(self, *_):
+        pass
+
+
+@contextmanager
+def journal():
+    with LoopbackServer(("127.0.0.1", 0), Journal) as server:
+        server.visits = []
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", server.visits
+        finally:
+            server.shutdown()
