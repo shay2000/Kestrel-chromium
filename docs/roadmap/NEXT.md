@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · Private-window access revocation** — The [desktop bookmark checks](124.md#desktop-runner-verification--20-december-2026) passed. Continue [1.2.6 A](125-126.md#126-a-revoke-an-in-flight-tool-call) with a suspended synthetic read and pending approval across a packaged Incognito round trip. Keep uploads disabled and narrow and laptop checks paused.
+**Next hosted assignment** — Follow [the everyday browser guide](133-137.md) for extensions, downloads, navigation and everyday sites. The packaged private-window agent replay is deferred. Keep narrow and laptop checks paused.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 

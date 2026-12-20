@@ -50,6 +50,17 @@ def run(*args):
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    actions = []
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if self.path != "/action" or not 0 < length <= 512:
+            self.send_error(400)
+            return
+        Fixture.actions.append(json.loads(self.rfile.read(length)))
+        self.send_response(204)
+        self.end_headers()
+
     blocked_requests = 0
     control_requests = 0
     preview_requests = 0
@@ -643,6 +654,8 @@ class Audit:
             "permissions": ["storage", "scripting", "declarativeNetRequestWithHostAccess"],
             "host_permissions": ["http://127.0.0.1/*"],
             "background": {"service_worker": "worker.js"},
+            "action": {"default_popup": "popup.html"},
+            "commands": {"_execute_action": {"suggested_key": {"default": "Ctrl+Shift+Y"}}},
             "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
         }
         if os.environ.get("KESTREL_SIGNED_IMPORT") == "true":
@@ -652,7 +665,12 @@ class Audit:
             package.writestr(".DS_Store", "Finder metadata")
             package.writestr("Audit/_locales/en/messages.json", json.dumps({"title": {"message": "Kestrel Local Import Audit"}}))
             package.writestr("Audit/manifest.json", json.dumps(manifest))
+            assets = Path(__file__).parent / "fixtures/action"
+            package.write(assets / "popup.js", "Audit/popup.js")
+            package.write(assets / "probe.js", "Audit/probe.js")
+            package.writestr("Audit/popup.html", '<body style="width:220px;font:20px system-ui">Opening<script src="popup.js"></script>')
             package.writestr("Audit/worker.js", """
+importScripts("probe.js");
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message !== "probe" || !sender.tab) return false;
     (async () => {
@@ -663,6 +681,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         const tab = await chrome.tabs.get(sender.tab.id);
         const win = await chrome.windows.get(tab.windowId);
         if (win.id !== sender.tab.windowId) throw Error("window");
+        const action = await actionProbe(tab, sender.url);
         await chrome.storage.local.set({importAudit:true});
         if (!(await chrome.storage.local.get("importAudit")).importAudit) throw Error("storage");
         const [result] = await chrome.scripting.executeScript({
@@ -675,7 +694,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                 urlFilter:"|" + result.result + "/audit-blocked|", resourceTypes:["xmlhttprequest"]
             }}]
         });
-        return "ready";
+        return action;
     })().then(reply, error => reply(error.message));
     return true;
 });
@@ -685,7 +704,15 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     const marker = document.createElement('h2');
     try {
         const result = await chrome.runtime.sendMessage("probe");
-        if (result !== "ready") throw Error(result);
+        if (!result?.badge) throw Error(result);
+        const report = kind => fetch("/action", {method:"POST", body:JSON.stringify({...result,kind})});
+        chrome.runtime.onMessage.addListener((message, sender, reply) => {
+            if (sender.id !== chrome.runtime.id || message.popup !== result.badge) return false;
+            marker.textContent = "Selected " + result.badge;
+            report("popup").then(() => reply(result.badge));
+            return true;
+        });
+        await report("ready");
         await fetch("/audit-control", {cache:"no-store"});
         const blocked = await fetch("/audit-blocked", {cache:"no-store"}).then(()=>false, ()=>true);
         if (!blocked) throw Error("rule inactive");
@@ -844,6 +871,51 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if signed:
             self.record("Signed MV3 worker reached its origin-restricted native companion")
         self.snapshot("import-active", "Origin active")
+        if os.environ.get("KESTREL_MIGRATION_ONLY") == "true":
+            self.test_action_tabs(expected if signed else None)
+
+    def test_action_tabs(self, expected):
+        def ready(badge):
+            return next((row for row in reversed(Fixture.actions)
+                         if row["kind"] == "ready" and row["badge"] == badge), None)
+
+        def popup(page, shortcut=False):
+            start = len(Fixture.actions)
+            if shortcut:
+                self.key(16, "command,shift")
+            else:
+                self.probe("menu_select", "Extensions|Kestrel Local Import Audit")
+            self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
+            time.sleep(0.5)
+            if Fixture.actions[start:] != [dict(page, kind="popup")]:
+                raise RuntimeError("Popup targeted the wrong native tab or fired twice")
+            self.snapshot("popup-" + page["badge"], "Active page " + page["badge"])
+            self.key(53)
+
+        first = ready("A")
+        if not first or (expected and first["id"] != expected):
+            raise RuntimeError("Missing worker identity or wrong signed ID")
+        run("open", "-a", str(self.app), self.url + "second")
+        self.wait(lambda: ready("B"), "per-tab action badge B")
+        second = ready("B")
+        if second["tabId"] == first["tabId"] or first["id"] != second["id"]:
+            raise RuntimeError("Native extension tab identities collided")
+        self.record("MV3 badge readback and icon updates", first=first, second=second)
+        popup(second)
+        self.key(123, "command,control,option")
+        self.wait(lambda: self.url in self.probe("fields", "Address bar"), "original action tab")
+        popup(first)
+        self.key(37, "command,control")
+        self.wait(lambda: self.probe("focused", "Address bar")["focused"], "editing before action")
+        popup(first, shortcut=True)
+        self.quit()
+        Fixture.actions.clear()
+        self.launch()
+        self.open_fixture()
+        self.wait(lambda: ready("A"), "worker restored")
+        if not ready("A")["previous"] or ready("A")["id"] != first["id"]:
+            raise RuntimeError("Lost worker storage or extension identity across restart")
+        self.record("MV3 action, shortcut and worker persistence passed")
 
 
 def main():

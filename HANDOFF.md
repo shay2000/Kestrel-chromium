@@ -2,9 +2,9 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Next hosted task · Private-window access revocation
+## Everyday browser checkpoint
 
-Continue [1.2.6 A](docs/roadmap/125-126.md#126-a-revoke-an-in-flight-tool-call). The remaining packaged check combines a suspended synthetic read and pending approval with a real private window switch. Start with `MCPControlTests` and the Windows isolation fixture in `scripts/test-menu-hierarchy-macos.py`. Verify the old grant and proposal cannot resume when returning to ordinary browsing. Keep synthetic page text and endpoint secrets out of logs. Use `audit_clients=true` for the simulated tests and `audit_settings=true` with `windows_only=true` for the packaged app. Run them separately.
+The user deferred the packaged private-window revocation replay. Keep the narrow and laptop pause. Store run 50614635972 tests the baseline. The new signed Migration fixture checks per-tab badge readback, icon updates, popup routing, keyboard activation and worker storage after restart. Inspect the runner before claiming support. Downloads, navigation and everyday input follow.
 
 ## Desktop UI checkpoint · 20 December 2026
 
