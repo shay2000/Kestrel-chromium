@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next task · UI polish
 
+Baseline desktop replay 50572257391 uses the original shelf. The new native More button restores the first responder after menu cancellation. Check the new build and repeat before closing this item.
+
 Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` to reproduce focus issues with a disposable profile. Check ordinary_fullscreen_passed, two shelf_focus events and bookmark_shelf_passed. No laptop dispatch.
 
 The New Tab bookmark shelf fix landed at `41ff8b0` and was verified locally on this Mac, not on a runner. Six default-style bookmarks show no More control; 100 synthetic bookmarks show More, keyboard focus reaches the final chip at the viewport edge, the More menu lists it in saved order, and a pointer click opens it. A [second local pass](docs/roadmap/124.md#local-mac-verification--20-december-2026) added zero-item, oversized-title, duplicate-title, missing-favicon, enlarged-text, query-hiding, removal-focus and RTL evidence, plus a chip width cap for a single overlong title. Escape from More still returns focus to search, and resize-while-focused did not complete; both remain open. Keep `laptop_only` and all narrow/laptop-size checks paused. Next, finish those two cases and then [D review](docs/roadmap/124.md#d-review-the-rest-of-the-window); no runner evidence has been claimed.

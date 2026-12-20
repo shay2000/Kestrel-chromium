@@ -3320,6 +3320,71 @@ struct FadingHorizontalScroll<Content: View>: View {
     }
 }
 
+/// AppKit tracks the menu synchronously. Keep the actual trigger as the
+/// responder on cancellation, without competing with the search field when a
+/// bookmark was chosen or the window is no longer active.
+private struct BookmarkOverflowButton: NSViewRepresentable {
+    let bookmarks: [BrowserBookmark]
+    let open: (BrowserBookmark) -> Void
+    let onFocusedRemoval: () -> Void
+
+    final class Trigger: NSButton {
+        var shelf: BookmarkOverflowButton?
+        override var acceptsFirstResponder: Bool { true }
+
+        @objc func presentMenu() {
+            guard let shelf, let window, !shelf.bookmarks.isEmpty else { return }
+            window.makeFirstResponder(self)
+            let menu = NSMenu(title: "More bookmarks")
+            let titles = Dictionary(grouping: shelf.bookmarks, by: { $0.displayTitle })
+            for bookmark in shelf.bookmarks {
+                let title = BookmarkShelfGeometry.menuTitle(
+                    bookmark.displayTitle, host: URL(string: bookmark.urlString)?.host,
+                    isDuplicate: (titles[bookmark.displayTitle]?.count ?? 0) > 1
+                )
+                let item = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = bookmark.id
+            }
+            let chosen = menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY : 0), in: self)
+            if !chosen, self.window === window, window.isKeyWindow, !isHiddenOrHasHiddenAncestor {
+                window.makeFirstResponder(self)
+            }
+        }
+
+        @objc private func choose(_ item: NSMenuItem) {
+            guard let shelf, let id = item.representedObject as? UUID,
+                  let bookmark = shelf.bookmarks.first(where: { $0.id == id }) else { return }
+            shelf.open(bookmark)
+        }
+    }
+
+    func makeNSView(context: Context) -> Trigger {
+        let button = Trigger(frame: .zero)
+        button.title = ""
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.image = NSImage(systemSymbolName: "chevron.forward.2", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold))
+        button.toolTip = "More bookmarks"
+        button.setAccessibilityLabel("More bookmarks")
+        button.target = button
+        button.action = #selector(Trigger.presentMenu)
+        return button
+    }
+
+    func updateNSView(_ button: Trigger, context: Context) {
+        button.shelf = self
+    }
+
+    static func dismantleNSView(_ button: Trigger, coordinator: ()) {
+        if button.window?.firstResponder === button {
+            button.shelf?.onFocusedRemoval()
+        }
+        button.shelf = nil
+    }
+}
+
 private struct BookmarkShelf: View {
     let bookmarks: [BrowserBookmark]
     let open: (BrowserBookmark) -> Void
@@ -3377,10 +3442,6 @@ private struct BookmarkShelf: View {
             startPoint: .leading,
             endPoint: .trailing
         )
-    }
-
-    private var duplicateTitleCounts: [String: Int] {
-        Dictionary(grouping: bookmarks, by: { $0.displayTitle }).mapValues(\.count)
     }
 
     var body: some View {
@@ -3458,46 +3519,19 @@ private struct BookmarkShelf: View {
         } action: { width in
             if viewportWidth != width { viewportWidth = width }
         }
-        .onChange(of: needsMore) { _, showing in
-            guard !showing, focusedID == nil, let first = bookmarks.first?.id else { return }
-            focusedID = first
-        }
     }
 
-    @ViewBuilder
     private var moreButton: some View {
-        Menu {
-            ForEach(bookmarks) { bookmark in
-                Button {
-                    open(bookmark)
-                } label: {
-                    Text(BookmarkShelfGeometry.menuTitle(
-                        bookmark.displayTitle,
-                        host: URL(string: bookmark.urlString)?.host,
-                        isDuplicate: (duplicateTitleCounts[bookmark.displayTitle] ?? 0) > 1
-                    ))
-                }
-            }
-        } label: {
-            Image(systemName: "chevron.right.2")
-                .font(.system(size: 13, weight: .semibold))
-                .frame(width: BookmarkShelfGeometry.moreButtonWidth,
-                       height: BookmarkShelfGeometry.moreButtonWidth)
-                .background(
-                    .ultraThinMaterial,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityLabel("More bookmarks")
+        BookmarkOverflowButton(bookmarks: bookmarks, open: open) {
+            DispatchQueue.main.async { focusedID = bookmarks.last?.id }
         }
-        .menuStyle(.borderlessButton)
-        .buttonStyle(.plain)
-        .help("More bookmarks")
-        .accessibilityLabel("More bookmarks")
+        .frame(width: BookmarkShelfGeometry.moreButtonWidth, height: BookmarkShelfGeometry.moreButtonWidth)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
+                .allowsHitTesting(false)
+        }
     }
 
     @ViewBuilder

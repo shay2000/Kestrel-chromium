@@ -496,9 +496,7 @@ class MenuAudit:
                         break
                     helper_call(self.helper, self.pid, "scroll-article")
                 self.capture_settings_control(label, "Imports are staged")
-                if os.getenv("KESTREL_SHELF_ONLY") == "true":
-                    checks = [self.shelf_checks]
-                elif os.getenv("KESTREL_PANELS_ONLY") == "true":
+                if os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings_control(label, "Background workers")
                     self.capture_settings_control("Background workers and desktop apps", "Native messaging")
             elif category == "Connections":
