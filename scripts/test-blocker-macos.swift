@@ -165,17 +165,25 @@ struct BlockerAcceptance {
         (() => {
           const editor = \(selector);
           if (!editor || location.origin !== 'https://prosemirror.net') return false;
-          editor.scrollIntoView({block:'center'});
-          editor.focus();
-          return document.activeElement === editor;
+          editor.scrollIntoView({block:'center',behavior:'instant'});
+          const r = editor.getBoundingClientRect();
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          return editor.contains(document.elementFromPoint(x,y)) ? {x,y} : false;
         })()
         """
-        guard try await Probe.evaluate(page, focus) as? Bool == true,
+        guard let point = try await Probe.evaluate(page, focus) as? [String:Any],
+              let x = point["x"] as? Double, let y = point["y"] as? Double else {
+            throw StoreProbeError(message: "No visible editor")
+        }
+        await Probe.pause(0.4)
+        try await Probe.nativePageClick(page, x: x, y: y)
+        await Probe.pause(0.5)
+        guard try await Probe.evaluate(page, "document.hasFocus() && document.activeElement === " + selector) as? Bool == true,
               let before = try await Probe.evaluate(page, selector + ".textContent") as? String,
               !before.contains("Kestrel 東京") else {
             throw StoreProbeError(message: "Editor did not load or gain focus")
         }
-        _ = try await Probe.cdp(page, "Input.insertText", ["text":"Kestrel 東京"])
+        try Probe.command(driver, [String(Probe.testedPID!), "native-key", "Kestrel 東京"])
         await Probe.pause(1)
         try Probe.capture(mode + "-editor-input")
         guard try await Probe.evaluate(page, selector + ".textContent.includes('Kestrel 東京')") as? Bool == true,
@@ -200,8 +208,9 @@ struct BlockerAcceptance {
             var issues: [String] = []
             for mode in ["on","off","restored"] {
                 try await Probe.launch()
-                await Probe.widenRunnerWindow()
-                try Probe.command(driver,[String(Probe.testedPID!),"resize","1440,900"])
+                if mode != "restored" {
+                    await Probe.widenRunnerWindow()
+                }
                 await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
                 if mode == "restored" { break }
