@@ -14,8 +14,6 @@ The same run passed profile separation and 50, 100 and 200 tabs at 1920 × 1200.
 
 ## Everyday browser checkpoint · 20 December 2026
 
-[Mac regression run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207) at `4d02908` passed on macOS 26.7.3 with Xcode 26.6. [Native tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207/artifacts/17378269765) recorded 700 passes, five skips and no failures. Window undo kept the pending extension action invalid. Reviewed [launch, navigation, selection and Store captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207/artifacts/17378428777). Local checks at `8ef11e2` passed 60 Python tests and 14 video policy tests. This batch changed tests and documentation only. Keep the verified development DMG below.
-
 Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) and [diagnostic commands](docs/roadmap/README.md). Keep the packaged private-window agent replay deferred and narrow and laptop runs paused.
 
 | Check | Current evidence and next step |
@@ -49,11 +47,11 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494) at `1b1dbb4` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 700 passes, five skips and zero failures. All 58 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494/artifacts/17375429572).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341) at `83313b3` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. [Swift tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341/artifacts/17379479188) reported 701 passes, five skips and zero failures. Reviewed [launch, navigation, selection and Store captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341/artifacts/17379469260). All 61 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341/artifacts/17380430120).
 
-The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494/artifacts/17376152367) passed [independent checksum and disk image verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/50652051022). SHA-256 `eb355e737fc4700d5402f16bdd9d63d0f6ee84181d5bfb993a7643f3b987a411`.
+The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341/artifacts/17379369678) passed [independent checksum and disk image verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/50660566920). SHA-256 `4fa79079b75f7672a783701cb6be533b17e9f3dd4e6eb09b8d4aaa137f1546d7`.
 
-Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50650021494` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
+Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50658274341` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 

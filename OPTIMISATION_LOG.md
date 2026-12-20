@@ -1,5 +1,17 @@
 # Application cleanup and optimisation
 
+### Restored tab switching · 20 December 2026
+
+[Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566) at `c63b30b` on macOS 26.7.3 with Xcode 26.6. [Metrics and screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566/artifacts/17380645317) cover native full screen at 1920 × 1200. Session restoration excludes literal loopback addresses. The runner maps rail.test locally inside CEF. The harness reactivates Kestrel after the Space transition and checks display coverage.
+
+| Restored tabs | First switch ms | Median of six warm switches ms | Tree footprint MiB | Tree CPU % | Tree wakeups/s |
+|---|---:|---:|---:|---:|---:|
+| 50 | 976.8 | 462.6 | 565.0 | 4.09 | 173.52 |
+| 100 | 1785.2 | 644.3 | 644.5 | 3.35 | 151.75 |
+| 200 | 2409.1 | 1097.6 | 591.9 | 6.96 | 129.21 |
+
+Each size loaded exactly two pages. Switch time starts before the native keyboard helper launches and ends when the visible page reports through loopback after two animation frames. It includes the helper’s 100 ms activation wait. Idle samples cover five seconds after eight seconds settling. One process exited in the 200-tab sample. CPU and wakeups use surviving processes. A single hosted run cannot establish battery impact or physical display latency. These ungrouped tabs measure distant switching and do not isolate the benefit of indexing split and group membership.
+
 ### 1.2.4 B · Hosted sidebar timings · 18 December 2026
 
 The [original run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204364254) at `6b2a84a` reproduced uneven delivery. The recorded tab hide had only 14 frames across 2.9 seconds. The following runs each start with the paired recording and recorder-off checks. They then replay ten warm opens and ten warm closes per side without recording on the same local fixture. The first transitions are excluded from the warm totals. These are separate hosted Macs with a 60 Hz display limit. System Reduce Motion was enabled. The desktop audit overrides it for the disposable launch.
