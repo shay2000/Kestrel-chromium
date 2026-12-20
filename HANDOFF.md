@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Performance, websites and extensions
+
+Organisation measures first and six repeat tab switches in full screen at 50, 100 and 200 restored tabs. Check crowded_metrics, the two actual page loads and the process tree. Timings include helper startup and loopback delivery. Inspect siteIssues in Blocking 50657797581 even if green. Signed update replay follows.
+
 ## Workspace dots
 
 [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560) at `d62ee32` passed with app code from `1b1dbb4`. [Screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560/artifacts/17375623894) and logs confirm both dot clicks, drag, horizontal scroll, stopping at the first workspace and keyboard switching. Home and Projects expose distinct 18 × 26 point accessibility targets. Keep each context menu on its own dot. A shared context menu previously made Home’s click target span the row.

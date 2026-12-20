@@ -3068,25 +3068,68 @@ class MenuAudit:
                 server.shutdown()
 
     def crowded_rail_checks(self):
+        import http.server
+        import threading
+
+        class Tab(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/visible/"):
+                    self.server.events.append((self.path[8:], time.monotonic()))
+                    self.send_response(204)
+                    self.end_headers()
+                    return
+                if not self.path.startswith("/long-title-"):
+                    self.send_error(404)
+                    return
+                self.server.loads.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(b"""<!doctype html><title>Workspace performance</title>
+                    <h1>Restored page</h1><script>
+                    function report() {
+                      if (document.hidden) return;
+                      requestAnimationFrame(() => requestAnimationFrame(() => {
+                        if (!document.hidden) fetch('/visible' + location.pathname, {cache:'no-store'});
+                      }));
+                    }
+                    document.addEventListener('visibilitychange', report);
+                    report();
+                    </script>""")
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tab) as server:
+            server.loads, server.events = [], []
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                self.measure_crowded_rail(server)
+            finally:
+                server.shutdown()
+
+    def measure_crowded_rail(self, server):
         import runpy
         idle = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
         measurements = {}
         for count in (50, 100, 200):
-            self.crowded_rail(count)
+            timings = self.crowded_rail(count, server)
             def probe(operation, *args):
                 return run([str(self.helper), str(self.pid), operation, *args])
-            measurements[count] = idle(self.pid, probe, 5)
+            measurements[count] = {**idle(self.pid, probe, 5), **timings}
+            record(self.out, self.events, "crowded_metrics", count=count, **measurements[count])
             write_json(self.out / "screens/kestrel-settings-crowded.json", measurements)
             helper_call(self.helper, self.pid, "exit-document-fullscreen", "off")
             self.wait(lambda: not helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
                       "crowded rail full screen exited")
             time.sleep(1)
 
-    def crowded_rail(self, count):
+    def crowded_rail(self, count, server):
         self.close()
         prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
-        pages = [{"id": str(uuid.uuid4()).upper(), "address": "https://example.org/" + ("long-title-"*15) + str(i)}
+        server.loads.clear()
+        server.events.clear()
+        origin = f"http://127.0.0.1:{server.server_port}"
+        pages = [{"id": str(uuid.uuid4()).upper(), "address": origin + "/" + ("long-title-"*15) + f"{count}-{i}"}
                  for i in range(count)]
         session = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
         fixture = self.out / "crowded.plist"
@@ -3107,7 +3150,20 @@ class MenuAudit:
                           "crowded rail native full screen")
         record(self.out, self.events, "crowded_fullscreen", count=count, **state)
         time.sleep(1)
-        self.key(25, "command,control")
+        first, last = (pages[i]["address"][len(origin):] for i in (0, -1))
+        self.wait(lambda: any(path == first for path, _ in server.events), "first restored page visible")
+
+        def switch(key, target):
+            start = time.monotonic()
+            self.key(key, "command,control")
+            end = self.wait(lambda: next((t for path, t in server.events
+                                          if path == target and t >= start), None), "tab visible after two frames")
+            return round(1000 * (end - start), 1)
+
+        cold = switch(25, last)
+        warm = [switch(key, target) for _ in range(3) for key, target in [(18, first), (25, last)]]
+        if sorted(server.loads) != sorted([first, last]):
+            raise RuntimeError(f"Expected two lazy page loads, observed {len(server.loads)}")
         time.sleep(1.5)
         capture_screenshot(self.out / f"screens/kestrel-settings-crowded-{count}.jpg", quality=88)
         exported = self.out / "crowded-export.plist"
@@ -3116,6 +3172,7 @@ class MenuAudit:
         if len(saved["pages"]) != count or saved["selected"] != pages[-1]["id"]:
             raise RuntimeError(f"Control-Command-9 failed. Restored {len(saved['pages'])} pages, selected index {next((i for i, item in enumerate(pages) if item['id'] == saved.get('selected')), None)}")
         record(self.out, self.events, "crowded_rail_passed", count=count)
+        return {"first_switch_ms": cold, "warm_switch_ms": warm, "page_loads": len(server.loads)}
 
     def shelf_checks(self):
         """Ordinary native full screen, then two large desktop window sizes."""
