@@ -211,7 +211,7 @@ final class CRXPackageTests: XCTestCase {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: scratch) }
-        func stage(_ manifest: Data) async throws -> ExtensionInstallPreview {
+        func stage(_ manifest: Data, using identity: Signer) async throws -> ExtensionInstallPreview {
             try manifest.write(to: scratch.appendingPathComponent("manifest.json"))
             let zip = Process()
             zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
@@ -221,18 +221,29 @@ final class CRXPackageTests: XCTestCase {
             try zip.run()
             zip.waitUntilExit()
             let file = scratch.appendingPathComponent("test.crx")
-            try package(signer, archive: Data(contentsOf: scratch.appendingPathComponent(archive))).write(to: file)
+            try package(identity, archive: Data(contentsOf: scratch.appendingPathComponent(archive))).write(to: file)
             guard case .pendingApproval(let preview) = await host.stage(url: file) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             return preview
         }
-        let initial = try await stage(old)
+        let initial = try await stage(old, using: signer)
         try host.approve(id: initial.id, granting: ["storage"], hostPatterns: [])
         let first = try XCTUnwrap(host.installed.first { $0.path.hasSuffix(initial.id.uuidString) })
         defer { try? host.removeInstalled(path: first.path) }
         host.toggle(first)
-        let update = try await stage(new)
+        let other = try await stage(new, using: ecSigner())
+        XCTAssertNotEqual(other.signedExtensionID, initial.signedExtensionID)
+        XCTAssertTrue(other.warnings.contains { $0.contains("will install separately") })
+        XCTAssertFalse(other.warnings.contains { $0.hasPrefix("Replaces version") })
+        host.discard(id: other.id)
+        let cancelled = try await stage(new, using: signer)
+        host.discard(id: cancelled.id)
+        XCTAssertThrowsError(try host.approve(id: cancelled.id, granting: ["tabs"], hostPatterns: ["https://example.org/*"]))
+        XCTAssertTrue(host.installed.contains { $0.path == first.path && $0.disabled })
+        let update = try await stage(new, using: signer)
+        XCTAssertTrue(update.warnings.contains("Added: https://example.org/*"))
+        XCTAssertFalse(update.warnings.contains { $0.contains("will install separately") })
         XCTAssertTrue(update.warnings.contains("Added: tabs"))
         XCTAssertThrowsError(try host.approve(id: update.id, granting: ["tabs"], hostPatterns: []))
         try host.approve(id: update.id, granting: ["tabs"], hostPatterns: ["https://example.org/*"])

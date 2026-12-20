@@ -195,12 +195,19 @@ final class BrowserExtensionHost: ObservableObject {
             }
             let fingerprint = try Self.directoryFingerprint(at: snapshot)
             let old = Self.previous(signedExtensionID)
-            let changes = try old.map { path in
+            let displayName = manifest.displayName(in: snapshot)
+            var changes = try old.map { path in
                 try Self.changes(previous: Data(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("manifest.json")), current: data)
             } ?? []
+            // Names are useful for warnings only. Replacement requires the verified ID.
+            if old == nil, installed.contains(where: {
+                $0.displayName.caseInsensitiveCompare(displayName) == .orderedSame
+            }) {
+                changes.append("An installed extension has the same name. This package has no matching verified ID and will install separately. Check the publisher before approving.")
+            }
             let preview = ExtensionInstallPreview(
                 id: snapshotID,
-                displayName: manifest.displayName(in: snapshot),
+                displayName: displayName,
                 version: manifest.version,
                 packageKind: kind,
                 requested: PendingExtensionPermissions(
