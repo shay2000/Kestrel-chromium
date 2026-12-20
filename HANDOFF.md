@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Pinned toolbar actions now use short native AX values only when unambiguous and on the owning tab. Verify the rendered badge separately from chrome.action readback. The Linux control disallowed unpacked extension installation by policy.
+
 The user deferred the packaged private-window revocation replay. Keep the narrow and laptop pause. Store run 50614635972 tests the baseline. The new signed Migration fixture checks per-tab badge readback, icon updates, popup routing, keyboard activation and worker storage after restart. Inspect the runner before claiming support. Signed Migration 50614802972 is the first action replay. The download shelf now scopes transfer IDs by tab and rejects stale page progress and non-regular file targets. Use `audit_settings=true everyday_only=true` for the new range, retry and SHA-256 audit. Inspect download_requests before claiming a range resume. The Chromium 154 control passed `python3 scripts/check-everyday-chromium.py`. Everyday now exercises redirects, paste, undo, Back/Forward, a single POST and a long article. Verify journal_passed in the Mac log. Marked-text handling still needs a live IME.
 
 ## Desktop UI checkpoint · 20 December 2026

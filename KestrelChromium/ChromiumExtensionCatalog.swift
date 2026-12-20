@@ -1,5 +1,28 @@
 import Foundation
 
+/// Chromium owns badge state. Never reuse a native control's value on another tab.
+struct PinnedExtensionAction: Equatable {
+    let id: String
+    let tabID: UUID
+    private let badge: String?
+
+    init(id: String, tabID: UUID, nativeValue: String?) {
+        self.id = id
+        self.tabID = tabID
+        // Some native buttons expose no value. Do not parse a localised
+        // tooltip or display a long status string as a toolbar badge.
+        badge = nativeValue.flatMap { value in
+            guard (1...4).contains(value.count), value.utf8.count <= 16,
+                  value.unicodeScalars.allSatisfy({
+                      CharacterSet.alphanumerics.contains($0) || "+!?%".unicodeScalars.contains($0)
+                  }) else { return nil }
+            return value
+        }
+    }
+
+    func badgeText(on tab: UUID) -> String? { tab == tabID ? badge : nil }
+}
+
 struct ChromiumExtensionDescriptor: Identifiable, Equatable, Sendable {
     let id: String
     let name: String

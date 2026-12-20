@@ -19,14 +19,25 @@ struct PinnedToolbarExtensionActions: View {
     let tabID: UUID
     let limit: Int
     private var pinned: [ChromiumExtensionDescriptor] {
-        catalogue.actions.filter { catalogue.pinnedActionIDs.contains($0.id) }
+        catalogue.actions.filter { action in catalogue.pinnedActions.contains { $0.id == action.id } }
     }
     var body: some View {
         ForEach(Array(pinned.prefix(limit))) { item in
+            let badge = catalogue.pinnedActions.first { $0.id == item.id }?.badgeText(on: tabID)
             Button { tabs.showExtensionAction(item.id, for: tabID) } label: {
                 ExtensionActionIcon(item: item).frame(width: 26, height: 30).contentShape(Rectangle())
+                    .overlay(alignment: .bottomTrailing) {
+                        if let badge {
+                            Text(badge).font(.system(size: 9, weight: .bold))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(.white).padding(.horizontal, 3)
+                                .background(Color(red: 0.70, green: 0.12, blue: 0.19), in: Capsule())
+                                .allowsHitTesting(false)
+                        }
+                    }
             }
             .buttonStyle(.plain)
+            .accessibilityValue(badge ?? "")
             .help("Open \(item.name)")
             .accessibilityLabel("Open \(item.name) toolbar extension")
             .background(ExtensionControlAnchor(name: "Open \(item.name) toolbar extension").allowsHitTesting(false))

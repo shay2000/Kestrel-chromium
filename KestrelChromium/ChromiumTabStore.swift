@@ -1874,9 +1874,9 @@ final class TabStore: ObservableObject {
                           anchorLabel: anchorLabel ?? "Open \(action.name) toolbar extension")
     }
 
-    func pinnedExtensionActions(_ installed: [ChromiumExtensionDescriptor]) -> [String] {
+    func pinnedExtensionActions(_ installed: [ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] {
         guard CefRuntime.shared.isAcceptingBrowsers, let chrome = chromeBrowsers[selectedID] else { return [] }
-        return ChromiumExtensionActions.pinnedActions(in: chrome, installed: installed)
+        return ChromiumExtensionActions.pinnedActions(in: chrome, tabID: selectedID, installed: installed)
     }
 
     private func activateExtension(name: String?, for id: UUID, anchorLabel: String? = nil) {

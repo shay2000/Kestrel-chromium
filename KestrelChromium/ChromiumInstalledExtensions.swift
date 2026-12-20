@@ -10,8 +10,8 @@ final class ChromiumInstalledExtensions: ObservableObject {
     static let shared = ChromiumInstalledExtensions()
     @Published private(set) var installed: [ChromiumExtensionDescriptor] = []
     @Published private(set) var readFailed = false
-    @Published private(set) var pinnedActionIDs: [String] = []
-    var nativePinnedActions: @MainActor ([ChromiumExtensionDescriptor]) -> [String] = { _ in [] }
+    @Published private(set) var pinnedActions: [PinnedExtensionAction] = []
+    var nativePinnedActions: @MainActor ([ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] = { _ in [] }
     var actions: [ChromiumExtensionDescriptor] { installed.filter(\.hasAction) }
     private var polling: Task<Void, Never>?
     private var lastRead: (version: [ChromiumExtensionCatalog.PreferenceFileVersion?], at: ContinuousClock.Instant)?
@@ -58,7 +58,7 @@ final class ChromiumInstalledExtensions: ObservableObject {
         }
         let visibleActions = actions
         let pinned = visibleActions.isEmpty ? [] : nativePinnedActions(visibleActions)
-        if pinnedActionIDs != pinned { pinnedActionIDs = pinned }
+        if pinnedActions != pinned { pinnedActions = pinned }
     }
 }
 #endif

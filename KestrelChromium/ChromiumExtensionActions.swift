@@ -17,15 +17,20 @@ enum ChromiumExtensionActions {
         return cachedMenuLabels!
     }
 
-    static func pinnedActions(in chrome: CefChromeBrowser, installed: [ChromiumExtensionDescriptor]) -> [String] {
+    static func pinnedActions(in chrome: CefChromeBrowser, tabID: UUID,
+                              installed: [ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] {
         guard chrome.isWindowAlive, chrome.nsWindow?.isVisible == true else { return [] }
-        let labels = nativeActionControls(in: chrome)
-            .map { label($0).components(separatedBy: "\n").first ?? "" }
+        let controls = Dictionary(grouping: nativeActionControls(in: chrome)) {
+            label($0).components(separatedBy: "\n").first ?? ""
+        }
         let temporary = ChromiumExtensionPopover.temporaryAction(on: chrome.nsWindow)
         let names = Dictionary(grouping: installed, by: \.name)
-        return installed.filter {
-            $0.name != temporary && names[$0.name]?.count == 1 && labels.contains($0.name)
-        }.map(\.id)
+        return installed.compactMap { item in
+            guard item.name != temporary, names[item.name]?.count == 1,
+                  let matches = controls[item.name], matches.count == 1 else { return nil }
+            return PinnedExtensionAction(id: item.id, tabID: tabID,
+                                         nativeValue: matches[0].accessibilityValue() as? String)
+        }
     }
 
     static func show(in chrome: CefChromeBrowser, name: String? = nil, anchorLabel: String? = nil,

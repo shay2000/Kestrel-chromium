@@ -3,6 +3,16 @@ import XCTest
 @testable import KestrelWebKit
 
 final class ChromiumExtensionCatalogTests: XCTestCase {
+    func testNativeBadgeRequiresMatchingTabAndShortPlainValue() {
+        let tab = UUID()
+        let item = PinnedExtensionAction(id: "fixture", tabID: tab, nativeValue: "99+")
+        XCTAssertEqual(item.badgeText(on: tab), "99+")
+        XCTAssertNil(item.badgeText(on: UUID()))
+        for value in [nil, "", "status", "1\n2", "A B", "\u{202E}12"] as [String?] {
+            XCTAssertNil(PinnedExtensionAction(id: "fixture", tabID: tab, nativeValue: value).badgeText(on: tab))
+        }
+    }
+
     func testEnabledStoreActionUsesLocalizedNameAndSafeIcon() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
