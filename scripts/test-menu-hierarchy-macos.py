@@ -2018,7 +2018,7 @@ class MenuAudit:
                 write_json(self.out / "sleep.json", report)
                 server.shutdown()
 
-    def reading_checks(self):
+    def reading_checks(self, *, isolation_only=False):
         from loopback_fixture import LoopbackServer
         import http.server
         import threading
@@ -2587,7 +2587,7 @@ class MenuAudit:
                 if os.getenv("RUNNER_ENVIRONMENT") == "github-hosted":
                     cases.append(image_exception)
                 # The isolation check explicitly quits to inspect history on disk.
-                for check in cases + [isolation]:
+                for check in ([isolation] if isolation_only else cases + [isolation]):
                     self.close()
                     visits.clear()
                     self.start()
@@ -2972,6 +2972,11 @@ class MenuAudit:
         if probe("window-bounds")["width"] <= before["width"]:
             raise RuntimeError("Desktop window did not grow")
         check_last("after")
+        probe("context-pointer", last)
+        context = shot("context")
+        run([str(self.ocr_helper), str(context), "Remove Bookmark"])
+        self.key(53)
+        self.wait(lambda: control(last), "cancelled bookmark removal")
         probe("pointer", more)
         menu = shot("menu")
         run([str(self.ocr_helper), str(menu), "Overflow Bookmark 001"])
@@ -3023,6 +3028,14 @@ class MenuAudit:
         self.wait(lambda: probe("focused", "Assistant message")["focused"], "Assistant composer focus")
         probe("native-key", "Unsent layout draft")
         capture("assistant", "Harbour", "Unsent layout draft")
+        for label, delta in [("Resize assistant sidebar", -70), ("Resize tab sidebar", 60)]:
+            handle = self.wait(lambda: frame(label), label)
+            x, y = handle["x"] + handle["width"]/2, handle["y"] + handle["height"]/2
+            probe("drag", f"{x},{y},{x+delta},{y}")
+            self.wait(lambda: abs(frame(label)["x"] - handle["x"] - delta) < 3, label + " moved")
+            capture("wide-" + label.split()[1], "Harbour", "Unsent layout draft")
+            probe("drag", f"{x+delta},{y},{x},{y}")
+            self.wait(lambda: abs(frame(label)["x"] - handle["x"]) < 3, label + " restored")
         self.key(14, "command")
         self.wait(lambda: not frame("Assistant message"), "Assistant dismissed")
         self.key(17, "command")
@@ -3096,7 +3109,8 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_SHELF_ONLY") == "true":
-                    checks = [self.shelf_checks, self.desktop_chrome_checks]
+                    checks = [self.shelf_checks, self.desktop_chrome_checks,
+                              lambda: self.reading_checks(isolation_only=True)]
                 elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
