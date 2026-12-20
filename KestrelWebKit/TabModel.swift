@@ -168,23 +168,40 @@ struct BrowserSplit: Identifiable, Equatable, Sendable {
 /// A split is one rail entry, in the position of its first member. Pins keep
 /// their saved shortcuts as well; ordinary members appear only inside the pair.
 enum BrowserTabRailItem: Identifiable, Equatable {
-    case tab(BrowserTab)
+    case tab(BrowserTab, headerCount: Int? = nil)
     case split(BrowserSplit)
 
     var id: UUID {
         switch self {
-        case .tab(let tab): tab.id
+        case .tab(let tab, _): tab.id
         case .split(let split): split.id
         }
     }
 
     static func items(tabs: [BrowserTab], splits: [BrowserSplit]) -> [Self] {
+        // Index membership once per refresh. Preserve the first matching split.
+        var membership: [UUID: Int] = [:]
+        for index in splits.indices.reversed() {
+            for id in splits[index].members { membership[id] = index }
+        }
+        var groups: [UUID: (first: UUID, count: Int)] = [:]
+        for tab in tabs {
+            if let group = tab.group, !tab.isPinned, membership[tab.id] == nil {
+                groups[group.id, default: (tab.id, 0)].count += 1
+            }
+        }
         var seen = Set<UUID>()
         return tabs.compactMap { tab in
-            if let split = splits.first(where: { $0.side(containing: tab.id) != nil }) {
+            if let index = membership[tab.id] {
+                let split = splits[index]
                 return seen.insert(split.id).inserted ? .split(split) : nil
             }
-            return tab.isPinned ? nil : .tab(tab)
+            guard !tab.isPinned else { return nil }
+            if let group = tab.group, let info = groups[group.id] {
+                if info.first == tab.id { return .tab(tab, headerCount: info.count) }
+                if group.collapsed { return nil }
+            }
+            return .tab(tab)
         }
     }
 }

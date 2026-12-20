@@ -1639,12 +1639,12 @@ struct TabStripView: View {
                         .padding(.bottom, 4)
 
                         LazyVStack(alignment: .leading, spacing: 3) {
-                            if regularTabs.isEmpty && !isCompact {
+                            if !isCompact && !tabs.tabs.contains(where: { !$0.isPinned }) {
                                 Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
                             }
                             ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
                                 switch item {
-                                case .tab(let tab): groupedRow(tab)
+                                case .tab(let tab, let count): groupedRow(tab, headerCount: count)
                                 case .split(let split): splitRow(split)
                                 }
                             }
@@ -1758,7 +1758,7 @@ struct TabStripView: View {
         else if hoverID == tab.id { hoverID = nil }
     }
 
-    private func groupHeader(_ group: TabGroup) -> some View {
+    private func groupHeader(_ group: TabGroup, count: Int) -> some View {
         HStack(spacing: 5) {
             Button {
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) {
@@ -1771,7 +1771,7 @@ struct TabStripView: View {
                     if !isCompact {
                         Text(group.name).lineLimit(1).font(KestrelTypography.chromeLabel.weight(.medium))
                         Spacer(minLength: 0)
-                        Text(String(tabs.tabs.filter { $0.group?.id == group.id }.count))
+                        Text(String(count))
                             .font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
                     }
                 }
@@ -1811,10 +1811,10 @@ struct TabStripView: View {
     }
 
     @ViewBuilder
-    private func groupedRow(_ tab: BrowserTab) -> some View {
+    private func groupedRow(_ tab: BrowserTab, headerCount: Int?) -> some View {
         if let group = tab.group {
-            if tabs.tabs.first(where: { $0.group?.id == group.id })?.id == tab.id {
-                groupHeader(group)
+            if let headerCount {
+                groupHeader(group, count: headerCount)
             }
             if !group.collapsed { row(for: tab).padding(.leading, isCompact ? 0 : 9) }
         } else {

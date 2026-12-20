@@ -15,6 +15,21 @@ final class TabModelTests: XCTestCase {
                        [.split(split), .tab(other)])
     }
 
+    func testRailIndexesThreePanesAndCollapsedGroupsInVisualOrder() {
+        let group = TabGroup(name: "Research", collapsed: true)
+        var pages = (0..<200).map { BrowserTab(title: String($0)) }
+        for i in pages.indices { pages[i].group = group }
+        var split = BrowserSplit(leftTabID: pages[3].id, rightTabID: pages[1].id)
+        split.addThird(pages[0].id)
+        let items = BrowserTabRailItem.items(tabs: pages, splits: [split])
+        XCTAssertEqual(items, [.split(split), .tab(pages[2], headerCount: 197)])
+        for i in pages.indices { pages[i].group?.collapsed = false }
+        let expanded = BrowserTabRailItem.items(tabs: pages, splits: [split])
+        XCTAssertEqual(expanded.count, 198)
+        XCTAssertEqual(expanded[1], .tab(pages[2], headerCount: 197))
+        XCTAssertEqual(expanded.last, .tab(pages[199]))
+    }
+
     func testSplitRailKeepsPinnedPairReachableWithoutAddingUnpairedPins() {
         let left = BrowserTab(title: "Pinned left", isPinned: true)
         let right = BrowserTab(title: "Pinned right", isPinned: true)
