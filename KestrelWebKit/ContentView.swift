@@ -2847,7 +2847,7 @@ private struct FloatingNewTabSearch: View {
     /// field is floating over a real page.
     @ObservedObject var localTabs: TabStore
     var showsLabel: Bool = true
-    @FocusState private var attachmentFocused: Bool
+    @State private var attachmentFocusRequest = UUID()
     @FocusState private var focusedBookmarkID: BrowserBookmark.ID?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -3011,7 +3011,7 @@ private struct FloatingNewTabSearch: View {
             if !bookmarks.isEmpty {
                 BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
                               onFocusSearch: onFocusSearch, focusAttachment: {
-                                  attachmentFocused = true
+                                  attachmentFocusRequest = UUID()
                               }, focusedID: $focusedBookmarkID)
                     .frame(height: 36)
                     .opacity(hasQuery ? 0 : 1)
@@ -3049,64 +3049,39 @@ private struct FloatingNewTabSearch: View {
     }
 
     private var attachmentMenu: some View {
-        Menu {
-            Button(action: uploadFiles) {
-                Label("Choose a file…", systemImage: "paperclip")
-            }
-            .disabled(attachments.count >= attachmentCapacity.maximumFiles)
-
-            Divider()
-            if connectableTabs.isEmpty {
-                Button("No open tabs available") {}
-                    .disabled(true)
+        Group {
+            if isConnectingTab {
+                ProgressView()
+                    .controlSize(.mini)
             } else {
-                Menu {
-                    ForEach(connectableTabs) { tab in
-                        Button {
-                            connect(tab)
-                        } label: {
-                            Text(tab.displayTitle)
-                        }
-                        .help("Include visible text from \(tab.displayTitle) in the question")
-                    }
-                } label: {
-                    Text("Open tabs")
-                }
+                Image(systemName: "paperclip")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(ComposerAccessoryPalette.accessoryForeground(
+                        isActive: false,
+                        isDark: colorScheme == .dark
+                    ))
+                    .scaleEffect(x: -1, y: 1)
             }
         }
-        label: {
-            Group {
-                if isConnectingTab {
-                    ProgressView()
-                        .controlSize(.mini)
-                } else {
-                    Image(systemName: "paperclip")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(ComposerAccessoryPalette.accessoryForeground(
-                            isActive: false,
-                            isDark: colorScheme == .dark
-                        ))
-                        .scaleEffect(x: -1, y: 1)
-                }
-            }
-            .frame(width: 32, height: 32)
-            .contentShape(Circle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .fixedSize()
+        .frame(width: 32, height: 32)
+        .contentShape(Circle())
         .modifier(ComposerAccessorySurface(shape: .circle))
-        .help("Attach a file or choose an open tab")
-        .focusable(true)
-        .focused($attachmentFocused)
-        .onKeyPress(keys: [.tab]) { press in
-            guard press.modifiers.isEmpty, !hasQuery, let first = bookmarks.first else { return .ignored }
-            focusedBookmarkID = first.id
-            return .handled
+        .accessibilityHidden(true)
+        .overlay {
+            AttachmentMenuButton(tabs: connectableTabs, count: attachments.count,
+                                 limit: attachmentCapacity.maximumFiles,
+                                 focusRequest: attachmentFocusRequest,
+                                 upload: uploadFiles, connect: connect) { backwards in
+                if backwards {
+                    onFocusSearch()
+                } else if !hasQuery, attachments.isEmpty, let first = bookmarks.first {
+                    focusedBookmarkID = first.id
+                } else {
+                    return false
+                }
+                return true
+            }
         }
-        .accessibilityLabel("Attach a file or tab")
-        .accessibilityValue("\(attachments.count) of \(attachmentCapacity.maximumFiles) attachments")
     }
 
     private func attachmentChip(_ attachment: NewTabAttachment) -> some View {
@@ -3357,6 +3332,96 @@ struct FadingHorizontalScroll<Content: View>: View {
         // across the new tab page.
         .scrollIndicators(.never)
         .mask { maskGradient }
+    }
+}
+
+/// A native responder keeps keyboard access inside the Chromium overlay.
+private struct AttachmentMenuButton: NSViewRepresentable {
+    let tabs: [BrowserTab]
+    let count: Int
+    let limit: Int
+    let focusRequest: UUID
+    let upload: () -> Void
+    let connect: (BrowserTab) -> Void
+    let moveFocus: (Bool) -> Bool
+
+    final class Trigger: NSButton {
+        var control: AttachmentMenuButton?
+        override var acceptsFirstResponder: Bool { true }
+
+        override func keyDown(with event: NSEvent) {
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if event.keyCode == 48, flags.isEmpty || flags == .shift,
+               control?.moveFocus(flags == .shift) == true { return }
+            super.keyDown(with: event)
+        }
+
+        @objc func presentMenu() {
+            guard let control, let window else { return }
+            window.makeFirstResponder(self)
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            let file = menu.addItem(withTitle: "Choose a file…", action: #selector(chooseFile), keyEquivalent: "")
+            file.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: nil)
+            file.isEnabled = control.count < control.limit
+            file.target = self
+            menu.addItem(.separator())
+            if control.tabs.isEmpty {
+                menu.addItem(withTitle: "No open tabs available", action: nil, keyEquivalent: "").isEnabled = false
+            } else {
+                let parent = menu.addItem(withTitle: "Open tabs", action: nil, keyEquivalent: "")
+                let pages = NSMenu()
+                for tab in control.tabs {
+                    let item = pages.addItem(withTitle: tab.displayTitle, action: #selector(chooseTab(_:)), keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = tab.id
+                    item.toolTip = "Include visible text from this tab in the question"
+                }
+                parent.submenu = pages
+            }
+            let chosen = menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY : 0), in: self)
+            if !chosen, self.window === window, window.isKeyWindow, !isHiddenOrHasHiddenAncestor {
+                window.makeFirstResponder(self)
+            }
+        }
+
+        @objc private func chooseFile() {
+            guard let control, control.count < control.limit else { return }
+            control.upload()
+        }
+
+        @objc private func chooseTab(_ item: NSMenuItem) {
+            guard let control, let id = item.representedObject as? UUID,
+                  let tab = control.tabs.first(where: { $0.id == id }) else { return }
+            control.connect(tab)
+        }
+    }
+
+    func makeNSView(context: Context) -> Trigger {
+        let button = Trigger(frame: .zero)
+        button.title = ""
+        button.isBordered = false
+        button.setAccessibilityLabel("Attach a file or tab")
+        button.toolTip = "Attach a file or choose an open tab"
+        button.target = button
+        button.action = #selector(Trigger.presentMenu)
+        return button
+    }
+
+    func updateNSView(_ button: Trigger, context: Context) {
+        let previous = button.control?.focusRequest
+        button.control = self
+        button.setAccessibilityValue("\(count) of \(limit) attachments")
+        guard let previous, previous != focusRequest else { return }
+        DispatchQueue.main.async { [weak button] in
+            guard let button, let window = button.window, window.isKeyWindow,
+                  !button.isHiddenOrHasHiddenAncestor else { return }
+            window.makeFirstResponder(button)
+        }
+    }
+
+    static func dismantleNSView(_ button: Trigger, coordinator: ()) {
+        button.control = nil
     }
 }
 
