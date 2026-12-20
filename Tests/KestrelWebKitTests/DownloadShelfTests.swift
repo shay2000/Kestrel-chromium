@@ -5,6 +5,27 @@ import XCTest
 
 final class DownloadShelfTests: XCTestCase {
     @MainActor
+    func testDestinationAvoidsExistingFilesSymlinksAndOtherWindows() throws {
+        let pool = DownloadDestinations()
+        let first = NSObject(), second = NSObject()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let existing = folder.appendingPathComponent("Café.txt")
+        try Data([42]).write(to: existing)
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("Café (1).txt"),
+                                                   withDestinationURL: folder.appendingPathComponent("missing"))
+        XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: first, id: 1)?.lastPathComponent, "Café (2).txt")
+        XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: second, id: 1)?.lastPathComponent, "Café (3).txt")
+        pool.release(owner: first, id: 1)
+        XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: second, id: 2)?.lastPathComponent, "Café (2).txt")
+        XCTAssertEqual(try Data(contentsOf: existing), Data([42]))
+        for name in ["", ".", "..", "../file", "/tmp/file", "a\0b"] {
+            XCTAssertNil(pool.reserve(name, in: folder, owner: first, id: 3))
+        }
+    }
+
+    @MainActor
     func testInterruptionAndDeletedFile() throws {
         let shelf = DownloadShelf()
         let tab = UUID()

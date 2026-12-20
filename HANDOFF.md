@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Everyday 50617073734 timed out even after waiting for complete duplicate bytes. CefSwift supplies an explicit path without checking collisions. The ordinary download delegate now selects a free numbered destination and reserves it across windows. Retest and inspect all four checksums.
+
 Media 50616773693 showed a captioned frame but looped several times per second without a stable playback sample. The hosted audit now embeds a fixed 120-frame VP8 file. Recreate with sh scripts/fixtures/make-video.sh.
 
 Everyday now checks cancelling a native upload and selecting a single Unicode file next to an unselected file. Expect upload_passed after journal_passed and four download_verified relaunch events.

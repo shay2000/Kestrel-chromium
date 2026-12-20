@@ -3,6 +3,48 @@ import AppKit
 import CefKit
 import SwiftUI
 
+/// CEF takes a final destination and may replace an existing file. Reserve
+/// names across ordinary windows until CEF finishes or the browser goes away.
+/// Chromium still owns writing the file, quarantine and cancellation.
+@MainActor
+final class DownloadDestinations {
+    static let shared = DownloadDestinations()
+    private final class Pending {
+        var paths: [UInt32: URL] = [:]
+    }
+    private let owners = NSMapTable<AnyObject, Pending>(keyOptions: [.weakMemory, .objectPointerPersonality],
+                                                      valueOptions: .strongMemory)
+
+    func reserve(_ name: String, in directory: URL, owner: AnyObject, id: UInt32) -> URL? {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0"),
+              directory.isFileURL else { return nil }
+        let pending = owners.object(forKey: owner) ?? Pending()
+        if let existing = pending.paths[id] { return existing }
+        let occupied = Set((owners.objectEnumerator()?.allObjects as? [Pending] ?? [])
+            .flatMap { $0.paths.values.map { $0.path.lowercased() } })
+        let stem = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        for index in 0...100 {
+            let suffix = ext.isEmpty ? "" : "." + ext
+            let candidate = index == 0 ? name : "\(stem) (\(index))\(suffix)"
+            let file = directory.appendingPathComponent(candidate, isDirectory: false)
+            guard !occupied.contains(file.path.lowercased()) else { continue }
+            // Check directory entries without following dangling symlinks.
+            var info = stat()
+            guard lstat(file.path, &info) != 0 else { continue }
+            guard errno == ENOENT else { return nil }
+            pending.paths[id] = file
+            owners.setObject(pending, forKey: owner)
+            return file
+        }
+        return nil
+    }
+
+    func release(owner: AnyObject, id: UInt32) {
+        owners.object(forKey: owner)?.paths.removeValue(forKey: id)
+    }
+}
+
 /// Keep transfers separate from the tab publisher. A progress update should
 /// only redraw the shelf. Chromium owns the on-disk history and retry logic.
 @MainActor

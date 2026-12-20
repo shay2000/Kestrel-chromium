@@ -82,10 +82,20 @@ final class CefBrowserDelegateProxy: CefBrowserDelegate {
     }
 
     func browser(_ browser: CefBrowser, decidePolicyForDownload download: CefDownload, suggestedName: String) -> CefDownloadDecision {
-        model?.browser(browser, decidePolicyForDownload: download, suggestedName: suggestedName) ?? .allow(destination: nil)
+        guard let model else { return .deny }
+        let decision = model.browser(browser, decidePolicyForDownload: download, suggestedName: suggestedName)
+        guard case .allow(nil) = decision else { return decision }
+        guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
+              let file = DownloadDestinations.shared.reserve(suggestedName.isEmpty ? "download" : suggestedName,
+                                                             in: folder, owner: browser, id: download.id)
+        else { return .deny }
+        return .allow(destination: file)
     }
 
     func browser(_ browser: CefBrowser, downloadDidProgress download: CefDownload) {
+        if download.isComplete || download.isCanceled {
+            DownloadDestinations.shared.release(owner: browser, id: download.id)
+        }
         model?.browser(browser, downloadDidProgress: download)
     }
 
