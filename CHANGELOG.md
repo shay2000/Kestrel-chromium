@@ -2,6 +2,7 @@
 
 ## Staged for later milestones
 
+- Remove superseded signed extension packages on the next launch so the running browser can finish using the original files.
 - Warn when an imported extension shares an installed name but lacks a matching verified identity.
 - Build group counts and split membership once per sidebar refresh and omit hidden rows in collapsed groups.
 

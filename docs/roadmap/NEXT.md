@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next hosted assignment** — Extend [signed extension coverage](133-137.md#c-actions-updates-and-filtering) after the passing v1 → v2 review. On a disposable hosted Mac, uninstall the signed fixture after disable. Relaunch and verify no injection, menu action or shortcut response on the same synthetic page. Record the request, screenshot and menu evidence in `scripts/macos-interaction-audit.py`. Check rendered badges separately from API readback. Keep the packaged private-window agent replay deferred and narrow and laptop checks paused.
+**Next hosted assignment** — [Check extension badges](133-137.md#c-actions-updates-and-filtering). The signed fixture reports badge values through the API. Pin its action and capture the visible toolbar in the same window after switching A → B → A. Compare the actual screenshots to the worker reports. Check disable and restart for stale artwork. Trace the native action view if the two disagree. Preserve the signed update and uninstall checks in `scripts/macos-interaction-audit.py`. Keep companion registration on disposable hosted Macs only. Keep the packaged private-window agent replay deferred and narrow and laptop checks paused.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 

@@ -4,13 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Performance, websites and extensions
 
-Blocking 50680741029 now checks the public MDN flower WebM in both modes. Require advancing frames, media time, no error and a paused final frame.
+[Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680567378) at `52b309c` passed update, cancellation, disable and uninstall. [Version inventory and screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680567378/artifacts/17387589951) show v1 and v2 until restart, v2 alone after restart and no package, injection, shortcut callback or menu action after removal. This covers managed files for new signed updates. No historical folder sweep or Chromium storage purge was performed.
 
-Trial 50680662168 checks selective frame observation against the Organisation baseline. Verify full-screen switching plus drag grouping before retaining.
+[Full-screen websites](docs/roadmap/133-137.md#136--sites-input-and-accessibility) passed scrolling on all five sites, single-press Back on three, ProseMirror insertion and Undo, and remote WebM playback with filtering enabled and disabled.
 
-Signed updates now queue the replaced managed directory for removal at next launch. Verify the old directory survives approval and disappears after restart. Build 50680528175 checks the new version remains installed. Signed Migration 50680567378 checks both version folders and native Remove, then requires zero fixture callbacks, files and menu entries after restart.
-
-[Organisation baseline](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566) at `c63b30b` passed. Median repeat switch times were 463, 644 and 1098 ms at 50, 100 and 200 tabs. Reverted the extra sidebar stack after [the trial](https://github.com/shay2000/Kestrel-chromium/actions/runs/50660644198) recorded slower warm medians at every size. Keep indexed group counts and split membership. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341) at `83313b3` passed 701 tests with five skips including coverage for groups and same-name imports. Local tests passed 61 Python and 14 video cases. [Full-screen sites and editor results](docs/roadmap/133-137.md#136--sites-input-and-accessibility) passed with blocking enabled and disabled after a native click and typing. Run 50660194157 confirmed all ten wheel movements. Run 50661355970 passed with a bounded history read retry. The Mac regression suite checks the new same-name import warning, discarded approvals and signed permission changes.
+[Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680662168) at `f7c2793` passed group dragging, workspace dots and full-screen tab switching. Compare repeat 50681703003 with [the baseline](OPTIMISATION_LOG.md#restored-tab-switching--20-december-2026). The extra sidebar stack was reverted. Build 50681700144 includes selective frame observation and extension cleanup.
 
 ## Workspace dots
 

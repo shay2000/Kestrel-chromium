@@ -68,9 +68,9 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Motion | `-f audit_interactions=true` | Kestrel-motion-and-local-import, Kestrel-sidebar-frames and native Store actions |
 | Laptop (paused) | `-f audit_interactions=true -f laptop_only=true` | Actual geometry at each requested size |
 | Migration | `-f audit_interactions=true -f migration_only=true` | Transfer, offline recovery and extension lifecycle |
-| Signed Migration | `-f audit_interactions=true -f signed_import=true -f migration_only=true` | Signed fixture ID, five closed targets, profile isolation, idle worker restart, signed update grants and companion |
+| Signed Migration | `-f audit_interactions=true -f signed_import=true -f migration_only=true` | Signed fixture ID, five closed targets, profile isolation, idle worker restart, signed update grants, managed files, uninstall and companion |
 | Store | `-f extension_matrix=true` | Kestrel-extension-matrix |
-| Blocking | `-f adblock_sites=true` | Full-screen site loads, article and Back, ProseMirror input and Undo |
+| Blocking | `-f adblock_sites=true` | Full-screen site loads, article and Back, ProseMirror input and Undo, public WebM playback |
 | Consent | `-f cookie_banners=true` | Consent choice and disable behaviour |
 | Clients | `-f audit_clients=true` | Tool discovery, grant denial and revocation |
 | WorkBuddy | `-f workbuddy_desktop=true` | Pre-login desktop inspection only |
