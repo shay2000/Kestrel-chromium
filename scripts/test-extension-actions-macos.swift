@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 import Vision
+import CoreImage
 
 typealias ActionProbe = ChromeWebStoreAcceptance
 
@@ -41,12 +42,22 @@ struct NativeExtensionActionAcceptance {
     }
     static func extensionOptionsPoint() async throws -> CGPoint {
         let url = ActionProbe.output.appendingPathComponent("visible-extension-options.png")
-        for _ in 0..<10 {
+        for attempt in 0..<10 {
             try ActionProbe.command("/usr/sbin/screencapture", ["-x", url.path])
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.customWords = ["Extension Options", "Google Translate"]
-            try VNImageRequestHandler(url: url).perform([request])
+            // Small blue footer text can disappear at desktop scale. Alternate
+            // with a magnified crop, then map Vision coordinates to the display.
+            var region = CGRect(x: 0, y: 0, width: 1, height: 1)
+            if attempt % 2 == 1, let image = CIImage(contentsOf: url) {
+                region = CGRect(x: 0.15, y: 0.5, width: 0.7, height: 0.5)
+                let crop = region.applying(CGAffineTransform(scaleX: image.extent.width, y: image.extent.height))
+                let enlarged = image.cropped(to: crop).transformed(by: CGAffineTransform(scaleX: 2, y: 2))
+                try VNImageRequestHandler(ciImage: enlarged).perform([request])
+            } else {
+                try VNImageRequestHandler(url: url).perform([request])
+            }
             let matches = try (request.results ?? []).compactMap { observation -> CGRect? in
                 // Vision confuses this popup's small blue p with n. Keep the
                 // known one-glyph alternative; the subsequent native click
@@ -58,7 +69,8 @@ struct NativeExtensionActionAcceptance {
             }
             if matches.count == 1, let box = matches.first {
                 let screen = CGDisplayBounds(CGMainDisplayID())
-                return CGPoint(x: screen.width * box.midX, y: screen.height * (1 - box.midY))
+                return CGPoint(x: screen.width * (region.minX + region.width * box.midX),
+                               y: screen.height * (1 - region.minY - region.height * box.midY))
             }
             await ActionProbe.pause(0.3)
         }

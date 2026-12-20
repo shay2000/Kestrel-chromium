@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Motion 50615747144 passed all interaction scenarios including local import, live pages, preview, recovery and device denial. Its separate Store action step missed the visible Translate footer. The audit now alternates the desktop with an enlarged crop and still requires the genuine options page after a pointer click.
+
 Replay Signed with the address editor bridge for registered local Command-Shift-letter actions. Page shortcuts remain native. Check that the popup reports the original tab exactly once.
 
 Everyday 50616004852 passed the full-screen journal. Download history showed the duplicate cancelled after quitting on filename creation. Wait for the exact bytes first. Signed 50615995337 passed the editable shortcut, persisted state and two same-URL windows. The address shortcut did not launch the popup.
