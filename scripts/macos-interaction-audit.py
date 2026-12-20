@@ -49,6 +49,22 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
 
 
+def verify_popup(page, reports, retired):
+    """Compare a fresh Chrome query to the original worker report, never the URL."""
+    if len(reports) != 1 or reports[0].get("kind") != "popup":
+        raise RuntimeError("Expected one popup callback without a page reload")
+    current = reports[0].copy()
+    live = current.pop("live", [])
+    events = current.pop("events", [])
+    if current != dict(page, kind="popup") or page["tabId"] not in live:
+        raise RuntimeError("Popup reached the wrong native tab or window")
+    if retired.intersection(live):
+        raise RuntimeError("Closed tab still queryable")
+    if any(kind == "removed" and tab == page["tabId"] for kind, tab, _ in events):
+        raise RuntimeError("Popup reached an already removed native tab")
+    return current, live, events
+
+
 class Fixture(http.server.BaseHTTPRequestHandler):
     actions = []
 
@@ -952,16 +968,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
             time.sleep(0.5)
             observed = Fixture.actions[start:]
-            if len(observed) != 1:
-                raise RuntimeError(f"{stage}: extra activation or page reload")
-            current = observed[0].copy()
-            live = current.pop("live")
-            events = current.pop("events")
+            try:
+                current, live, events = verify_popup(page, observed, retired)
+            except RuntimeError:
+                self.record("MV3 popup mismatch", stage=stage, expected=page, observed=observed)
+                raise
             self.record("MV3 popup target", stage=stage, active=current, live=live, events=events)
-            if current != dict(page, kind="popup") or page["tabId"] not in live:
-                raise RuntimeError(f"{stage}: wrong native tab or window")
-            if retired.intersection(live):
-                raise RuntimeError(f"{stage}: closed tab still queryable")
             self.snapshot(f"popup-{page['badge']}-{start}", "Active page " + page["badge"])
             self.key(53)
 

@@ -1,0 +1,36 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+
+spec = importlib.util.spec_from_file_location("audit", Path(__file__).resolve().parents[1] / "macos-interaction-audit.py")
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+
+
+class ExtensionIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.page = dict(kind="ready", tabId=10, windowId=20, id="fixture", badge="A")
+        self.popup = dict(self.page, kind="popup", live=[10, 11], events=[["created", 10, 20]])
+
+    def test_window_transfer_preserves_native_ids_and_evidence(self):
+        current, live, events = audit.verify_popup(self.page, [self.popup], {9})
+        self.assertEqual((current["tabId"], current["windowId"]), (10, 20))
+        self.assertEqual((live, events), (self.popup["live"], self.popup["events"]))
+
+    def test_same_badge_does_not_prove_identity(self):
+        for changes in (dict(tabId=11), dict(windowId=21), dict(id="replacement"), dict(live=[11])):
+            with self.subTest(changes=changes), self.assertRaises(RuntimeError):
+                audit.verify_popup(self.page, [dict(self.popup, **changes)], set())
+
+    def test_missing_duplicate_or_reloaded_target(self):
+        for reports in ([], [self.popup, self.popup], [self.page], [self.page, self.popup]):
+            with self.subTest(reports=reports), self.assertRaises(RuntimeError):
+                audit.verify_popup(self.page, reports, set())
+
+    def test_closed_targets_must_disappear(self):
+        with self.assertRaises(RuntimeError):
+            audit.verify_popup(self.page, [self.popup], {11})
+        removed = dict(self.popup, events=[["removed", 10, 20]])
+        with self.assertRaises(RuntimeError):
+            audit.verify_popup(self.page, [removed], set())

@@ -4,6 +4,8 @@ For continuing roadmap work, read [the next task](docs/roadmap/NEXT.md) first. F
 
 Use `audit_settings` and `windows_only` for private browsing. CEF consumes the +1 comparison argument to is_same. Never release that argument a second time. Verify concurrent sessions, history and navigation shortcuts. Test live transfers with one request and an intact draft. Keep the signed native companion fixture on disposable hosted runners. Never register it on user systems.
 
+For extension identity, use Signed Migration with the disposable fixture. Compare the worker’s original tab and window IDs with fresh popup queries. Moving between Kestrel windows rehosts a CEF browser. Never substitute a Kestrel window number or a URL for a Chromium ID. Keep delayed actions scoped to the selected document and cancel them when ownership changes.
+
 For 1.1.5, use the window display link for tab and Assistant panel movement. Keep Reduce Motion instantaneous. Measure changed page edges separately from display refresh and callback counts. When testing extensions, open the native list through Extensions → Show Extensions. Verify that an unpinned action stays in the menu bar, that the pinned toolbar action works across restart and that sidebar choices are explicit.
 
 For 1.1.3 keep Consent-O-Matic opt-in and independent of uBO Lite. Preserve the MIT notice and [cookie acceptance checks](docs/COOKIES_1_1_3.md). Test consent on loopback without agreeing to real-site prompts.
