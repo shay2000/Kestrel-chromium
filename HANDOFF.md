@@ -8,7 +8,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Full-screen websites](docs/roadmap/133-137.md#136--sites-input-and-accessibility) passed scrolling on all five sites, single-press Back on three, ProseMirror insertion and Undo, and remote WebM playback with filtering enabled and disabled.
 
-[Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680662168) at `f7c2793` passed group dragging, workspace dots and full-screen tab switching. Compare repeat 50681703003 with [the baseline](OPTIMISATION_LOG.md#restored-tab-switching--20-december-2026). The extra sidebar stack was reverted. Build 50681700144 includes selective frame observation and extension cleanup.
+[Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680662168) at `f7c2793` passed group dragging, workspace dots and full-screen tab switching. The [repeat](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681703003) passed. At 200 tabs warm medians of 628 and 1085 ms varied against 1098 ms in [the baseline](OPTIMISATION_LOG.md#restored-tab-switching--20-december-2026). No consistent speedup established. The extra sidebar stack was reverted. Build 50681700144 includes selective frame observation and extension cleanup.
 
 ## Workspace dots
 

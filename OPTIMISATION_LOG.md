@@ -14,6 +14,16 @@ Each size loaded exactly two pages. Switch time starts before the native keyboar
 
 [A follow-up experiment](https://github.com/shay2000/Kestrel-chromium/actions/runs/50660644198/artifacts/17380581833) at `68daece` wrapped each lazy sidebar entry in a stack. Median repeat switches took 758.1, 902.4 and 1223.1 ms. The hosted machines differ, so this does not establish causation. Removed the wrapper because none of the three sizes showed an improvement.
 
+The retained change shares a frame map across sidebar rows and reads it during drag previews, hover card placement and selection scrolling. Idle rows no longer receive a new dictionary value on every scroll. [First trial at `f7c2793`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680662168/artifacts/17388755750) and [repeat at `c17424a`](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681703003/artifacts/17389290200) passed grouping, workspace controls and all three full-screen sizes. Each size loaded only the two selected pages.
+
+| Tabs | Warm median ms, trial / repeat | First switch ms, trial / repeat | Tree MiB, trial / repeat | Wakeups/s, trial / repeat |
+|---|---:|---:|---:|---:|
+| 50 | 443.6 / 588.4 | 753.3 / 1283.9 | 552.6 / 539.3 | 94.92 / 93.14 |
+| 100 | 683.7 / 554.2 | 1439.2 / 1017.2 | 627.9 / 630.1 | 123.63 / 121.61 |
+| 200 | 628.0 / 1084.5 | 1031.3 / 1647.8 | 650.4 / 578.2 | 119.94 / 61.13 |
+
+The initial warm improvement at 200 tabs mostly disappeared in the repeat. Results at 50 and 100 moved in both directions. Treat these as regression measurements. For a speed claim, interleave versions on the same machine and separate shortcut dispatch, rail scrolling and renderer visibility.
+
 ### 1.2.4 B · Hosted sidebar timings · 18 December 2026
 
 The [original run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204364254) at `6b2a84a` reproduced uneven delivery. The recorded tab hide had only 14 frames across 2.9 seconds. The following runs each start with the paired recording and recorder-off checks. They then replay ten warm opens and ten warm closes per side without recording on the same local fixture. The first transitions are excluded from the warm totals. These are separate hosted Macs with a 60 Hz display limit. System Reduce Motion was enabled. The desktop audit overrides it for the disposable launch.
