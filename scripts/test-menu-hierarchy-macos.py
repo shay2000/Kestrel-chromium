@@ -3022,11 +3022,9 @@ class MenuAudit:
         self.key(17, "command")
         more, last = "More bookmarks", "Overflow Bookmark 004"
         self.wait(lambda: probe("count", more)["count"], "four bookmarks overflowing")
-        for _ in range(20):
-            if focused(last):
-                break
-            self.key(48)
-        self.wait(lambda: focused(last), "last chip with Reduce Motion", timeout=4)
+        # Exercise More directly here. The initial shelf check already walks
+        # the entire row by Tab. Keep the overlay traversal as a separate probe.
+        shot("initial")
         probe("pointer", more)
         time.sleep(0.5)
         self.key(53)
@@ -3035,7 +3033,10 @@ class MenuAudit:
         probe("resize", "1650,1010")
         self.wait(lambda: not probe("count", more)["count"], "More removed after widening")
         shot("expanded")
-        self.wait(lambda: focused(last), "focus after removing More", timeout=5)
+        try:
+            self.wait(lambda: focused(last), "focus after removing More", timeout=5)
+        except RuntimeError:
+            self.errors.append("Focused More disappeared without handing focus to the last bookmark")
         for index in range(4, 0, -1):
             title = f"Overflow Bookmark {index:03d}"
             probe("context-pointer", title)
@@ -3045,9 +3046,12 @@ class MenuAudit:
             self.wait(lambda: not probe("count", title)["count"], "removed " + title, timeout=5)
             previous = f"Overflow Bookmark {index-1:03d}" if index > 1 else "Address bar"
             record(self.out, self.events, "shelf_removed", index=index)
-            self.wait(lambda: focused(previous), "focus moved to " + previous, timeout=5)
+            try:
+                self.wait(lambda: focused(previous), "focus moved to " + previous, timeout=5)
+            except RuntimeError:
+                self.errors.append("Missing focus after removal on " + previous)
         shot("empty")
-        record(self.out, self.events, "shelf_fit_passed", removed=4)
+        record(self.out, self.events, "shelf_fit_finished", removed=4)
         self.key(53)
 
     def panel_reversal_checks(self, mode):
