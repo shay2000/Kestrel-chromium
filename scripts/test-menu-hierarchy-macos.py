@@ -1272,7 +1272,7 @@ class MenuAudit:
                     time.sleep(1)
 
     def upload_checks(self):
-        from everyday_fixture import journal, UPLOAD_NAME, UPLOAD_BYTES
+        from everyday_fixture import journal, UPLOAD_NAME, UPLOAD_BYTES, PAIR
 
         def probe(action, *args):
             return helper_call(self.helper, self.pid, action, *args)
@@ -1306,6 +1306,33 @@ class MenuAudit:
             if visits.count("upload") != 1 or "unexpected upload" in visits:
                 raise RuntimeError("Unexpected attachment request")
             record(self.out, self.events, "upload_passed", submitted=1, cancelled=1)
+
+            # Select all only inside a new directory containing the synthetic pair.
+            pair = Path(directory) / "pair"
+            pair.mkdir()
+            for name, data in PAIR.items():
+                (pair / name).write_bytes(data)
+            run(["open", "-a", str(self.app), base + "/attachments"])
+            self.wait(lambda: base + "/attachments" in probe("fields", "Address bar"), "multi-file page")
+            time.sleep(1)
+            probe("fixture-click")
+            self.wait(lambda: probe("count", "Open")["count"] == 1, "multi-file panel")
+            self.key(5, "command,shift")
+            self.wait(lambda: probe("focused_text")["count"], "pair location field")
+            probe("native-key", str(pair / next(iter(PAIR))))
+            self.key(36)
+            self.wait(lambda: probe("enabled", "Open")["enabled"], "first item in pair selected")
+            time.sleep(0.5)
+            self.key(0, "command")
+            time.sleep(0.4)
+            probe("pointer", "Open")
+            self.wait(lambda: "pair/1" in visits, "second attachment received")
+            time.sleep(0.6)
+            image = capture_screenshot(self.out / "screens/kestrel-settings-upload-pair.jpg", quality=92)
+            run([str(self.ocr_helper), str(image), "Both attachments received"])
+            if any(visits.count(name) != 1 for name in ("upload", "pair/0", "pair/1", "cancelled")) or "unexpected upload" in visits:
+                raise RuntimeError("Unexpected attachment or cancellation count")
+            record(self.out, self.events, "upload_pair_passed", submitted=2)
 
     def download_checks(self):
         from loopback_fixture import LoopbackServer

@@ -34,22 +34,37 @@ ARTICLE = STYLE + """<h1>Journal received</h1><p>Scroll to read the field notes.
 
 UPLOAD_NAME = "Café 東京.txt"
 UPLOAD_BYTES = b"Kestrel synthetic attachment"
-UPLOAD = STYLE + """<h1>Attachment check</h1>
+PAIR = {"Résumé 東京.txt": b"First test file", "مرحبا 🪶.txt": b"Second test file"}
+UPLOADS = {"/upload": UPLOAD_BYTES, **{f"/pair/{i}": data for i, data in enumerate(PAIR.values())}}
+
+
+def attachment_page(multiple):
+    files = PAIR if multiple else {UPLOAD_NAME: UPLOAD_BYTES}
+    expected = [[name, data.decode(), f"/pair/{i}" if multiple else "/upload"]
+                for i, (name, data) in enumerate(files.items())]
+    return STYLE + """<h1>Attachment check</h1>
 <input type="file" multiple><script>
 const picker = document.querySelector("input");
-const status = document.querySelector("h1");
+const heading = document.querySelector("h1");
+const expected = EXPECTED_FILES;
 picker.oncancel = () => fetch("/cancelled", {method:"POST"});
 picker.onchange = async () => {
-    const [file] = picker.files;
-    if (picker.files.length !== 1 || file.name.normalize("NFC") !== "Café 東京.txt" ||
-        file.size !== EXPECTED_SIZE) {
-        status.textContent = "Unexpected selection";
-        return;
+    const files = Array.from(picker.files);
+    if (files.length !== expected.length) return heading.textContent = "Unexpected count";
+    const selected = [];
+    for (const [name, text, path] of expected) {
+        const file = files.find(item => item.name.normalize("NFC") === name);
+        if (!file || file.size !== text.length || await file.text() !== text)
+            return heading.textContent = "Unexpected selection";
+        selected.push([file, path]);
     }
-    const response = await fetch("/upload", {method:"POST",body:file});
-    if (response.ok) status.textContent = "Attachment received";
+    for (const [file, path] of selected) {
+        const response = await fetch(path, {method:"POST", body:file});
+        if (!response.ok) return heading.textContent = "Upload rejected";
+    }
+    heading.textContent = selected.length === 1 ? "Attachment received" : "Both attachments received";
 };
-</script>""".replace("EXPECTED_SIZE", str(len(UPLOAD_BYTES)))
+</script>""".replace("EXPECTED_FILES", json.dumps(expected))
 
 
 class Journal(BaseHTTPRequestHandler):
@@ -68,8 +83,8 @@ class Journal(BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "/via" if route == "/start" else "/editor")
             self.end_headers()
-        elif route == "/attachment":
-            self.send_page(UPLOAD)
+        elif route in ("/attachment", "/attachments"):
+            self.send_page(attachment_page(route == "/attachments"))
         elif route == "/editor":
             self.send_page(EDITOR)
         elif route == "/review":
@@ -78,13 +93,14 @@ class Journal(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == "/upload":
-            if (self.headers.get("Content-Length") != str(len(UPLOAD_BYTES))
-                    or self.rfile.read(len(UPLOAD_BYTES)) != UPLOAD_BYTES):
+        if self.path in UPLOADS:
+            data = UPLOADS[self.path]
+            if (self.headers.get("Content-Length") != str(len(data))
+                    or self.rfile.read(len(data)) != data):
                 self.server.visits.append("unexpected upload")
                 self.send_error(400)
                 return
-            self.server.visits.append("upload")
+            self.server.visits.append(self.path[1:])
             self.send_response(204)
             self.end_headers()
         elif self.path == "/cancelled":
