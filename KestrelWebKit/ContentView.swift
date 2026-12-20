@@ -3099,7 +3099,7 @@ private struct FloatingNewTabSearch: View {
         .modifier(ComposerAccessorySurface(shape: .circle))
         .help("Attach a file or choose an open tab")
         .focused($attachmentFocused)
-        .onKeyPress(.tab) { press in
+        .onKeyPress(keys: [.tab]) { press in
             guard press.modifiers.isEmpty, !hasQuery, let first = bookmarks.first else { return .ignored }
             focusedBookmarkID = first.id
             return .handled
