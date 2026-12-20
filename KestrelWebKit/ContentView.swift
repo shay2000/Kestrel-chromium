@@ -2847,6 +2847,7 @@ private struct FloatingNewTabSearch: View {
     /// field is floating over a real page.
     @ObservedObject var localTabs: TabStore
     var showsLabel: Bool = true
+    @FocusState private var attachmentFocused: Bool
     @FocusState private var focusedBookmarkID: BrowserBookmark.ID?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -3009,7 +3010,9 @@ private struct FloatingNewTabSearch: View {
 
             if !bookmarks.isEmpty {
                 BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
-                              onFocusSearch: onFocusSearch, focusedID: $focusedBookmarkID)
+                              onFocusSearch: onFocusSearch, focusAttachment: {
+                                  attachmentFocused = true
+                              }, focusedID: $focusedBookmarkID)
                     .frame(height: 36)
                     .opacity(hasQuery ? 0 : 1)
                     .scaleEffect(hasQuery ? 0.985 : 1, anchor: .top)
@@ -3095,6 +3098,12 @@ private struct FloatingNewTabSearch: View {
         .fixedSize()
         .modifier(ComposerAccessorySurface(shape: .circle))
         .help("Attach a file or choose an open tab")
+        .focused($attachmentFocused)
+        .onKeyPress(.tab) { press in
+            guard press.modifiers.isEmpty, !hasQuery, let first = bookmarks.first else { return .ignored }
+            focusedBookmarkID = first.id
+            return .handled
+        }
         .accessibilityLabel("Attach a file or tab")
         .accessibilityValue("\(attachments.count) of \(attachmentCapacity.maximumFiles) attachments")
     }
@@ -3420,6 +3429,7 @@ private struct BookmarkShelf: View {
     let open: (BrowserBookmark) -> Void
     let remove: (UUID) -> Void
     let onFocusSearch: () -> Void
+    let focusAttachment: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
@@ -3510,15 +3520,8 @@ private struct BookmarkShelf: View {
                             .id(bookmark.id)
                             .focusable(true)
                             .focused($focusedID, equals: bookmark.id)
-                            .onKeyPress(keys: [.tab]) { press in
-                                guard press.modifiers.isEmpty || press.modifiers == .shift,
-                                      let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else {
-                                    return .ignored
-                                }
-                                let next = index + (press.modifiers == .shift ? -1 : 1)
-                                guard bookmarks.indices.contains(next) else { return .ignored }
-                                focusedID = bookmarks[next].id
-                                return .handled
+                            .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { press in
+                                moveFocus(from: bookmark.id, press: press)
                             }
                             .help("Open \(bookmark.displayTitle)")
                             .accessibilityLabel(bookmark.displayTitle)
@@ -3560,6 +3563,21 @@ private struct BookmarkShelf: View {
         } action: { width in
             if viewportWidth != width { viewportWidth = width }
         }
+    }
+
+    private func moveFocus(from id: BrowserBookmark.ID, press: KeyPress) -> KeyPress.Result {
+        guard press.modifiers.isEmpty || press.modifiers == .shift,
+              let index = bookmarks.firstIndex(where: { $0.id == id }) else { return .ignored }
+        // AppKit can deliver Shift-Tab as NSBackTabCharacter instead of a modified Tab.
+        let backwards = press.modifiers == .shift || press.key.character == "\u{19}"
+        if backwards && index == 0 {
+            focusAttachment()
+            return .handled
+        }
+        let next = index + (backwards ? -1 : 1)
+        guard bookmarks.indices.contains(next) else { return .ignored }
+        focusedID = bookmarks[next].id
+        return .handled
     }
 
     private var moreButton: some View {

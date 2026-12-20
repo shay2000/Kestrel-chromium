@@ -3035,13 +3035,12 @@ class MenuAudit:
             tab_to(chip(index))
         record(self.out, self.events, "overlay_tab_sequence", sequence=[chip(i) for i in range(1, 5)])
         shot("keyboard")
-        for index in (3, 2, 1):
-            tab_to(chip(index), reverse=True)
-        shot("reverse")
-        record(self.out, self.events, "overlay_reverse_passed")
-
         attachment = "Attach a file or tab"
         try:
+            for index in (3, 2, 1):
+                tab_to(chip(index), reverse=True)
+            shot("reverse")
+            record(self.out, self.events, "overlay_reverse_passed")
             tab_to(attachment, reverse=True)
             self.key(49)
             time.sleep(0.5)
@@ -3054,7 +3053,7 @@ class MenuAudit:
             record(self.out, self.events, "overlay_attachment_passed")
         except RuntimeError as error:
             shot("attachment-error")
-            self.errors.append("Attachment keyboard access: " + str(error))
+            self.errors.append("Shelf keyboard access: " + str(error))
 
         probe("pointer", more)
         time.sleep(0.5)
