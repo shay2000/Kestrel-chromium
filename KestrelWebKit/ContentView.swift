@@ -1521,6 +1521,7 @@ struct TabStripView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
+        .background(WorkspaceSwipeSurface(tabs: tabs, enabled: draggedTabID == nil))
         .coordinateSpace(name: "tab-rail")
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
         .task(id: hoverID) {
@@ -1685,7 +1686,7 @@ struct TabStripView: View {
                 }
             }
             MCPRailControl(compact: isCompact)
-            WorkspacePicker(tabs: tabs, compact: isCompact)
+            WorkspacePicker(tabs: tabs, width: railWidth, reduceMotion: reduceMotion)
             chatsRow
         }
         .frame(maxHeight: .infinity, alignment: .top)

@@ -13,6 +13,30 @@ struct BrowserWorkspace: Codable, Identifiable, Equatable, Sendable {
     static let key = "kestrel.workspaces.v1"
 }
 
+/// One horizontal gesture advances at most one page. Ignore momentum in
+/// the AppKit adapter and lock vertical scrolls until the next gesture.
+struct WorkspaceSwipe {
+    private var x = 0.0
+    private var y = 0.0
+    private var finished = false
+
+    mutating func step(dx: Double, dy: Double) -> Int? {
+        guard !finished else { return nil }
+        x += dx
+        y += dy
+        if abs(y) >= 10 && abs(y) >= abs(x) { finished = true }
+        guard !finished, abs(x) >= 32, abs(x) > 1.5 * abs(y) else { return nil }
+        finished = true
+        return x < 0 ? 1 : -1
+    }
+
+    static func dots(count: Int, selected: Int, capacity: Int) -> Range<Int> {
+        let size = min(count, capacity)
+        let start = min(max(selected - size / 2, 0), count - size)
+        return start..<(start + size)
+    }
+}
+
 struct WorkspacePages {
     var collection = TabCollection(tabs: [BrowserTab()])
     var splits: [BrowserSplit] = []

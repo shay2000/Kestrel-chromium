@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Workspace dots
+
+The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check the Organisation replay and full build before marking verified. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion. Signed 50646072742 passed the private control. Watch 50646936301 for the final lifecycle assertions.
+
 ## Everyday browser checkpoint · 20 December 2026
 
 Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) and [diagnostic commands](docs/roadmap/README.md). Keep the packaged private-window agent replay deferred and narrow and laptop runs paused.

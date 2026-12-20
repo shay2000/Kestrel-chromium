@@ -43,30 +43,129 @@ struct WorkspaceActions: View {
     }
 }
 
+private extension TabStore {
+    func swipeWorkspace(_ step: Int) {
+        guard canSwitchWorkspace, let current = workspaces.firstIndex(where: { $0.id == workspaceID }),
+              workspaces.indices.contains(current + step) else { return }
+        switchWorkspace(workspaces[current + step].id)
+    }
+}
+
 struct WorkspacePicker: View {
     @ObservedObject var tabs: TabStore
-    let compact: Bool
+    let width: CGFloat
+    let reduceMotion: Bool
+    @Environment(\.layoutDirection) private var direction
+    @State private var hovered: UUID?
 
     var body: some View {
-        Menu {
-            WorkspaceActions(tabs: tabs)
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "square.stack.3d.up.fill").foregroundStyle(tabs.currentWorkspace.tint.color)
-                if !compact {
-                    Text((BrowserProfile.activeID == nil ? "" : BrowserProfile.label + " · ") + tabs.currentWorkspace.name).lineLimit(1)
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary)
+        let spaces = tabs.workspaces
+        let selected = spaces.firstIndex { $0.id == tabs.workspaceID } ?? 0
+        let compact = width < 100
+        let pitch: CGFloat = compact ? 14 : 18
+        let capacity = min(7, Int((width - (compact ? 8 : 52)) / pitch))
+        let visible = WorkspaceSwipe.dots(count: spaces.count, selected: selected, capacity: capacity)
+        VStack(spacing: 0) {
+            if BrowserProfile.activeID != nil && width >= 150 {
+                Text(BrowserProfile.label).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 0) {
+                ForEach(visible, id: \.self) { index in
+                    let item = spaces[index]
+                    let active = selected == index
+                    let edge = (index == visible.lowerBound && index > 0)
+                        || (index == visible.upperBound - 1 && index < spaces.count - 1)
+                    let size: CGFloat = active ? 9 : (edge ? 4 : 6)
+                    Button { tabs.switchWorkspace(item.id) } label: {
+                        Circle()
+                            .fill(active ? item.tint.color : Color.primary.opacity(hovered == item.id ? 0.55 : 0.28))
+                            .frame(width: size, height: size)
+                            .frame(width: pitch, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { inside in hovered = inside ? item.id : nil }
+                    .help(item.name)
+                    .accessibilityLabel("Workspace: " + item.name)
+                    .accessibilityValue("\(index + 1) of \(spaces.count)")
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
-            .font(KestrelTypography.chromeLabel.weight(.medium))
-            .padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 30)
-            .background(tabs.currentWorkspace.tint.color.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 4)
+            .background(Color.primary.opacity(0.055), in: Capsule())
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selected)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 8).onEnded { value in
+                var swipe = WorkspaceSwipe()
+                if let step = swipe.step(dx: value.translation.width, dy: value.translation.height) {
+                    tabs.swipeWorkspace(direction == .rightToLeft ? -step : step)
+                }
+            })
+            .contextMenu { WorkspaceActions(tabs: tabs) }
+            .overlay(alignment: .trailing) {
+                if !compact {
+                    Menu { WorkspaceActions(tabs: tabs) } label: {
+                        Image(systemName: "ellipsis").frame(width: 22, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden)
+                    .fixedSize().padding(.trailing, 4)
+                    .accessibilityLabel("Manage workspaces")
+                    .help("Manage workspaces")
+                }
+            }
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden)
         .disabled(!tabs.canSwitchWorkspace)
-        .accessibilityLabel("Workspace: " + tabs.currentWorkspace.name)
-        .padding(.horizontal, 6)
+    }
+}
+
+/// Observe horizontal scrolling in this rail only. Keep ordinary vertical
+/// scrolling, page navigation and tab drags with their existing responders.
+struct WorkspaceSwipeSurface: NSViewRepresentable {
+    let tabs: TabStore
+    let enabled: Bool
+    @Environment(\.layoutDirection) private var direction
+
+    func makeNSView(context: Context) -> Surface { Surface() }
+    func updateNSView(_ view: Surface, context: Context) {
+        view.tabs = enabled ? tabs : nil
+        view.reversed = direction == .rightToLeft
+    }
+    static func dismantleNSView(_ view: Surface, coordinator: ()) { view.stop() }
+
+    final class Surface: NSView {
+        weak var tabs: TabStore?
+        var reversed = false
+        private var monitor: Any?
+        private var swipe = WorkspaceSwipe()
+        private var lastTime: TimeInterval = 0
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      let tabs = self.tabs, tabs.isSidebarVisible, tabs.workspaces.count > 1,
+                      tabs.canSwitchWorkspace, window.attachedSheet == nil, NSApp.modalWindow == nil,
+                      event.momentumPhase.isEmpty, event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty,
+                      self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
+                if event.phase.contains(.began) || (event.phase.isEmpty && event.timestamp - self.lastTime > 0.25) {
+                    self.swipe = WorkspaceSwipe()
+                }
+                self.lastTime = event.timestamp
+                guard let step = self.swipe.step(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY) else { return event }
+                tabs.swipeWorkspace(self.reversed ? -step : step)
+                return nil
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
     }
 }
 

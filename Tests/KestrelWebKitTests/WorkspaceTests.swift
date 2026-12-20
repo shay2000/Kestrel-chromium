@@ -2,6 +2,31 @@ import XCTest
 @testable import KestrelWebKit
 
 final class WorkspaceTests: XCTestCase {
+    func testSwipeLocksToOnePageAndLeavesVerticalScrollingAlone() {
+        var left = WorkspaceSwipe()
+        XCTAssertNil(left.step(dx: -15, dy: 3))
+        XCTAssertEqual(left.step(dx: -20, dy: 4), 1)
+        XCTAssertNil(left.step(dx: -90, dy: 0))
+        var right = WorkspaceSwipe()
+        XCTAssertEqual(right.step(dx: 36, dy: 0), -1)
+        var vertical = WorkspaceSwipe()
+        XCTAssertNil(vertical.step(dx: 2, dy: -15))
+        XCTAssertNil(vertical.step(dx: 80, dy: -5))
+    }
+
+    func testDotWindowContainsSelectionAtEverySidebarWidth() {
+        for count in 1...BrowserWorkspace.limit {
+            for index in 0..<count {
+                for capacity in 2...7 {
+                    let dots = WorkspaceSwipe.dots(count: count, selected: index, capacity: capacity)
+                    XCTAssertTrue(dots.contains(index))
+                    XCTAssertEqual(dots.count, min(capacity, count))
+                    XCTAssertTrue(dots.allSatisfy { (0..<count).contains($0) })
+                }
+            }
+        }
+    }
+
     func testArchiveOptOutAndValidation() throws {
         let home = WorkspacePages()
         let other = BrowserWorkspace(id: UUID(), name: "Reading", tint: .teal)
