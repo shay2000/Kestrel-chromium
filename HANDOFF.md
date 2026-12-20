@@ -27,7 +27,7 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268968) at `83e4c71` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 692 passes, five skips and zero failures. All 50 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268968/artifacts/17349012698).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612022837) at `cedfa3d` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 692 passes, five skips and zero failures. All 50 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612022837/artifacts/17361206128).
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 
