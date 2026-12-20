@@ -1,6 +1,10 @@
 # Kestrel Chromium changelog
 
-## Staged for later milestones
+## [1.2.2 Preview 1 candidate](docs/releases/v1.2.2-chromium-preview.1.md)
+
+The development milestones below are included in the tested 1.2.2 build. The preview is awaiting publication approval.
+
+### Additional changes
 
 - Remove superseded signed extension packages on the next launch so the running browser can finish using the original files.
 - Warn when an imported extension shares an installed name but lacks a matching verified identity.

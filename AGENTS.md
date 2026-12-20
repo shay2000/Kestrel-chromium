@@ -123,6 +123,8 @@ This file is the working contract for AI agents and developers changing Kestrel.
 
 ## Build and verification
 
+Use `preview-preflight.yml` to check the selected DMG against the last published preview. This manual workflow has read-only access and exercises a disposable profile on a hosted Mac. Keep `publish-chromium-preview.yml` separate. Only dispatch it with explicit publication approval. Pin the tested build SHA, artifact ID, archive digest and DMG checksum in the manifest. Preserve the old release notes.
+
 - The authorized public Chromium repository is `shay2000/kestrel-chromium`. Do not push this branch to the original private `shay2000/kestrel-webkit` repository. Keep the original Sparkle signing keys and unrelated credentials out of this repository.
 
 The public Chromium app is built on macOS from the repository root:

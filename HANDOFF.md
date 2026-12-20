@@ -4,9 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Preview preparation
 
-Signed Migration now captures badge-first, badge-second and badge-return. Inspect the toolbar crops before claiming visible badges. Empty accessibility values remain unverified.
+Candidate `v1.2.2-chromium-preview.1` targets [the tested source](https://github.com/shay2000/Kestrel-chromium/commit/c17424ad0ab12f9fb6b20378c2e49eb4b877d034). No tag or release created. [Read-only preflight](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694788708) verified both disk images and the candidate’s bundle ID, arm64 architecture, version and signature on macOS 26.7.3 with Xcode 26.6. [Four screenshots and result](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694788708/artifacts/17393497478) show a synthetic bookmark and pin persisted through 1.0.4 → 1.2.2 → 1.0.4 → 1.2.2. The workflow uses app copies in the same disposable profile. It does not run a live updater. Repeat with `gh workflow run preview-preflight.yml --ref main`. The pinned Actions artifact expires on 19 January 2027. Rebuild and reverify if it expires.
 
-Target the existing 1.2.2 build at `c17424a`. No tag or publication authorised. Recovery 50694542331 failed before launch because the older baseline inherited the current CefSwift media patch. The workflow now builds that baseline in a separate worktree. Check retry 50694653554. Disposable updater 50694545749 passed. The manifest selects the 1.2.2 preview. Use preview-preflight.yml for read-only verification and previous-preview rollback.
+[Disposable Sparkle](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694545749) passed. Recovery 50694542331 failed before launch because an old baseline inherited the current media patch. Check isolated worktree replay 50694653554, site controls 50695029312, Settings 50695032145 and Signed 50694880640. Inspect badge-first, badge-second and badge-return against worker reports. Local checks passed 64 Python and 14 video tests.
 
 ## Performance, websites and extensions
 
@@ -81,7 +81,7 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 
 - Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
 - The release feed returns 404. All seven releases are previews without an appcast.
-- The checked-in preview manifest targets 1.2.2. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
+- The checked-in preview manifest targets 1.2.2. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
 
 ## Evidence
 
