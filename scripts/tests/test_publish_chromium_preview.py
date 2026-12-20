@@ -18,7 +18,7 @@ SPEC.loader.exec_module(publisher)
 class PublicationGuards(unittest.TestCase):
     def setUp(self):
         self.request = json.loads((ROOT / ".github/releases/chromium-preview.json").read_text())
-        self.run = {"id": self.request["run_id"], "head_sha": self.request["source"],
+        self.run = {"head_branch": "main", "event": "workflow_dispatch", "id": self.request["run_id"], "head_sha": self.request["source"],
                     "status": "completed", "conclusion": "success", "path": publisher.WORKFLOW,
                     "head_repository": {"full_name": publisher.REPOSITORY}}
         self.artifact = {"id": self.request["artifact_id"], "name": publisher.ARTIFACT_NAME,
@@ -39,6 +39,11 @@ class PublicationGuards(unittest.TestCase):
     def test_accepts_selected_successful_origin(self):
         publisher.validate_request(self.request)
         publisher.validate_origin(self.request, self.run, self.artifact)
+
+    def test_rejects_branch_and_pull_request_artifacts(self):
+        for change in (dict(head_branch="other"), dict(event="pull_request")):
+            with self.assertRaisesRegex(ValueError, "Main build"):
+                publisher.validate_origin(self.request, dict(self.run, **change), self.artifact)
 
     def test_new_app_version_must_match_tag_and_asset(self):
         request = dict(self.request, tag="v1.0.1-chromium-preview.1",
@@ -99,6 +104,7 @@ class PublicationGuards(unittest.TestCase):
                 if extra:
                     bundle.writestr(extra, b"unexpected")
             request = copy.deepcopy(self.request)
+            request["dmg_sha256"] = expected
             request["artifact_digest"] = "sha256:" + ("0" * 64 if corrupt_zip_digest else publisher.digest(archive))
             return publisher.unpack_verified(request, archive, output)
 

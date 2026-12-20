@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Preview preparation
 
-Target the existing 1.2.2 build at `c17424a`. No tag or publication authorised. Recovery 50694542331 failed before launch because the older baseline inherited the current CefSwift media patch. The workflow now builds that baseline in a separate worktree. Check the retry and disposable updater 50694545749.
+Target the existing 1.2.2 build at `c17424a`. No tag or publication authorised. Recovery 50694542331 failed before launch because the older baseline inherited the current CefSwift media patch. The workflow now builds that baseline in a separate worktree. Check retry 50694653554. Disposable updater 50694545749 passed. The manifest selects the 1.2.2 preview. Use preview-preflight.yml for read-only verification and previous-preview rollback.
 
 ## Performance, websites and extensions
 
@@ -79,7 +79,7 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 
 - Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
 - The release feed returns 404. All seven releases are previews without an appcast.
-- The checked-in preview manifest describes 1.0.4. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
+- The checked-in preview manifest targets 1.2.2. Publishing requires an explicitly authorised manual dispatch from main. Verify the release package and update the manifest and release notes before publishing.
 
 ## Evidence
 

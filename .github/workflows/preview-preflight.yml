@@ -1,0 +1,30 @@
+name: Read-only Chromium preview rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'shay2000/Kestrel-chromium' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test preview guards
+        run: |
+          sw_vers
+          xcodebuild -version
+          python3 -m unittest discover -s scripts/tests -p test_publish_chromium_preview.py
+      - name: Verify both disk images and rehearse profile upgrade and rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u scripts/preview_preflight.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Kestrel-preview-preflight
+          path: ${{ runner.temp }}/preview-evidence
+          if-no-files-found: warn

@@ -1,11 +1,12 @@
 {
   "repository": "shay2000/Kestrel-chromium",
-  "tag": "v1.0.4-chromium-preview.1",
-  "title": "Kestrel Chromium 1.0.4 Preview 1 \u2014 Settings and agent connections",
-  "source": "9a626633a796e395c936f61e09c2384caa2c530c",
-  "run_id": 48934353883,
-  "artifact_id": 16599104874,
-  "artifact_digest": "sha256:e0c43bfb9a527b06adfb39cb714a48b643e9b73680ddf6aa42f8c986ebfc5e8f",
-  "dmg": "Kestrel-Chromium-1.0.4-arm64.dmg",
-  "notes": "docs/releases/v1.0.4-chromium-preview.1.md"
+  "tag": "v1.2.2-chromium-preview.1",
+  "title": "Kestrel Chromium 1.2.2 Preview 1 — Workspaces, private windows and extensions",
+  "source": "c17424ad0ab12f9fb6b20378c2e49eb4b877d034",
+  "run_id": 50681700144,
+  "artifact_id": 17389815177,
+  "artifact_digest": "sha256:67e905b829f7d9951816f98df277f15c776b29c57dcc8a45fa9087ead6816ed0",
+  "dmg": "Kestrel-Chromium-1.2.2-arm64.dmg",
+  "dmg_sha256": "b9fb5d3ae3376cd011a72474e71a59471357d1f274612abe1a36ca2136a84f70",
+  "notes": "docs/releases/v1.2.2-chromium-preview.1.md"
 }

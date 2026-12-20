@@ -44,10 +44,12 @@ def validate_request(request):
     require(re.fullmatch(r"sha256:[0-9a-f]{64}", request["artifact_digest"]), "Pinned artifact digest required")
     require(re.fullmatch(r"Kestrel-Chromium-\d+\.\d+\.\d+-arm64\.dmg", request["dmg"]), "Unexpected DMG filename")
     require(request["dmg"] == f"Kestrel-Chromium-{version[1]}-arm64.dmg", "Tag and DMG version mismatch")
+    require(re.fullmatch(r"[0-9a-f]{64}", request["dmg_sha256"]), "Pinned DMG checksum required")
     require(request["notes"] == f"docs/releases/{request['tag']}.md", "Unexpected notes path")
 
 
 def validate_origin(request, run, artifact):
+    require(run["head_branch"] == "main" and run["event"] in ("push", "workflow_dispatch"), "Main build required")
     require(run["status"] == "completed" and run["conclusion"] == "success", "Mac acceptance did not succeed")
     require(run["id"] == request["run_id"] and run["head_sha"] == request["source"], "Run/source mismatch")
     require(run["path"] == WORKFLOW and run["head_repository"]["full_name"] == REPOSITORY, "Wrong build workflow/repository")
@@ -70,6 +72,7 @@ def unpack_verified(request, archive, output):
     match = re.fullmatch(r"([0-9a-f]{64}) [ *]" + re.escape(request["dmg"]) + r"\n?", checksum)
     require(match is not None, "Unexpected checksum format/filename")
     require(digest(output / request["dmg"]) == match[1], "DMG checksum mismatch")
+    require(match[1] == request["dmg_sha256"], "DMG differs from reviewed checksum")
     return match[1]
 
 
@@ -86,7 +89,7 @@ def api(path, payload=None, method="PATCH"):
     return json.loads(result.stdout)
 
 
-def verify_mounted_app(dmg, version):
+def verify_mounted_app(dmg, version, copy_to=None):
     command("hdiutil", "verify", str(dmg))
     attached = command("hdiutil", "attach", "-readonly", "-nobrowse", "-plist", str(dmg), capture_output=True)
     entities = plistlib.loads(attached.stdout)["system-entities"]
@@ -96,11 +99,15 @@ def verify_mounted_app(dmg, version):
         command("codesign", "--verify", "--deep", "--strict", str(app))
         with (app / "Contents/Info.plist").open("rb") as stream:
             info = plistlib.load(stream)
+        require(info["CFBundleIdentifier"] == "com.shayprasad.Kestrel", "Wrong bundle ID")
+        require(info["CFBundleVersion"] == version, "Wrong bundle version")
         require(info["CFBundleShortVersionString"] == version, "Wrong application version")
         require(bool(info.get("NSBluetoothAlwaysUsageDescription")), "Bluetooth purpose string missing")
         require(not (app / "Contents/Resources/ChromiumExtensionSmoke").exists(), "CI fixture still bundled")
         architecture = command("lipo", "-archs", str(app / "Contents/MacOS" / info["CFBundleExecutable"]), text=True, capture_output=True).stdout.strip()
         require(architecture == "arm64", "Unexpected application architecture")
+        if copy_to is not None:
+            command("ditto", str(app), str(copy_to))
         return {"version": info["CFBundleShortVersionString"], "bundle_id": info["CFBundleIdentifier"], "architecture": architecture, "signature_verified": True}
     finally:
         command("hdiutil", "detach", str(mount))
@@ -126,7 +133,7 @@ def find_or_create_release(request, notes):
     return api(f"releases/{release['id']}")
 
 
-def main(request_path, output_path):
+def verify_candidate(request_path, output_path, copy_to=None):
     request = json.loads(Path(request_path).read_text())
     validate_request(request)
     require(os.environ.get("GITHUB_REPOSITORY") == REPOSITORY, "Publish only from the authorized repository")
@@ -143,10 +150,20 @@ def main(request_path, output_path):
         command("gh", "api", f"repos/{REPOSITORY}/actions/artifacts/{request['artifact_id']}/zip", stdout=stream)
     checksum = unpack_verified(request, archive, output)
     version = re.fullmatch(r"v(\d+\.\d+\.\d+)-chromium-preview\.\d+", request["tag"])[1]
-    application = verify_mounted_app(output / request["dmg"], version)
+    require(Path("VERSION").read_text().strip() == version, "Version file mismatch")
+    application = verify_mounted_app(output / request["dmg"], version, copy_to)
     notes = Path(request["notes"]).read_text()
+    require(request["dmg_sha256"] in notes and request["source"] in notes, "Release notes mismatch")
     tags = api(f"git/matching-refs/tags/{request['tag']}")
-    if not any(item["ref"] == "refs/tags/" + request["tag"] for item in tags):
+    exists = any(item["ref"] == "refs/tags/" + request["tag"] for item in tags)
+    if exists:
+        require(tag_source(request["tag"]) == request["source"], "Release tag/source mismatch")
+    return request, output, checksum, application, notes, exists
+
+
+def main(request_path, output_path):
+    request, output, checksum, application, notes, exists = verify_candidate(request_path, output_path)
+    if not exists:
         api("git/refs", {"ref": "refs/tags/" + request["tag"], "sha": request["source"]}, method="POST")
     require(tag_source(request["tag"]) == request["source"], "Release tag/source mismatch")
     release = find_or_create_release(request, notes)
