@@ -83,7 +83,7 @@ def record(out, events, action, **data):
     print(json.dumps(row, ensure_ascii=False), flush=True)
 
 
-def seed_kestrel(app, out):
+def seed_kestrel(app, out, shelf_base=None):
     bundle_id = run(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIdentifier",
                      str(app / "Contents/Info.plist")])
     reference_offset = 978307200
@@ -114,12 +114,10 @@ def seed_kestrel(app, out):
             "tags": ["Maps", "Hiking"],
         }]).encode(),
     } if os.getenv("KESTREL_PANELS_ONLY") == "true" else {}
-    if os.getenv("KESTREL_SHELF_ONLY") == "true":
-        if os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
-            raise RuntimeError("Disposable hosted Mac required for shelf fixtures")
+    if shelf_base:
         missing_import["kestrel.browser.bookmarks.v1"] = json.dumps([
             {"id": str(uuid.uuid4()), "title": f"Overflow Bookmark {i:03d}",
-             "urlString": f"https://shelf.invalid/{i}"} for i in range(1, 13)
+             "urlString": f"{shelf_base}/bookmark/{i}"} for i in range(1, 13)
         ]).encode()
     fixture = out / "synthetic-menu-preferences.plist"
     fixture.write_bytes(plistlib.dumps({
@@ -2983,25 +2981,17 @@ class MenuAudit:
         self.key(49)
         reopened = shot("reopened")
         run([str(self.ocr_helper), str(reopened), "Overflow Bookmark 001"])
-        self.key(53)
-        record(self.out, self.events, "bookmark_shelf_passed")
+        self.key(115)  # Home selects the first item.
+        self.key(36)
+        self.wait(lambda: self.shelf_visits, "bookmark opened from More")
+        selected = shot("selected")
+        run([str(self.ocr_helper), str(selected), "Bookmark destination"])
+        if self.shelf_visits != ["/bookmark/1"]:
+            raise RuntimeError("More opened a wrong or duplicate destination")
+        record(self.out, self.events, "bookmark_shelf_passed", opens=len(self.shelf_visits))
 
     def desktop_chrome_checks(self):
         """Review the loaded page, rail, Assistant and split without leaving native full screen."""
-        import http.server
-        import threading
-        from loopback_fixture import LoopbackServer
-
-        class Page(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                name = "Harbour" if self.path == "/left" else "Orchard"
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html")
-                self.end_headers()
-                self.wfile.write((f"<title>{name}</title><style>body{{font:20px system-ui;"
-                                  "margin:48px;color:#203344;background:#eef4f8}</style>"
-                                  f"<h1>{name}</h1><p>Desktop layout fixture</p>").encode())
-
         def probe(action, *args):
             return helper_call(self.helper, self.pid, action, *args)
 
@@ -3017,49 +3007,86 @@ class MenuAudit:
             image = capture_screenshot(self.out / f"screens/kestrel-settings-desktop-{stage}.jpg", quality=92)
             run([str(self.ocr_helper), str(image), *labels])
 
+        base = self.shelf_base
+        run(["open", "-a", str(self.app), base + "/left"])
+        time.sleep(2)
+        if not probe("document-fullscreen-state")["full"]:
+            probe("set-fullscreen", "on")
+        self.wait(lambda: probe("document-fullscreen-state")["coversDisplay"], "loaded full screen")
+        capture("page", "Harbour")
+        self.key(1, "command,control")
+        self.wait(lambda: not frame("New tab"), "rail hidden")
+        capture("rail-hidden", "Harbour")
+        self.key(1, "command,control")
+        self.wait(lambda: frame("New tab"), "rail restored")
+        self.key(14, "command")
+        self.wait(lambda: probe("focused", "Assistant message")["focused"], "Assistant composer focus")
+        probe("native-key", "Unsent layout draft")
+        capture("assistant", "Harbour", "Unsent layout draft")
+        self.key(14, "command")
+        self.wait(lambda: not frame("Assistant message"), "Assistant dismissed")
+        self.key(17, "command")
+        self.wait(lambda: frame("Attach a file or tab"), "floating search")
+        capture("search", "Harbour", "Search or ask anything")
+        probe("native-key", base + "/right")
+        self.key(124, "command")
+        divider = "Resize split panes"
+        rect = self.wait(lambda: frame(divider), "split divider")
+        capture("split", "Harbour", "Orchard")
+        x, y = rect["x"] + rect["width"]/2, rect["y"] + rect["height"]/2
+        probe("drag", f"{x},{y},{x+110},{y}")
+        self.wait(lambda: frame(divider)["x"] > rect["x"] + 50, "split changed")
+        capture("unequal", "Harbour", "Orchard")
+        appearance = 'tell application "System Events" to tell appearance preferences to '
+        original = run(["osascript", "-e", appearance + "get dark mode"])
+        try:
+            run(["osascript", "-e", appearance + "set dark mode to true"])
+            capture("dark-unequal", "Harbour", "Orchard")
+            probe("menu_select", "Tabs|Equal Split Widths")
+            self.wait(lambda: abs(frame(divider)["x"] - rect["x"]) < 3, "dark split equalised")
+            capture("dark-equal", "Harbour", "Orchard")
+            run(["osascript", "-e", appearance + "set dark mode to false"])
+            capture("light-equal", "Harbour", "Orchard")
+        finally:
+            run(["osascript", "-e", appearance + "set dark mode to " + original])
+        record(self.out, self.events, "desktop_chrome_passed")
+
+    def run_audit(self, settings_only=False):
+        if os.getenv("KESTREL_SHELF_ONLY") != "true":
+            return self._run_audit(settings_only)
+        if os.getenv("RUNNER_ENVIRONMENT") != "github-hosted" or not settings_only or self.engine != "kestrel":
+            raise RuntimeError("Disposable hosted Kestrel settings audit required")
+        import http.server
+        import threading
+        from loopback_fixture import LoopbackServer
+
+        visits = []
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/bookmark/"):
+                    visits.append(self.path)
+                    name = "Bookmark destination"
+                else:
+                    name = "Harbour" if self.path == "/left" else "Orchard"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write((f"<title>{name}</title><style>body{{font:20px system-ui;"
+                                  "margin:48px;color:#203344;background:#eef4f8}</style>"
+                                  f"<h1>{name}</h1><p>Desktop layout fixture</p>").encode())
+
         with LoopbackServer(("127.0.0.1", 0), Page) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
-                base = f"http://127.0.0.1:{server.server_port}"
-                run(["open", "-a", str(self.app), base + "/left"])
-                time.sleep(2)
-                if not probe("document-fullscreen-state")["full"]:
-                    probe("set-fullscreen", "on")
-                self.wait(lambda: probe("document-fullscreen-state")["coversDisplay"], "loaded full screen")
-                capture("page", "Harbour")
-                self.key(1, "command,control")
-                self.wait(lambda: not frame("New tab"), "rail hidden")
-                capture("rail-hidden", "Harbour")
-                self.key(1, "command,control")
-                self.wait(lambda: frame("New tab"), "rail restored")
-                self.key(14, "command")
-                self.wait(lambda: probe("focused", "Assistant message")["focused"], "Assistant composer focus")
-                probe("native-key", "Unsent layout draft")
-                capture("assistant", "Harbour", "Unsent layout draft")
-                self.key(14, "command")
-                self.wait(lambda: not frame("Assistant message"), "Assistant dismissed")
-                self.key(17, "command")
-                self.wait(lambda: frame("Attach a file or tab"), "floating search")
-                capture("search", "Harbour", "Search or ask anything")
-                probe("native-key", base + "/right")
-                self.key(124, "command")
-                divider = "Resize split panes"
-                rect = self.wait(lambda: frame(divider), "split divider")
-                capture("split", "Harbour", "Orchard")
-                x, y = rect["x"] + rect["width"]/2, rect["y"] + rect["height"]/2
-                probe("drag", f"{x},{y},{x+110},{y}")
-                self.wait(lambda: frame(divider)["x"] > rect["x"] + 50, "split changed")
-                capture("unequal", "Harbour", "Orchard")
-                probe("menu_select", "Tabs|Equal Split Widths")
-                self.wait(lambda: abs(frame(divider)["x"] - rect["x"]) < 3, "split equalised")
-                capture("equal", "Harbour", "Orchard")
-                record(self.out, self.events, "desktop_chrome_passed")
+                self.shelf_base = f"http://127.0.0.1:{server.server_port}"
+                self.shelf_visits = visits
+                return self._run_audit(settings_only, self.shelf_base)
             finally:
                 server.shutdown()
 
-    def run_audit(self, settings_only=False):
+    def _run_audit(self, settings_only, shelf_base=None):
         if self.engine == "kestrel":
-            seed_kestrel(self.app, self.out)
+            seed_kestrel(self.app, self.out, shelf_base)
         try:
             self.start()
             if settings_only:

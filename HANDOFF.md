@@ -8,6 +8,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Section D](docs/roadmap/124.md#d-review-the-rest-of-the-window) run 50572797325 reached the loaded fixture, sidebar and Assistant with a typed draft. Its full-screen focus check rejected the floating editor. Repeat `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` with the separate document check. Inspect desktop_chrome_passed and Kestrel-settings screenshots.
 
+The expanded shelf check uses a hosted loopback page to count menu opens and reviews dark and light split frames. Check for one request to the first bookmark and the three appearance captures before signing off.
+
 ## R5 and privacy · 19 December 2026
 
 - [Packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/50485142123) at `c7ea69e` and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484334005) at `b486cdc` passed. The generated feed, identity guard and no-update checks passed. Two builds shared one disposable profile across seven launches, including interrupted extraction, manual rollback and return. See [replay criteria](docs/roadmap/NEXT.md#r5-archive-recovery).
