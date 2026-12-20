@@ -3087,7 +3087,7 @@ class MenuAudit:
             baseline = self.wait(positions, "both resize handles and page controls")
             for panel, code, mods in [("rail", 1, "command,control"), ("assistant", 14, "command")]:
                 # A pair of shortcuts alone cannot prove the panel reversed in flight.
-                for attempt in range(3):
+                for attempt in range(6):
                     offset = trace.stat().st_size
                     probe("native-reverse", code, mods)
                     time.sleep(0.7)
@@ -3113,8 +3113,11 @@ class MenuAudit:
             capture_screenshot(self.out / f"screens/kestrel-settings-panels-{mode}.jpg", quality=92)
             probe("set-fullscreen", "off")
             self.wait(lambda: not probe("fullscreen-state")["full"], "exit panel full screen")
+            # AXFullScreen clears before the Space transition finishes.
+            # Wait for the document to return to the desktop before sending keys.
+            self.wait(lambda: not probe("fullscreen-state")["coversDisplay"], "restored window bounds")
+            time.sleep(1)
             if mode == "reduced":
-                time.sleep(1)
                 self.shelf_fit_checks()
             self.key(12, "command")
             self.wait(lambda: not process_id(self.executable), "quit panel fixture")
