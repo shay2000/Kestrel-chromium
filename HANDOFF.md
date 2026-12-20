@@ -8,7 +8,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Section D](docs/roadmap/124.md#d-review-the-rest-of-the-window) run 50572797325 reached the loaded fixture, sidebar and Assistant with a typed draft. Its full-screen focus check rejected the floating editor. Repeat `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` with the separate document check. Inspect desktop_chrome_passed and Kestrel-settings screenshots.
 
-The expanded shelf check uses a hosted loopback page to count menu opens and reviews dark and light split frames. Check for one request to the first bookmark and the three appearance captures before signing off.
+Run 50573517215 verified exactly one request for the selected menu item. Both 50573434619 and 50573517215 reached an unequal split but could not access the auto-hidden menu. Use a divider drag to restore equal widths in full screen and inspect both appearances.
 
 ## R5 and privacy · 19 December 2026
 
@@ -23,7 +23,7 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484906063) at `c7ea69e` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 681 passes, five skips and zero failures. All 50 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50484906063/artifacts/17308488990).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50572325894) at `7475061` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 691 passes, five skips and zero failures. All 50 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50572325894/artifacts/17343939457).
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 

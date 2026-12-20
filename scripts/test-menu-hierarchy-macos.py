@@ -3042,7 +3042,10 @@ class MenuAudit:
         try:
             run(["osascript", "-e", appearance + "set dark mode to true"])
             capture("dark-unequal", "Harbour", "Orchard")
-            probe("menu_select", "Tabs|Equal Split Widths")
+            # The macOS menu bar auto-hides in native full screen.
+            moved = frame(divider)
+            start = moved["x"] + moved["width"]/2
+            probe("drag", f"{start},{y},{x},{y}")
             self.wait(lambda: abs(frame(divider)["x"] - rect["x"]) < 3, "dark split equalised")
             capture("dark-equal", "Harbour", "Orchard")
             run(["osascript", "-e", appearance + "set dark mode to false"])
