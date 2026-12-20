@@ -8,7 +8,12 @@ import SwiftUI
 final class BrowserWindows: ObservableObject {
     var onActivePageChange: (() -> Void)?
     @Published private(set) var active: TabStore {
-        didSet { if oldValue !== active { onActivePageChange?() } }
+        didSet {
+            if oldValue !== active {
+                oldValue.invalidateExtensionAction()
+                onActivePageChange?()
+            }
+        }
     }
     @Published private(set) var closed: [TabStore] = []
     private var pending: [TabStore]

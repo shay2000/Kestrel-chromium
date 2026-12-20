@@ -29,6 +29,7 @@ final class TabStore: ObservableObject {
             // The floating search belongs to the tab that opened it. Changing
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
+                invalidateExtensionAction()
                 // Leaving the source keeps any unfinished preview as a normal tab.
                 if playback != nil { playback = nil }
                 onSelectionChange?()
@@ -166,6 +167,7 @@ final class TabStore: ObservableObject {
     private var windowRelease: ((Bool) -> Void)?
 
     func releaseWindowPages(_ completion: @escaping (Bool) -> Void) {
+        invalidateExtensionAction()
         compactPage?.window.close()
         stopAutomaticVideo()
         documentActive = false
@@ -1857,7 +1859,8 @@ final class TabStore: ObservableObject {
     }
 
     func canShowExtensionActions(for id: UUID) -> Bool {
-        guard CefRuntime.shared.isAcceptingBrowsers, collection.tabs.contains(where: { $0.id == id }),
+        guard !BrowserWindowFocus.privateWindowActive, windowRelease == nil,
+              CefRuntime.shared.isAcceptingBrowsers, collection.tabs.contains(where: { $0.id == id }),
               pendingPageCloses[id] == nil, !isAssistantTab(id), let chrome = chromeBrowsers[id], chrome.isWindowAlive,
               let page = chrome.nsWindow else { return false }
         return page.isVisible && page.parent != nil
@@ -1879,18 +1882,34 @@ final class TabStore: ObservableObject {
         return ChromiumExtensionActions.pinnedActions(in: chrome, tabID: selectedID, installed: installed)
     }
 
+    func invalidateExtensionAction() {
+        extensionActionRequest = UUID()
+    }
+
+    /// Chromium may take several run-loop turns to expose its action button.
+    /// Returning to the same URL, pane or window must not revive an old press.
+    func beginExtensionAction(for id: UUID) -> @MainActor () -> Bool {
+        let request = UUID()
+        extensionActionRequest = request
+        guard let store = browserStores[id], collection.selectedID == id else { return { false } }
+        let document = store.documentID
+        let address = store.addressText
+        return { [weak self, weak store] in
+            guard let self, let store else { return false }
+            return self.extensionActionRequest == request && self.collection.selectedID == id
+                && self.browserStores[id] === store && store.documentID == document
+                && store.addressText == address && self.pendingPageCloses[id] == nil
+                && self.windowRelease == nil && !BrowserWindowFocus.privateWindowActive
+        }
+    }
+
     private func activateExtension(name: String?, for id: UUID, anchorLabel: String? = nil) {
         guard canShowExtensionActions(for: id), let chrome = chromeBrowsers[id] else { return }
         select(id: id)
-        let request = UUID()
-        extensionActionRequest = request
-        let address = browser(for: id).addressText
+        let current = beginExtensionAction(for: id)
         ChromiumExtensionActions.show(in: chrome, name: name, anchorLabel: anchorLabel) { [weak self, weak chrome] in
-            guard let self, let chrome, CefRuntime.shared.isAcceptingBrowsers,
-                  self.collection.tabs.contains(where: { $0.id == id }) else { return false }
-            return self.extensionActionRequest == request && self.selectedID == id && self.chromeBrowsers[id] === chrome
-                && self.pendingPageCloses[id] == nil && self.browser(for: id).addressText == address
-                && CefRuntime.shared.isAcceptingBrowsers
+            guard let self, let chrome else { return false }
+            return current() && self.chromeBrowsers[id] === chrome && CefRuntime.shared.isAcceptingBrowsers
         }
     }
 
