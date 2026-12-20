@@ -2989,8 +2989,14 @@ class MenuAudit:
         self.key(115)  # Home selects the first item.
         self.key(36)
         self.wait(lambda: self.shelf_visits, "bookmark opened from More")
-        selected = shot("selected")
-        run([str(self.ocr_helper), str(selected), "Bookmark destination"])
+        # The first request can precede CEF's first painted frame. Retry
+        # captures only, never the command that opens the bookmark.
+        def destination_visible():
+            selected = shot("selected")
+            return subprocess.run([str(self.ocr_helper), str(selected), "Bookmark destination"],
+                                  capture_output=True, timeout=10).returncode == 0
+
+        self.wait(destination_visible, "painted bookmark destination", timeout=12)
         if self.shelf_visits != ["/bookmark/1"]:
             raise RuntimeError("More opened a wrong or duplicate destination")
         record(self.out, self.events, "bookmark_shelf_passed", opens=len(self.shelf_visits))
