@@ -725,8 +725,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         });
         chrome.runtime.onMessage.addListener((message, sender, reply) => {
             if (sender.id !== chrome.runtime.id || message.popup !== result.badge) return false;
-            marker.dataset.selected = result.badge;
             const {tabId, windowId, live, events} = message;
+            if (tabId !== result.tabId || windowId !== result.windowId) return false;
+            marker.textContent = marker.textContent.split(" · ")[0] + " · Selected " + result.badge;
             report("popup", {tabId, windowId, live, events}).then(() => reply(result.badge));
             return true;
         });
@@ -982,7 +983,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             raise RuntimeError("Second document reused the first native window identity")
         popup(other, stage="before-move")
         for number in (1, 2):
-            self.probe("menu_click_path", f"Tabs|Move Tab to Window|Window {number}")
+            menu = "Tabs|Move Tab to Window"
+            if not self.probe("menu_click_path", f"{menu}|Window {number}")["clicked"]:
+                raise RuntimeError("Move destination disabled")
+            # Both documents display the same URL. Only the other window can
+            # be offered as a destination by the newly active Kestrel window.
+            try:
+                choices = self.probe("menu_open_path", menu)["rows"]
+                if [row["title"] for row in choices if row["enabled"]] != [f"Window {3-number}"]:
+                    raise RuntimeError("The receiving window did not become active")
+            finally:
+                self.probe("menu_cancel")
             self.wait(lambda: self.url in self.probe("fields", "Address bar"), "transferred page")
             popup(other, stage=f"moved-to-{number}")
         self.probe("close-document")
@@ -998,11 +1009,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             return rows[0]
 
         start = len(Fixture.actions)
-        self.test_split(lambda stage: popup(created("S", start), stage=stage))
+
+        def split(stage):
+            pane = created("S", start)
+            popup(pane, stage=stage)
+            if stage == "split-open":
+                self.probe("menu_select", "Tabs|Focus Next Pane")
+                popup(original, stage="split-source")
+                self.probe("menu_select", "Tabs|Focus Next Pane")
+                popup(pane, stage="split-return")
+
+        self.test_split(split)
         retired.add(created("S", start)["tabId"])
         popup(original, stage="split-closed")
 
         start = len(Fixture.actions)
+
         def preview(stage):
             nonlocal start
             if stage == "preview-dismiss":
