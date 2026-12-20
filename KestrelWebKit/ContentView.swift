@@ -3,6 +3,7 @@
 import AppKit
 import CefSwiftUI
 import SwiftUI
+import Observation
 import UniformTypeIdentifiers
 
 private typealias BrowserAddressFocus = AddressFieldTarget
@@ -1461,7 +1462,7 @@ struct TabStripView: View {
     @State private var topicReview: TopicReview.Scope?
     @State private var chatsRowIsHovered = false
     @State private var copyConfirmation: UUID?
-    @State private var tabFrames: [UUID: CGRect] = [:]
+    @State private var tabFrames = TabRailFrames()
     @State private var railViewport = CGRect.zero
     @State private var draggedTabID: UUID?
     @State private var hoverID: UUID?
@@ -1523,7 +1524,7 @@ struct TabStripView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: copyConfirmation != nil)
         .background(WorkspaceSwipeSurface(tabs: tabs, enabled: draggedTabID == nil))
         .coordinateSpace(name: "tab-rail")
-        .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+        .onPreferenceChange(TabFramePreference.self) { tabFrames.values = $0 }
         .task(id: hoverID) {
             previewLabelID = nil
             guard let id = hoverID else { return }
@@ -1662,7 +1663,7 @@ struct TabStripView: View {
                     guard draggedTabID == nil else { return }
                     // Scrolling a lazy list can force all preceding rows to be
                     // measured. Keep the user's scroll position for visible tabs.
-                    if tabs.split == nil, let row = tabFrames[id],
+                    if tabs.split == nil, let row = tabFrames.values[id],
                        railViewport.contains(row), !row.isEmpty { return }
                     proxy.scrollTo(tabs.split?.id ?? id)
                 }
@@ -1673,7 +1674,7 @@ struct TabStripView: View {
                    let host = URL(string: tab.urlString)?.host {
                     GeometryReader { area in
                         let midpoint = area.frame(in: .named("tab-rail")).midY
-                        let above = (tabFrames[id]?.midY ?? 0) > midpoint
+                        let above = (tabFrames.values[id]?.midY ?? 0) > midpoint
                         VStack(alignment: .leading, spacing: 3) {
                             Text(tab.displayTitle).lineLimit(2).font(.callout.weight(.medium))
                             Text(host).lineLimit(1).truncationMode(.middle).font(KestrelTypography.chromeDetail).foregroundStyle(ChromeInk.supporting)
@@ -2158,6 +2159,13 @@ private struct AddPinnedWebsiteSheet: View {
     }
 }
 
+// Scrolling updates every visible frame. Observe the map only while positioning
+// a hover card or drag preview. Idle rows share the same stable reference.
+@Observable
+private final class TabRailFrames {
+    var values: [UUID: CGRect] = [:]
+}
+
 private struct TabFramePreference: PreferenceKey {
     static var defaultValue: [UUID: CGRect] { [:] }
     static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
@@ -2169,7 +2177,7 @@ private struct TabDragTarget: ViewModifier {
     let tab: BrowserTab
     @ObservedObject var tabs: TabStore
     let reduceMotion: Bool
-    let frames: [UUID: CGRect]
+    let frames: TabRailFrames
     @Binding var draggedID: UUID?
     @Binding var targetID: UUID?
     @Binding var groupDropID: UUID?
@@ -2180,13 +2188,13 @@ private struct TabDragTarget: ViewModifier {
     // pointer crosses a row or wraps from one grid column to the next.
     private var previewOffset: CGSize {
         guard groupDropID == nil, let draggedID, let targetID, draggedID != tab.id,
-              let here = frames[tab.id] else { return .zero }
-        let group = tabs.tabs.filter { $0.isPinned == tab.isPinned && frames[$0.id] != nil }
+              let here = frames.values[tab.id] else { return .zero }
+        let group = tabs.tabs.filter { $0.isPinned == tab.isPinned && frames.values[$0.id] != nil }
         guard let from = group.firstIndex(where: { $0.id == draggedID }),
               let to = group.firstIndex(where: { $0.id == targetID }),
               let index = group.firstIndex(where: { $0.id == tab.id }),
               (min(from, to)...max(from, to)).contains(index),
-              let slot = frames[group[index + (from < to ? -1 : 1)].id] else { return .zero }
+              let slot = frames.values[group[index + (from < to ? -1 : 1)].id] else { return .zero }
         return CGSize(width: slot.midX - here.midX, height: slot.midY - here.midY)
     }
 
@@ -2269,7 +2277,7 @@ private struct TabDragTarget: ViewModifier {
     }
 
     private func destination(at point: CGPoint) -> UUID? {
-        frames.first { id, frame in
+        frames.values.first { id, frame in
             frame.insetBy(dx: -3, dy: -3).contains(point)
                 && (tabs.tabs.contains { $0.id == id && $0.isPinned == tab.isPinned }
                     || (!tab.isPinned && tabs.collection.groups.contains { $0.id == id }))

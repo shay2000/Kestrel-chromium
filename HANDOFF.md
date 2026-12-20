@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Performance, websites and extensions
 
+Trial selective frame observation against the Organisation baseline. Verify full-screen switching plus drag grouping before retaining.
+
 Signed updates now queue the replaced managed directory for removal at next launch. Verify the old directory survives approval and disappears after restart. Build 50680528175 checks the new version remains installed. Signed Migration checks both version folders and native Remove, then requires zero fixture callbacks, files and menu entries after restart.
 
 [Organisation baseline](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566) at `c63b30b` passed. Median repeat switch times were 463, 644 and 1098 ms at 50, 100 and 200 tabs. Reverted the extra sidebar stack after [the trial](https://github.com/shay2000/Kestrel-chromium/actions/runs/50660644198) recorded slower warm medians at every size. Keep indexed group counts and split membership. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341) at `83313b3` passed 701 tests with five skips including coverage for groups and same-name imports. Local tests passed 61 Python and 14 video cases. [Full-screen sites and editor results](docs/roadmap/133-137.md#136--sites-input-and-accessibility) passed with blocking enabled and disabled after a native click and typing. Run 50660194157 confirmed all ten wheel movements. Run 50661355970 passed with a bounded history read retry. The Mac regression suite checks the new same-name import warning, discarded approvals and signed permission changes.
