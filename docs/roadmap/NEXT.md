@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · UI polish** — Continue the [desktop review](124.md#desktop-runner-verification--20-december-2026). First test an unsent address draft across a tab switch and return. Then check mid-slide reversal and Reduce Motion in both states. Keep narrow and laptop tests paused by user direction. Skip `laptop_only` and `audit_full_menus`.
+**Next task · UI polish** — Continue the [desktop review](124.md#desktop-runner-verification--20-december-2026). The ordinary address draft replay passed. Check the motion and shelf results in the handoff before continuing. Keep narrow and laptop tests paused by user direction. Skip `laptop_only` and `audit_full_menus`.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
