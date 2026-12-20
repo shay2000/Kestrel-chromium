@@ -131,7 +131,15 @@ struct BlockerAcceptance {
             var advanced = false
             for _ in 0..<30 {
                 await Probe.pause(0.5)
-                let state = try await Probe.cdp(page,"Page.getNavigationHistory")
+                let state: [String: Any]
+                do {
+                    state = try await Probe.cdp(page, "Page.getNavigationHistory")
+                } catch let error as StoreProbeError where error.message.contains("Not attached to an active page") {
+                    // The renderer can detach during Back. Poll the same target
+                    // within the existing deadline, without sending another key.
+                    Probe.record("history_detached", ["mode": mode, "site": site, "press": press])
+                    continue
+                }
                 if let position = state["currentIndex"] as? Int, position < current.index {
                     advanced = true
                     break
