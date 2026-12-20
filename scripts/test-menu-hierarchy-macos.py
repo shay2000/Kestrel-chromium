@@ -3011,7 +3011,7 @@ class MenuAudit:
 
         def capture(stage, *labels):
             time.sleep(0.9)
-            state = probe("fullscreen-state")
+            state = probe("document-fullscreen-state")
             if not state["full"] or not state["coversDisplay"]:
                 raise RuntimeError("Lost native full screen at " + stage)
             image = capture_screenshot(self.out / f"screens/kestrel-settings-desktop-{stage}.jpg", quality=92)
@@ -3023,9 +3023,9 @@ class MenuAudit:
                 base = f"http://127.0.0.1:{server.server_port}"
                 run(["open", "-a", str(self.app), base + "/left"])
                 time.sleep(2)
-                if not probe("fullscreen-state")["full"]:
+                if not probe("document-fullscreen-state")["full"]:
                     probe("set-fullscreen", "on")
-                self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "loaded full screen")
+                self.wait(lambda: probe("document-fullscreen-state")["coversDisplay"], "loaded full screen")
                 capture("page", "Harbour")
                 self.key(1, "command,control")
                 self.wait(lambda: not frame("New tab"), "rail hidden")

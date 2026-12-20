@@ -4,11 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next task · UI polish
 
-50572257391 and 50572325584 stopped before the shelf. Ordinary Control-Command-F is assigned to Find. Use AXFullScreen for ordinary windows and keep the private shortcut check. The native More trigger at 7475061 needs hosted verification.
+[Desktop shelf](https://github.com/shay2000/Kestrel-chromium/actions/runs/50572733115) passed at `d62b8ae` after the native More fix in `7475061`. Escape restored the trigger and Space reopened its menu. The final bookmark stayed focused through 1440 × 960 → 1650 × 1010, ending 8 pt before More in both frames. Native ordinary full screen passed at 1920 × 1200. Keep laptop and narrow checks paused.
 
-Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` to reproduce focus issues with a disposable profile. Check ordinary_fullscreen_passed, two shelf_focus events and bookmark_shelf_passed. The same replay now checks a loaded local page, rail visibility, Assistant focus and draft, floating search and unequal/equal splits. Inspect desktop_chrome_passed and the Kestrel-settings captures. No laptop dispatch.
-
-The New Tab bookmark shelf fix landed at `41ff8b0` and was verified locally on this Mac, not on a runner. Six default-style bookmarks show no More control; 100 synthetic bookmarks show More, keyboard focus reaches the final chip at the viewport edge, the More menu lists it in saved order, and a pointer click opens it. A [second local pass](docs/roadmap/124.md#local-mac-verification--20-december-2026) added zero-item, oversized-title, duplicate-title, missing-favicon, enlarged-text, query-hiding, removal-focus and RTL evidence, plus a chip width cap for a single overlong title. Escape from More still returns focus to search, and resize-while-focused did not complete; both remain open. Keep `laptop_only` and all narrow/laptop-size checks paused. Next, finish those two cases and then [D review](docs/roadmap/124.md#d-review-the-rest-of-the-window); no runner evidence has been claimed.
+[Section D](docs/roadmap/124.md#d-review-the-rest-of-the-window) run 50572797325 reached the loaded fixture, sidebar and Assistant with a typed draft. Its full-screen focus check rejected the floating editor. Repeat `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` with the separate document check. Inspect desktop_chrome_passed and Kestrel-settings screenshots.
 
 ## R5 and privacy · 19 December 2026
 

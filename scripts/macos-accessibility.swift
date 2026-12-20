@@ -564,8 +564,12 @@ case "set-fullscreen":
                                       label == "on" ? kCFBooleanTrue : kCFBooleanFalse) == .success
     else { fail("Could not change native full-screen state") }
     output = ["requested": label]
-case "fullscreen-state":
-    guard let focusedWindow, CFEqual(focusedWindow, window),
+case "fullscreen-state", "document-fullscreen-state":
+    // The floating search editor can be key while the browser document is main.
+    // Retain strict focus checks for window switching and private browsing.
+    let matchesWindow = arguments[2] == "document-fullscreen-state"
+        ? main != nil : focusedWindow.map { CFEqual($0, window) } == true
+    guard matchesWindow,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
           let bounds = frame(window),
           let full = attribute(window, "AXFullScreen") as? NSNumber else {
