@@ -2,7 +2,7 @@
 
 **Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341/artifacts/17379369678) · [Changes](CHANGELOG.md)
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144/artifacts/17389815177) · [Changes](CHANGELOG.md)
 
 **Workspaces** — Click a dot above Chats, drag across the dots, or swipe horizontally over the tab sidebar. The larger colored dot marks your current workspace. Hover over a dot to see its name. Right-click the dots or choose Tabs → Workspaces to create, edit or switch workspaces.
 
@@ -46,7 +46,7 @@ The review branch also contains [desktop parity fixes](docs/DESKTOP_PARITY_FIXES
 
 Google Translate's actual popup reported the selected Kestrel URL before and after restart; menu and sidebar actions and both visible placement-toggle states passed. Dark Reader modifies example.com before and after relaunch. Window censuses reject escaped standalone Chromium toolbars while recording the native toolbar embedded beneath Kestrel's own header. [Implementation and evidence](docs/EXTENSION_ACTIONS_2026-11-05.md).
 
-**20 December 2026** — The [Mac regression suite](https://github.com/shay2000/Kestrel-chromium/actions/runs/50658274341) passed 701 tests with five skips. [Hosted browser checks](docs/roadmap/133-137.md#b-preserve-tab-identity) verified signed updates, profile isolation and worker restart. [Full-screen website checks](docs/roadmap/133-137.md#136--sites-input-and-accessibility) include mixed-script typing and Undo in ProseMirror.
+**20 December 2026** — The [Mac regression suite](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144) passed 701 tests with five skips. [Hosted browser checks](docs/roadmap/133-137.md#b-preserve-tab-identity) verified signed updates, uninstall, profile isolation and worker restart. [Full-screen website checks](docs/roadmap/133-137.md#136--sites-input-and-accessibility) include mixed-script typing and Undo in ProseMirror and remote WebM playback.
 
 **Review audit on 11 December 2026** — The native Mac workflow passed 591 SwiftPM tests (five skips), browser lifecycle/focus checks, Chrome Web Store installs, extension actions after restart, and the WebKit menu/advanced-flow comparison. The follow-up [full menu and layout audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/48801289114) opened/clicked all 8 Kestrel and 22 Ardia enabled submenu surfaces, activated 46 and 91 eligible enabled menu actions with zero failures, and checked all seven Settings categories. At three window sizes, enabled controls stayed on-screen and in-bounds; menu row heights were consistently 24 points apart from one taller Help row per app. A same-runner benchmark compared Kestrel with Ardia 0.2.50; the current build improved on its Kestrel baseline but Ardia remained faster on local navigation and lighter at idle. A visible Settings flow passed for one synthetic Manifest V3 ZIP, including permission approval and restart activation. See the [full user-flow and Ardia audit](docs/USER_FLOW_AND_ARDIA_AUDIT_2026-12-11.md) and [menu, screenshots and accessibility artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/48801289114/artifacts/16532956708).
 
