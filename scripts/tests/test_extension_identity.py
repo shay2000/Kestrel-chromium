@@ -42,3 +42,9 @@ class ExtensionIdentityTests(unittest.TestCase):
                         events[:-1] + [["removed", 10, 21]]):
             with self.subTest(events=invalid), self.assertRaises(RuntimeError):
                 audit.verify_lifecycles({10: 20}, invalid)
+
+    def test_worker_wakeup_needs_two_distinct_instances(self):
+        audit.verify_worker_wake("first", "replacement")
+        for before, after in (("same", "same"), (None, "next"), ("first", "")):
+            with self.subTest(before=before, after=after), self.assertRaises(RuntimeError):
+                audit.verify_worker_wake(before, after)

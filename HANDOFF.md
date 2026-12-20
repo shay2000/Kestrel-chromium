@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Signed profile checkpoint
 
-Replay Signed Migration and inspect MV3 window reopen passed, MV3 signed profile isolation passed and the five retired targets. Compare the same loopback page in the secondary profile and after returning to Personal. A Swift regression holds an actual pending action across window undo.
+Build 50655483207 and Signed 50655478899 cover window undo and profile checks. The next signed replay also waits 45 seconds without polling, then requires a different worker UUID, retained extension storage and the original target. Replay Signed Migration and inspect MV3 window reopen passed, MV3 signed profile isolation passed and the five retired targets. Compare the same loopback page in the secondary profile and after returning to Personal. A Swift regression holds an actual pending action across window undo.
 
 ## Workspace dots
 

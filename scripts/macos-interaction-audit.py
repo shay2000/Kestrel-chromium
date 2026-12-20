@@ -50,6 +50,11 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
 
 
+def verify_worker_wake(before, after):
+    if not before or not after or before == after:
+        raise RuntimeError("A fresh extension worker was not observed after idle")
+
+
 def verify_lifecycles(retired, events):
     """Only check pages opened after worker startup, when listeners are installed."""
     for tab, window in retired.items():
@@ -721,8 +726,16 @@ class Audit:
             package.writestr("Audit/popup.html", '<body style="width:220px;font:20px system-ui">Opening<script src="popup.js"></script>')
             package.writestr("Audit/worker.js", """
 importScripts("probe.js");
+const workerID = crypto.randomUUID();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (message !== "probe" || !sender.tab) return false;
+    if (!sender.tab || sender.id !== chrome.runtime.id) return false;
+    if (message === "wake") {
+        chrome.storage.local.get("importAudit").then(saved => reply({
+            workerID, persisted: saved.importAudit === true
+        }));
+        return true;
+    }
+    if (message !== "probe") return false;
     (async () => {
         if (chrome.runtime.getManifest().permissions.includes("nativeMessaging")) {
             const answer = await chrome.runtime.sendNativeMessage("org.kestrel.audit", {check:"kestrel-mv3"});
@@ -764,7 +777,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             const {tabId, windowId, live, events} = message;
             if (tabId !== result.tabId || windowId !== result.windowId) return false;
             marker.textContent = marker.textContent.split(" · ")[0] + " · Selected " + result.badge;
-            report("popup", {tabId, windowId, live, events}).then(() => reply(result.badge));
+            chrome.runtime.sendMessage("wake").then(worker =>
+                report("popup", {tabId, windowId, live, events, worker})
+            ).then(() => reply(result.badge));
             return true;
         });
         await report("ready");
@@ -953,6 +968,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             raise RuntimeError("Expected the same extension only in the ordinary window")
         popup(reports[0], stage="ordinary-control")
         self.record("MV3 private and ordinary isolation passed")
+        return reports[0]
 
     def test_signed_profiles(self, extension_id, popup):
         address = self.url + "isolation"
@@ -998,6 +1014,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                          if row["kind"] == "ready" and row["badge"] == badge), None)
 
         retired = {}
+        workers = {}
 
         def retire(page):
             retired[page["tabId"]] = page["windowId"]
@@ -1020,13 +1037,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                         time.sleep(1)
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
             time.sleep(0.5)
-            observed = Fixture.actions[start:]
+            observed = [row.copy() for row in Fixture.actions[start:]]
+            worker = observed[0].pop("worker", None) if observed else None
             try:
                 current, live, events = verify_popup(page, observed, retired)
             except RuntimeError:
                 self.record("MV3 popup mismatch", stage=stage, expected=page, observed=observed)
                 raise
-            self.record("MV3 popup target", stage=stage, active=current, live=live, events=events)
+            if not worker or not worker.get("workerID") or worker.get("persisted") is not True:
+                raise RuntimeError("Popup failed to wake a worker with saved extension settings")
+            workers[stage] = worker["workerID"]
+            self.record("MV3 popup target", stage=stage, active=current, live=live, events=events,
+                        worker=worker)
             self.snapshot(f"popup-{page['badge']}-{start}", "Active page " + page["badge"])
             self.key(53)
             return events
@@ -1153,8 +1175,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         events = popup(ready("A"), stage="promoted-closed")
         verify_lifecycles(retired, events)
         self.record("MV3 split, preview, move and close passed", closed=retired)
-        self.test_action_isolation(first["id"], popup)
+        control = self.test_action_isolation(first["id"], popup)
         if expected:
+            # No heartbeat, DevTools connection or extension polling during idle.
+            self.record("MV3 idle started")
+            time.sleep(45)
+            popup(control, stage="after-idle")
+            verify_worker_wake(workers["ordinary-control"], workers["after-idle"])
+            self.record("MV3 idle worker restart passed")
             # Chrome IDs are scoped to one running browser.
             retired.clear()
             self.test_signed_profiles(expected, popup)
