@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Preview preparation
+
+Target the existing 1.2.2 build at `c17424a`. No tag or publication authorised. Recovery 50694542331 failed before launch because the older baseline inherited the current CefSwift media patch. The workflow now builds that baseline in a separate worktree. Check the retry and disposable updater 50694545749.
+
 ## Performance, websites and extensions
 
 [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680567378) at `52b309c` passed update, cancellation, disable and uninstall. [Version inventory and screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50680567378/artifacts/17387589951) show v1 and v2 until restart, v2 alone after restart and no package, injection, shortcut callback or menu action after removal. This covers managed files for new signed updates. No historical folder sweep or Chromium storage purge was performed.

@@ -28,11 +28,14 @@ jobs:
           set -euo pipefail
           baseline=3c90eeede0b180478562bbe79b4e53477931c72f
           git fetch --no-tags --depth=1 origin "$baseline"
-          git checkout --detach "$baseline"
-          ./build.sh release
+          # The baseline predates the current CefSwift media patch. Isolate
+          # its SwiftPM checkout from the candidate's patched build cache.
+          source="$RUNNER_TEMP/baseline-source"
+          git worktree add --detach "$source" "$baseline"
+          (cd "$source" && ./build.sh release)
           mkdir "$RUNNER_TEMP/baseline"
-          mv build/Kestrel.app "$RUNNER_TEMP/baseline/"
-          git checkout --detach "$GITHUB_SHA"
+          mv "$source/build/Kestrel.app" "$RUNNER_TEMP/baseline/"
+          git worktree remove --force "$source"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Run Sparkle against isolated copies of the packaged browser
         run: |
