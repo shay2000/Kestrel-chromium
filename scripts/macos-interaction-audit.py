@@ -54,7 +54,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
-        if self.path != "/action" or not 0 < length <= 512:
+        if self.path != "/action" or not 0 < length <= 8192:
             self.send_error(400)
             return
         Fixture.actions.append(json.loads(self.rfile.read(length)))
@@ -476,7 +476,7 @@ class Audit:
         if drag_failure:
             raise RuntimeError(drag_failure)
 
-    def test_split(self):
+    def test_split(self, check=None):
         self.key(17, "command")
         self.wait(lambda: self.count("Attach a file or tab") == 1, "split search opened")
         self.probe("native-key", self.url + "popup")
@@ -485,6 +485,8 @@ class Audit:
         self.wait(lambda: self.count(divider) == 1 and self.has_text("Origin active", "Popup active"),
                   "extension rendered in both split pages", timeout=20)
         self.snapshot("split-open")
+        if check:
+            check("split-open")
         x, y = self.center(divider)
         self.drag((x, y), (x + 75, y))
         self.wait(lambda: self.center(divider)[0] > x + 25, "drag changed split widths")
@@ -496,10 +498,12 @@ class Audit:
         self.wait(lambda: self.count(divider) == 0 and self.has_text("Popup active"),
                   "separation kept selected page")
         self.snapshot("split-separated")
+        if check:
+            check("split-separated")
         self.key(13, "command")
         self.wait(lambda: self.has_text("Origin active"), "closing separated page restored original")
 
-    def test_preview(self):
+    def test_preview(self, check=None):
         self.open_fixture()
         for attempt in ("dismiss", "promote"):
             self.key(17, "command")
@@ -511,6 +515,8 @@ class Audit:
             self.wait(lambda: self.has_text("Preview document", "Open in Tab", "Preview active"),
                       "live preview and extension rendered")
             self.snapshot("preview-" + attempt)
+            if check:
+                check("preview-" + attempt)
             if attempt == "dismiss":
                 self.key(53)
                 self.wait(lambda: self.has_text("Local browser check", "Origin active")
@@ -520,12 +526,16 @@ class Audit:
                 self.probe("native-key", "Field journal")
                 self.wait(lambda: self.has_text("Field journal"), "preview accepted typing")
                 self.snapshot("preview-typed")
+                if check:
+                    check("preview-focused")
                 self.click("Open in Tab")
                 self.wait(lambda: self.count("Open in Tab") == 0 and
                           any(self.url + "preview" in v for v in self.probe("fields", "Address bar"))
                           and self.has_text("Preview document", "Preview active", "Field journal"),
                           "preview promoted to a full tab")
                 self.snapshot("preview-full")
+                if check:
+                    check("preview-full")
                 if Fixture.preview_requests != 2:
                     raise RuntimeError(f"Two previews fetched the page {Fixture.preview_requests} times")
                 self.record("no reload on promotion", requests=Fixture.preview_requests)
@@ -710,11 +720,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     try {
         const result = await chrome.runtime.sendMessage("probe");
         if (!result?.badge) throw Error(result);
-        const report = kind => fetch("/action", {method:"POST", body:JSON.stringify({...result,kind})});
+        const report = (kind, data = {}) => fetch("/action", {
+            method:"POST", body:JSON.stringify({...result,kind,...data})
+        });
         chrome.runtime.onMessage.addListener((message, sender, reply) => {
             if (sender.id !== chrome.runtime.id || message.popup !== result.badge) return false;
-            marker.textContent = "Selected " + result.badge;
-            report("popup").then(() => reply(result.badge));
+            marker.dataset.selected = result.badge;
+            const {tabId, windowId, live, events} = message;
+            report("popup", {tabId, windowId, live, events}).then(() => reply(result.badge));
             return true;
         });
         await report("ready");
@@ -884,7 +897,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             return next((row for row in reversed(Fixture.actions)
                          if row["kind"] == "ready" and row["badge"] == badge), None)
 
-        def popup(page, shortcut=False):
+        retired = set()
+
+        def popup(page, shortcut=False, stage="action"):
             start = len(Fixture.actions)
             if shortcut:
                 self.key(40, "command,shift")
@@ -902,8 +917,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                         time.sleep(1)
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
             time.sleep(0.5)
-            if Fixture.actions[start:] != [dict(page, kind="popup")]:
-                raise RuntimeError("Popup targeted the wrong native tab or fired twice")
+            observed = Fixture.actions[start:]
+            if len(observed) != 1:
+                raise RuntimeError(f"{stage}: extra activation or page reload")
+            current = observed[0].copy()
+            live = current.pop("live")
+            events = current.pop("events")
+            self.record("MV3 popup target", stage=stage, active=current, live=live, events=events)
+            if current != dict(page, kind="popup") or page["tabId"] not in live:
+                raise RuntimeError(f"{stage}: wrong native tab or window")
+            if retired.intersection(live):
+                raise RuntimeError(f"{stage}: closed tab still queryable")
             self.snapshot(f"popup-{page['badge']}-{start}", "Active page " + page["badge"])
             self.key(53)
 
@@ -956,11 +980,41 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         other = ready("A")
         if other["windowId"] == original["windowId"]:
             raise RuntimeError("Second document reused the first native window identity")
-        popup(other)
+        popup(other, stage="before-move")
+        for number in (1, 2):
+            self.probe("menu_click_path", f"Tabs|Move Tab to Window|Window {number}")
+            self.wait(lambda: self.url in self.probe("fields", "Address bar"), "transferred page")
+            popup(other, stage=f"moved-to-{number}")
         self.probe("close-document")
+        retired.add(other["tabId"])
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "initial window restored")
-        popup(original)
+        popup(original, stage="window-closed")
         self.record("MV3 same-URL windows passed", original=original, other=other)
+
+        def created(badge, since):
+            rows = [r for r in Fixture.actions[since:] if r["kind"] == "ready" and r["badge"] == badge]
+            if len(rows) != 1 or rows[0]["tabId"] in retired or rows[0]["id"] != first["id"]:
+                raise RuntimeError(f"Expected one fresh {badge} document")
+            return rows[0]
+
+        start = len(Fixture.actions)
+        self.test_split(lambda stage: popup(created("S", start), stage=stage))
+        retired.add(created("S", start)["tabId"])
+        popup(original, stage="split-closed")
+
+        start = len(Fixture.actions)
+        def preview(stage):
+            nonlocal start
+            if stage == "preview-dismiss":
+                retired.add(created("P", start)["tabId"])
+                start = len(Fixture.actions)
+            elif stage in ("preview-focused", "preview-full"):
+                popup(created("P", start), shortcut=stage == "preview-focused", stage=stage)
+
+        self.test_preview(preview)
+        retired.add(created("P", start)["tabId"])
+        popup(ready("A"), stage="promoted-closed")
+        self.record("MV3 split, preview, move and close passed")
         if errors:
             raise RuntimeError("; ".join(errors))
         self.record("MV3 editor and address shortcuts passed")
