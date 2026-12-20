@@ -39,8 +39,8 @@ func text(_ node: AXUIElement, _ name: String) -> String {
     return String(describing: value)
 }
 if ["native-key", "native-keycode", "native-reverse"].contains(arguments[2]) {
-    guard (4...5).contains(arguments.count), arguments[3].utf16.count <= 2048 else { fail("Invalid native key command") }
-    let modifiers = arguments.count == 5 ? arguments[4].split(separator: ",").map(String.init) : []
+    guard (arguments[2] == "native-reverse" ? arguments.count == 6 : (4...5).contains(arguments.count)), arguments[3].utf16.count <= 2048 else { fail("Invalid native key command") }
+    let modifiers = arguments.count >= 5 ? arguments[4].split(separator: ",").map(String.init) : []
     let masks: [String: CGEventFlags] = ["command": .maskCommand, "control": .maskControl, "option": .maskAlternate, "shift": .maskShift]
     guard modifiers.allSatisfy({ masks[$0] != nil }) else { fail("Invalid key modifiers") }
     let flags = modifiers.reduce(CGEventFlags()) { $0.union(masks[$1]!) }
@@ -63,9 +63,10 @@ if ["native-key", "native-keycode", "native-reverse"].contains(arguments[2]) {
         Thread.sleep(forTimeInterval: 0.003)
     }
     if arguments[2] == "native-reverse" {
-        guard let code = UInt16(arguments[3]), code == 1 || code == 14 else { fail("Invalid panel shortcut") }
+        guard let code = UInt16(arguments[3]), code == 1 || code == 14,
+              let delay = Double(arguments[5]), (60...300).contains(delay) else { fail("Invalid panel shortcut") }
         send(code)
-        Thread.sleep(forTimeInterval: 0.09)
+        Thread.sleep(forTimeInterval: delay / 1000)
         send(code)
     } else if arguments[2] == "native-keycode" {
         guard let code = UInt16(arguments[3]), code < 128 else { fail("Invalid native key code") }

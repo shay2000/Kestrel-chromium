@@ -2372,8 +2372,7 @@ class MenuAudit:
                     # The loopback settings page can still be painting when the
                     # first capture is taken. Retry the same bounded OCR check
                     # rather than accepting an unreadable row.
-                    delay = 140
-            for attempt in range(6):
+                    for attempt in range(6):
                         try:
                             helper_call(self.helper, self.pid, "fixture-image-setting", path)
                             break
