@@ -61,3 +61,7 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 ## Evidence
 
 [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [R5 Kilo work log](docs/R5_KILO_WORK_LOG_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)
+
+### Download integrity
+
+Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50617825104` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.

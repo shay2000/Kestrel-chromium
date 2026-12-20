@@ -1,0 +1,40 @@
+name: Verify development DMG
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful macOS Chromium build run ID on main
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Check the source build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" |
+            jq -er 'select(.path == ".github/workflows/macos-chromium-build.yml" and .head_branch == "main" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run }}
+          name: Kestrel-Chromium-macOS-DMG
+      - name: Compare the checksum and verify the disk image without mounting it
+        run: |
+          set -euo pipefail
+          images=(Kestrel-Chromium-*-arm64.dmg)
+          [[ ${#images[@]} == 1 && -f "${images[0]}" ]]
+          image="${images[0]}"
+          [[ "$image" =~ ^Kestrel-Chromium-[0-9.]+-arm64.dmg$ ]]
+          shasum -a 256 "$image" | tee computed.sha256
+          cmp computed.sha256 "$image.sha256"
+          hdiutil verify "$image"
