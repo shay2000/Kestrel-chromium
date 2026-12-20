@@ -59,6 +59,7 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Name used in guides | Flags for the diagnostics command | What to inspect |
 |---|---|---|
 | Media | `-f audit_settings=true -f media_only=true` | Kestrel-settings, video-events.json and screenshots |
+| Everyday | `-f audit_settings=true -f everyday_only=true` | Full-screen redirects, draft and form history, download SHA-256 after retry and restart |
 | Desktop UI | `-f audit_settings=true -f shelf_only=true` | Native full screen, shelf focus, panel handles, split geometry and private isolation |
 | Windows | `-f audit_settings=true -f windows_only=true` | Private windows, live moves, splits and image permissions |
 | Reading | `-f audit_settings=true -f reading_only=true` | Downloads, sessions, history, zoom, PDF and print |

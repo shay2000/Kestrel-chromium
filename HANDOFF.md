@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Store 50614635972 passed all four clean installs, persisted IDs, runtime enabled status and rendered/dismissed popups. Media shares the Settings concurrency group and cancelled 50615692947 before the Everyday audit ran. The Everyday group is now separate. Rerun with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f everyday_only=true`.
+
 Pinned toolbar actions now use short native AX values only when unambiguous and on the owning tab. Verify the rendered badge separately from chrome.action readback. The Linux control disallowed unpacked extension installation by policy.
 
 Download run 50614959201 passed after relaunch. The retry returned HTTP 200 from byte zero. Signed run 50614802972 passed per-tab A/B worker and popup identity but macOS intercepted Command-Shift-Y. Replay Command-Shift-K. Run 50615115461 reached the review page but Back did not return to the editor. Repeat with navigation in the ordinary-window shortcut handler and a document-specific full-screen exit.
