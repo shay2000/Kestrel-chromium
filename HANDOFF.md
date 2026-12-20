@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Everyday 50616004852 passed the full-screen journal. Download history showed the duplicate cancelled after quitting on filename creation. Wait for the exact bytes first. Signed 50615995337 passed the editable shortcut, persisted state and two same-URL windows. The address shortcut did not launch the popup.
+
 Media 50615744645 reported ready and then error before playback. The fixture now waits for a decoded frame and logs pre-playback recording errors separately. Replay Media and check for recording errors.
 
 The [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) records Store, Blocking and Consent results. Signed 50615695797 showed the worker running before the Extensions menu listed its action. Retry a missing menu lookup only before selection.

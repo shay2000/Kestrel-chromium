@@ -1377,8 +1377,15 @@ class MenuAudit:
                     raise RuntimeError("Expected two completed downloads after retry")
                 self.key(53)
                 run(["open", "-a", str(self.app), base + "/duplicate.txt"])
-                self.wait(lambda: len(set(folder.glob("kestrel-shelf*.txt")) - existing) == 2,
-                          "distinct destination for duplicate filename")
+                # Chromium reserves a zero-byte destination before the download
+                # completes. Quitting on filename creation cancels that transfer.
+                duplicate = payload("/duplicate.txt")
+                def duplicate_finished():
+                    targets = set(folder.glob("kestrel-shelf*.txt")) - existing - {original}
+                    return len(targets) == 1 and any(
+                        not f.is_symlink() and f.is_file() and f.stat().st_size == len(duplicate)
+                        and f.read_bytes() == duplicate for f in targets)
+                self.wait(duplicate_finished, "complete duplicate at a distinct destination")
                 self.key(12, "command")
                 self.wait(lambda: process_id(self.executable) is None, "quit after completed downloads")
                 self.start()
