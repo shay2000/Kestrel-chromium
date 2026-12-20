@@ -2856,6 +2856,7 @@ class MenuAudit:
                 time.sleep(1)
                 home, projects = "Workspace: Home", "Workspace: Projects"
                 self.wait(lambda: row(home) and row(projects) and row("Manage workspaces"), "workspace dots")
+                record(self.out, self.events, "workspace_targets", home=row(home), projects=row(projects))
                 screen("dots-home")
                 record(self.out, self.events, "workspace_click", **action("pointer", projects))
                 self.wait(lambda: not row("Reading Beta") and row(home), "clicked the second dot")
@@ -2872,6 +2873,7 @@ class MenuAudit:
                 screen("dots-scrolled")
                 self.key(53)
                 screen("dots-before-return")
+                record(self.out, self.events, "workspace_return_targets", home=row(home), projects=row(projects))
                 record(self.out, self.events, "workspace_click", **action("pointer", home))
                 self.wait(lambda: row("Reading Beta"), "return to original workspace by dot")
                 screen("dots-restored")
@@ -3031,6 +3033,10 @@ class MenuAudit:
                 return run([str(self.helper), str(self.pid), operation, *args])
             measurements[count] = idle(self.pid, probe, 5)
             write_json(self.out / "screens/kestrel-settings-crowded.json", measurements)
+            helper_call(self.helper, self.pid, "exit-document-fullscreen", "off")
+            self.wait(lambda: not helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
+                      "crowded rail full screen exited")
+            time.sleep(1)
 
     def crowded_rail(self, count):
         self.close()
@@ -3046,7 +3052,12 @@ class MenuAudit:
                                            "kestrel.tabs.session.v1": json.dumps(session).encode()}))
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
         self.start()
-        helper_call(self.helper, self.pid, "set-fullscreen", "on")
+        # Allow the restored page to attach before moving the document to a Space.
+        self.wait(lambda: helper_call(self.helper, self.pid, "count", "Resize tab sidebar")["count"] == 1,
+                  "restored sidebar")
+        time.sleep(1)
+        if not helper_call(self.helper, self.pid, "document-fullscreen-state")["full"]:
+            self.key(3, "command,control")
         self.wait(lambda: helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
                   "crowded rail native full screen")
         time.sleep(1)

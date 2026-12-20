@@ -85,12 +85,15 @@ struct WorkspacePicker: View {
                     }
                     .buttonStyle(.plain)
                     .onHover { inside in hovered = inside ? item.id : nil }
+                    .contextMenu { WorkspaceActions(tabs: tabs) }
                     .help(item.name)
                     .accessibilityLabel("Workspace: " + item.name)
                     .accessibilityValue("\(index + 1) of \(spaces.count)")
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
+            // Keep the surrounding drag surface out of the first dot's AX frame.
+            .accessibilityElement(children: .contain)
             .padding(.horizontal, 4)
             .background(Color.primary.opacity(0.055), in: Capsule())
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selected)
@@ -102,7 +105,6 @@ struct WorkspacePicker: View {
                     tabs.swipeWorkspace(direction == .rightToLeft ? -step : step)
                 }
             })
-            .contextMenu { WorkspaceActions(tabs: tabs) }
             .overlay(alignment: .trailing) {
                 if !compact {
                     Menu { WorkspaceActions(tabs: tabs) } label: {
