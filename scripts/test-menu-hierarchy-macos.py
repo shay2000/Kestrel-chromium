@@ -3010,6 +3010,7 @@ class MenuAudit:
             return probe("focused", name)["focused"]
 
         def shot(stage):
+            record(self.out, self.events, "shelf_fit", stage=stage, window=probe("window-bounds"))
             capture_screenshot(self.out / f"screens/kestrel-settings-fit-{stage}.jpg", quality=92)
 
         probe("resize", "1440,960")
@@ -3043,6 +3044,7 @@ class MenuAudit:
             self.key(36)
             self.wait(lambda: not probe("count", title)["count"], "removed " + title, timeout=5)
             previous = f"Overflow Bookmark {index-1:03d}" if index > 1 else "Address bar"
+            record(self.out, self.events, "shelf_removed", index=index)
             self.wait(lambda: focused(previous), "focus moved to " + previous, timeout=5)
         shot("empty")
         record(self.out, self.events, "shelf_fit_passed", removed=4)
@@ -3277,10 +3279,17 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_SHELF_ONLY") == "true":
-                    checks = [self.shelf_checks, self.desktop_chrome_checks,
-                              lambda: self.reading_checks(isolation_only=True),
-                              lambda: self.panel_reversal_checks("standard"),
-                              lambda: self.panel_reversal_checks("reduced")]
+                    def private_windows():
+                        self.reading_checks(isolation_only=True)
+
+                    def standard_panels():
+                        self.panel_reversal_checks("standard")
+
+                    def reduced_panels():
+                        self.panel_reversal_checks("reduced")
+
+                    checks = [self.shelf_checks, self.desktop_chrome_checks, private_windows,
+                              standard_panels, reduced_panels]
                 elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
