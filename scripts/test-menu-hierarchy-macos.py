@@ -1412,6 +1412,23 @@ class MenuAudit:
                 if helper_call(self.helper, self.pid, "count", "Reveal")["count"] < 2:
                     raise RuntimeError("Expected two completed downloads after retry")
                 self.key(53)
+                # Change the representation while the transfer is interrupted.
+                # This server ignores Range and must replace every old byte.
+                server.allow_retry.clear()
+                run(["open", "-a", str(self.app), base + "/changed.txt"])
+                time.sleep(4)
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                capture("changed-interrupted", "Retry")
+                server.allow_retry.set()
+                helper_call(self.helper, self.pid, "pointer", "Retry")
+                self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"] >= 3,
+                          "replacement completed after retry")
+                verify("/changed.txt", "replacement")
+                versions = [row for row in server.requests if row["path"] == "/changed.txt"]
+                if (not any(r["interrupted"] for r in versions) or versions[-1]["interrupted"]
+                        or versions[-1]["status"] != 200 or versions[-1]["start"] != 0):
+                    raise RuntimeError("Missing interrupted and replacement responses")
+                self.key(53)
                 run(["open", "-a", str(self.app), base + "/duplicate.txt"])
                 # Chromium reserves a zero-byte destination before the download
                 # completes. Quitting on filename creation cancels that transfer.
@@ -1434,7 +1451,7 @@ class MenuAudit:
                 capture("history", "kestrel-retry.txt")
                 if verify("/sample.txt", "relaunch") != original:
                     raise RuntimeError("The duplicate transfer replaced the original file")
-                for path in ("/duplicate.txt", "/parallel.txt", "/retry.txt"):
+                for path in ("/duplicate.txt", "/parallel.txt", "/retry.txt", "/changed.txt"):
                     verify(path, "relaunch")
                 if set(folder.glob("kestrel-cancel*.txt")) - existing:
                     raise RuntimeError("Cancelled transfer produced a completed file")

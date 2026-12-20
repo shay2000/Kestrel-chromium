@@ -12,12 +12,14 @@ def payload(path):
 
 class DownloadFixture(http.server.BaseHTTPRequestHandler):
     names = {"/sample.txt": "shelf", "/duplicate.txt": "shelf", "/parallel.txt": "parallel",
-             "/cancel.txt": "cancel", "/retry.txt": "retry"}
+             "/cancel.txt": "cancel", "/retry.txt": "retry", "/changed.txt": "changed"}
 
     def do_GET(self):
         if self.path not in self.names:
             return self.send_error(404)
-        data = payload(self.path)
+        interrupted = self.path in ("/retry.txt", "/changed.txt") and not self.server.allow_retry.is_set()
+        changed = self.path == "/changed.txt"
+        data = payload("/old.txt" if changed and interrupted else self.path)
         requested = self.headers.get("Range", "")
         supports_range = self.path in ("/sample.txt", "/retry.txt")
         start, end = 0, len(data) - 1
@@ -33,10 +35,12 @@ class DownloadFixture(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             status = 206
-        interrupted = self.path == "/retry.txt" and not self.server.allow_retry.is_set()
         self.server.requests.append(dict(path=self.path, requested=requested, status=status,
                                          start=start, interrupted=interrupted))
         self.send_response(status)
+        if changed:
+            self.send_header("ETag", '"old"' if interrupted else '"new"')
+            self.send_header("Accept-Ranges", "none")
         if supports_range:
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("ETag", '"stable-v1"')
@@ -49,7 +53,7 @@ class DownloadFixture(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         try:
             if interrupted:
-                self.wfile.write(data[start:min(8192, end + 1)])
+                self.wfile.write(data[start:min(start + 8192, end + 1)])
                 return
             for offset in range(start, end + 1, 8192):
                 self.wfile.write(data[offset:min(offset + 8192, end + 1)])

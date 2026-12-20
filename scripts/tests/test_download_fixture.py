@@ -35,6 +35,17 @@ class DownloadFixtureTests(unittest.TestCase):
         self.assertEqual(tail.status, 206)
         self.assertEqual(prefix + tail.read(), payload("/retry.txt"))
 
+    def test_replacement_ignores_old_range_and_has_new_bytes(self):
+        initial = self.get("/changed.txt")
+        with self.assertRaises(http.client.IncompleteRead) as failure:
+            initial.read()
+        self.assertEqual(failure.exception.partial, payload("/old.txt")[:8192])
+        self.server.allow_retry.set()
+        replacement = self.get("/changed.txt", "bytes=8192-")
+        self.assertNotEqual(initial.getheader("ETag"), replacement.getheader("ETag"))
+        self.assertEqual(replacement.status, 200)
+        self.assertEqual(replacement.read(), payload("/changed.txt"))
+
     def test_duplicate_name_without_length_has_distinct_contents(self):
         first = self.get("/sample.txt")
         duplicate = self.get("/duplicate.txt")
