@@ -3022,9 +3022,19 @@ class MenuAudit:
         self.key(17, "command")
         more, last = "More bookmarks", "Overflow Bookmark 004"
         self.wait(lambda: probe("count", more)["count"], "four bookmarks overflowing")
-        # Exercise More directly here. The initial shelf check already walks
-        # the entire row by Tab. Keep the overlay traversal as a separate probe.
         shot("initial")
+        self.wait(lambda: focused("Address bar"), "floating search ready for keyboard input", timeout=5)
+        sequence = []
+        for _ in range(32):
+            self.key(48)
+            rows = [r for r in probe("layout") if r["AXFocused"] == "1"]
+            sequence.append([r["AXDescription"] or r["AXTitle"] or r["AXRole"] for r in rows])
+            if last in sequence[-1]:
+                break
+        record(self.out, self.events, "overlay_tab_sequence", sequence=sequence)
+        if last not in sequence[-1]:
+            self.errors.append("Tab did not reach the last bookmark in floating search")
+        shot("keyboard")
         probe("pointer", more)
         time.sleep(0.5)
         self.key(53)
