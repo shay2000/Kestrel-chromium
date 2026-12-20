@@ -2,7 +2,7 @@
 
 **Version 1.2.2 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363354268) · [Changes](CHANGELOG.md)
+[1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494/artifacts/17376152367) · [Changes](CHANGELOG.md)
 
 **Workspaces** — Click a dot above Chats, drag across the dots, or swipe horizontally over the tab sidebar. The larger colored dot marks your current workspace. Hover over a dot to see its name. Right-click the dots or choose Tabs → Workspaces to create, edit or switch workspaces.
 

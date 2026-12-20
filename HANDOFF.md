@@ -4,7 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Workspace dots
 
-[Organisation 50650016545](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650016545/artifacts/17376405833) at `1b1dbb4` passed workspace_dots_passed, organisation_passed, profile isolation and the profile menu. Home and Projects have distinct 18 × 26 point AX buttons. Both clicks, horizontal drag, scroll and stopping at the first page passed in native full screen. Inspect the crowded rail rerun with AX full screen. The previous keyboard toggle did not enter full screen. Watch full build 50650021494.
+[Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560) at `d62ee32` passed with app code from `1b1dbb4`. [Screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560/artifacts/17375623894) and logs confirm both dot clicks, drag, horizontal scroll, stopping at the first workspace and keyboard switching. Home and Projects expose distinct 18 × 26 point accessibility targets. Keep each context menu on its own dot. A shared context menu previously made Home’s click target span the row.
+
+The same run passed profile separation and 50, 100 and 200 tabs at 1920 × 1200. These gestures were generated on the runner. Physical trackpad feel and inertia still need hands-on review. Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f organisation_only=true` to repeat.
 
 ## Everyday browser checkpoint · 20 December 2026
 
@@ -41,11 +43,11 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104) at `d1c85c1` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 697 passes, five skips and zero failures. All 53 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363134942).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494) at `1b1dbb4` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 700 passes, five skips and zero failures. All 58 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494/artifacts/17375429572).
 
-The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363354268) passed [independent checksum and disk image verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/50620309708). SHA-256 `2e29f19856f0181e75632ebec2399baf9d7a6c418ee0b4b4024f334d1c6457bc`.
+The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650021494/artifacts/17376152367) passed [independent checksum and disk image verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/50652051022). SHA-256 `eb355e737fc4700d5402f16bdd9d63d0f6ee84181d5bfb993a7643f3b987a411`.
 
-Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50617825104` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
+Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50650021494` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 
