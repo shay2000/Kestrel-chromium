@@ -1284,12 +1284,14 @@ class MenuAudit:
             stem = "kestrel-" + DownloadFixture.names[path]
             files = [f for f in folder.glob(stem + "*.txt") if f not in existing
                      and not f.is_symlink() and f.is_file()]
-            if len(files) != 1:
-                raise RuntimeError(f"{stage}: expected one new {stem} file, found {len(files)}")
-            actual = hashlib.sha256(files[0].read_bytes()).hexdigest()
-            if actual != hashlib.sha256(payload(path)).hexdigest():
-                raise RuntimeError(f"Wrong bytes for {stem} after {stage}")
-            record(self.out, self.events, "download_verified", path=path, stage=stage, sha256=actual)
+            count = 2 if stage == "relaunch" and stem == "kestrel-shelf" else 1
+            expected = hashlib.sha256(payload(path)).hexdigest()
+            matches = [f for f in files if f.stat().st_size == 1048576
+                       and hashlib.sha256(f.read_bytes()).hexdigest() == expected]
+            if len(files) != count or len(matches) != 1:
+                raise RuntimeError(f"{stage}: {len(files)} files and {len(matches)} exact matches for {path}")
+            record(self.out, self.events, "download_verified", path=path, stage=stage, sha256=expected)
+            return matches[0]
 
         def capture(stage, expected):
             time.sleep(0.7)
@@ -1318,7 +1320,7 @@ class MenuAudit:
                 self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"],
                           "completed shelf row", timeout=35)
                 capture("completed", "Reveal")
-                verify("/sample.txt", "pause-resume")
+                original = verify("/sample.txt", "pause-resume")
                 self.key(53)
                 receiver = self.out / "file-receiver"
                 run(["swiftc", str(Path(__file__).with_name("macos-file-drop.swift")), "-o", str(receiver)], timeout=60)
@@ -1352,6 +1354,8 @@ class MenuAudit:
                 time.sleep(2)
                 helper_call(self.helper, self.pid, "pointer", "Recent downloads")
                 capture("second", "Pause")
+                helper_call(self.helper, self.pid, "pointer", "Clear finished")
+                capture("active-after-clear", "Cancel")
                 helper_call(self.helper, self.pid, "pointer", "Cancel")
                 capture("cancelled", "Cancelled")
                 helper_call(self.helper, self.pid, "pointer", "Clear finished")
@@ -1372,6 +1376,9 @@ class MenuAudit:
                 if helper_call(self.helper, self.pid, "count", "Reveal")["count"] < 2:
                     raise RuntimeError("Expected two completed downloads after retry")
                 self.key(53)
+                run(["open", "-a", str(self.app), base + "/duplicate.txt"])
+                self.wait(lambda: len(set(folder.glob("kestrel-shelf*.txt")) - existing) == 2,
+                          "distinct destination for duplicate filename")
                 self.key(12, "command")
                 self.wait(lambda: process_id(self.executable) is None, "quit after completed downloads")
                 self.start()
@@ -1382,7 +1389,9 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "menu_click_path", "Navigate|Downloads…")
                 time.sleep(2.5)
                 capture("history", "kestrel-retry.txt")
-                for path in ("/sample.txt", "/parallel.txt", "/retry.txt"):
+                if verify("/sample.txt", "relaunch") != original:
+                    raise RuntimeError("The duplicate transfer replaced the original file")
+                for path in ("/duplicate.txt", "/parallel.txt", "/retry.txt"):
                     verify(path, "relaunch")
                 if set(folder.glob("kestrel-cancel*.txt")) - existing:
                     raise RuntimeError("Cancelled transfer produced a completed file")

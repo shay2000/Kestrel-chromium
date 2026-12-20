@@ -11,7 +11,7 @@ def payload(path):
 
 
 class DownloadFixture(http.server.BaseHTTPRequestHandler):
-    names = {"/sample.txt": "shelf", "/parallel.txt": "parallel",
+    names = {"/sample.txt": "shelf", "/duplicate.txt": "shelf", "/parallel.txt": "parallel",
              "/cancel.txt": "cancel", "/retry.txt": "retry"}
 
     def do_GET(self):
@@ -44,7 +44,8 @@ class DownloadFixture(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Disposition", f'attachment; filename="kestrel-{self.names[self.path]}.txt"')
-        self.send_header("Content-Length", str(end - start + 1))
+        if self.path != "/duplicate.txt":
+            self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
         try:
             if interrupted:

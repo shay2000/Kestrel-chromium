@@ -35,6 +35,13 @@ class DownloadFixtureTests(unittest.TestCase):
         self.assertEqual(tail.status, 206)
         self.assertEqual(prefix + tail.read(), payload("/retry.txt"))
 
+    def test_duplicate_name_without_length_has_distinct_contents(self):
+        first = self.get("/sample.txt")
+        duplicate = self.get("/duplicate.txt")
+        self.assertEqual(first.getheader("Content-Disposition"), duplicate.getheader("Content-Disposition"))
+        self.assertIsNone(duplicate.getheader("Content-Length"))
+        self.assertNotEqual(first.read(), duplicate.read())
+
     def test_full_response_and_invalid_ranges(self):
         response = self.get("/cancel.txt", "bytes=8192-")
         self.assertEqual(response.status, 200)
