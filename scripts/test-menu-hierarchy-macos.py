@@ -1230,9 +1230,9 @@ class MenuAudit:
             try:
                 run(["open", "-a", str(self.app), base + "/start"])
                 self.wait(lambda: base + "/editor" in probe("fields", "Address bar"), "redirect destination")
-                if not probe("fullscreen-state")["full"]:
+                if not probe("document-fullscreen-state")["full"]:
                     probe("set-fullscreen", "on")
-                self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "journal native full screen")
+                self.wait(lambda: probe("document-fullscreen-state")["coversDisplay"], "journal native full screen")
                 time.sleep(1)
                 capture("editor", "Field journal")
                 probe("fixture-click")
@@ -1250,9 +1250,11 @@ class MenuAudit:
                 self.key(36)
                 capture("review", "Review the journal")
                 before = visits.count(saved)
+                self.wait(lambda: probe("enabled", "Go back")["enabled"], "Back enabled")
                 self.key(33, "command")
                 self.wait(lambda: visits.count(saved) > before, "restored mixed-script draft")
                 capture("back", "Draft saved")
+                self.wait(lambda: probe("enabled", "Go forward")["enabled"], "Forward enabled")
                 self.key(30, "command")
                 capture("forward", "Review the journal")
                 probe("fixture-click")
@@ -1264,9 +1266,9 @@ class MenuAudit:
                 record(self.out, self.events, "journal_passed", posts=1)
             finally:
                 record(self.out, self.events, "journal_visits", visits=visits)
-                if probe("fullscreen-state")["full"]:
-                    probe("set-fullscreen", "off")
-                    self.wait(lambda: not probe("fullscreen-state")["coversDisplay"], "desktop restored")
+                if probe("document-fullscreen-state")["full"]:
+                    probe("exit-document-fullscreen", "off")
+                    self.wait(lambda: not probe("document-fullscreen-state")["coversDisplay"], "desktop restored")
                     time.sleep(1)
 
     def download_checks(self):

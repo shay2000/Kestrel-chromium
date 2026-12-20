@@ -180,7 +180,7 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
     final class ShortcutView: NSView {
         #if canImport(CefSwiftUI)
         private static let commands: [BrowserCommand] = [
-            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage
+            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage, .back, .forward
         ]
         #else
         private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
@@ -240,6 +240,12 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                     return shortcut.matches(event: event)
                 }) else { return event }
                 switch command {
+                case .back:
+                    guard self.tabs.selectedBrowser.canGoBack else { return event }
+                    self.tabs.selectedBrowser.goBack()
+                case .forward:
+                    guard self.tabs.selectedBrowser.canGoForward else { return event }
+                    self.tabs.selectedBrowser.goForward()
                 case .closeTab: self.tabs.closeSelectedTab()
                 case .splitLeft: self.tabs.performSplitCommand(on: .left, settings: self.settings)
                 case .splitRight: self.tabs.performSplitCommand(on: .right, settings: self.settings)

@@ -655,7 +655,7 @@ class Audit:
             "host_permissions": ["http://127.0.0.1/*"],
             "background": {"service_worker": "worker.js"},
             "action": {"default_popup": "popup.html"},
-            "commands": {"_execute_action": {"suggested_key": {"default": "Ctrl+Shift+Y"}}},
+            "commands": {"_execute_action": {"suggested_key": {"default": "Ctrl+Shift+K"}}},
             "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
         }
         if os.environ.get("KESTREL_SIGNED_IMPORT") == "true":
@@ -882,7 +882,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         def popup(page, shortcut=False):
             start = len(Fixture.actions)
             if shortcut:
-                self.key(16, "command,shift")
+                self.key(40, "command,shift")
             else:
                 self.probe("menu_select", "Extensions|Kestrel Local Import Audit")
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
@@ -907,7 +907,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         popup(first)
         self.key(37, "command,control")
         self.wait(lambda: self.probe("focused", "Address bar")["focused"], "editing before action")
-        popup(first, shortcut=True)
+        try:
+            popup(first, shortcut=True)
+        except RuntimeError as error:
+            self.snapshot("address-shortcut-failure")
+            self.record("Address shortcut failed", detail=str(error))
+            shortcut_error = error
+        else:
+            shortcut_error = None
         self.quit()
         Fixture.actions.clear()
         self.launch()
@@ -915,7 +922,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.wait(lambda: ready("A"), "worker restored")
         if not ready("A")["previous"] or ready("A")["id"] != first["id"]:
             raise RuntimeError("Lost worker storage or extension identity across restart")
-        self.record("MV3 action, shortcut and worker persistence passed")
+        self.record("MV3 action and worker persistence passed")
+        if shortcut_error:
+            raise shortcut_error
+        self.record("MV3 address shortcut passed")
 
 
 def main():

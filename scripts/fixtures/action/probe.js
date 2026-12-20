@@ -9,5 +9,6 @@ async function actionProbe(tab, url) {
     await chrome.action.setBadgeText({tabId, text: badge});
     if (await chrome.action.getBadgeText({tabId}) !== badge) throw Error("wrong badge");
     const previous = (await chrome.storage.local.get("importAudit")).importAudit === true;
-    return {badge, previous, tabId, windowId: tab.windowId, id: chrome.runtime.id};
+    const command = (await chrome.commands.getAll()).find(item => item.name === "_execute_action");
+    return {badge, previous, shortcut: command?.shortcut || "", tabId, windowId: tab.windowId, id: chrome.runtime.id};
 }
