@@ -7,10 +7,14 @@ import UniformTypeIdentifiers
 
 private typealias BrowserAddressFocus = AddressFieldTarget
 
-// Hosted Macs can have Reduce Motion enabled. Only the disposable UI test
-// launch requests the standard-motion path without changing macOS settings.
-private let auditStandardMotion = CommandLine.arguments.contains("--kestrel-motion-audit")
-    && CommandLine.arguments.contains("--use-mock-keychain")
+// Only disposable audit launches override motion. Keep macOS settings intact.
+private let auditReduceMotion: Bool? = {
+    let args = CommandLine.arguments
+    guard args.contains("--use-mock-keychain") else { return nil }
+    if args.contains("--kestrel-motion-audit") { return false }
+    if args.contains("--kestrel-reduced-motion-audit") { return true }
+    return nil
+}()
 
 /// Keep the composer anchored while typing; the results scroll below it.
 enum NewTabPageLayout {
@@ -130,7 +134,7 @@ struct ContentView: View {
     @AppStorage("Kestrel.sidebar.assistant.width") private var assistantSidebarWidthPreference = 0.0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
+    private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
     @Namespace private var assistantComposerHandoff
     @State private var assistantSidebarNewTabID: UUID?
     @State private var isBrowserWindowActive = false
@@ -939,7 +943,14 @@ private struct SlidingChrome<Panel: View>: View {
             }
         }
         .onChange(of: reduceMotion) { _, _ in progress = target }
-        .onChange(of: open) { _, _ in if reduceMotion { progress = target } }
+        .onChange(of: open) { _, _ in
+            if auditReduceMotion != nil {
+                let system = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                let line = "KESTREL_TOGGLE system=\(system) reduced=\(reduceMotion) open=\(open) fraction=\(fraction)\n"
+                try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
+            }
+            if reduceMotion { progress = target }
+        }
     }
 }
 
@@ -1459,7 +1470,7 @@ struct TabStripView: View {
     @State private var groupDropID: UUID?
     @State private var groupingAnchor: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
+    private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
     /// Opens a chat on the assistant page. nil asks for a fresh conversation.
     let openAssistantChat: (UUID?) -> Void
     /// Opens the New Tab dashboard.
@@ -3400,7 +3411,8 @@ private struct BookmarkShelf: View {
     let remove: (UUID) -> Void
     let onFocusSearch: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
     @FocusState private var focusedID: BrowserBookmark.ID?
     @State private var viewportWidth: CGFloat = 0
     @State private var itemWidths: [BrowserBookmark.ID: CGFloat] = [:]
@@ -3645,7 +3657,7 @@ private struct AddressEntry: View {
     @Environment(\.browserViewportHeight) private var viewportHeight
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    private var reduceMotion: Bool { systemReduceMotion && !auditStandardMotion }
+    private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
     @State private var fieldBottom: CGFloat = 0
     @State private var suggestionContentHeight: CGFloat = 200
 

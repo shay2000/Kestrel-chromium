@@ -8,7 +8,7 @@ The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs
 
 The ordinary toolbar now retains typed edits in the page's in-memory BrowserStore. The collapsed label still reads the committed URL. Awaiting Mac verification. The Shelf audit tests Control-Command-L, previous and next tab, draft recovery and Escape cancellation. Check for `address_draft_passed` on the hosted Mac.
 
-Start with the [remaining desktop checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026). Extend `desktop_chrome_checks` to verify an ordinary address draft across a tab switch and return. Then check mid-slide reversals, Reduce Motion and focus when More disappears. Keep narrow and laptop tests paused. Physical frame pacing remains open.
+The [remaining desktop checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026) now have hosted probes. Check four `panel_reversal_passed` events, including fractional widths in standard mode, then `shelf_fit_passed` for More disappearing and removal through the last chip. The test overrides only Kestrel's motion path on disposable launches. Keep narrow and laptop tests paused. Physical frame pacing remains open.
 
 Push the checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings` and the workflow log. Keep the bounded screenshot wait for first paint. Never repeat the bookmark activation to retry a screenshot.
 

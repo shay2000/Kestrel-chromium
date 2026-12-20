@@ -38,7 +38,7 @@ func text(_ node: AXUIElement, _ name: String) -> String {
     guard let value = attribute(node, name) else { return "" }
     return String(describing: value)
 }
-if ["native-key", "native-keycode"].contains(arguments[2]) {
+if ["native-key", "native-keycode", "native-reverse"].contains(arguments[2]) {
     guard (4...5).contains(arguments.count), arguments[3].utf16.count <= 2048 else { fail("Invalid native key command") }
     let modifiers = arguments.count == 5 ? arguments[4].split(separator: ",").map(String.init) : []
     let masks: [String: CGEventFlags] = ["command": .maskCommand, "control": .maskControl, "option": .maskAlternate, "shift": .maskShift]
@@ -62,7 +62,12 @@ if ["native-key", "native-keycode"].contains(arguments[2]) {
         }
         Thread.sleep(forTimeInterval: 0.003)
     }
-    if arguments[2] == "native-keycode" {
+    if arguments[2] == "native-reverse" {
+        guard let code = UInt16(arguments[3]), code == 1 || code == 14 else { fail("Invalid panel shortcut") }
+        send(code)
+        Thread.sleep(forTimeInterval: 0.09)
+        send(code)
+    } else if arguments[2] == "native-keycode" {
         guard let code = UInt16(arguments[3]), code < 128 else { fail("Invalid native key code") }
         send(code)
     } else if !modifiers.isEmpty {

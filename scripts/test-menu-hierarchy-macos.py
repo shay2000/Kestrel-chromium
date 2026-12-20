@@ -83,7 +83,7 @@ def record(out, events, action, **data):
     print(json.dumps(row, ensure_ascii=False), flush=True)
 
 
-def seed_kestrel(app, out, shelf_base=None):
+def seed_kestrel(app, out, shelf_base=None, *, shelf_count=12):
     bundle_id = run(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIdentifier",
                      str(app / "Contents/Info.plist")])
     reference_offset = 978307200
@@ -117,7 +117,7 @@ def seed_kestrel(app, out, shelf_base=None):
     if shelf_base:
         missing_import["kestrel.browser.bookmarks.v1"] = json.dumps([
             {"id": str(uuid.uuid4()), "title": f"Overflow Bookmark {i:03d}",
-             "urlString": f"{shelf_base}/bookmark/{i}"} for i in range(1, 13)
+             "urlString": f"{shelf_base}/bookmark/{i}"} for i in range(1, shelf_count + 1)
         ]).encode()
     fixture = out / "synthetic-menu-preferences.plist"
     fixture.write_bytes(plistlib.dumps({
@@ -3001,6 +3001,124 @@ class MenuAudit:
             raise RuntimeError("More opened a wrong or duplicate destination")
         record(self.out, self.events, "bookmark_shelf_passed", opens=len(self.shelf_visits))
 
+    def shelf_fit_checks(self):
+        """Make four chips overflow by widening Assistant, then restore space to the page."""
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        def focused(name):
+            return probe("focused", name)["focused"]
+
+        def shot(stage):
+            capture_screenshot(self.out / f"screens/kestrel-settings-fit-{stage}.jpg", quality=92)
+
+        probe("resize", "1440,960")
+        time.sleep(0.7)
+        handle = next(row["frame"] for row in probe("layout")
+                      if "Resize assistant sidebar" in (row["AXTitle"], row["AXDescription"]))
+        x, y = handle["x"] + handle["width"]/2, handle["y"] + handle["height"]/2
+        probe("drag", f"{x},{y},{x-140},{y}")
+        self.key(17, "command")
+        more, last = "More bookmarks", "Overflow Bookmark 004"
+        self.wait(lambda: probe("count", more)["count"], "four bookmarks overflowing")
+        for _ in range(20):
+            if focused(last):
+                break
+            self.key(48)
+        self.wait(lambda: focused(last), "last chip with Reduce Motion", timeout=4)
+        probe("pointer", more)
+        time.sleep(0.5)
+        self.key(53)
+        self.wait(lambda: focused(more), "focused More before widening")
+        shot("overflow")
+        probe("resize", "1650,1010")
+        self.wait(lambda: not probe("count", more)["count"], "More removed after widening")
+        shot("expanded")
+        self.wait(lambda: focused(last), "focus after removing More", timeout=5)
+        for index in range(4, 0, -1):
+            title = f"Overflow Bookmark {index:03d}"
+            probe("context-pointer", title)
+            time.sleep(0.4)
+            self.key(125)
+            self.key(36)
+            self.wait(lambda: not probe("count", title)["count"], "removed " + title, timeout=5)
+            previous = f"Overflow Bookmark {index-1:03d}" if index > 1 else "Address bar"
+            self.wait(lambda: focused(previous), "focus moved to " + previous, timeout=5)
+        shot("empty")
+        record(self.out, self.events, "shelf_fit_passed", removed=4)
+        self.key(53)
+
+    def panel_reversal_checks(self):
+        """Replay both motion paths without writing the runner's accessibility defaults."""
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        def positions():
+            frames = {}
+            for row in probe("layout"):
+                for name in ("Resize tab sidebar", "Resize assistant sidebar", "Site settings"):
+                    if name in (row["AXTitle"], row["AXDescription"]) and row.get("frame"):
+                        frames[name] = row["frame"]
+            return frames if len(frames) == 3 else None
+
+        for mode in ("standard", "reduced"):
+            self.close()
+            if mode == "reduced":
+                seed_kestrel(self.app, self.out, self.shelf_base, shelf_count=4)
+            trace = self.out / f"panels-{mode}.log"
+            flag = "--kestrel-motion-audit" if mode == "standard" else "--kestrel-reduced-motion-audit"
+            self.start([flag], stderr_path=trace)
+            page = self.shelf_base + "/left"
+            run(["open", "-a", str(self.app), page])
+            self.wait(lambda: page in probe("fields", "Address bar"), "active fixture")
+            if not probe("fullscreen-state")["full"]:
+                probe("set-fullscreen", "on")
+            self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "full-screen fixture")
+            time.sleep(1)
+            if not probe("count", "New tab")["count"]:
+                self.key(1, "command,control")
+                time.sleep(0.6)
+            if probe("count", "Assistant message")["count"]:
+                self.key(14, "command")
+                time.sleep(0.6)
+            self.key(14, "command")
+            self.wait(lambda: probe("focused", "Assistant message")["focused"], "initial composer focus")
+            time.sleep(0.5)
+            baseline = self.wait(positions, "both resize handles and page controls")
+            for panel, code, mods in [("rail", 1, "command,control"), ("assistant", 14, "command")]:
+                # A pair of shortcuts alone cannot prove the panel reversed in flight.
+                for attempt in range(3):
+                    offset = trace.stat().st_size
+                    probe("native-reverse", code, mods)
+                    time.sleep(0.7)
+                    self.wait(lambda: positions() == baseline, "restored " + panel + " and page bounds", timeout=5)
+                    with trace.open("rb") as stream:
+                        stream.seek(offset)
+                        events = re.findall(r"KESTREL_TOGGLE system=(\w+) reduced=(\w+) open=(\w+) fraction=([\d.]+)",
+                                            stream.read().decode(errors="replace"))
+                    reduced = mode == "reduced"
+                    if [(e[1], e[2]) for e in events] != [(str(reduced).lower(), v) for v in ("false", "true")]:
+                        raise RuntimeError(f"Missing {mode} {panel} transitions: {events}")
+                    fractions = [float(e[3]) for e in events]
+                    if reduced and fractions != [0, 1]:
+                        raise RuntimeError(f"Reduce Motion displayed intermediate widths: {fractions}")
+                    if reduced or 0 < fractions[1] < 1:
+                        break
+                else:
+                    raise RuntimeError(f"Did not catch {panel} moving: {events}")
+                if panel == "assistant":
+                    self.wait(lambda: probe("focused", "Assistant message")["focused"], "composer after reversal")
+                record(self.out, self.events, "panel_reversal_passed", panel=panel, mode=mode,
+                       system_reduced=events[-1][0], fractions=fractions, attempts=attempt + 1)
+            capture_screenshot(self.out / f"screens/kestrel-settings-panels-{mode}.jpg", quality=92)
+            probe("set-fullscreen", "off")
+            self.wait(lambda: not probe("fullscreen-state")["full"], "exit panel full screen")
+            if mode == "reduced":
+                time.sleep(1)
+                self.shelf_fit_checks()
+            self.key(12, "command")
+            self.wait(lambda: not process_id(self.executable), "quit panel fixture")
+
     def desktop_chrome_checks(self):
         """Review the loaded page, rail, Assistant and split without leaving native full screen."""
         def probe(action, *args):
@@ -3155,7 +3273,7 @@ class MenuAudit:
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_SHELF_ONLY") == "true":
                     checks = [self.shelf_checks, self.desktop_chrome_checks,
-                              lambda: self.reading_checks(isolation_only=True)]
+                              lambda: self.reading_checks(isolation_only=True), self.panel_reversal_checks]
                 elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
