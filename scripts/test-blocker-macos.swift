@@ -73,7 +73,7 @@ struct BlockerAcceptance {
             if (a.origin !== location.origin || !a.pathname.startsWith(prefix) ||
                 a.pathname === location.pathname || a.pathname.includes(':') || a.hash ||
                 a.search || a.target === '_blank' || a.innerText.trim().length < 5) continue;
-            if ('\(site)' === 'ars' && !a.pathname.includes('/2026/')) continue;
+            if ('\(site)' === 'ars' && !a.pathname.split('/').some(part => /^20[0-9]{2}$/.test(part))) continue;
             a.scrollIntoView({block:'center',behavior:'instant'});
             const r = a.getClientRects()[0];
             if (!r || r.width < 15) continue;
@@ -152,6 +152,45 @@ struct BlockerAcceptance {
         throw StoreProbeError(message: "Back did not traverse article history to the original page")
     }
 
+    // Public, local-only editor demo. Do not submit, sign in or create a document.
+    static func editor(_ mode: String, driver: String) async throws {
+        let page = try await Probe.open("https://prosemirror.net/examples/basic/")
+        let selector = "document.querySelector('#editor .ProseMirror[contenteditable=true]')"
+        for _ in 0..<30 {
+            if try await Probe.evaluate(page, "!!" + selector) as? Bool == true { break }
+            await Probe.pause(0.5)
+        }
+        try Probe.capture(mode + "-editor-ready")
+        let focus = """
+        (() => {
+          const editor = \(selector);
+          if (!editor || location.origin !== 'https://prosemirror.net') return false;
+          editor.scrollIntoView({block:'center'});
+          editor.focus();
+          return document.activeElement === editor;
+        })()
+        """
+        guard try await Probe.evaluate(page, focus) as? Bool == true,
+              let before = try await Probe.evaluate(page, selector + ".textContent") as? String,
+              !before.contains("Kestrel 東京") else {
+            throw StoreProbeError(message: "Editor did not load or gain focus")
+        }
+        _ = try await Probe.cdp(page, "Input.insertText", ["text":"Kestrel 東京"])
+        await Probe.pause(1)
+        try Probe.capture(mode + "-editor-input")
+        guard try await Probe.evaluate(page, selector + ".textContent.includes('Kestrel 東京')") as? Bool == true,
+              try await Probe.evaluate(page, "document.activeElement === " + selector) as? Bool == true else {
+            throw StoreProbeError(message: "Editor did not retain the mixed-script insertion and focus")
+        }
+        try Probe.command(driver, [String(Probe.testedPID!), "native-keycode", "6", "command"])
+        await Probe.pause(1)
+        try Probe.capture(mode + "-editor-undo")
+        guard try await Probe.evaluate(page, selector + ".textContent") as? String == before else {
+            throw StoreProbeError(message: "Native Undo did not restore the editor contents")
+        }
+        Probe.record("editor_passed", ["mode": mode, "site": "prosemirror"])
+    }
+
     static func main() async {
         do {
             Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -166,6 +205,10 @@ struct BlockerAcceptance {
                 await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
                 if mode == "restored" { break }
+                let pid = String(Probe.testedPID!)
+                try Probe.command(driver, [pid, "set-document-fullscreen", "on"])
+                await Probe.pause(2)
+                try Probe.command(driver, [pid, "document-fullscreen-state"])
                 for (site,url) in sites {
                     do { try await visit(site,url,mode) }
                     catch {
@@ -173,7 +216,13 @@ struct BlockerAcceptance {
                         Probe.record("site_issue", ["issue":issues.last!])
                     }
                 }
-                let pid = String(Probe.testedPID!)
+                do { try await editor(mode, driver: driver) }
+                catch {
+                    issues.append(mode + "/editor: " + error.localizedDescription)
+                    Probe.record("site_issue", ["issue":issues.last!])
+                }
+                try Probe.command(driver, [pid, "exit-document-fullscreen", "off"])
+                await Probe.pause(2)
                 if mode == "on" {
                     try Probe.command(driver,[pid,"menu_select","Extensions|Built-in Ad Blocking (Restart Required)"])
                 } else {
