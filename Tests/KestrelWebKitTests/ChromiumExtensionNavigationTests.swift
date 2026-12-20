@@ -19,6 +19,18 @@ final class ChromiumExtensionNavigationTests: XCTestCase {
         XCTAssertNil(ChromiumExtensionNavigation.destination(url, method: "GET", usesDefaultProfile: false))
     }
 
+    func testEveryEligibleDestinationRequiresDefaultProfileAndInitialGet() throws {
+        for value in ["https://example.org/welcome?item=2#ready", "chrome://extensions/shortcuts",
+                      "chrome-extension://eimadpbcbfnmbkopoojfekhnkhdbieeh/options.html"] {
+            let url = try XCTUnwrap(URL(string: value))
+            XCTAssertEqual(ChromiumExtensionNavigation.destination(url, method: "GET", usesDefaultProfile: true), url)
+            XCTAssertNil(ChromiumExtensionNavigation.destination(url, method: "GET", usesDefaultProfile: false))
+            for method in ["POST", "PUT", "HEAD", ""] {
+                XCTAssertNil(ChromiumExtensionNavigation.destination(url, method: method, usesDefaultProfile: true))
+            }
+        }
+    }
+
     func testExtensionOptionsKeepTheirOriginInsteadOfBecomingSearch() {
         let address = "chrome-extension://eimadpbcbfnmbkopoojfekhnkhdbieeh/ui/options/index.html?setup=1"
         let url = URL(string: address)!

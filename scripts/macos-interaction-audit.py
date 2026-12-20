@@ -92,6 +92,13 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
         if self.path == "/preview":
             Fixture.preview_requests += 1
             page = page.replace(b"Local browser check", b"Preview document")
+        if self.path == "/isolation":
+            page = page.replace(b"Local browser check", b"Window isolation")
+            page += b"""<script>setTimeout(() => {
+                if (!document.querySelector('[data-audit-injected]')) {
+                    document.querySelector('main').append("No fixture injected");
+                }
+            }, 2000);</script>"""
         if self.path == "/outside":
             page = page.replace(b"Local browser check", b"Outside permission scope")
             page += b"""<script>setTimeout(() => {
@@ -716,6 +723,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 """)
             package.writestr("Audit/content.js", """
 (async () => {
+    document.documentElement.dataset.auditInjected = "true";
     const marker = document.createElement('h2');
     try {
         const result = await chrome.runtime.sendMessage("probe");
@@ -893,6 +901,31 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if os.environ.get("KESTREL_MIGRATION_ONLY") == "true":
             self.test_action_tabs(expected if signed else None)
 
+    def test_action_isolation(self, extension_id, popup):
+        address = self.url + "isolation"
+        start = len(Fixture.actions)
+        self.probe("menu_click_path", "File|New Private Window")
+        time.sleep(1)
+        self.probe("native-key", address)
+        self.key(36)
+        self.wait(lambda: self.has_text("Window isolation", "No fixture injected"),
+                  "private document loaded without content script")
+        self.probe("fixture-click")
+        self.key(40, "command,shift")
+        time.sleep(2)
+        self.snapshot("action-private", "Window isolation", "No fixture injected")
+        if Fixture.actions[start:]:
+            raise RuntimeError("Extension responded while the private window was active")
+        self.key(13, "command")
+        self.wait(lambda: self.has_text("Local browser check", "Origin active"), "ordinary page restored")
+        run("open", "-a", str(self.app), address)
+        self.wait(lambda: self.has_text("Window isolation", "Origin active"), "ordinary injection control")
+        reports = Fixture.actions[start:]
+        if len(reports) != 1 or reports[0]["id"] != extension_id or reports[0]["kind"] != "ready":
+            raise RuntimeError("Expected the same extension only in the ordinary window")
+        popup(reports[0], stage="ordinary-control")
+        self.record("MV3 private and ordinary isolation passed")
+
     def test_action_tabs(self, expected):
         def ready(badge):
             return next((row for row in reversed(Fixture.actions)
@@ -1037,6 +1070,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         retired.add(created("P", start)["tabId"])
         popup(ready("A"), stage="promoted-closed")
         self.record("MV3 split, preview, move and close passed")
+        self.test_action_isolation(first["id"], popup)
         if errors:
             raise RuntimeError("; ".join(errors))
         self.record("MV3 editor and address shortcuts passed")
