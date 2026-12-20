@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+The [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) records Store, Blocking and Consent results. Signed 50615695797 showed the worker running before the Extensions menu listed its action. Retry a missing menu lookup only before selection.
+
 Store 50614635972 passed all four clean installs, persisted IDs, runtime enabled status and rendered/dismissed popups. Media shares the Settings concurrency group and cancelled 50615692947 before the Everyday audit ran. The Everyday group is now separate. Rerun with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f everyday_only=true`.
 
 Signed Migration now repeats activation over an editable page, after restart and across two Kestrel windows at the same URL. Check that both Chromium IDs differ and the original popup still works after closing the second window.

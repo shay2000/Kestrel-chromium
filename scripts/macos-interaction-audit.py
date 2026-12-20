@@ -889,7 +889,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             if shortcut:
                 self.key(40, "command,shift")
             else:
-                self.probe("menu_select", "Extensions|Kestrel Local Import Audit")
+                # A worker can start before the installed catalogue refreshes.
+                # Retry only the pre-click lookup, never a dispatched action.
+                for attempt in range(5):
+                    try:
+                        self.probe("menu_select", "Extensions|Kestrel Local Import Audit")
+                        break
+                    except subprocess.CalledProcessError as error:
+                        if attempt == 4 or "Cannot select menu item:" not in (error.stderr or ""):
+                            raise
+                        self.key(53)
+                        time.sleep(1)
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
             time.sleep(0.5)
             if Fixture.actions[start:] != [dict(page, kind="popup")]:
