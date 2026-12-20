@@ -52,6 +52,10 @@ on:
         description: Check Settings categories, menus and the local server without the full browser comparison
         type: boolean
         default: false
+      shelf_only:
+        description: With audit_settings, check full-screen bookmarks and desktop focus
+        type: boolean
+        default: false
       panels_only:
         description: With audit_settings, run the category and submenu checks only
         type: boolean
@@ -528,7 +532,7 @@ jobs:
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Verify the published 1.0.4 preview for the upgrade and rollback test
-        if: inputs.audit_settings && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only && !inputs.media_only
+        if: inputs.audit_settings && !inputs.shelf_only && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only && !inputs.media_only
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -557,6 +561,7 @@ jobs:
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
         env:
+          KESTREL_SHELF_ONLY: ${{ inputs.shelf_only }}
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}
           KESTREL_MEDIA_ONLY: ${{ inputs.media_only }}
           KESTREL_MEDIA_REPEATS: ${{ inputs.media_repeats }}

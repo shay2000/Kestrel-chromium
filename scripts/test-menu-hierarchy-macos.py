@@ -114,6 +114,13 @@ def seed_kestrel(app, out):
             "tags": ["Maps", "Hiking"],
         }]).encode(),
     } if os.getenv("KESTREL_PANELS_ONLY") == "true" else {}
+    if os.getenv("KESTREL_SHELF_ONLY") == "true":
+        if os.getenv("RUNNER_ENVIRONMENT") != "github-hosted":
+            raise RuntimeError("Disposable hosted Mac required for shelf fixtures")
+        missing_import["kestrel.browser.bookmarks.v1"] = json.dumps([
+            {"id": str(uuid.uuid4()), "title": f"Overflow Bookmark {i:03d}",
+             "urlString": f"https://shelf.invalid/{i}"} for i in range(1, 13)
+        ]).encode()
     fixture = out / "synthetic-menu-preferences.plist"
     fixture.write_bytes(plistlib.dumps({
         "kestrel.assistant.conversations.v1": json.dumps(conversations, ensure_ascii=False).encode(),
@@ -489,7 +496,9 @@ class MenuAudit:
                         break
                     helper_call(self.helper, self.pid, "scroll-article")
                 self.capture_settings_control(label, "Imports are staged")
-                if os.getenv("KESTREL_PANELS_ONLY") == "true":
+                if os.getenv("KESTREL_SHELF_ONLY") == "true":
+                    checks = [self.shelf_checks]
+                elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings_control(label, "Background workers")
                     self.capture_settings_control("Background workers and desktop apps", "Native messaging")
             elif category == "Connections":
@@ -2908,6 +2917,77 @@ class MenuAudit:
             raise RuntimeError(f"Control-Command-9 failed. Restored {len(saved['pages'])} pages, selected index {next((i for i, item in enumerate(pages) if item['id'] == saved.get('selected')), None)}")
         record(self.out, self.events, "crowded_rail_passed", count=count)
 
+    def shelf_checks(self):
+        """Ordinary native full screen, then two large desktop window sizes."""
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        def shot(stage):
+            time.sleep(0.6)
+            return capture_screenshot(self.out / f"screens/kestrel-settings-shelf-{stage}.jpg", quality=92)
+
+        def toggle(enabled):
+            def settled():
+                state = probe("fullscreen-state")
+                return state if state["full"] == enabled and (not enabled or state["coversDisplay"]) else None
+            self.key(3, "command,control")
+            return self.wait(settled, f"ordinary full screen {enabled}", timeout=14)
+
+        last = "Overflow Bookmark 012"
+        more = "More bookmarks"
+
+        def control(title, focused=False):
+            for row in probe("layout"):
+                if title in (row["AXTitle"], row["AXDescription"]) and row.get("frame"):
+                    if not focused or row["AXFocused"] == "1":
+                        return row["frame"]
+            return None
+
+        def check_last(stage):
+            chip = self.wait(lambda: control(last, True), "focused last chip " + stage, timeout=5)
+            trigger = control(more)
+            if not trigger or abs(chip["y"] - trigger["y"]) > 5:
+                raise RuntimeError("Missing overflow trigger beside focused chip")
+            edge = trigger["x"] - 8
+            if chip["x"] < edge - 756 - 1 or chip["x"] + chip["width"] > edge + 1:
+                raise RuntimeError(f"Focused chip outside shelf: {chip}, edge {edge}")
+            record(self.out, self.events, "shelf_focus", stage=stage, chip=chip, more=trigger,
+                   window=probe("window-bounds"))
+
+        self.wait(lambda: probe("window-bounds"), "ordinary window")
+        time.sleep(1)
+        full = toggle(True)
+        self.key(17, "command")
+        self.wait(lambda: control(more), "full-screen bookmark shelf")
+        shot("fullscreen")
+        record(self.out, self.events, "ordinary_fullscreen_passed", **full)
+        toggle(False)
+        probe("resize", "1440,960")
+        shot("desktop")
+        for _ in range(32):
+            if control(last, True):
+                break
+            self.key(48)
+        shot("last")
+        check_last("before")
+        before = probe("window-bounds")
+        probe("resize", "1650,1010")
+        shot("resized")
+        if probe("window-bounds")["width"] <= before["width"]:
+            raise RuntimeError("Desktop window did not grow")
+        check_last("after")
+        probe("pointer", more)
+        menu = shot("menu")
+        run([str(self.ocr_helper), str(menu), "Overflow Bookmark 001"])
+        self.key(53)
+        shot("escape")
+        self.wait(lambda: control(more, True), "focus returned to More after Escape", timeout=5)
+        self.key(49)
+        reopened = shot("reopened")
+        run([str(self.ocr_helper), str(reopened), "Overflow Bookmark 001"])
+        self.key(53)
+        record(self.out, self.events, "bookmark_shelf_passed")
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -2916,7 +2996,9 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_PANELS_ONLY") == "true":
+                if os.getenv("KESTREL_SHELF_ONLY") == "true":
+                    checks = [self.shelf_checks]
+                elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
                 elif os.getenv("KESTREL_MEDIA_ONLY") == "true":
