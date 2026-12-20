@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Performance, websites and extensions
 
+Blocking now checks the public MDN flower WebM in both modes. Require advancing frames, media time, no error and a paused final frame.
+
 Trial selective frame observation against the Organisation baseline. Verify full-screen switching plus drag grouping before retaining.
 
 Signed updates now queue the replaced managed directory for removal at next launch. Verify the old directory survives approval and disappears after restart. Build 50680528175 checks the new version remains installed. Signed Migration checks both version folders and native Remove, then requires zero fixture callbacks, files and menu entries after restart.

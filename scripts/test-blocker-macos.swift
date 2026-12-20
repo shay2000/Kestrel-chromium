@@ -213,6 +213,56 @@ struct BlockerAcceptance {
         Probe.record("editor_passed", ["mode": mode, "site": "prosemirror"])
     }
 
+    // Navigate the same target through MDN redirects. Measure actual frames
+    // and media time independently of the native controls and autoplay policy.
+    static func publicVideo(_ mode: String) async throws {
+        let page = try await Probe.open("http://localhost:18743/index.html?video=" + mode)
+        _ = try await Probe.cdp(page, "Page.navigate", [
+            "url": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm"
+        ])
+        let start = """
+        (() => {
+            const v = document.querySelector('video');
+            if (!v || v.readyState < 2 || v.error || !v.videoWidth || !v.videoHeight) return false;
+            v.muted = true;
+            v.currentTime = 0;
+            v.play();
+            return true;
+        })()
+        """
+        var ready = false
+        for _ in 0..<30 {
+            await Probe.pause(0.5)
+            if try await Probe.evaluate(page, start) as? Bool == true {
+                ready = true
+                break
+            }
+        }
+        guard ready else {
+            try Probe.capture(mode + "-webm-unavailable")
+            throw StoreProbeError(message: "No playable MDN WebM document")
+        }
+        let sample = """
+        (() => {
+            const v = document.querySelector('video');
+            return {seconds:v.currentTime, frames:v.getVideoPlaybackQuality().totalVideoFrames,
+                    width:v.videoWidth, height:v.videoHeight, paused:v.paused, error:v.error?.code || 0};
+        })()
+        """
+        let first = try await Probe.evaluate(page, sample) as? [String:Any] ?? [:]
+        await Probe.pause(1.25)
+        _ = try await Probe.evaluate(page, "document.querySelector('video').pause()")
+        let last = try await Probe.evaluate(page, sample) as? [String:Any] ?? [:]
+        Probe.record("public_webm", ["mode":mode, "first":first, "last":last])
+        try Probe.capture(mode + "-webm")
+        guard let t0 = first["seconds"] as? Double, let t1 = last["seconds"] as? Double,
+              let n0 = first["frames"] as? Int, let n1 = last["frames"] as? Int,
+              t1 - t0 > 0.25, n1 > n0, last["paused"] as? Bool == true,
+              last["error"] as? Int == 0 else {
+            throw StoreProbeError(message: "MDN WebM did not advance and pause cleanly")
+        }
+    }
+
     static func main() async {
         do {
             Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -242,6 +292,11 @@ struct BlockerAcceptance {
                 do { try await editor(mode, driver: driver) }
                 catch {
                     issues.append(mode + "/editor: " + error.localizedDescription)
+                    Probe.record("site_issue", ["issue":issues.last!])
+                }
+                do { try await publicVideo(mode) }
+                catch {
+                    issues.append(mode + "/video: " + error.localizedDescription)
                     Probe.record("site_issue", ["issue":issues.last!])
                 }
                 try Probe.command(driver, [pid, "exit-document-fullscreen", "off"])
