@@ -3,6 +3,26 @@ import XCTest
 @testable import KestrelWebKit
 
 final class URLNormalisationTests: XCTestCase {
+    #if canImport(SwiftUI) && canImport(CefSwiftUI)
+    @MainActor
+    func testAddressEditIsLocalToThePageAndExpiresOnNavigation() {
+        let first = BrowserStore()
+        let second = BrowserStore()
+        first.addressText = "https://example.org/"
+        second.addressText = first.addressText
+        first.pendingAddressEdit = "unfinished search"
+        XCTAssertEqual(first.editorAddress, "unfinished search")
+        XCTAssertEqual(first.addressText, second.editorAddress)
+        first.addressText = second.addressText
+        XCTAssertEqual(first.editorAddress, "unfinished search")
+        first.pendingAddressEdit = ""
+        XCTAssertEqual(first.editorAddress, "")
+        first.addressText = "https://example.org/next"
+        XCTAssertNil(first.pendingAddressEdit)
+        XCTAssertEqual(first.editorAddress, first.addressText)
+    }
+    #endif
+
     func testEmptyInputIsNotNavigable() {
         XCTAssertNil(URLNormalisation.destinationURL(from: "   "))
     }

@@ -2473,7 +2473,7 @@ private struct BrowserToolbar: View {
                 navigationControls
             }
         }
-        .onAppear { addressDraft = browser.addressText }
+        .onAppear { addressDraft = browser.editorAddress }
         .onChange(of: browser.addressText) { _, address in
             // Navigation updates the committed address; typing stays local to
             // this toolbar and cannot rewrite the tab's URL or hide its page.
@@ -2481,11 +2481,12 @@ private struct BrowserToolbar: View {
                 addressDraft = address
             }
         }
-        .onChange(of: ObjectIdentifier(browser)) { _, _ in addressDraft = browser.addressText }
+        .onChange(of: ObjectIdentifier(browser)) { _, _ in addressDraft = browser.editorAddress }
         .onChange(of: activeAddressField) { _, target in
             if let paneID, target == .pane(paneID) { focusPane() }
             if target != (paneID.map(BrowserAddressFocus.pane) ?? .toolbar) {
-                addressDraft = browser.addressText
+                // Drop any inline completion when the editor loses focus.
+                addressDraft = browser.editorAddress
             }
         }
     }
@@ -2539,12 +2540,16 @@ private struct BrowserToolbar: View {
                         text: $addressDraft,
                         onSubmit: {
                             focusPane()
+                            browser.pendingAddressEdit = nil
                             settings.recordSearch($0)
                             browser.addressText = $0
                             browser.submitAddress()
                         },
                         onAssistantSearch: assistantSearch,
-                        onEscape: { activeAddressField = nil },
+                        onEscape: {
+                            browser.pendingAddressEdit = nil
+                            activeAddressField = nil
+                        },
                         style: .toolbar,
                         searchEngine: searchEngine,
                         bookmarks: settings.bookmarks,
@@ -2553,11 +2558,13 @@ private struct BrowserToolbar: View {
                         openTabs: tabs.tabs,
                         onOpenBookmark: { bookmark in
                             focusPane()
+                            browser.pendingAddressEdit = nil
                             browser.addressText = bookmark.urlString
                             browser.submitAddress()
                             activeAddressField = nil
                         },
                         onSelectTab: { tab in
+                            browser.pendingAddressEdit = nil
                             activeAddressField = nil
                             tabs.select(id: tab.id)
                         },
@@ -2565,7 +2572,8 @@ private struct BrowserToolbar: View {
                         activeAddressField: $activeAddressField,
                         focusTarget: paneID.map(BrowserAddressFocus.pane) ?? .toolbar,
                         focusRequest: tabs.split == nil && paneID == nil ? tabs.addressFieldFocusRequest : nil,
-                        localTabs: tabs, committedAddress: browser.addressText
+                        localTabs: tabs, committedAddress: browser.addressText,
+                        rememberEdit: { browser.pendingAddressEdit = $0 }
                     )
                     .id(ObjectIdentifier(browser))
                 }
@@ -2788,6 +2796,7 @@ private struct BrowserToolbar: View {
     ///
     /// Keep the page in view and use it as the sidebar's current context.
     private func assistantSearch(_ prompt: String) {
+        browser.pendingAddressEdit = nil
         focusPane()
         activeAddressField = nil
         tabs.dismissNewTabSearch()
@@ -3630,6 +3639,7 @@ private struct AddressEntry: View {
     @State private var response = SearchResponse()
     var assistantOnly = false
     var committedAddress: String? = nil
+    var rememberEdit: ((String?) -> Void)?
     var onPreview: ((String) -> Void)?
 
     @Environment(\.browserViewportHeight) private var viewportHeight
@@ -3724,6 +3734,7 @@ private struct AddressEntry: View {
     }
 
     private func runLocal(_ match: LocalSearch.Match) {
+        rememberEdit?(nil)
         activeAddressField = nil
         if style.isFloating { localTabs.dismissNewTabSearch() }
         else { text = committedAddress ?? "" }
@@ -3814,6 +3825,7 @@ private struct AddressEntry: View {
                     },
                     onTab: {
                         guard let completion = SearchShortcut.tabCompletion(in: text) else { return false }
+                        rememberEdit?(nil)
                         activeShortcut = completion.shortcut
                         inlinePrefix = nil
                         text = completion.remainingQuery
@@ -3825,6 +3837,8 @@ private struct AddressEntry: View {
                         else { onEscape() }
                     },
                     onTypedChange: { value in
+                        // A shortcut query has no meaning without its mode.
+                        rememberEdit?(activeShortcut == nil ? value : nil)
                         // Deleting a query exits a search mode. Consuming its
                         // keyword with Tab also empties the editor, but must
                         // keep the newly chosen mode for the next keystroke.
@@ -3859,11 +3873,12 @@ private struct AddressEntry: View {
             .allowsHitTesting(style != .toolbar || fieldIsFocused)
             .accessibilityHidden(style == .toolbar && !fieldIsFocused)
             if style == .toolbar && !fieldIsFocused {
+                let displayedAddress = committedAddress ?? text
                 Button {
                     activateAddressField()
                 } label: {
                     HStack(spacing: 7) {
-                        if let label = AddressBarPresentation.label(for: text) {
+                        if let label = AddressBarPresentation.label(for: displayedAddress) {
                             Text(label.primary)
                                 .foregroundStyle(.primary)
                                 .layoutPriority(1)
@@ -3872,7 +3887,7 @@ private struct AddressEntry: View {
                                 Text(detail).foregroundStyle(ChromeInk.supporting)
                             }
                         } else {
-                            Text(text.isEmpty ? "Search or enter address" : text)
+                            Text(displayedAddress.isEmpty ? "Search or enter address" : displayedAddress)
                                 .foregroundStyle(text.isEmpty ? .secondary : .primary)
                         }
                         Spacer(minLength: 0)
@@ -3885,7 +3900,7 @@ private struct AddressEntry: View {
                 }
                 .buttonStyle(.plain)
                 .help("Edit the address or search the web")
-                .accessibilityLabel("Address bar, \(text)")
+                .accessibilityLabel("Address bar, \(displayedAddress)")
                 .accessibilityAction { activateAddressField() }
             }
         }

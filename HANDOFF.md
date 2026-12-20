@@ -6,7 +6,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884) passed at `ecbaa44` with the native More button from `7475061`. Escape restored focus, Space reopened the menu and Return loaded one destination exactly once. The last bookmark stayed focused during desktop resize. Ordinary and Incognito windows reached native full screen at 1920 × 1200. The private marker was absent in 1,290 files. [Screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884/artifacts/17344884900) include the rail, Assistant draft during both panel drags, floating search, light and dark splits and private tabs. [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50574194564) passed separately.
 
-The Shelf audit now tests Control-Command-L, previous and next tab, draft recovery and Escape cancellation. Check for `address_draft_passed` on the hosted Mac.
+The ordinary toolbar now retains typed edits in the page's in-memory BrowserStore. The collapsed label still reads the committed URL. Awaiting Mac verification. The Shelf audit tests Control-Command-L, previous and next tab, draft recovery and Escape cancellation. Check for `address_draft_passed` on the hosted Mac.
 
 Start with the [remaining desktop checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026). Extend `desktop_chrome_checks` to verify an ordinary address draft across a tab switch and return. Then check mid-slide reversals, Reduce Motion and focus when More disappears. Keep narrow and laptop tests paused. Physical frame pacing remains open.
 

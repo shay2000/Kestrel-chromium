@@ -27,7 +27,15 @@ struct AgentCursorPresentation: Equatable {
 @MainActor
 final class BrowserStore: ObservableObject {
     var searchEngine: SearchEngine = .default
-    @Published var addressText = ""
+    // Retain only user input between toolbar mounts. Never publish keystrokes
+    // to page observers or include unfinished edits in the tab snapshot.
+    var pendingAddressEdit: String?
+    var editorAddress: String { pendingAddressEdit ?? addressText }
+    @Published var addressText = "" {
+        didSet {
+            if oldValue != addressText { pendingAddressEdit = nil }
+        }
+    }
     @Published private(set) var pageTitle = "New Tab"
     @Published private(set) var isLoading = false
     @Published private(set) var navigationFailure: BrowserNavigationFailure?
