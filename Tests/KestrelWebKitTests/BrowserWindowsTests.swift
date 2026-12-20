@@ -130,10 +130,15 @@ final class BrowserWindowsTests: XCTestCase {
         XCTAssertNotEqual(second.selectedID, first)
         XCTAssertNil(second.split)
         let saved = second.selectedID
+        _ = second.browser(for: saved)
+        let pending = second.beginExtensionAction(for: saved)
+        XCTAssertTrue(pending())
         windows.close(second) { XCTFail("Empty document should close") }
         XCTAssertTrue(windows.active === primary)
         XCTAssertEqual(primary.split, split)
+        XCTAssertFalse(pending())
         windows.reopen { XCTAssertEqual(windows.claim().selectedID, saved) }
+        XCTAssertFalse(pending(), "Reopening a logical tab must not revive a pending popup")
         XCTAssertTrue(windows.closed.isEmpty)
         windows.bindBackground(nil)
     }

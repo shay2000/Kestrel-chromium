@@ -11,6 +11,7 @@ import plistlib
 import subprocess
 import threading
 import time
+import uuid
 import zipfile
 from urllib.parse import parse_qs, urlsplit
 
@@ -194,10 +195,12 @@ class Audit:
         processes = subprocess.run(["pgrep", "-x", "Kestrel"], text=True, capture_output=True)
         return processes.stdout.splitlines()[0] if processes.returncode == 0 else None
 
-    def launch(self):
+    def launch(self, profile=None):
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
         flags = [] if os.environ.get("KESTREL_LAPTOP") == "true" else ["--kestrel-motion-audit"]
+        if profile is not None:
+            flags.append("--kestrel-profile=" + str(profile).upper())
         self.panel_log = self.out.parent / ("panel-" + self.out.name + ".log")
         run("open", "-na", str(self.app), "--stderr", str(self.panel_log), "--args", "--use-mock-keychain", *flags, "--use-fake-device-for-media-stream")
         self.record("standard motion requested" if flags else "using system motion settings")
@@ -951,6 +954,44 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         popup(reports[0], stage="ordinary-control")
         self.record("MV3 private and ordinary isolation passed")
 
+    def test_signed_profiles(self, extension_id, popup):
+        address = self.url + "isolation"
+        self.quit()
+        Fixture.actions.clear()
+        profile = uuid.uuid4()
+        self.launch(profile)
+        try:
+            run("open", "-a", str(self.app), address)
+            self.wait(lambda: self.has_text("Window isolation", "No fixture injected"),
+                      "second profile loaded the same page without injection")
+            root = Path.home() / "Library/Application Support/com.shayprasad.Kestrel/Profiles"
+            self.wait(lambda: (root / str(profile).upper() / "CefSwift/Default").is_dir(),
+                      "independent Chromium profile created")
+            self.probe("fixture-click")
+            self.key(40, "command,shift")
+            time.sleep(2)
+            self.snapshot("action-secondary", "Window isolation", "No fixture injected")
+            menu = self.probe("menu_open_path", "Extensions")
+            self.probe("menu_cancel")
+            if any(row["title"] == "Kestrel Local Import Audit" for row in menu["rows"]):
+                raise RuntimeError("Personal extension listed in the secondary profile")
+            if Fixture.actions:
+                raise RuntimeError("Personal extension responded in the secondary profile")
+        finally:
+            self.quit()
+            self.launch()
+        self.open_fixture()
+        self.wait(lambda: self.has_text("Origin active"), "personal worker restored")
+        start = len(Fixture.actions)
+        run("open", "-a", str(self.app), address)
+        self.wait(lambda: self.has_text("Window isolation", "Origin active"), "personal profile control")
+        reports = Fixture.actions[start:]
+        if (len(reports) != 1 or reports[0]["kind"] != "ready" or
+                reports[0]["id"] != extension_id or not reports[0]["previous"]):
+            raise RuntimeError("Personal extension or its saved state changed across profiles")
+        popup(reports[0], stage="personal-return")
+        self.record("MV3 signed profile isolation passed")
+
     def test_action_tabs(self, expected):
         def ready(badge):
             return next((row for row in reversed(Fixture.actions)
@@ -1060,6 +1101,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         popup(original, stage="window-closed")
         self.record("MV3 same-URL windows passed", original=original, other=other)
 
+        start = len(Fixture.actions)
+        self.probe("menu_select", "File|Reopen Closed Window")
+        self.wait(lambda: len(Fixture.actions) > start, "reopened document content script")
+        self.wait(lambda: self.has_text("Origin active"), "reopened document rendered")
+        restored = Fixture.actions[start:]
+        if (len(restored) != 1 or restored[0]["kind"] != "ready" or restored[0]["id"] != first["id"]
+                or restored[0]["tabId"] in (other["tabId"], original["tabId"])
+                or restored[0]["windowId"] in (other["windowId"], original["windowId"])):
+            raise RuntimeError("Reopening reused a stale target or replayed a popup")
+        popup(restored[0], stage="reopened")
+        self.probe("close-document")
+        retire(restored[0])
+        self.wait(lambda: self.url in self.probe("fields", "Address bar"), "source after second close")
+        popup(original, stage="reopened-closed")
+        self.record("MV3 window reopen passed")
+
         def created(badge, since):
             rows = [r for r in Fixture.actions[since:] if r["kind"] == "ready" and r["badge"] == badge]
             if len(rows) != 1 or rows[0]["tabId"] in retired or rows[0]["id"] != first["id"]:
@@ -1097,6 +1154,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         verify_lifecycles(retired, events)
         self.record("MV3 split, preview, move and close passed", closed=retired)
         self.test_action_isolation(first["id"], popup)
+        if expected:
+            # Chrome IDs are scoped to one running browser.
+            retired.clear()
+            self.test_signed_profiles(expected, popup)
         if errors:
             raise RuntimeError("; ".join(errors))
         self.record("MV3 editor and address shortcuts passed")

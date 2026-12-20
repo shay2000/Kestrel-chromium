@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Signed profile checkpoint
+
+Replay Signed Migration and inspect MV3 window reopen passed, MV3 signed profile isolation passed and the five retired targets. Compare the same loopback page in the secondary profile and after returning to Personal. A Swift regression holds an actual pending action across window undo.
+
 ## Workspace dots
 
 [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560) at `d62ee32` passed with app code from `1b1dbb4`. [Screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560/artifacts/17375623894) and logs confirm both dot clicks, drag, horizontal scroll, stopping at the first workspace and keyboard switching. Home and Projects expose distinct 18 × 26 point accessibility targets. Keep each context menu on its own dot. A shared context menu previously made Home’s click target span the row.
