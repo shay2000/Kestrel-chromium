@@ -6,6 +6,17 @@ import AppKit
 
 @MainActor
 final class BrowserShortcutTests: XCTestCase {
+    func testExtensionActionsYieldToFixedAndCustomCommands() {
+        withSettings { settings, _ in
+            for key in ["r", "q", "y", "z", "n", "v", "t", "a", "o"] {
+                XCTAssertFalse(settings.allowsExtensionAction(key: key), key)
+            }
+            XCTAssertTrue(settings.allowsExtensionAction(key: "k"))
+            XCTAssertNil(settings.setShortcut(.init(key: "k", modifiers: ["command", "shift"]), for: .assistant))
+            XCTAssertFalse(settings.allowsExtensionAction(key: "k"))
+        }
+    }
+
     func testHistoryUsesStandardBracketsAndKeepsCustomBindings() {
         withSettings { settings, defaults in
             XCTAssertEqual(settings.shortcut(for: .back), AssistantSidebarShortcut(key: "[", modifiers: ["command"]))

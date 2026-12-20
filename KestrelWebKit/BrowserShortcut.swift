@@ -83,7 +83,14 @@ extension AppSettings {
         return fallback
     }
 
-    func shortcutError(_ shortcut: AssistantSidebarShortcut, for command: BrowserCommand) -> String? {
+    func allowsExtensionAction(key: String) -> Bool {
+        // Reader, Log Out and the Stickies service are outside BrowserCommand.
+        guard !["r", "q", "y"].contains(key.lowercased()) else { return false }
+        let binding = AssistantSidebarShortcut(key: key, modifiers: ["command", "shift"])
+        return shortcutError(binding, for: nil) == nil
+    }
+
+    func shortcutError(_ shortcut: AssistantSidebarShortcut, for command: BrowserCommand?) -> String? {
         guard shortcut.isValid else { return "Include Command, Option or Control with one key." }
         let flags = Set(shortcut.modifiers)
         if flags == ["command"], ["q", "h", "m", "n", ",", "x", "c", "v", "a", "z", "b", "i", "u", "\r"].contains(shortcut.key.lowercased()) {
@@ -246,9 +253,7 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                    let key = event.charactersIgnoringModifiers?.lowercased(),
                    let action = ChromiumInstalledExtensions.shared.actions.first(where: { $0.commandShiftKey == key }),
                    self.tabs.canShowExtensionActions(for: self.tabs.selectedID) {
-                    let binding = AssistantSidebarShortcut(key: key, modifiers: ["command", "shift"])
-                    if self.settings.shortcutError(binding, for: .assistant) == nil,
-                       self.settings.shortcut(for: .assistant)?.matches(binding) != true {
+                    if self.settings.allowsExtensionAction(key: key) {
                         if !event.isARepeat { self.tabs.showExtensionAction(action.id) }
                         return nil
                     }
