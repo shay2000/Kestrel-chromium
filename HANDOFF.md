@@ -4,11 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next task · UI polish
 
-[Desktop shelf](https://github.com/shay2000/Kestrel-chromium/actions/runs/50572733115) passed at `d62b8ae` after the native More fix in `7475061`. Escape restored the trigger and Space reopened its menu. The final bookmark stayed focused through 1440 × 960 → 1650 × 1010, ending 8 pt before More in both frames. Native ordinary full screen passed at 1920 × 1200. Keep laptop and narrow checks paused.
+The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884) passed at `ecbaa44` with the native More button from `7475061`. Escape restored focus, Space reopened the menu and Return loaded one destination exactly once. The last bookmark stayed focused during desktop resize. Ordinary and Incognito windows reached native full screen at 1920 × 1200. The private marker was absent in 1,290 files. [Screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884/artifacts/17344884900) include the rail, Assistant draft during both panel drags, floating search, light and dark splits and private tabs. [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50574194564) passed separately.
 
-[Section D](docs/roadmap/124.md#d-review-the-rest-of-the-window) run 50572797325 reached the loaded fixture, sidebar and Assistant with a typed draft. Its full-screen focus check rejected the floating editor. Repeat `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` with the separate document check. Inspect desktop_chrome_passed and Kestrel-settings screenshots.
+Start with the [remaining desktop checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026). Extend `desktop_chrome_checks` to verify an ordinary address draft across a tab switch and return. Then check mid-slide reversals, Reduce Motion and focus when More disappears. Keep narrow and laptop tests paused. Physical frame pacing remains open.
 
-Run 50573517215 verified exactly one request for the selected menu item. Both 50573434619 and 50573517215 reached an unequal split but could not access the auto-hidden menu. 50574068983 passed both split appearances with a divider drag. Run 50574163604 passed the shelf but OCR misread the draft and the private capture showed Finder. 50574721422 passed both panel drags, draft, split and Incognito checks. It captured the selected site before first paint. Repeat with the bounded screenshot wait, keeping the exactly-one-request assertion. The Settings panel run 50574194564 passed.
+Push the checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings` and the workflow log. Keep the bounded screenshot wait for first paint. Never repeat the bookmark activation to retry a screenshot.
 
 ## R5 and privacy · 19 December 2026
 
