@@ -34,3 +34,11 @@ class ExtensionIdentityTests(unittest.TestCase):
         removed = dict(self.popup, events=[["removed", 10, 20]])
         with self.assertRaises(RuntimeError):
             audit.verify_popup(self.page, [removed], set())
+
+    def test_lifecycle_requires_order_and_stable_window_until_removal(self):
+        events = [[event, 10, 20] for event in ("created", "activated", "loading", "complete", "removed")]
+        audit.verify_lifecycles({10: 20}, events + [["created", 11, 21]])
+        for invalid in (events[1:], events[:-1], events[::-1], events + events,
+                        events[:-1] + [["removed", 10, 21]]):
+            with self.subTest(events=invalid), self.assertRaises(RuntimeError):
+                audit.verify_lifecycles({10: 20}, invalid)

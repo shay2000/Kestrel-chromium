@@ -49,6 +49,15 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
 
 
+def verify_lifecycles(retired, events):
+    """Only check pages opened after worker startup, when listeners are installed."""
+    for tab, window in retired.items():
+        history = [(kind, owner) for kind, target, owner in events if target == tab]
+        expected = [(kind, window) for kind in ("created", "activated", "loading", "complete", "removed")]
+        if history != expected:
+            raise RuntimeError(f"Unexpected native lifecycle for tab {tab} in window {window}: {history}")
+
+
 def verify_popup(page, reports, retired):
     """Compare a fresh Chrome query to the original worker report, never the URL."""
     if len(reports) != 1 or reports[0].get("kind") != "popup":
@@ -58,7 +67,7 @@ def verify_popup(page, reports, retired):
     events = current.pop("events", [])
     if current != dict(page, kind="popup") or page["tabId"] not in live:
         raise RuntimeError("Popup reached the wrong native tab or window")
-    if retired.intersection(live):
+    if set(retired).intersection(live):
         raise RuntimeError("Closed tab still queryable")
     if any(kind == "removed" and tab == page["tabId"] for kind, tab, _ in events):
         raise RuntimeError("Popup reached an already removed native tab")
@@ -947,7 +956,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             return next((row for row in reversed(Fixture.actions)
                          if row["kind"] == "ready" and row["badge"] == badge), None)
 
-        retired = set()
+        retired = {}
+
+        def retire(page):
+            retired[page["tabId"]] = page["windowId"]
 
         def popup(page, shortcut=False, stage="action"):
             start = len(Fixture.actions)
@@ -976,6 +988,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             self.record("MV3 popup target", stage=stage, active=current, live=live, events=events)
             self.snapshot(f"popup-{page['badge']}-{start}", "Active page " + page["badge"])
             self.key(53)
+            return events
 
         first = ready("A")
         if not first or (expected and first["id"] != expected):
@@ -1042,7 +1055,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             self.wait(lambda: self.url in self.probe("fields", "Address bar"), "transferred page")
             popup(other, stage=f"moved-to-{number}")
         self.probe("close-document")
-        retired.add(other["tabId"])
+        retire(other)
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "initial window restored")
         popup(original, stage="window-closed")
         self.record("MV3 same-URL windows passed", original=original, other=other)
@@ -1065,7 +1078,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                 popup(pane, stage="split-return")
 
         self.test_split(split)
-        retired.add(created("S", start)["tabId"])
+        retire(created("S", start))
         popup(original, stage="split-closed")
 
         start = len(Fixture.actions)
@@ -1073,15 +1086,16 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         def preview(stage):
             nonlocal start
             if stage == "preview-dismiss":
-                retired.add(created("P", start)["tabId"])
+                retire(created("P", start))
                 start = len(Fixture.actions)
             elif stage in ("preview-focused", "preview-full"):
                 popup(created("P", start), shortcut=stage == "preview-focused", stage=stage)
 
         self.test_preview(preview)
-        retired.add(created("P", start)["tabId"])
-        popup(ready("A"), stage="promoted-closed")
-        self.record("MV3 split, preview, move and close passed")
+        retire(created("P", start))
+        events = popup(ready("A"), stage="promoted-closed")
+        verify_lifecycles(retired, events)
+        self.record("MV3 split, preview, move and close passed", closed=retired)
         self.test_action_isolation(first["id"], popup)
         if errors:
             raise RuntimeError("; ".join(errors))
