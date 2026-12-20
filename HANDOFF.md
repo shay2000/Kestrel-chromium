@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Replay Signed with the address editor bridge for registered local Command-Shift-letter actions. Page shortcuts remain native. Check that the popup reports the original tab exactly once.
+
 Everyday 50616004852 passed the full-screen journal. Download history showed the duplicate cancelled after quitting on filename creation. Wait for the exact bytes first. Signed 50615995337 passed the editable shortcut, persisted state and two same-URL windows. The address shortcut did not launch the popup.
 
 Media 50615744645 reported ready and then error before playback. The fixture now waits for a decoded frame and logs pre-playback recording errors separately. Replay Media and check for recording errors.

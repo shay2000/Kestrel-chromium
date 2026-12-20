@@ -31,6 +31,7 @@ struct ChromiumExtensionDescriptor: Identifiable, Equatable, Sendable {
     let iconURL: URL?
     let hasAction: Bool
     let serviceWorker: Bool
+    let commandShiftKey: String?
     let nativeMessaging: NativeMessaging
 
     enum NativeMessaging: String {
@@ -78,15 +79,32 @@ enum ChromiumExtensionCatalog {
     static func read(profile: URL, approvedDirectories: [URL] = [], languages: [String] = Locale.preferredLanguages) throws -> [ChromiumExtensionDescriptor] {
         let files = preferenceFiles(in: profile)
         var settings: [String: Any] = [:]
+        var commands: [String: Any] = [:]
         var found = false
         for file in files where FileManager.default.fileExists(atPath: file.path) {
             found = true
             guard let document = json(file, limit: 32 * 1024 * 1024) else { throw ReadError.unreadablePreferences }
+            if let bindings = (document["extensions"] as? [String: Any])?["commands"] as? [String: Any] {
+                commands.merge(bindings) { _, newer in newer }
+            }
             if let values = (document["extensions"] as? [String: Any])?["settings"] as? [String: Any] {
                 settings.merge(values) { _, newer in newer }
             }
         }
         guard found else { return [] }
+        // Only Chromium's active local bindings count. A manifest suggestion
+        // can be unassigned, remapped, global or owned by another extension.
+        var keys: [String: [String]] = [:]
+        let prefix = "mac:Command+Shift+"
+        for (binding, value) in commands where binding.hasPrefix(prefix) {
+            let key = binding.dropFirst(prefix.count)
+            guard key.utf8.count == 1, let byte = key.utf8.first, (65...90).contains(byte),
+                  let command = value as? [String: Any],
+                  command["command_name"] as? String == "_execute_action",
+                  command["global"] as? Bool == false,
+                  let id = command["extension"] as? String, validID(id) else { continue }
+            keys[id, default: []].append(key.lowercased())
+        }
         let managed = profile.appendingPathComponent("Extensions", isDirectory: true).resolvingSymlinksInPath()
         let approved = Set(approvedDirectories.map { $0.standardizedFileURL.resolvingSymlinksInPath().path })
         return settings.keys.sorted().prefix(512).compactMap { id in
@@ -109,6 +127,7 @@ enum ChromiumExtensionCatalog {
             return ChromiumExtensionDescriptor(id: id, name: name, version: version, directory: directory,
                 iconURL: icon(action?["default_icon"] ?? manifest["icons"], directory: directory),
                 hasAction: action != nil, serviceWorker: worker?.isEmpty == false,
+                commandShiftKey: action != nil && keys[id]?.count == 1 ? keys[id]?.first : nil,
                 nativeMessaging: required ? .required : (optional ? .optional : .none))
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

@@ -235,6 +235,25 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                 }
                 #endif
                 guard BrowserWindowFocus.keyboardOwner === window, window.attachedSheet == nil else { return event }
+                #if canImport(CefSwiftUI)
+                // Chromium already handles page events. Bridge only an ordinary
+                // address field editor, leaving composition and browser commands alone.
+                if event.modifierFlags.intersection([.command, .option, .control, .shift]) == [.command, .shift],
+                   let editor = window.firstResponder as? NSTextView, !editor.hasMarkedText(),
+                   AddressTextField.Field.fields.allObjects.contains(where: {
+                       $0.window === window && $0.focusTarget != nil && $0.currentEditor() === editor
+                   }),
+                   let key = event.charactersIgnoringModifiers?.lowercased(),
+                   let action = ChromiumInstalledExtensions.shared.actions.first(where: { $0.commandShiftKey == key }),
+                   self.tabs.canShowExtensionActions(for: self.tabs.selectedID) {
+                    let binding = AssistantSidebarShortcut(key: key, modifiers: ["command", "shift"])
+                    if self.settings.shortcutError(binding, for: .assistant) == nil,
+                       self.settings.shortcut(for: .assistant)?.matches(binding) != true {
+                        if !event.isARepeat { self.tabs.showExtensionAction(action.id) }
+                        return nil
+                    }
+                }
+                #endif
                 guard let command = Self.commands.first(where: { command in
                     guard let shortcut = self.settings.shortcut(for: command) else { return false }
                     return shortcut.matches(event: event)

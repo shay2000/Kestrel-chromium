@@ -30,6 +30,27 @@ final class ChromiumExtensionCatalogTests: XCTestCase {
         XCTAssertEqual(result.first?.hasAction, true)
     }
 
+    func testOnlyAssignedLocalActionKeysReachTheEditor() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = String(repeating: "a", count: 32)
+        let directory = root.appendingPathComponent("Extensions/\(id)/1_0")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try write(["name":"Test", "version":"1", "action":[:]], to: directory.appendingPathComponent("manifest.json"))
+        func read(_ key: String, global: Bool = false, command: String = "_execute_action") throws -> String? {
+            let binding: [String: Any] = ["extension":id, "global":global, "command_name":command]
+            let settings = [id:["path":"\(id)/1_0"]]
+            try write(["extensions":["settings":settings, "commands":[key:binding]]], to: root.appendingPathComponent("Preferences"))
+            return try XCTUnwrap(ChromiumExtensionCatalog.read(profile: root).first).commandShiftKey
+        }
+        XCTAssertEqual(try read("mac:Command+Shift+K"), "k")
+        XCTAssertNil(try read("mac:Command+Shift+K", global: true))
+        XCTAssertNil(try read("mac:Command+Shift+K", command: "other"))
+        XCTAssertNil(try read("linux:Command+Shift+K"))
+        XCTAssertNil(try read("mac:Command+Shift+KK"))
+        XCTAssertNil(try read("mac:K"))
+    }
+
     func testWorkerOnlyExtensionDistinguishesOptionalFromRequiredNativeMessaging() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
