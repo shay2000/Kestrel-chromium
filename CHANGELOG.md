@@ -2,6 +2,8 @@
 
 ## Staged for later milestones
 
+- Keep an unfinished address edit in its ordinary tab when switching tabs. The collapsed address still shows the current page. Press Escape in the editor to discard the draft.
+
 - Open site permissions, stored data and time-based deletion for the current profile from Settings → Privacy.
 - Show the requesting origin in permission prompts and reject approvals if the document, selected tab or window no longer matches.
 
