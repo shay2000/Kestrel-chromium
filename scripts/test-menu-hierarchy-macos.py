@@ -3143,12 +3143,26 @@ class MenuAudit:
         # Allow the restored page to attach before moving the document to a Space.
         self.wait(lambda: helper_call(self.helper, self.pid, "count", "Resize tab sidebar")["count"] == 1,
                   "restored sidebar")
-        time.sleep(1)
-        if not helper_call(self.helper, self.pid, "document-fullscreen-state")["full"]:
+        time.sleep(2)
+        def fullscreen():
+            return helper_call(self.helper, self.pid, "document-fullscreen-state")
+
+        initial = fullscreen()
+        record(self.out, self.events, "crowded_start", count=count, **initial)
+        capture_screenshot(self.out / f"screens/kestrel-settings-restore-{count}.jpg", quality=85)
+        if not initial["full"]:
             helper_call(self.helper, self.pid, "set-document-fullscreen", "on")
-        state = self.wait(lambda: (s if (s := helper_call(self.helper, self.pid,
-                          "document-fullscreen-state"))["coversDisplay"] else None),
-                          "crowded rail native full screen")
+        time.sleep(2)
+        self.activate()
+        try:
+            state = self.wait(lambda: (s if (s := fullscreen())["full"] and s["coversDisplay"] else None),
+                              "crowded rail native full screen")
+        except RuntimeError:
+            record(self.out, self.events, "crowded_transition_failed",
+                   alive=process_id(self.executable) == self.pid,
+                   reports=[f.name for f in (Path.home() / "Library/Logs/DiagnosticReports").glob("Kestrel*.ips")])
+            record(self.out, self.events, "crowded_last_state", **fullscreen())
+            raise
         record(self.out, self.events, "crowded_fullscreen", count=count, **state)
         time.sleep(1)
         first, last = (pages[i]["address"][len(origin):] for i in (0, -1))
