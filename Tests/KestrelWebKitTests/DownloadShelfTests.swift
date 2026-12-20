@@ -22,7 +22,7 @@ final class DownloadShelfTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(shelf.entries.first).canRestart)
         shelf.update(transfer, tab: tab, direct: true)
         XCTAssertTrue(try XCTUnwrap(shelf.entries.first).canRestart)
-        shelf.removeInterrupted(transfer.id)
+        shelf.removeInterrupted(try XCTUnwrap(shelf.entries.first).id)
         XCTAssertTrue(shelf.entries.isEmpty)
         transfer.isCanceled = false
         transfer.isInterrupted = false
@@ -33,7 +33,34 @@ final class DownloadShelfTests: XCTestCase {
         try FileManager.default.removeItem(at: file)
         XCTAssertNil(shelf.entries.first?.file)
         XCTAssertEqual(shelf.entries.first?.status, "File unavailable")
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertNil(shelf.entries.first?.file)
+        try FileManager.default.removeItem(at: file)
+        let other = file.appendingPathExtension("target")
+        try Data().write(to: other)
+        defer { try? FileManager.default.removeItem(at: other) }
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: other)
+        XCTAssertNil(shelf.entries.first?.file)
         XCTAssertTrue(shelf.protectedTabs.isEmpty)
+    }
+
+    @MainActor
+    func testOverlappingIDsAndLateProgress() {
+        let shelf = DownloadShelf()
+        let first = UUID(), second = UUID()
+        var update = CefDownload(id: 9, url: nil, receivedBytes: 2, totalBytes: 5,
+                                 isComplete: false, isCanceled: false, fullPath: nil)
+        shelf.update(update, tab: first)
+        shelf.update(update, tab: second)
+        XCTAssertEqual(shelf.protectedTabs, [first, second])
+        update.isComplete = true
+        shelf.update(update, tab: first)
+        update.isComplete = false
+        shelf.update(update, tab: first)
+        XCTAssertEqual(shelf.protectedTabs, [second])
+        shelf.clearFinished()
+        XCTAssertEqual(shelf.entries.map(\.tabID), [second])
     }
 
     @MainActor

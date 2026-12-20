@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
-The user deferred the packaged private-window revocation replay. Keep the narrow and laptop pause. Store run 50614635972 tests the baseline. The new signed Migration fixture checks per-tab badge readback, icon updates, popup routing, keyboard activation and worker storage after restart. Inspect the runner before claiming support. Downloads, navigation and everyday input follow.
+The user deferred the packaged private-window revocation replay. Keep the narrow and laptop pause. Store run 50614635972 tests the baseline. The new signed Migration fixture checks per-tab badge readback, icon updates, popup routing, keyboard activation and worker storage after restart. Inspect the runner before claiming support. Signed Migration 50614802972 is the first action replay. The download shelf now scopes transfer IDs by tab and rejects stale page progress and non-regular file targets. Use `audit_settings=true everyday_only=true` for the new range, retry and SHA-256 audit. Inspect download_requests before claiming a range resume. Navigation and everyday input follow.
 
 ## Desktop UI checkpoint · 20 December 2026
 

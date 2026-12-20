@@ -1215,31 +1215,23 @@ class MenuAudit:
 
     def download_checks(self):
         from loopback_fixture import LoopbackServer
-        import http.server
+        from download_fixture import DownloadFixture, payload
+        import hashlib
         import threading
 
-        allow_retry = threading.Event()
-        class Fixture(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                self.send_response(200)
-                self.send_header("Content-Type", "application/octet-stream")
-                name = "kestrel-cancel.txt" if self.path == "/cancel.txt" else "kestrel-shelf.txt"
-                if self.path == "/retry.txt":
-                    name = "kestrel-retry.txt"
-                if self.path == "/parallel.txt":
-                    name = "kestrel-parallel.txt"
-                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
-                self.send_header("Content-Length", str(8192 * 128))
-                self.end_headers()
-                try:
-                    if self.path == "/retry.txt" and not allow_retry.is_set():
-                        self.wfile.write(b"k" * 8192)
-                        return
-                    for _ in range(128):
-                        self.wfile.write(b"k" * 8192)
-                        time.sleep(0.01 if self.path in ("/parallel.txt", "/retry.txt") else 0.09)
-                except OSError:
-                    pass
+        folder = Path.home() / "Downloads"
+        existing = set(folder.glob("kestrel-*.txt"))
+
+        def verify(path, stage):
+            stem = "kestrel-" + DownloadFixture.names[path]
+            files = [f for f in folder.glob(stem + "*.txt") if f not in existing
+                     and not f.is_symlink() and f.is_file()]
+            if len(files) != 1:
+                raise RuntimeError(f"{stage}: expected one new {stem} file, found {len(files)}")
+            actual = hashlib.sha256(files[0].read_bytes()).hexdigest()
+            if actual != hashlib.sha256(payload(path)).hexdigest():
+                raise RuntimeError(f"Wrong bytes for {stem} after {stage}")
+            record(self.out, self.events, "download_verified", path=path, stage=stage, sha256=actual)
 
         def capture(stage, expected):
             time.sleep(0.7)
@@ -1251,7 +1243,10 @@ class MenuAudit:
                     row.get("AXValue"), row.get("AXTitle"), row.get("AXDescription")) for row in rows):
                 run([str(self.ocr_helper), str(image), expected], timeout=30)
 
-        with LoopbackServer(("127.0.0.1", 0), Fixture) as server:
+        with LoopbackServer(("127.0.0.1", 0), DownloadFixture) as server:
+            server.delay = 0.09
+            server.allow_retry = threading.Event()
+            server.requests = []
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 self.activate()
@@ -1265,6 +1260,7 @@ class MenuAudit:
                 self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"],
                           "completed shelf row", timeout=35)
                 capture("completed", "Reveal")
+                verify("/sample.txt", "pause-resume")
                 self.key(53)
                 receiver = self.out / "file-receiver"
                 run(["swiftc", str(Path(__file__).with_name("macos-file-drop.swift")), "-o", str(receiver)], timeout=60)
@@ -1311,7 +1307,7 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "pointer", "Recent downloads")
                 capture("parallel", "Reveal")
                 capture("interruption", "Retry")
-                allow_retry.set()
+                server.allow_retry.set()
                 helper_call(self.helper, self.pid, "pointer", "Retry")
                 time.sleep(4)
                 capture("retried", "Reveal")
@@ -1328,8 +1324,13 @@ class MenuAudit:
                 helper_call(self.helper, self.pid, "menu_click_path", "Navigate|Downloads…")
                 time.sleep(2.5)
                 capture("history", "kestrel-retry.txt")
+                for path in ("/sample.txt", "/parallel.txt", "/retry.txt"):
+                    verify(path, "relaunch")
+                if set(folder.glob("kestrel-cancel*.txt")) - existing:
+                    raise RuntimeError("Cancelled transfer produced a completed file")
             finally:
                 server.shutdown()
+                record(self.out, self.events, "download_requests", requests=server.requests)
 
     def media_checks(self):
         from loopback_fixture import LoopbackServer
@@ -3365,7 +3366,9 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_SHELF_ONLY") == "true":
+                if os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
+                    checks = [self.download_checks]
+                elif os.getenv("KESTREL_SHELF_ONLY") == "true":
                     def private_windows():
                         self.reading_checks(isolation_only=True)
 

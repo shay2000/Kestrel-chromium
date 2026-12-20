@@ -12,7 +12,11 @@ final class DownloadShelf: ObservableObject {
         let transfer: CefDownload
         var direct = false
         var canRestart: Bool { direct && transfer.isInterrupted && transfer.isCanceled }
-        var id: UInt32 { transfer.id }
+        struct ID: Hashable {
+            let tab: UUID
+            let transfer: UInt32
+        }
+        var id: ID { ID(tab: tabID, transfer: transfer.id) }
         var active: Bool { !transfer.isComplete && !transfer.isCanceled }
         var action: String {
             if transfer.isInterrupted { return "Retry" }
@@ -20,7 +24,8 @@ final class DownloadShelf: ObservableObject {
         }
         var file: URL? {
             guard transfer.isComplete, let file = transfer.fullPath, file.isFileURL,
-                  FileManager.default.fileExists(atPath: file.path) else { return nil }
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+                  attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
             return file
         }
         var name: String { transfer.fullPath?.lastPathComponent ?? transfer.url?.lastPathComponent ?? "Download" }
@@ -42,7 +47,9 @@ final class DownloadShelf: ObservableObject {
     func update(_ transfer: CefDownload, tab: UUID, direct: Bool = false) {
         let row = Entry(tabID: tab, transfer: transfer, direct: direct)
         var next = entries
-        if let index = next.firstIndex(where: { $0.id == transfer.id }) {
+        if let index = next.firstIndex(where: { $0.id == row.id }) {
+            // A late progress callback must not reopen a terminal row.
+            guard next[index].active || !row.active else { return }
             next[index] = row
         } else {
             next.insert(row, at: 0)
@@ -59,7 +66,7 @@ final class DownloadShelf: ObservableObject {
         entries.removeAll { $0.tabID == tab && $0.active }
     }
 
-    func removeInterrupted(_ id: UInt32) { entries.removeAll { $0.id == id && $0.canRestart } }
+    func removeInterrupted(_ id: Entry.ID) { entries.removeAll { $0.id == id && $0.canRestart } }
 
     func clearFinished() { entries.removeAll { !$0.active } }
 }
@@ -124,10 +131,13 @@ struct DownloadShelfButton: View {
                 Button("Retry") { retry(entry) }
             } else if entry.transfer.isInterrupted {
                 Button("Retry…") { open = false; showAll() }
-            } else if let url = entry.file {
+            } else if entry.file != nil {
                 Image(systemName: "doc.fill")
                     .frame(width: 24, height: 28).contentShape(Rectangle())
-                    .onDrag { NSItemProvider(object: url as NSURL) }
+                    .onDrag {
+                        guard let file = entry.file else { return NSItemProvider() }
+                        return NSItemProvider(object: file as NSURL)
+                    }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Drag this file").accessibilityIdentifier("download-file-drag")
                     .help("Drag this file")

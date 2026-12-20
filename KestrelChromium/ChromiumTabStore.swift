@@ -828,7 +828,7 @@ final class TabStore: ObservableObject {
     }
 
     func retryDirectDownload(_ entry: DownloadShelf.Entry) {
-        guard entry.canRestart, downloads.entries.contains(where: { $0.id == entry.id && $0.canRestart }),
+        guard entry.canRestart, downloads.entries.contains(where: { $0.id == entry.id && $0.canRestart && $0.transfer.url == entry.transfer.url }),
               let url = entry.transfer.url else { return }
         // Only an explicit incoming GET can be repeated here. Chromium owns
         // retry decisions for authenticated forms, redirects and page requests.
@@ -845,7 +845,7 @@ final class TabStore: ObservableObject {
         guard entry.active, downloads.entries.contains(where: {
             $0.active && $0.id == entry.id && $0.tabID == entry.tabID
         }) else { return }
-        chromeBrowsers[entry.tabID]?.browser.controlDownload(entry.id, command: command)
+        chromeBrowsers[entry.tabID]?.browser.controlDownload(entry.transfer.id, command: command)
     }
     @Published private(set) var recentlyClosedTabs: [BrowserTab] = []
     @Published private var pageGenerations: [UUID: Int] = [:]
@@ -1703,8 +1703,8 @@ final class TabStore: ObservableObject {
     }
 
     private func bindPageActions(_ view: CefWebViewModel, id: UUID) {
-        view.onDownloadProgress = { [weak self] download in
-            guard let self else { return }
+        view.onDownloadProgress = { [weak self, weak view] download in
+            guard let self, let view, self.webViews[id] === view else { return }
             let direct = self.externalCandidates[id].map { $0 == download.url } ?? false
             self.downloads.update(download, tab: id, direct: direct)
             self.finishExternalDownload(download, in: id)
