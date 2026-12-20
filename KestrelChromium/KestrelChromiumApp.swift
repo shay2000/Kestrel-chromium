@@ -39,6 +39,7 @@ struct KestrelChromiumApp: CefSwiftApp {
 
     @MainActor
     init() {
+        BrowserExtensionHost.removeSupersededOnLaunch()
         CefScriptRunner.shared.installBridge()
         CefPasskeyHandoff.shared.installBridge()
         let importedLegacyChats = BrowserProfile.activeID == nil && LegacyAssistantArchiveMigration.importIfNeeded(

@@ -251,6 +251,10 @@ final class CRXPackageTests: XCTestCase {
         defer { try? host.removeInstalled(path: last.path) }
         XCTAssertTrue(last.disabled)
         XCTAssertFalse(host.installed.contains { $0.path == first.path })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        BrowserExtensionHost.removeSupersededOnLaunch()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: last.path))
         host.toggle(last)
         XCTAssertTrue(BrowserExtensionHost.enabledPaths().contains(last.path))
     }

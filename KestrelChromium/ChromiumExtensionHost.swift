@@ -23,6 +23,7 @@ final class BrowserExtensionHost: ObservableObject {
     static let disabledKey = "kestrel.extensions.disabled.v1"
     static let unavailableKey = "kestrel.extensions.unavailable.v1"
     private static let namesKey = "kestrel.extensions.approvedNames.v1"
+    private static let retiredKey = "kestrel.extensions.superseded.v1"
     private static let signedKey = "kestrel.extensions.signed.v1"
 
     static func enabledPaths(defaults: UserDefaults = BrowserProfile.defaults) -> [String] {
@@ -144,6 +145,37 @@ final class BrowserExtensionHost: ObservableObject {
                 version: manifest?.version, disabled: (BrowserProfile.defaults.stringArray(forKey: Self.disabledKey) ?? []).contains(path))
         }
         unavailable = BrowserProfile.defaults.stringArray(forKey: Self.unavailableKey) ?? []
+    }
+
+    // Chromium may still read files from the previous version until restart.
+    // Only remember the exact managed directory replaced by a signed update.
+    private static func managedFolderNumber(_ folder: URL, root: URL) -> String? {
+        guard UUID(uuidString: folder.lastPathComponent) != nil,
+              folder.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+              (try? root.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false,
+              let attributes = try? FileManager.default.attributesOfItem(atPath: folder.path),
+              attributes[.type] as? FileAttributeType == .typeDirectory,
+              let number = attributes[.systemFileNumber] as? NSNumber else { return nil }
+        return number.stringValue
+    }
+
+    static func removeSupersededOnLaunch() {
+        let defaults = BrowserProfile.defaults
+        guard let retired = defaults.dictionary(forKey: retiredKey) as? [String: String],
+              !retired.isEmpty, let root = try? extensionRoot() else { return }
+        let protected = Set((defaults.stringArray(forKey: approvedPathsKey) ?? [])
+            + (defaults.stringArray(forKey: unavailableKey) ?? []))
+        var retry = [String: String]()
+        for (name, number) in retired {
+            guard let id = UUID(uuidString: name), id.uuidString == name else { continue }
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            guard !protected.contains(folder.path),
+                  managedFolderNumber(folder, root: root) == number else { continue }
+            do { try FileManager.default.removeItem(at: folder) }
+            catch { retry[name] = number }
+        }
+        if retry.isEmpty { defaults.removeObject(forKey: retiredKey) }
+        else { defaults.set(retry, forKey: retiredKey) }
     }
 
     func removeInstalled(path: String) throws {
@@ -271,6 +303,14 @@ final class BrowserExtensionHost: ObservableObject {
             names[destination.path] = String(item.preview.displayName.prefix(128))
             defaults.set(names, forKey: Self.namesKey)
             defaults.set(Array(Set(paths)).sorted(), forKey: Self.approvedPathsKey)
+            if let previous = item.replaces {
+                let folder = URL(fileURLWithPath: previous, isDirectory: true)
+                if let number = Self.managedFolderNumber(folder, root: root) {
+                    var retired = defaults.dictionary(forKey: Self.retiredKey) as? [String: String] ?? [:]
+                    retired[folder.lastPathComponent] = number
+                    defaults.set(retired, forKey: Self.retiredKey)
+                }
+            }
             staged[id] = nil
             try? FileManager.default.removeItem(at: item.snapshotURL)
             refreshInstalled()
