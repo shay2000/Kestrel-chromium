@@ -2850,6 +2850,33 @@ class MenuAudit:
                 self.key(33, "command,shift,option")
                 screen("returned")
                 self.wait(lambda: row("Reading Beta"), "workspace keyboard switch")
+                action("set-fullscreen", "on")
+                self.wait(lambda: helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
+                          "workspace native full screen")
+                time.sleep(1)
+                home, projects = "Workspace: Home", "Workspace: Projects"
+                self.wait(lambda: row(home) and row(projects) and row("Manage workspaces"), "workspace dots")
+                screen("dots-home")
+                action("pointer", projects)
+                self.wait(lambda: not row("Reading Beta") and row(home), "clicked the second dot")
+                screen("dots-projects")
+                self.key(53)
+                x, y = map(float, centre(projects).split(","))
+                action("drag", f"{x},{y},{x+48},{y}")
+                self.wait(lambda: row("Reading Beta"), "drag right to return to Home")
+                action("workspace-scroll", centre(home) + ",80")
+                if not row("Reading Beta"):
+                    raise RuntimeError("Workspace swipe wrapped past the first page")
+                action("workspace-scroll", centre(home) + ",-80")
+                self.wait(lambda: not row("Reading Beta") and row(projects), "horizontal scroll to Projects")
+                self.key(53)
+                action("pointer", home)
+                self.wait(lambda: row("Reading Beta"), "return to original workspace by dot")
+                screen("dots-restored")
+                record(self.out, self.events, "workspace_dots_passed")
+                action("exit-document-fullscreen", "off")
+                self.wait(lambda: not helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
+                          "workspace full screen exited")
                 record(self.out, self.events, "organisation_passed")
             finally:
                 server.shutdown()

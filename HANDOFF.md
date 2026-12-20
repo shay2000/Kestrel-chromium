@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Workspace dots
 
-The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check the Organisation replay and full build before marking verified. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion. Signed 50646072742 passed the private control. Watch 50646936301 for the final lifecycle assertions.
+The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion. Signed 50646072742 passed the private control. Watch 50646936301 for the final lifecycle assertions.
 
 ## Everyday browser checkpoint · 20 December 2026
 

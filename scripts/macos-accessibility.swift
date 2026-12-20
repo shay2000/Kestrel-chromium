@@ -612,6 +612,22 @@ case "resize":
           AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, value) == .success else { fail("Cannot resize the main document") }
 
     output = ["x": position.x, "y": position.y, "width": size.width, "height": size.height]
+case "workspace-scroll":
+    let values = label.split(separator: ",").compactMap { Double($0) }
+    guard values.count == 3, values.allSatisfy({ $0.isFinite }),
+          let bounds = frame(window), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          abs(values[2]) == 80 else { fail("Invalid workspace scroll") }
+    let point = CGPoint(x: values[0], y: values[1])
+    guard bounds.contains(point) else { fail("Workspace scroll outside document") }
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point,
+            mouseButton: .left)?.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.12)
+    guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                              wheel1: 0, wheel2: Int32(values[2]), wheel3: 0) else { fail("No scroll event") }
+    event.location = point
+    event.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.45)
+    output = ["horizontal": values[2]]
 case "scroll-article":
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
           let bounds = frame(window),
