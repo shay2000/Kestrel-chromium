@@ -2372,7 +2372,8 @@ class MenuAudit:
                     # The loopback settings page can still be painting when the
                     # first capture is taken. Retry the same bounded OCR check
                     # rather than accepting an unreadable row.
-                    for attempt in range(6):
+                    delay = 140
+            for attempt in range(6):
                         try:
                             helper_call(self.helper, self.pid, "fixture-image-setting", path)
                             break
@@ -3048,7 +3049,7 @@ class MenuAudit:
         record(self.out, self.events, "shelf_fit_passed", removed=4)
         self.key(53)
 
-    def panel_reversal_checks(self):
+    def panel_reversal_checks(self, mode):
         """Replay both motion paths without writing the runner's accessibility defaults."""
         def probe(action, *args):
             return helper_call(self.helper, self.pid, action, *args)
@@ -3061,67 +3062,69 @@ class MenuAudit:
                         frames[name] = row["frame"]
             return frames if len(frames) == 3 else None
 
-        for mode in ("standard", "reduced"):
-            self.close()
-            if mode == "reduced":
-                seed_kestrel(self.app, self.out, self.shelf_base, shelf_count=4)
-            trace = self.out / f"panels-{mode}.log"
-            flag = "--kestrel-motion-audit" if mode == "standard" else "--kestrel-reduced-motion-audit"
-            self.start([flag], stderr_path=trace)
-            page = self.shelf_base + "/left"
-            run(["open", "-a", str(self.app), page])
-            self.wait(lambda: page in probe("fields", "Address bar"), "active fixture")
-            if not probe("fullscreen-state")["full"]:
-                probe("set-fullscreen", "on")
-            self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "full-screen fixture")
-            time.sleep(1)
-            if not probe("count", "New tab")["count"]:
-                self.key(1, "command,control")
-                time.sleep(0.6)
-            if probe("count", "Assistant message")["count"]:
-                self.key(14, "command")
-                time.sleep(0.6)
+        self.close()
+        if mode == "reduced":
+            seed_kestrel(self.app, self.out, self.shelf_base, shelf_count=4)
+        trace = self.out / f"panels-{mode}.log"
+        flag = "--kestrel-motion-audit" if mode == "standard" else "--kestrel-reduced-motion-audit"
+        self.start([flag], stderr_path=trace)
+        page = self.shelf_base + "/left"
+        run(["open", "-a", str(self.app), page])
+        self.wait(lambda: page in probe("fields", "Address bar"), "active fixture")
+        if not probe("fullscreen-state")["full"]:
+            probe("set-fullscreen", "on")
+        self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "full-screen fixture")
+        time.sleep(1)
+        if not probe("count", "New tab")["count"]:
+            self.key(1, "command,control")
+            time.sleep(0.6)
+        if probe("count", "Assistant message")["count"]:
             self.key(14, "command")
-            self.wait(lambda: probe("focused", "Assistant message")["focused"], "initial composer focus")
-            time.sleep(0.5)
-            baseline = self.wait(positions, "both resize handles and page controls")
-            for panel, code, mods in [("rail", 1, "command,control"), ("assistant", 14, "command")]:
-                # A pair of shortcuts alone cannot prove the panel reversed in flight.
-                for attempt in range(6):
-                    offset = trace.stat().st_size
-                    probe("native-reverse", code, mods)
-                    time.sleep(0.7)
-                    self.wait(lambda: positions() == baseline, "restored " + panel + " and page bounds", timeout=5)
-                    with trace.open("rb") as stream:
-                        stream.seek(offset)
-                        events = re.findall(r"KESTREL_TOGGLE system=(\w+) reduced=(\w+) open=(\w+) fraction=([\d.]+)",
-                                            stream.read().decode(errors="replace"))
-                    reduced = mode == "reduced"
-                    if [(e[1], e[2]) for e in events] != [(str(reduced).lower(), v) for v in ("false", "true")]:
-                        raise RuntimeError(f"Missing {mode} {panel} transitions: {events}")
-                    fractions = [float(e[3]) for e in events]
-                    if reduced and fractions != [0, 1]:
-                        raise RuntimeError(f"Reduce Motion displayed intermediate widths: {fractions}")
-                    if reduced or 0 < fractions[1] < 1:
-                        break
-                else:
-                    raise RuntimeError(f"Did not catch {panel} moving: {events}")
-                if panel == "assistant":
-                    self.wait(lambda: probe("focused", "Assistant message")["focused"], "composer after reversal")
-                record(self.out, self.events, "panel_reversal_passed", panel=panel, mode=mode,
-                       system_reduced=events[-1][0], fractions=fractions, attempts=attempt + 1)
-            capture_screenshot(self.out / f"screens/kestrel-settings-panels-{mode}.jpg", quality=92)
-            probe("set-fullscreen", "off")
-            self.wait(lambda: not probe("fullscreen-state")["full"], "exit panel full screen")
-            # AXFullScreen clears before the Space transition finishes.
-            # Wait for the document to return to the desktop before sending keys.
-            self.wait(lambda: not probe("fullscreen-state")["coversDisplay"], "restored window bounds")
-            time.sleep(1)
-            if mode == "reduced":
-                self.shelf_fit_checks()
-            self.key(12, "command")
-            self.wait(lambda: not process_id(self.executable), "quit panel fixture")
-
+            time.sleep(0.6)
+        self.key(14, "command")
+        self.wait(lambda: probe("focused", "Assistant message")["focused"], "initial composer focus")
+        time.sleep(0.5)
+        baseline = self.wait(positions, "both resize handles and page controls")
+        for panel, code, mods in [("rail", 1, "command,control"), ("assistant", 14, "command")]:
+            # A pair of shortcuts alone cannot prove the panel reversed in flight.
+            delay = 140
+            for attempt in range(6):
+                offset = trace.stat().st_size
+                probe("native-reverse", code, mods, delay)
+                time.sleep(0.7)
+                self.wait(lambda: positions() == baseline, "restored " + panel + " and page bounds", timeout=5)
+                with trace.open("rb") as stream:
+                    stream.seek(offset)
+                    events = re.findall(r"KESTREL_TOGGLE system=(\w+) reduced=(\w+) open=(\w+) fraction=([\d.]+)",
+                                        stream.read().decode(errors="replace"))
+                reduced = mode == "reduced"
+                if [(e[1], e[2]) for e in events] != [(str(reduced).lower(), v) for v in ("false", "true")]:
+                    raise RuntimeError(f"Missing {mode} {panel} transitions: {events}")
+                fractions = [float(e[3]) for e in events]
+                if reduced and fractions != [0, 1]:
+                    raise RuntimeError(f"Reduce Motion displayed intermediate widths: {fractions}")
+                if reduced or 0 < fractions[1] < 1:
+                    break
+                # Adjust for time spent dispatching the first shortcut before
+                # the first display tick. Never accept a settled endpoint.
+                delay = min(300, delay + 40) if fractions[1] == 1 else max(60, delay - 30)
+            else:
+                raise RuntimeError(f"Did not catch {panel} moving: {events}")
+            if panel == "assistant":
+                self.wait(lambda: probe("focused", "Assistant message")["focused"], "composer after reversal")
+            record(self.out, self.events, "panel_reversal_passed", panel=panel, mode=mode,
+                   system_reduced=events[-1][0], fractions=fractions, delay_ms=delay, attempts=attempt + 1)
+        capture_screenshot(self.out / f"screens/kestrel-settings-panels-{mode}.jpg", quality=92)
+        probe("set-fullscreen", "off")
+        self.wait(lambda: not probe("fullscreen-state")["full"], "exit panel full screen")
+        # AXFullScreen clears before the Space transition finishes.
+        # Wait for the document to return to the desktop before sending keys.
+        self.wait(lambda: not probe("fullscreen-state")["coversDisplay"], "restored window bounds")
+        time.sleep(1)
+        if mode == "reduced":
+            self.shelf_fit_checks()
+        self.key(12, "command")
+        self.wait(lambda: not process_id(self.executable), "quit panel fixture")
     def desktop_chrome_checks(self):
         """Review the loaded page, rail, Assistant and split without leaving native full screen."""
         def probe(action, *args):
@@ -3276,7 +3279,9 @@ class MenuAudit:
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_SHELF_ONLY") == "true":
                     checks = [self.shelf_checks, self.desktop_chrome_checks,
-                              lambda: self.reading_checks(isolation_only=True), self.panel_reversal_checks]
+                              lambda: self.reading_checks(isolation_only=True),
+                              lambda: self.panel_reversal_checks("standard"),
+                              lambda: self.panel_reversal_checks("reduced")]
                 elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
