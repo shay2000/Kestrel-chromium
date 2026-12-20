@@ -3025,6 +3025,34 @@ class MenuAudit:
             probe("set-fullscreen", "on")
         self.wait(lambda: probe("document-fullscreen-state")["coversDisplay"], "loaded full screen")
         capture("page", "Harbour")
+
+        def address():
+            return probe("fields", "Address bar")
+
+        def edit_address(expected):
+            self.key(37, "command")
+            self.wait(lambda: probe("focused", "Address bar")["focused"], "editing address")
+            self.wait(lambda: expected in address(), "address editor contains " + expected, timeout=5)
+
+        draft_url = base + "/unsent-draft"
+        edit_address(base + "/left")
+        self.key(0, "command")
+        probe("native-key", draft_url)
+        self.wait(lambda: draft_url in address(), "typed address draft")
+        self.key(123, "command,option")
+        self.wait(lambda: base + "/bookmark/1" in address(), "previous tab address")
+        edit_address(base + "/bookmark/1")
+        if draft_url in address():
+            raise RuntimeError("Unsent address exposed in the other tab")
+        self.key(53)
+        self.key(124, "command,option")
+        self.wait(lambda: base + "/left" in address(), "committed URL after return")
+        edit_address(draft_url)
+        self.key(53)
+        self.wait(lambda: base + "/left" in address(), "Escape restored committed address")
+        edit_address(base + "/left")
+        self.key(53)
+        record(self.out, self.events, "address_draft_passed")
         self.key(1, "command,control")
         self.wait(lambda: not frame("New tab"), "rail hidden")
         capture("rail-hidden", "Harbour")
