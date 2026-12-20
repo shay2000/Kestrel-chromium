@@ -2857,7 +2857,7 @@ class MenuAudit:
                 home, projects = "Workspace: Home", "Workspace: Projects"
                 self.wait(lambda: row(home) and row(projects) and row("Manage workspaces"), "workspace dots")
                 screen("dots-home")
-                action("pointer", projects)
+                record(self.out, self.events, "workspace_click", **action("pointer", projects))
                 self.wait(lambda: not row("Reading Beta") and row(home), "clicked the second dot")
                 screen("dots-projects")
                 self.key(53)
@@ -2869,8 +2869,10 @@ class MenuAudit:
                     raise RuntimeError("Workspace swipe wrapped past the first page")
                 action("workspace-scroll", centre(home) + ",-80")
                 self.wait(lambda: not row("Reading Beta") and row(projects), "horizontal scroll to Projects")
+                screen("dots-scrolled")
                 self.key(53)
-                action("pointer", home)
+                screen("dots-before-return")
+                record(self.out, self.events, "workspace_click", **action("pointer", home))
                 self.wait(lambda: row("Reading Beta"), "return to original workspace by dot")
                 screen("dots-restored")
                 record(self.out, self.events, "workspace_dots_passed")
@@ -3038,11 +3040,15 @@ class MenuAudit:
                  for i in range(count)]
         session = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
         fixture = self.out / "crowded.plist"
+        # A previous workspace can otherwise override the seeded Home session.
         fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": True, "Kestrel.tabs.pinned.v1": b"[]",
+                                           "kestrel.workspaces.v1": b"",
                                            "kestrel.tabs.session.v1": json.dumps(session).encode()}))
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
         self.start()
-        helper_call(self.helper, self.pid, "resize", "700,520")
+        helper_call(self.helper, self.pid, "set-fullscreen", "on")
+        self.wait(lambda: helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
+                  "crowded rail native full screen")
         time.sleep(1)
         self.key(25, "command,control")
         time.sleep(1.5)

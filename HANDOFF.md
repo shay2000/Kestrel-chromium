@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Workspace dots
 
-The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion.
+The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Organisation 50647529361 passed click into Projects, drag back and horizontal scroll, then missed the Home click. The next replay records the two click locations and seeds the crowded rail independently in native full screen. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion.
 
 ## Everyday browser checkpoint · 20 December 2026
 
