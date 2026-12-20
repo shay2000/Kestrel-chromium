@@ -3349,8 +3349,15 @@ private struct AttachmentMenuButton: NSViewRepresentable {
         var control: AttachmentMenuButton?
         override var acceptsFirstResponder: Bool { true }
 
+        override var focusRingMaskBounds: NSRect { bounds }
+        override func drawFocusRingMask() { NSBezierPath(ovalIn: bounds).fill() }
+
         override func keyDown(with event: NSEvent) {
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+            if event.keyCode == 49, flags.isEmpty {
+                if !event.isARepeat { presentMenu() }
+                return
+            }
             if event.keyCode == 48, flags.isEmpty || flags == .shift,
                control?.moveFocus(flags == .shift) == true { return }
             super.keyDown(with: event)
@@ -3401,6 +3408,7 @@ private struct AttachmentMenuButton: NSViewRepresentable {
         let button = Trigger(frame: .zero)
         button.title = ""
         button.isBordered = false
+        button.focusRingType = .exterior
         button.setAccessibilityLabel("Attach a file or tab")
         button.toolTip = "Attach a file or choose an open tab"
         button.target = button

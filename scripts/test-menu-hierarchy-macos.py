@@ -3036,19 +3036,24 @@ class MenuAudit:
         record(self.out, self.events, "overlay_tab_sequence", sequence=[chip(i) for i in range(1, 5)])
         shot("keyboard")
         attachment = "Attach a file or tab"
+
+        def cancel_attachment_menu(stage):
+            time.sleep(0.7)
+            try:
+                run([str(self.ocr_helper), str(shot(stage)), "Choose a file", "Open tabs"])
+            finally:
+                self.key(53)
+            self.wait(lambda: focused(attachment), "attachment menu cancellation", timeout=4)
+
         try:
             for index in (3, 2, 1):
                 tab_to(chip(index), reverse=True)
             shot("reverse")
             record(self.out, self.events, "overlay_reverse_passed")
             tab_to(attachment, reverse=True)
+            shot("paperclip")
             self.key(49)
-            time.sleep(0.5)
-            try:
-                run([str(self.ocr_helper), str(shot("attachments")), "Choose a file"])
-            finally:
-                self.key(53)
-            self.wait(lambda: focused(attachment), "attachment menu cancellation", timeout=4)
+            cancel_attachment_menu("attachments")
             tab_to(chip(1))
             record(self.out, self.events, "overlay_attachment_passed")
         except RuntimeError as error:
@@ -3060,6 +3065,8 @@ class MenuAudit:
                            focused=row["AXFocused"], frame=row.get("frame"))
             self.errors.append("Shelf keyboard access: " + str(error))
 
+        probe("pointer", attachment)
+        cancel_attachment_menu("attachments-pointer")
         probe("pointer", more)
         time.sleep(0.5)
         self.key(53)
