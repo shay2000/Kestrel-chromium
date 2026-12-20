@@ -886,6 +886,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             raise RuntimeError("Disabled content script was still active after restart")
 
         if os.environ.get("KESTREL_SIGNED_IMPORT") == "true":
+            if self.count(self.toolbar_label):
+                raise RuntimeError("Disabled action remained pinned on restart")
             self.test_uninstall()
 
     def test_uninstall(self):
@@ -1089,6 +1091,32 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         popup(reports[0], stage="personal-return")
         self.record("MV3 signed profile isolation passed")
 
+    toolbar_label = "Open Kestrel Local Import Audit toolbar extension"
+
+    def pin_audit_action(self):
+        self.probe("menu_select", "Extensions|Show Extensions")
+        time.sleep(1)
+        self.snapshot("badge-list")
+        self.wait(lambda: self.count("Pin Kestrel Local Import Audit") == 1, "native pin available")
+        self.click("Pin Kestrel Local Import Audit")
+        time.sleep(1)
+        self.key(53)
+        self.wait(lambda: self.count(self.toolbar_label) == 1, "pinned toolbar shortcut visible")
+
+    def capture_badge(self, stage, page):
+        # The worker's API result cannot by itself prove the toolbar rendered it.
+        time.sleep(1)
+        rows = [row for row in self.probe("layout") if row.get("onscreen") and
+                self.toolbar_label in (row["AXTitle"], row["AXDescription"])]
+        self.snapshot("badge-" + stage)
+        if len(rows) != 1:
+            raise RuntimeError("Expected one visible pinned action at " + stage)
+        value = rows[0]["AXValue"]
+        self.record("MV3 toolbar badge", stage=stage, expected=page["badge"], tab=page["tabId"],
+                    value=value, frame=rows[0]["frame"])
+        if value and value != page["badge"]:
+            raise RuntimeError("Toolbar exposed a stale badge at " + stage)
+
     def test_action_tabs(self, expected):
         def ready(badge):
             return next((row for row in reversed(Fixture.actions)
@@ -1137,12 +1165,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         first = ready("A")
         if not first or (expected and first["id"] != expected):
             raise RuntimeError("Missing worker identity or wrong signed ID")
+        if expected:
+            self.pin_audit_action()
+            self.capture_badge("first", first)
         run("open", "-a", str(self.app), self.url + "second")
         self.wait(lambda: ready("B"), "per-tab action badge B")
         second = ready("B")
         if second["tabId"] == first["tabId"] or first["id"] != second["id"]:
             raise RuntimeError("Native extension tab identities collided")
         self.record("MV3 badge readback and icon updates", first=first, second=second)
+        if expected:
+            self.capture_badge("second", second)
         popup(second)
         self.probe("fixture-click")
         self.key(40)
@@ -1157,6 +1190,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             errors.append("missing editor text after action")
         self.key(123, "command,control,option")
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "original action tab")
+        if expected:
+            self.capture_badge("return", first)
         popup(first)
         self.key(37, "command,control")
         self.wait(lambda: self.probe("focused", "Address bar")["focused"], "editing before action")

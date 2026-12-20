@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Preview preparation
 
+Signed Migration now captures badge-first, badge-second and badge-return. Inspect the toolbar crops before claiming visible badges. Empty accessibility values remain unverified.
+
 Target the existing 1.2.2 build at `c17424a`. No tag or publication authorised. Recovery 50694542331 failed before launch because the older baseline inherited the current CefSwift media patch. The workflow now builds that baseline in a separate worktree. Check retry 50694653554. Disposable updater 50694545749 passed. The manifest selects the 1.2.2 preview. Use preview-preflight.yml for read-only verification and previous-preview rollback.
 
 ## Performance, websites and extensions
