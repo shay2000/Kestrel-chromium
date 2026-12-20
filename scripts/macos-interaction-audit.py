@@ -885,6 +885,44 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if self.has_text("Origin active"):
             raise RuntimeError("Disabled content script was still active after restart")
 
+        if os.environ.get("KESTREL_SIGNED_IMPORT") == "true":
+            self.test_uninstall()
+
+    def test_uninstall(self):
+        self.probe("menu_select", "Extensions|Extension Settings and Imports…")
+        self.wait(lambda: self.count("Enable") == 1 and self.count("Remove") == 1,
+                  "only disabled fixture available for removal")
+        self.probe("click", "Remove")
+        self.wait(lambda: self.count("Remove") == 0 and self.count("Enable") == 0, "removed import")
+        self.snapshot("removed-extension")
+        self.quit()
+        Fixture.actions.clear()
+        self.launch()
+        run("open", "-a", str(self.app), self.url + "isolation")
+        self.wait(lambda: self.has_text("Window isolation", "No fixture injected"),
+                  "no injection after uninstall")
+        self.probe("fixture-click")
+        self.key(40, "command,shift")
+        time.sleep(2)
+        self.snapshot("removed-restart", "Window isolation", "No fixture injected")
+        menu = self.probe("menu_open_path", "Extensions")
+        self.probe("menu_cancel")
+        if any(row["title"] == "Kestrel Local Import Audit" for row in menu["rows"]) or Fixture.actions:
+            raise RuntimeError("Uninstalled action still listed or active")
+        self.check_installed_versions([])
+        self.record("MV3 uninstall passed", callbacks=len(Fixture.actions), listed=False)
+
+    def check_installed_versions(self, expected):
+        root = Path.home() / "Library/Application Support/Kestrel/ChromiumExtensions"
+        versions = []
+        for path in root.glob("*/manifest.json"):
+            manifest = json.loads(path.read_text())
+            if manifest.get("name") == "__MSG_title__" and (path.parent / "probe.js").is_file():
+                versions.append(manifest["version"])
+        self.record("Managed signed fixture versions", versions=sorted(versions))
+        if sorted(versions) != expected:
+            raise RuntimeError("Unexpected installed fixture versions")
+
     def test_import(self):
         path = self.package()
         signed = os.environ.get("KESTREL_SIGNED_IMPORT") == "true"
@@ -972,11 +1010,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             else:
                 self.click("Cancel")
                 self.wait(lambda: self.count("Approve Import") == 0, "update cancelled")
+            self.check_installed_versions(["1.0.0", "2.0.0"] if approve else ["1.0.0"])
             self.quit()
             self.launch()
             check = "/version-" + stage
             run("open", "-a", str(self.app), self.url.rstrip("/") + check)
             self.wait(lambda: self.has_text("Origin active"), "extension active after update " + stage)
+            self.check_installed_versions(["2.0.0"] if approve else ["1.0.0"])
             reports = [row for row in Fixture.actions if row.get("check") == check]
             self.record("MV3 update observed", stage=stage, reports=reports)
             if (len(reports) != 1 or reports[0]["id"] != expected or not reports[0]["previous"]
