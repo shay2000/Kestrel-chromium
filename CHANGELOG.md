@@ -2,6 +2,9 @@
 
 ## Staged for later milestones
 
+- Warn when an imported extension shares an installed name but lacks a matching verified identity.
+- Build group counts and split membership once per sidebar refresh and omit hidden rows in collapsed groups.
+
 - Switch workspaces using the page dots above Chats or swipe horizontally over the sidebar. Swipes stop at either end. Keyboard shortcuts still wrap.
 - Cancel a delayed extension action if the selected tab, document or owning window changes, even when the destination has the same URL.
 
