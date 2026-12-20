@@ -50,8 +50,20 @@ function record(){
       if(attempts<4) setTimeout(record,300)
       return
     }
-    clearInterval(timer)
-    v.src=URL.createObjectURL(e.data)
+    // A non-empty recording can contain a WebM header without a frame.
+    const source=URL.createObjectURL(e.data)
+    v.onerror=()=>{
+      v.onerror=v.onloadeddata=null
+      URL.revokeObjectURL(source)
+      report('recording-error-'+v.error.code)
+      if(attempts<4) setTimeout(record,300)
+    }
+    v.onloadeddata=()=>{
+      v.onerror=v.onloadeddata=null
+      clearInterval(timer)
+      report('ready')
+    }
+    v.src=source
     document.querySelector('button').onclick = event => {
       if (params.has('manual')) {
         const control = event.target
@@ -67,7 +79,6 @@ function record(){
       }
       return v.paused ? v.play() : v.pause()
     }
-    report('ready')
   }
   recorder.start()
   setTimeout(()=>recorder.stop(),2400)

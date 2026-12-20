@@ -240,6 +240,7 @@ function runFixture(search) {
   })
   runInContext(fixtureScript, world)
   recorders[0].ondataavailable({data: {size: 4}})
+  video.onloadeddata()
   return {
     calls, recorders, documentListeners,
     playing() { (videoListeners.playing || []).forEach(handler => handler()) },
@@ -294,7 +295,7 @@ test('video fixture retries an empty MediaRecorder result before reporting ready
   }
   const world = createContext({
     document, MediaRecorder, URLSearchParams, console,
-    location: {search: '?case=retry'}, URL: {createObjectURL: () => 'blob:fixture'},
+    location: {search: '?case=retry'}, URL: {createObjectURL: () => 'blob:fixture', revokeObjectURL() {}},
     fetch: url => { calls.push(url); return Promise.resolve() },
     setTimeout: handler => { timeouts.push(handler); return timeouts.length },
     setInterval: () => 0, clearInterval() {}, VTTCue: class {}
@@ -304,7 +305,14 @@ test('video fixture retries an empty MediaRecorder result before reporting ready
   while (timeouts.length) timeouts.shift()()
   assert.equal(recorders.length, 2)
   recorders[1].ondataavailable({data: {size: 4}})
-  assert.deepEqual(calls, ['/event/retry/empty', '/event/retry/ready'])
+  assert.deepEqual(calls, ['/event/retry/empty'])
+  video.error = {code: 4}
+  video.onerror()
+  while (timeouts.length) timeouts.shift()()
+  recorders[2].ondataavailable({data: {size: 8}})
+  video.onloadeddata()
+  assert.equal(video.onerror, null)
+  assert.deepEqual(calls, ['/event/retry/empty', '/event/retry/recording-error-4', '/event/retry/ready'])
 })
 test('video fixture keeps manual and fullscreen modes with extra query parameters', () => {
   const fixture = readFileSync(new URL('./fixtures/automatic-video.html', import.meta.url), 'utf8')
@@ -337,6 +345,7 @@ test('video fixture keeps manual and fullscreen modes with extra query parameter
     })
     runInContext(script, world)
     recorders[0].ondataavailable({data: {size: 4}})
+    video.onloadeddata()
     button.onclick({target: button})
     if (expected === 'manual') assert.equal(typeof button.onclick, 'function')
     if (expected === 'fullscreen') assert.equal(fullscreenRequested, true)
