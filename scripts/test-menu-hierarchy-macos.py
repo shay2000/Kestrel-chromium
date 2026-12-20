@@ -2928,7 +2928,7 @@ class MenuAudit:
             def settled():
                 state = probe("fullscreen-state")
                 return state if state["full"] == enabled and (not enabled or state["coversDisplay"]) else None
-            self.key(3, "command,control")
+            probe("set-fullscreen", "on" if enabled else "off")
             return self.wait(settled, f"ordinary full screen {enabled}", timeout=14)
 
         last = "Overflow Bookmark 012"

@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next task · UI polish
 
-Baseline desktop replay 50572257391 uses the original shelf. The new native More button restores the first responder after menu cancellation. Check the new build and repeat before closing this item.
+50572257391 and 50572325584 stopped before the shelf. Ordinary Control-Command-F is assigned to Find. Use AXFullScreen for ordinary windows and keep the private shortcut check. The native More trigger at 7475061 needs hosted verification.
 
 Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` to reproduce focus issues with a disposable profile. Check ordinary_fullscreen_passed, two shelf_focus events and bookmark_shelf_passed. No laptop dispatch.
 

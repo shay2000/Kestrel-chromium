@@ -557,6 +557,13 @@ let matches = nodes.filter { node in
 }
 let output: Any
 switch arguments[2] {
+case "set-fullscreen":
+    guard ["on", "off"].contains(label), let focusedWindow, CFEqual(focusedWindow, window),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+          AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString,
+                                      label == "on" ? kCFBooleanTrue : kCFBooleanFalse) == .success
+    else { fail("Could not change native full-screen state") }
+    output = ["requested": label]
 case "fullscreen-state":
     guard let focusedWindow, CFEqual(focusedWindow, window),
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
