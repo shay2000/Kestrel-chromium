@@ -3128,7 +3128,7 @@ class MenuAudit:
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
         server.loads.clear()
         server.events.clear()
-        origin = f"http://127.0.0.1:{server.server_port}"
+        origin = f"http://rail.test:{server.server_port}"
         pages = [{"id": str(uuid.uuid4()).upper(), "address": origin + "/" + ("long-title-"*15) + f"{count}-{i}"}
                  for i in range(count)]
         session = {"pages": pages, "selected": pages[0]["id"], "sidebar": True, "pairs": []}
@@ -3138,7 +3138,8 @@ class MenuAudit:
                                            "kestrel.workspaces.v1": b"",
                                            "kestrel.tabs.session.v1": json.dumps(session).encode()}))
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
-        self.start()
+        # Session restore excludes literal loopback addresses. Resolve only this fixture locally.
+        self.start(extra_args=("--host-resolver-rules=MAP rail.test 127.0.0.1",))
         # Allow the restored page to attach before moving the document to a Space.
         self.wait(lambda: helper_call(self.helper, self.pid, "count", "Resize tab sidebar")["count"] == 1,
                   "restored sidebar")
