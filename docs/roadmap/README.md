@@ -63,7 +63,7 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Desktop UI | `-f audit_settings=true -f shelf_only=true` | Native full screen, shelf focus, panel handles, split geometry and private isolation |
 | Windows | `-f audit_settings=true -f windows_only=true` | Private windows, live moves, splits and image permissions |
 | Reading | `-f audit_settings=true -f reading_only=true` | Downloads, sessions, history, zoom, PDF and print |
-| Organisation | `-f audit_settings=true -f organisation_only=true` | Groups, workspaces, profiles and crowded rail |
+| Organisation | `-f audit_settings=true -f organisation_only=true` | Groups, full-screen workspace dot clicks and swipes, profiles and crowded rail |
 | Full settings | `-f audit_settings=true` | Upgrade, recovery, sleep, media and settings |
 | Motion | `-f audit_interactions=true` | Kestrel-motion-and-local-import, Kestrel-sidebar-frames and native Store actions |
 | Laptop (paused) | `-f audit_interactions=true -f laptop_only=true` | Actual geometry at each requested size |

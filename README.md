@@ -4,6 +4,8 @@
 
 [1.2.2 Apple Silicon development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363354268) · [Changes](CHANGELOG.md)
 
+**Workspaces** — Click a dot above Chats, drag across the dots, or swipe horizontally over the tab sidebar. The larger colored dot marks your current workspace. Hover over a dot to see its name. Right-click the dots or choose Tabs → Workspaces to create, edit or switch workspaces.
+
 **Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
 
 **Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.

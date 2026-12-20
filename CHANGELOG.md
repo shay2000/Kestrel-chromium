@@ -2,6 +2,9 @@
 
 ## Staged for later milestones
 
+- Switch workspaces using the page dots above Chats or swipe horizontally over the sidebar. Swipes stop at either end. Keyboard shortcuts still wrap.
+- Cancel a delayed extension action if the selected tab, document or owning window changes, even when the destination has the same URL.
+
 - Open Chromium’s keyboard shortcut settings from Extensions. Registered local Command-Shift-letter actions can also run from the address field when the browser and macOS leave the shortcut free.
 - Use numbered download names when a destination already exists or another tab is using it. The shelf ignores stale progress from replaced pages and checks that a completed file still exists before revealing or dragging it.
 - Use Back and Forward shortcuts while a Chromium page has focus. The address editor leaves Return and Escape to active text composition.

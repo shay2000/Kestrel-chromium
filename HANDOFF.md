@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Workspace dots
 
-The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion. Signed 50646072742 passed the private control. Watch 50646936301 for the final lifecycle assertions.
+The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion.
 
 ## Everyday browser checkpoint · 20 December 2026
 
@@ -17,8 +17,8 @@ Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20
 | Files | [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741) at `d1c85c1` passed all four SHA-256 checks after relaunch, including both same-name downloads, plus upload cancellation and one Unicode attachment. HTTP 200 from byte zero was a retry. [Reading](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617857636/artifacts/17363454029) repeated the downloads and passed all 16 reading checks, including PDF, printing and private isolation at 1920 × 1200. The private marker was absent in 1,300 scanned files. |
 | Navigation | [Full-screen journal](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741/artifacts/17363162705) passed mixed-script paste, undo, redirect, Back, Forward, a single POST and scrolling to the end. Chromium 154.0.8037.57 passed `python3 scripts/check-everyday-chromium.py`. Live IME input remains open. |
 | Media | [Media](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617674261/artifacts/17362529918) passed captions, seeking, fullscreen and manual and automatic PiP. The five-second local VP8 clip has 120 frames. Regenerate with `sh scripts/fixtures/make-video.sh`. |
-| In progress | Signed 50645677540 passed. Four retired pages showed created, activated, loading, complete and removed events with stable IDs. The replay now asserts that sequence. Follow-ups 50645916150 and 50646072742 cover the receiver window and private control. The newest fixture also compares the same loopback URL in private and ordinary windows and checks the shortcut while private. The deferred agent check remains separate. The follow-up invalidates pending popup actions after same-URL reload, selection change, owner change or window release. The replay checks both split panes, the reverse move destination and receiver identity. Signed Migration now compares fresh popup IDs, enumerated live tabs and session events across transfers, split, preview and close. Check for `MV3 split, preview, move and close passed` before marking verified. |
-| Next | [Track native extension identity](docs/roadmap/NEXT.md) through split, preview promotion, window transfer and close. |
+| Identity | [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/50646936301) at `52bb7c4` passed all four ordered lifecycles, same-URL transfers, both split panes, preview promotion and private isolation. [Evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/50646936301/artifacts/17375410448). Pending extension actions now expire on document, selection and owner changes. |
+| Next | [Compare ordinary profiles](docs/roadmap/NEXT.md) with the extension installed in only one. |
 
 ## Desktop UI checkpoint · 20 December 2026
 

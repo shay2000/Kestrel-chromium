@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next hosted assignment** — Start at [extension identity](133-137.md#b-preserve-tab-identity). Extend the signed fixture through split, preview promotion and moving a tab to another window. Compare native tab and window IDs before and after each action. Verify closed targets cannot receive the popup. Keep signed native messaging on disposable hosted profiles. See [completed checks](../../HANDOFF.md#everyday-browser-checkpoint--20-december-2026) before repeating earlier work. The packaged private-window agent replay is deferred. Keep narrow and laptop checks paused.
+**Next hosted assignment** — Finish [extension identity across profiles](133-137.md#b-preserve-tab-identity). In a disposable Mac profile, install the signed fixture in one ordinary profile only. Open the same synthetic page in a second ordinary profile. Verify that only the first receives a popup and that closing and reopening a window cannot revive a pending action. Retain the existing private control and never install the native companion on a user system. The packaged private-window agent replay is deferred. Keep narrow and laptop checks paused.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
