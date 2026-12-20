@@ -2,33 +2,18 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Everyday browser checkpoint
+## Everyday browser checkpoint · 20 December 2026
 
-Everyday 50617073734 timed out even after waiting for complete duplicate bytes. CefSwift supplies an explicit path without checking collisions. The ordinary download delegate now selects a free numbered destination and reserves it across windows. Retest and inspect all four checksums.
+Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) and [diagnostic commands](docs/roadmap/README.md). Keep the packaged private-window agent replay deferred and narrow and laptop runs paused.
 
-Media 50616773693 showed a captioned frame but looped several times per second without a stable playback sample. The hosted audit now embeds a fixed 120-frame VP8 file. Recreate with sh scripts/fixtures/make-video.sh.
-
-Everyday now checks cancelling a native upload and selecting a single Unicode file next to an unselected file. Expect upload_passed after journal_passed and four download_verified relaunch events.
-
-Motion 50615747144 passed all interaction scenarios including local import, live pages, preview, recovery and device denial. Its separate Store action step missed the visible Translate footer. The audit now alternates the desktop with an enlarged crop and still requires the genuine options page after a pointer click.
-
-The address binding also yields to Reader, Log Out, Stickies and every configured browser command including Assistant. Replay Signed with the address editor bridge for registered local Command-Shift-letter actions. Page shortcuts remain native. Check that the popup reports the original tab exactly once.
-
-Everyday 50616004852 passed the full-screen journal. Download history showed the duplicate cancelled after quitting on filename creation. Wait for the exact bytes first. Signed 50615995337 passed the editable shortcut, persisted state and two same-URL windows. The address shortcut did not launch the popup.
-
-Media 50615744645 reported ready and then error before playback. The fixture now waits for a decoded frame and logs pre-playback recording errors separately. Replay Media and check for recording errors.
-
-The [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) records Store, Blocking and Consent results. Signed 50615695797 showed the worker running before the Extensions menu listed its action. Retry a missing menu lookup only before selection.
-
-Store 50614635972 passed all four clean installs, persisted IDs, runtime enabled status and rendered/dismissed popups. Media shares the Settings concurrency group and cancelled 50615692947 before the Everyday audit ran. The Everyday group is now separate. Rerun with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f everyday_only=true`.
-
-Signed Migration now repeats activation over an editable page, after restart and across two Kestrel windows at the same URL. Check that both Chromium IDs differ and the original popup still works after closing the second window.
-
-Pinned toolbar actions now use short native AX values only when unambiguous and on the owning tab. Verify the rendered badge separately from chrome.action readback. The Linux control disallowed unpacked extension installation by policy.
-
-The extended Everyday fixture checks duplicate names without Content-Length and clearing finished rows during a live transfer. Check all four post-relaunch digests. Download run 50614959201 passed after relaunch. The retry returned HTTP 200 from byte zero. Signed run 50614802972 passed per-tab A/B worker and popup identity but macOS intercepted Command-Shift-Y. Replay Command-Shift-K. Run 50615115461 reached the review page but Back did not return to the editor. Repeat with navigation in the ordinary-window shortcut handler and a document-specific full-screen exit.
-
-The user deferred the packaged private-window revocation replay. Keep the narrow and laptop pause. Store run 50614635972 tests the baseline. The new signed Migration fixture checks per-tab badge readback, icon updates, popup routing, keyboard activation and worker storage after restart. Inspect the runner before claiming support. Signed Migration 50614802972 is the first action replay. The download shelf now scopes transfer IDs by tab and rejects stale page progress and non-regular file targets. Use `audit_settings=true everyday_only=true` for the new range, retry and SHA-256 audit. Inspect download_requests before claiming a range resume. The Chromium 154 control passed `python3 scripts/check-everyday-chromium.py`. Everyday now exercises redirects, paste, undo, Back/Forward, a single POST and a long article. Verify journal_passed in the Mac log. Marked-text handling still needs a live IME.
+| Check | Current evidence and next step |
+|---|---|
+| Extensions | Store, Blocking and Consent passed. Signed 50615995337 passed editable-page activation, worker persistence and same-URL windows. Verify the new address shortcut with 50617219725. API badge readback alone cannot establish toolbar rendering. |
+| Actions | Motion 50615747144 passed interaction checks. Its separate Translate popup check missed a small visible link. Inspect 50617318388 for a genuine options page after native click. |
+| Files | 50617073734 timed out on duplicate names. Check Everyday 50617822741 and Reading 50617857636 at `d1c85c1` for four distinct post-relaunch SHA-256 results and native upload cancellation in Everyday. A full HTTP 200 from byte zero is a retry. |
+| Navigation | 50616004852 passed the full-screen journal after fixing history keys. Run `python3 scripts/check-everyday-chromium.py` for a Chromium control. Native composition still needs an IME. |
+| Media | 50616773693 looped a short recording too quickly. Check 50617674261 with the local five-second VP8 clip, regenerated by `sh scripts/fixtures/make-video.sh`. |
+| Packaging | Inspect build 50617825104 before updating download links. |
 
 ## Desktop UI checkpoint · 20 December 2026
 
@@ -51,7 +36,7 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612022837) at `cedfa3d` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 692 passes, five skips and zero failures. All 50 local Python tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612022837/artifacts/17361206128).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50615439319) at `b736113` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 694 passes, five skips and zero failures. All 53 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50615439319/artifacts/17362219177).
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 

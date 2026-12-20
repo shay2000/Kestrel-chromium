@@ -2,6 +2,10 @@
 
 ## Staged for later milestones
 
+- Open Chromium’s keyboard shortcut settings from Extensions. Registered local Command-Shift-letter actions can also run from the address field when the browser and macOS leave the shortcut free.
+- Use numbered download names when a destination already exists or another tab is using it. The shelf ignores stale progress from replaced pages and checks that a completed file still exists before revealing or dragging it.
+- Use Back and Forward shortcuts while a Chromium page has focus. The address editor leaves Return and Escape to active text composition.
+
 - Keep an unfinished address edit in its ordinary tab when switching tabs. The collapsed address still shows the current page. Press Escape in the editor to discard the draft.
 - Press Tab in an empty floating search field above a page to reach bookmarks. Shift-Tab moves back through the bookmarks to the paperclip. Space opens its menu and Escape cancels it.
 
