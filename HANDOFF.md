@@ -10,6 +10,8 @@ The same run passed profile separation and 50, 100 and 200 tabs at 1920 × 1200.
 
 ## Everyday browser checkpoint · 20 December 2026
 
+[Mac regression run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207) at `4d02908` passed on macOS 26.7.3 with Xcode 26.6. [Native tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207/artifacts/17378269765) recorded 700 passes, five skips and no failures. Window undo kept the pending extension action invalid. Reviewed [launch, navigation, selection and Store captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655483207/artifacts/17378428777). Local checks at `8ef11e2` passed 60 Python tests and 14 video policy tests. This batch changed tests and documentation only. Keep the verified development DMG below.
+
 Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20-december-2026) and [diagnostic commands](docs/roadmap/README.md). Keep the packaged private-window agent replay deferred and narrow and laptop runs paused.
 
 | Check | Current evidence and next step |
