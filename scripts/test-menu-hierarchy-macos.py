@@ -3011,7 +3011,7 @@ class MenuAudit:
 
         def shot(stage):
             record(self.out, self.events, "shelf_fit", stage=stage, window=probe("window-bounds"))
-            capture_screenshot(self.out / f"screens/kestrel-settings-fit-{stage}.jpg", quality=92)
+            return capture_screenshot(self.out / f"screens/kestrel-settings-fit-{stage}.jpg", quality=92)
 
         probe("resize", "1440,960")
         time.sleep(0.7)
@@ -3024,17 +3024,38 @@ class MenuAudit:
         self.wait(lambda: probe("count", more)["count"], "four bookmarks overflowing")
         shot("initial")
         self.wait(lambda: focused("Address bar"), "floating search ready for keyboard input", timeout=5)
-        sequence = []
-        for _ in range(32):
-            self.key(48)
-            rows = [r for r in probe("layout") if r["AXFocused"] == "1"]
-            sequence.append([r["AXDescription"] or r["AXTitle"] or r["AXRole"] for r in rows])
-            if last in sequence[-1]:
-                break
-        record(self.out, self.events, "overlay_tab_sequence", sequence=sequence)
-        if last not in sequence[-1]:
-            self.errors.append("Tab did not reach the last bookmark in floating search")
+        def chip(index):
+            return f"Overflow Bookmark {index:03d}"
+
+        def tab_to(target, reverse=False):
+            self.key(48, "shift" if reverse else None)
+            self.wait(lambda: focused(target), "keyboard focus on " + target, timeout=4)
+
+        for index in range(1, 5):
+            tab_to(chip(index))
+        record(self.out, self.events, "overlay_tab_sequence", sequence=[chip(i) for i in range(1, 5)])
         shot("keyboard")
+        for index in (3, 2, 1):
+            tab_to(chip(index), reverse=True)
+        shot("reverse")
+        record(self.out, self.events, "overlay_reverse_passed")
+
+        attachment = "Attach a file or tab"
+        try:
+            tab_to(attachment, reverse=True)
+            self.key(49)
+            time.sleep(0.5)
+            try:
+                run([str(self.ocr_helper), str(shot("attachments")), "Choose a file"])
+            finally:
+                self.key(53)
+            self.wait(lambda: focused(attachment), "attachment menu cancellation", timeout=4)
+            tab_to(chip(1))
+            record(self.out, self.events, "overlay_attachment_passed")
+        except RuntimeError as error:
+            shot("attachment-error")
+            self.errors.append("Attachment keyboard access: " + str(error))
+
         probe("pointer", more)
         time.sleep(0.5)
         self.key(53)
@@ -3047,19 +3068,19 @@ class MenuAudit:
             self.wait(lambda: focused(last), "focus after removing More", timeout=5)
         except RuntimeError:
             self.errors.append("Focused More disappeared without handing focus to the last bookmark")
-        for index in range(4, 0, -1):
-            title = f"Overflow Bookmark {index:03d}"
+        # Removing 002 selects its successor. The remaining tail removals
+        # must walk backwards across the gap, then give focus to search.
+        for index, target in [(2, chip(3)), (4, chip(3)), (3, chip(1)), (1, "Address bar")]:
+            title = chip(index)
             probe("context-pointer", title)
             time.sleep(0.4)
             self.key(125)
             self.key(36)
             self.wait(lambda: not probe("count", title)["count"], "removed " + title, timeout=5)
-            previous = f"Overflow Bookmark {index-1:03d}" if index > 1 else "Address bar"
-            record(self.out, self.events, "shelf_removed", index=index)
-            try:
-                self.wait(lambda: focused(previous), "focus moved to " + previous, timeout=5)
-            except RuntimeError:
-                self.errors.append("Missing focus after removal on " + previous)
+            self.wait(lambda: focused(target), "focus moved to " + target, timeout=5)
+            record(self.out, self.events, "shelf_removed", index=index, focused=target)
+            if index == 2:
+                shot("middle")
         shot("empty")
         record(self.out, self.events, "shelf_fit_finished", removed=4)
         self.key(53)
