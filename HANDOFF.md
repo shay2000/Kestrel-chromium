@@ -10,10 +10,10 @@ Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20
 |---|---|
 | Extensions | Store, Blocking and Consent passed. [Signed 50617219725](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617219725) passed both shortcut paths, worker persistence and same-URL windows. API badge readback alone cannot establish toolbar rendering. |
 | Actions | [Motion](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617318388) passed real pages, import, preview and recovery. [Store evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617318388/artifacts/17363336906) confirms Translate opened its own options page after the native click. |
-| Files | [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741) at `d1c85c1` passed all four SHA-256 checks after relaunch, including both same-name downloads, plus upload cancellation and one Unicode attachment. HTTP 200 from byte zero was a retry. Check Reading 50617857636. |
+| Files | [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741) at `d1c85c1` passed all four SHA-256 checks after relaunch, including both same-name downloads, plus upload cancellation and one Unicode attachment. HTTP 200 from byte zero was a retry. [Reading](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617857636/artifacts/17363454029) repeated the downloads and passed all 16 reading checks, including PDF, printing and private isolation at 1920 × 1200. The private marker was absent in 1,300 scanned files. |
 | Navigation | [Full-screen journal](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741/artifacts/17363162705) passed mixed-script paste, undo, redirect, Back, Forward, a single POST and scrolling to the end. Chromium 154.0.8037.57 passed `python3 scripts/check-everyday-chromium.py`. Live IME input remains open. |
 | Media | [Media](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617674261/artifacts/17362529918) passed captions, seeking, fullscreen and manual and automatic PiP. The five-second local VP8 clip has 120 frames. Regenerate with `sh scripts/fixtures/make-video.sh`. |
-| Packaging | Inspect build 50617825104 before updating download links. |
+| Next | [Track native extension identity](docs/roadmap/NEXT.md) through split, preview promotion, window transfer and close. |
 
 ## Desktop UI checkpoint · 20 December 2026
 
@@ -36,7 +36,11 @@ The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50
 
 ## Last verified build
 
-The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50615439319) at `b736113` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 694 passes, five skips and zero failures. All 53 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50615439319/artifacts/17362219177).
+The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104) at `d1c85c1` passed on macOS arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. Swift reported 697 passes, five skips and zero failures. All 53 local Python tests and 14 video tests passed. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363134942).
+
+The [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617825104/artifacts/17363354268) passed [independent checksum and disk image verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/50620309708). SHA-256 `2e29f19856f0181e75632ebec2399baf9d7a6c418ee0b4b4024f334d1c6457bc`.
+
+Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50617825104` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
 
 The UI-shelf commit `41ff8b0` was built locally as a debug `.app` and visually audited on this Mac; it has **no hosted run**. The full local Swift suite reported 694 tests, seven skips and two baseline-only failures, while 50 Python tests passed. See [local evidence](docs/roadmap/124.md#local-mac-verification--19-december-2026).
 
@@ -61,7 +65,3 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 ## Evidence
 
 [R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [R5 Kilo work log](docs/R5_KILO_WORK_LOG_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)
-
-### Download integrity
-
-Use `gh workflow run verify-development-dmg.yml --ref main -f build_run=50617825104` to compare the uploaded DMG with its checksum and verify the disk image without mounting or publishing it. This checks packaging integrity only. Developer ID and notarisation remain open.
