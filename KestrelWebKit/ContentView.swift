@@ -1643,13 +1643,9 @@ struct TabStripView: View {
                                 Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
                             }
                             ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
-                                // A stable one-child shape lets LazyVStack skip offscreen rows
-                                // even when a row also carries its group's header.
-                                VStack(alignment: .leading, spacing: 3) {
-                                    switch item {
-                                    case .tab(let tab, let count): groupedRow(tab, headerCount: count)
-                                    case .split(let split): splitRow(split)
-                                    }
+                                switch item {
+                                case .tab(let tab, let count): groupedRow(tab, headerCount: count)
+                                case .split(let split): splitRow(split)
                                 }
                             }
                         }

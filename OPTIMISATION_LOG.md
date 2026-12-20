@@ -12,6 +12,8 @@
 
 Each size loaded exactly two pages. Switch time starts before the native keyboard helper launches and ends when the visible page reports through loopback after two animation frames. It includes the helper’s 100 ms activation wait. Idle samples cover five seconds after eight seconds settling. One process exited in the 200-tab sample. CPU and wakeups use surviving processes. A single hosted run cannot establish battery impact or physical display latency. These ungrouped tabs measure distant switching and do not isolate the benefit of indexing split and group membership.
 
+[A follow-up experiment](https://github.com/shay2000/Kestrel-chromium/actions/runs/50660644198/artifacts/17380581833) at `68daece` wrapped each lazy sidebar entry in a stack. Median repeat switches took 758.1, 902.4 and 1223.1 ms. The hosted machines differ, so this does not establish causation. Removed the wrapper because none of the three sizes showed an improvement.
+
 ### 1.2.4 B · Hosted sidebar timings · 18 December 2026
 
 The [original run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50204364254) at `6b2a84a` reproduced uneven delivery. The recorded tab hide had only 14 frames across 2.9 seconds. The following runs each start with the paired recording and recorder-off checks. They then replay ten warm opens and ten warm closes per side without recording on the same local fixture. The first transitions are excluded from the warm totals. These are separate hosted Macs with a 60 Hz display limit. System Reduce Motion was enabled. The desktop audit overrides it for the disposable launch.
