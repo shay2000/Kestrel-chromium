@@ -59,12 +59,13 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Name used in guides | Flags for the diagnostics command | What to inspect |
 |---|---|---|
 | Media | `-f audit_settings=true -f media_only=true` | Kestrel-settings, video-events.json and screenshots |
+| Desktop UI | `-f audit_settings=true -f shelf_only=true` | Native full screen, shelf focus, panel handles, split geometry and private isolation |
 | Windows | `-f audit_settings=true -f windows_only=true` | Private windows, live moves, splits and image permissions |
 | Reading | `-f audit_settings=true -f reading_only=true` | Downloads, sessions, history, zoom, PDF and print |
 | Organisation | `-f audit_settings=true -f organisation_only=true` | Groups, workspaces, profiles and crowded rail |
 | Full settings | `-f audit_settings=true` | Upgrade, recovery, sleep, media and settings |
 | Motion | `-f audit_interactions=true` | Kestrel-motion-and-local-import, Kestrel-sidebar-frames and native Store actions |
-| Laptop | `-f audit_interactions=true -f laptop_only=true` | Actual geometry at each requested size |
+| Laptop (paused) | `-f audit_interactions=true -f laptop_only=true` | Actual geometry at each requested size |
 | Migration | `-f audit_interactions=true -f migration_only=true` | Transfer, offline recovery and extension lifecycle |
 | Signed | `-f audit_interactions=true -f signed_import=true` | Signed fixture ID, access and companion |
 | Store | `-f extension_matrix=true` | Kestrel-extension-matrix |
