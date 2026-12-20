@@ -2,17 +2,17 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Next hosted task · Private-window access revocation
+
+Continue [1.2.6 A](docs/roadmap/125-126.md#126-a-revoke-an-in-flight-tool-call). The remaining packaged check combines a suspended synthetic read and pending approval with a real private window switch. Start with `MCPControlTests` and the Windows isolation fixture in `scripts/test-menu-hierarchy-macos.py`. Verify the old grant and proposal cannot resume when returning to ordinary browsing. Keep synthetic page text and endpoint secrets out of logs. Use `audit_clients=true` for the simulated tests and `audit_settings=true` with `windows_only=true` for the packaged app. Run them separately.
+
 ## Desktop UI checkpoint · 20 December 2026
 
-The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268534) passed at `83e4c71`. Both ordinary and private windows reached native full screen at 1920 × 1200. The private marker was absent in 1,258 files. [Review screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268534/artifacts/17348389455). [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50574194564) passed separately.
+The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612101042) at `5dd73b2` passed with app code from `cedfa3d`. Ordinary and private full screen reached 1920 × 1200. The private marker was absent in 1,293 files. Address drafts, both motion modes, split resizing and C2.5 passed. [Screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50612101042/artifacts/17360522814) · [Detailed results](docs/roadmap/124.md#desktop-runner-verification--20-december-2026).
 
-- Ordinary address edits survive tab switching and stay out of the collapsed address label. Escape discards the edit.
-- Both panels reversed in flight, restored the page controls and handles, and passed the reduced-motion replay. The disposable launches left macOS settings untouched.
-- Tab reached bookmarks 001–004 in order above a loaded page. When More disappeared, focus moved to 004. Removing each final bookmark moved focus back one item, then to search. The menu activation still produced one request.
+Shift-Tab now handles the native back-tab character. The paperclip uses an AppKit button with the original file picker and tab-reading callbacks. The test opens and cancels both keyboard and pointer menus without selecting content. Middle removal, tail removal and a single suggestion click passed.
 
-**In progress** — [Run 50611150749](https://github.com/shay2000/Kestrel-chromium/actions/runs/50611150749) at `cedfa3d` passed reverse traversal, keyboard and pointer paperclip access, Escape, middle and tail removal. The full build is 50612022837. Check the new `shelf_suggestion_passed` probe for an intact loopback query, shelf hiding and restoration, and exactly one pointer navigation before closing C2.5. Keep narrow and laptop tests paused. Physical measurements remain open.
-
-Push each checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings`, `result.json` and the workflow log. Expect `address_draft_passed`, four `panel_reversal_passed` events, `overlay_tab_sequence` and `shelf_fit_finished`. Check for zero errors even when the final event is present.
+To repeat, push the checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings`, `result.json` and the workflow log. Expect `shelf_suggestion_passed`, `overlay_reverse_passed`, `overlay_attachment_passed`, four `shelf_removed` events and no errors. Keep narrow and laptop tests paused. Physical display measurements remain open.
 
 ## R5 and privacy · 19 December 2026
 

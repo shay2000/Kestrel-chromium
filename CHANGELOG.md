@@ -3,7 +3,7 @@
 ## Staged for later milestones
 
 - Keep an unfinished address edit in its ordinary tab when switching tabs. The collapsed address still shows the current page. Press Escape in the editor to discard the draft.
-- Press Tab in an empty floating search field above a page to reach bookmarks. The focused bookmark scrolls into view.
+- Press Tab in an empty floating search field above a page to reach bookmarks. Shift-Tab moves back through the bookmarks to the paperclip. Space opens its menu and Escape cancels it.
 
 - Open site permissions, stored data and time-based deletion for the current profile from Settings → Privacy.
 - Show the requesting origin in permission prompts and reject approvals if the document, selected tab or window no longer matches.

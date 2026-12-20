@@ -17,7 +17,7 @@ Start with the [setup, command list and completion checklist](docs/roadmap/READM
 | 1.3.0–1.3.2 | [Release rehearsal, signed updates, private tabs and permissions](docs/roadmap/130-132.md) |
 | 1.3.3–1.3.7 | [Extension compatibility, files, navigation, real sites, accessibility and organisation](docs/roadmap/133-137.md) |
 
-**Next hosted assignment** — The [desktop review](docs/roadmap/124.md#desktop-runner-verification--20-december-2026) passed address draft isolation, panel reversals and focus after More disappears. Continue C2.5 with middle bookmark removal, Shift-Tab and attachment access. Keep narrow and laptop checks paused by user direction. Skip `laptop_only` and `audit_full_menus`.
+**Next hosted assignment** — The [desktop bookmark checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026) passed. Continue [1.2.6 A](docs/roadmap/125-126.md#126-a-revoke-an-in-flight-tool-call) with a suspended synthetic read and pending approval across a packaged Incognito round trip. Keep uploads disabled and narrow and laptop checks paused.
 
 **Physical Mac assignment** — Profile cold and warm tab sidebar transitions using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
 
