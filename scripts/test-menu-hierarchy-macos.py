@@ -3026,14 +3026,21 @@ class MenuAudit:
         self.wait(lambda: frame("New tab"), "rail restored")
         self.key(14, "command")
         self.wait(lambda: probe("focused", "Assistant message")["focused"], "Assistant composer focus")
-        probe("native-key", "Unsent layout draft")
-        capture("assistant", "Harbour", "Unsent layout draft")
+        draft = "Unsent layout draft"
+        probe("native-key", draft)
+
+        def check_draft(stage):
+            capture(stage, "Harbour")
+            if draft not in probe("fields", "Assistant message"):
+                raise RuntimeError("Assistant draft changed at " + stage)
+
+        check_draft("assistant")
         for label, delta in [("Resize assistant sidebar", -70), ("Resize tab sidebar", 60)]:
             handle = self.wait(lambda: frame(label), label)
             x, y = handle["x"] + handle["width"]/2, handle["y"] + handle["height"]/2
             probe("drag", f"{x},{y},{x+delta},{y}")
             self.wait(lambda: abs(frame(label)["x"] - handle["x"] - delta) < 3, label + " moved")
-            capture("wide-" + label.split()[1], "Harbour", "Unsent layout draft")
+            check_draft("wide-" + label.split()[1])
             probe("drag", f"{x+delta},{y},{x},{y}")
             self.wait(lambda: abs(frame(label)["x"] - handle["x"]) < 3, label + " restored")
         self.key(14, "command")
@@ -3065,6 +3072,10 @@ class MenuAudit:
             capture("light-equal", "Harbour", "Orchard")
         finally:
             run(["osascript", "-e", appearance + "set dark mode to " + original])
+        probe("set-fullscreen", "off")
+        self.wait(lambda: not probe("document-fullscreen-state")["full"]
+                  and not probe("document-fullscreen-state")["coversDisplay"], "ordinary desktop restored")
+        time.sleep(1)
         record(self.out, self.events, "desktop_chrome_passed")
 
     def run_audit(self, settings_only=False):

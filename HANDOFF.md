@@ -8,7 +8,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Section D](docs/roadmap/124.md#d-review-the-rest-of-the-window) run 50572797325 reached the loaded fixture, sidebar and Assistant with a typed draft. Its full-screen focus check rejected the floating editor. Repeat `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true` with the separate document check. Inspect desktop_chrome_passed and Kestrel-settings screenshots.
 
-Run 50573517215 verified exactly one request for the selected menu item. Both 50573434619 and 50573517215 reached an unequal split but could not access the auto-hidden menu. Run 50574068983 uses a divider drag to restore equal widths. Run 50574163604 adds live rail and Assistant resizing, cancellation of the removal menu and the existing private full-screen isolation test.
+Run 50573517215 verified exactly one request for the selected menu item. Both 50573434619 and 50573517215 reached an unequal split but could not access the auto-hidden menu. 50574068983 passed both split appearances with a divider drag. Run 50574163604 passed the shelf but OCR misread the draft and the private capture showed Finder. Replay with exact AX text checks and a confirmed full-screen exit before restarting.
 
 ## R5 and privacy · 19 December 2026
 
