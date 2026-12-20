@@ -3053,6 +3053,11 @@ class MenuAudit:
             record(self.out, self.events, "overlay_attachment_passed")
         except RuntimeError as error:
             shot("attachment-error")
+            for row in probe("layout"):
+                if row["AXFocused"] == "1" or attachment in (row["AXDescription"], row["AXTitle"]):
+                    record(self.out, self.events, "attachment_focus_error",
+                           role=row["AXRole"], label=row["AXDescription"] or row["AXTitle"],
+                           focused=row["AXFocused"], frame=row.get("frame"))
             self.errors.append("Shelf keyboard access: " + str(error))
 
         probe("pointer", more)

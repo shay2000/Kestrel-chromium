@@ -3098,6 +3098,7 @@ private struct FloatingNewTabSearch: View {
         .fixedSize()
         .modifier(ComposerAccessorySurface(shape: .circle))
         .help("Attach a file or choose an open tab")
+        .focusable(true)
         .focused($attachmentFocused)
         .onKeyPress(keys: [.tab]) { press in
             guard press.modifiers.isEmpty, !hasQuery, let first = bookmarks.first else { return .ignored }
