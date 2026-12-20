@@ -563,11 +563,12 @@ let matches = nodes.filter { node in
 }
 let output: Any
 switch arguments[2] {
-case "set-fullscreen", "exit-document-fullscreen":
+case "set-fullscreen", "set-document-fullscreen", "exit-document-fullscreen":
     // The CEF page can own keyboard focus while its parent is the main document.
     let ownsFocus = focusedWindow.map { CFEqual($0, window) } == true
-    let exitMain = arguments[2] == "exit-document-fullscreen" && label == "off" && main != nil
-    guard ["on", "off"].contains(label), ownsFocus || exitMain,
+    let targetMain = main != nil && (arguments[2] == "set-document-fullscreen"
+        || (arguments[2] == "exit-document-fullscreen" && label == "off"))
+    guard ["on", "off"].contains(label), ownsFocus || targetMain,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
           AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString,
                                       label == "on" ? kCFBooleanTrue : kCFBooleanFalse) == .success

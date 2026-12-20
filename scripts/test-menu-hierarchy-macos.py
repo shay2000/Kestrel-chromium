@@ -3057,9 +3057,11 @@ class MenuAudit:
                   "restored sidebar")
         time.sleep(1)
         if not helper_call(self.helper, self.pid, "document-fullscreen-state")["full"]:
-            self.key(3, "command,control")
-        self.wait(lambda: helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
-                  "crowded rail native full screen")
+            helper_call(self.helper, self.pid, "set-document-fullscreen", "on")
+        state = self.wait(lambda: (s if (s := helper_call(self.helper, self.pid,
+                          "document-fullscreen-state"))["coversDisplay"] else None),
+                          "crowded rail native full screen")
+        record(self.out, self.events, "crowded_fullscreen", count=count, **state)
         time.sleep(1)
         self.key(25, "command,control")
         time.sleep(1.5)

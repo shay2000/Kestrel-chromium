@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Workspace dots
 
-The sidebar uses selectable dots, horizontal wheel gestures and pointer drags across the dots. Organisation 50647529361 passed click into Projects, drag back and horizontal scroll, then missed the Home click. The next replay records the two click locations and seeds the crowded rail independently in native full screen. 50649086293 reported the first dot at x=95 (row midpoint), while the screenshot puts Home at x=86. Keep the drag region separate from individual AX buttons and inspect workspace_return_targets. Check Organisation for workspace_dots_passed, native full-screen screenshots, drag, horizontal scroll, no edge wrap and click return. Full build 50647466217 is running. Preserve the workspace menu, profile label, existing shortcut wraparound and Reduce Motion.
+[Organisation 50650016545](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650016545/artifacts/17376405833) at `1b1dbb4` passed workspace_dots_passed, organisation_passed, profile isolation and the profile menu. Home and Projects have distinct 18 × 26 point AX buttons. Both clicks, horizontal drag, scroll and stopping at the first page passed in native full screen. Inspect the crowded rail rerun with AX full screen. The previous keyboard toggle did not enter full screen. Watch full build 50650021494.
 
 ## Everyday browser checkpoint · 20 December 2026
 
