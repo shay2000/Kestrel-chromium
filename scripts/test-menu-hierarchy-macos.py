@@ -3024,6 +3024,47 @@ class MenuAudit:
         self.wait(lambda: probe("count", more)["count"], "four bookmarks overflowing")
         shot("initial")
         self.wait(lambda: focused("Address bar"), "floating search ready for keyboard input", timeout=5)
+
+        # A matching suggestion must own the click where the shelf used to be.
+        # Use a loopback URL so the draft cannot become a remote search.
+        destination = self.shelf_base + "/bookmark/2"
+
+        def matching_suggestion():
+            if probe("count", more)["count"] or probe("count", last)["count"]:
+                return None
+            for row in probe("layout"):
+                if row["AXRole"] != "AXButton" or not row.get("frame"):
+                    continue
+                for label in (row["AXDescription"], row["AXTitle"]):
+                    if "Overflow Bookmark 002" in label:
+                        return label
+            return None
+
+        probe("native-key", destination)
+        self.wait(matching_suggestion, "suggestion replaced the bookmark shelf", timeout=6)
+        self.wait(lambda: destination in probe("fields", "Address bar"), "intact query")
+        self.key(0, "command")
+        self.key(51)
+        self.wait(lambda: probe("count", more)["count"] and focused("Address bar"),
+                  "clearing query restored More without taking focus")
+        probe("native-key", destination)
+        label = self.wait(matching_suggestion, "matching bookmark result")
+        shot("suggestion")
+        start = len(self.shelf_visits)
+        probe("pointer", label)
+        self.wait(lambda: destination in probe("fields", "Address bar")
+                  and not probe("count", "Attach a file or tab")["count"], "suggestion destination")
+        self.wait(lambda: len(self.shelf_visits) > start, "bookmark suggestion request")
+        time.sleep(0.8)
+        if self.shelf_visits[start:] != ["/bookmark/2"]:
+            raise RuntimeError("Duplicate or incorrect suggestion navigation")
+        shot("destination")
+        self.key(13, "command")
+        self.wait(lambda: self.shelf_base + "/left" in probe("fields", "Address bar"), "original tab")
+        self.key(17, "command")
+        self.wait(lambda: probe("count", more)["count"] and focused("Address bar"), "empty overlay restored")
+        record(self.out, self.events, "shelf_suggestion_passed", opens=1)
+
         def chip(index):
             return f"Overflow Bookmark {index:03d}"
 
