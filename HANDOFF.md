@@ -2,15 +2,17 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Next task · UI polish
+## Desktop UI checkpoint · 20 December 2026
 
-The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884) passed at `ecbaa44` with the native More button from `7475061`. Escape restored focus, Space reopened the menu and Return loaded one destination exactly once. The last bookmark stayed focused during desktop resize. Ordinary and Incognito windows reached native full screen at 1920 × 1200. The private marker was absent in 1,290 files. [Screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50575397884/artifacts/17344884900) include the rail, Assistant draft during both panel drags, floating search, light and dark splits and private tabs. [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50574194564) passed separately.
+The [combined Mac run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268534) passed at `83e4c71`. Both ordinary and private windows reached native full screen at 1920 × 1200. The private marker was absent in 1,258 files. [Review screenshots and logs](https://github.com/shay2000/Kestrel-chromium/actions/runs/50583268534/artifacts/17348389455). [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/50574194564) passed separately.
 
-[Address draft replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50577997959) passed at `ce7ce58`. Control-Command-L revealed the pending edit only on the originating tab. The collapsed toolbar displayed the committed URL and Escape discarded the edit. The private marker was absent from 1,308 files. The [standard motion run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50578633008) caught rail and Assistant at 39% and 82% open. Quit fired during the Space transition. Run 50580270677 passed both motion paths for both panels. Run 50580952969 repeated both passes. Tab did not reach chip 004 over the loaded page. Run 50581829891 passed direct More focus handoff and all four removals. Run 50582606341 traced Tab cycling through the page address bar instead of the overlay chips. Verify the explicit empty-query handoff and chip traversal through overlay_tab_sequence.
+- Ordinary address edits survive tab switching and stay out of the collapsed address label. Escape discards the edit.
+- Both panels reversed in flight, restored the page controls and handles, and passed the reduced-motion replay. The disposable launches left macOS settings untouched.
+- Tab reached bookmarks 001–004 in order above a loaded page. When More disappeared, focus moved to 004. Removing each final bookmark moved focus back one item, then to search. The menu activation still produced one request.
 
-The [remaining desktop checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026) now have hosted probes. Check four `panel_reversal_passed` events, including fractional widths in standard mode, then `shelf_fit_finished` for More disappearing and removal through the last chip. The test overrides only Kestrel's motion path on disposable launches. Keep narrow and laptop tests paused. Physical frame pacing remains open.
+**Next** — Extend `shelf_fit_checks` in `scripts/test-menu-hierarchy-macos.py` to remove a middle bookmark and assert focus lands on the following item. Verify Shift-Tab within the row and access to the attachment control. Use synthetic bookmarks only. Preserve the [existing checks](docs/roadmap/124.md#desktop-runner-verification--20-december-2026). Keep narrow and laptop tests paused. Physical display measurements remain open.
 
-Push the checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings` and the workflow log. Keep the bounded screenshot wait for first paint. Never repeat the bookmark activation to retry a screenshot.
+Push each checkpoint and run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f shelf_only=true`. Inspect `Kestrel-settings`, `result.json` and the workflow log. Expect `address_draft_passed`, four `panel_reversal_passed` events, `overlay_tab_sequence` and `shelf_fit_finished`. Check for zero errors even when the final event is present.
 
 ## R5 and privacy · 19 December 2026
 

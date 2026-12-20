@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Next task · UI polish** — Continue the [desktop review](124.md#desktop-runner-verification--20-december-2026). The ordinary address draft replay passed. Check the motion and shelf results in the handoff before continuing. Keep narrow and laptop tests paused by user direction. Skip `laptop_only` and `audit_full_menus`.
+**Next task · UI polish** — The [desktop review](124.md#desktop-runner-verification--20-december-2026) passed address draft isolation, panel reversals and focus after More disappears. Continue C2.5 with middle bookmark removal, Shift-Tab and attachment access. Keep narrow and laptop checks paused by user direction. Skip `laptop_only` and `audit_full_menus`.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.
 
