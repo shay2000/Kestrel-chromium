@@ -49,11 +49,17 @@ struct BlockerAcceptance {
         Probe.record("site", ["mode":mode,"site":site,"requests":requests,"finished":finished,
             "failed":failed,"blocked":blocked,"bytes":bytes,"status":status,"page":state])
         try Probe.capture(mode + "-" + site)
+        // The documentation sidebar scrolls independently on a wide display.
+        let wheelX = try await Probe.evaluate(page, "Math.floor(innerWidth / 2)") as? Int ?? 400
+        let startY = try await Probe.evaluate(page, "scrollY") as? Double ?? 0
         _ = try await Probe.cdp(page, "Input.dispatchMouseEvent",
-            ["type":"mouseWheel","x":400,"y":310,"deltaX":0,"deltaY":550])
+            ["type":"mouseWheel","x":wheelX,"y":310,"deltaX":0,"deltaY":550])
         await Probe.pause(1)
         let scroll = try await Probe.evaluate(page, "scrollY")
-        Probe.record("scroll", ["mode":mode,"site":site,"y":scroll])
+        Probe.record("scroll", ["mode":mode,"site":site,"x":wheelX,"startY":startY,"y":scroll])
+        guard let endY = scroll as? Double, endY > startY else {
+            throw StoreProbeError(message: "Wheel did not move the main document")
+        }
         guard status == 200, (state["chars"] as? Int ?? 0) > 300,
               (state["links"] as? Int ?? 0) > 5 else {
             throw StoreProbeError(message: "Inspect the rendered page for " + site)
