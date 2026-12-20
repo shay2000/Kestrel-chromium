@@ -79,6 +79,11 @@ header{padding:28px;background:#c7e0ed}main{padding:28px}input{font:inherit}</st
         if self.path in ("/rail", "/popup"):
             title = b"Rail destination" if self.path == "/rail" else b"Popup destination"
             page = page.replace(b"Kestrel Motion Fixture", title).replace(b"Local browser check", title)
+        if self.path == "/second":
+            page += b"""<style>input{position:fixed;top:34vh;left:10%;height:25vh;width:80%}</style>
+<script>document.querySelector('input').oninput = event => {
+  if (event.target.value === "kk") document.querySelector('header').textContent = "Typing preserved";
+};</script>"""
         if self.path == "/recovery":
             if Fixture.offline:
                 self.close_connection = True
@@ -889,7 +894,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             time.sleep(0.5)
             if Fixture.actions[start:] != [dict(page, kind="popup")]:
                 raise RuntimeError("Popup targeted the wrong native tab or fired twice")
-            self.snapshot("popup-" + page["badge"], "Active page " + page["badge"])
+            self.snapshot(f"popup-{page['badge']}-{start}", "Active page " + page["badge"])
             self.key(53)
 
         first = ready("A")
@@ -902,6 +907,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             raise RuntimeError("Native extension tab identities collided")
         self.record("MV3 badge readback and icon updates", first=first, second=second)
         popup(second)
+        self.probe("fixture-click")
+        self.key(40)
+        errors = []
+        try:
+            popup(second, shortcut=True)
+        except RuntimeError as error:
+            self.snapshot("editable-shortcut-failure")
+            errors.append("editable shortcut: " + str(error))
+        self.key(40)
+        if not self.has_text("Typing preserved"):
+            errors.append("missing editor text after action")
         self.key(123, "command,control,option")
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "original action tab")
         popup(first)
@@ -912,9 +928,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         except RuntimeError as error:
             self.snapshot("address-shortcut-failure")
             self.record("Address shortcut failed", detail=str(error))
-            shortcut_error = error
-        else:
-            shortcut_error = None
+            errors.append("address shortcut: " + str(error))
         self.quit()
         Fixture.actions.clear()
         self.launch()
@@ -923,9 +937,23 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if not ready("A")["previous"] or ready("A")["id"] != first["id"]:
             raise RuntimeError("Lost worker storage or extension identity across restart")
         self.record("MV3 action and worker persistence passed")
-        if shortcut_error:
-            raise shortcut_error
-        self.record("MV3 address shortcut passed")
+        self.wait(lambda: self.has_text("Origin active"), "restored content script")
+        original = ready("A")
+        self.key(45, "command")
+        time.sleep(1)
+        run("open", "-a", str(self.app), self.url)
+        self.wait(lambda: ready("A")["tabId"] != original["tabId"], "second window at same URL")
+        other = ready("A")
+        if other["windowId"] == original["windowId"]:
+            raise RuntimeError("Second document reused the first native window identity")
+        popup(other)
+        self.probe("close-document")
+        self.wait(lambda: self.url in self.probe("fields", "Address bar"), "initial window restored")
+        popup(original)
+        self.record("MV3 same-URL windows passed", original=original, other=other)
+        if errors:
+            raise RuntimeError("; ".join(errors))
+        self.record("MV3 editor and address shortcuts passed")
 
 
 def main():
