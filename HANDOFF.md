@@ -2,10 +2,6 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Signed profile checkpoint
-
-Build 50655483207 and Signed 50655478899 cover window undo and profile checks. The next signed replay also waits 45 seconds without polling, then requires a different worker UUID, retained extension storage and the original target. Replay Signed Migration and inspect MV3 window reopen passed, MV3 signed profile isolation passed and the five retired targets. Compare the same loopback page in the secondary profile and after returning to Personal. A Swift regression holds an actual pending action across window undo.
-
 ## Workspace dots
 
 [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560) at `d62ee32` passed with app code from `1b1dbb4`. [Screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50650966560/artifacts/17375623894) and logs confirm both dot clicks, drag, horizontal scroll, stopping at the first workspace and keyboard switching. Home and Projects expose distinct 18 × 26 point accessibility targets. Keep each context menu on its own dot. A shared context menu previously made Home’s click target span the row.
@@ -23,8 +19,8 @@ Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20
 | Files | [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655729407) at `8ef11e2` passed five SHA-256 checks after relaunch, including both same-name downloads and a changed ETag and payload after interruption. [Picker screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655729407/artifacts/17378302776) and receiver logs cover cancellation, one Unicode file and a pair. HTTP 200 from byte zero was a retry. [Reading](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617857636/artifacts/17363454029) repeated the downloads and passed all 16 reading checks, including PDF, printing and private isolation at 1920 × 1200. The private marker was absent in 1,300 scanned files. |
 | Navigation | [Full-screen journal](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617822741/artifacts/17363162705) passed mixed-script paste, undo, redirect, Back, Forward, a single POST and scrolling to the end. Chromium 154.0.8037.57 passed `python3 scripts/check-everyday-chromium.py`. Live IME input remains open. |
 | Media | [Media](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617674261/artifacts/17362529918) passed captions, seeking, fullscreen and manual and automatic PiP. The five-second local VP8 clip has 120 frames. Regenerate with `sh scripts/fixtures/make-video.sh`. |
-| Identity | [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/50646936301) at `52bb7c4` passed all four ordered lifecycles, same-URL transfers, both split panes, preview promotion and private isolation. [Evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/50646936301/artifacts/17375410448). Pending extension actions now expire on document, selection and owner changes. |
-| Next | [Compare ordinary profiles](docs/roadmap/NEXT.md) with the extension installed in only one. |
+| Identity | [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655567782) at `b2ac518` passed five retired targets, window undo, both split panes, preview promotion and profile isolation. [Screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50655567782/artifacts/17378323291) show no injection in Incognito or the second ordinary profile. Personal retained its popup and settings. The worker UUID changed after 45 seconds idle on the same target. |
+| Next | [Review permission changes on signed updates](docs/roadmap/NEXT.md) on a disposable runner. |
 
 ## Desktop UI checkpoint · 20 December 2026
 
