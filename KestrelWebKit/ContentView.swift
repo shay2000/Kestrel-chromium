@@ -2847,6 +2847,7 @@ private struct FloatingNewTabSearch: View {
     /// field is floating over a real page.
     @ObservedObject var localTabs: TabStore
     var showsLabel: Bool = true
+    @FocusState private var focusedBookmarkID: BrowserBookmark.ID?
 
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var modelCache = ProviderModelCache.shared
@@ -2945,7 +2946,16 @@ private struct FloatingNewTabSearch: View {
                     focusTarget: .newTab,
                     focusRequest: nil,
                     localTabs: localTabs, assistantOnly: isAssistantOnly,
-                    onPreview: onPreview
+                    onPreview: onPreview,
+                    focusBookmarks: {
+                        // The CEF child window's key loop skips the SwiftUI
+                        // shelf. Keep native traversal on the New Tab page.
+                        guard !showsLabel, !hasQuery, attachments.isEmpty,
+                              let first = bookmarks.first else { return false }
+                        activeAddressField = nil
+                        focusedBookmarkID = first.id
+                        return true
+                    }
                 )
                 // Switching into or out of file context changes the legal
                 // destinations for this field. Recreate its transient
@@ -2999,7 +3009,7 @@ private struct FloatingNewTabSearch: View {
 
             if !bookmarks.isEmpty {
                 BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
-                              onFocusSearch: onFocusSearch)
+                              onFocusSearch: onFocusSearch, focusedID: $focusedBookmarkID)
                     .frame(height: 36)
                     .opacity(hasQuery ? 0 : 1)
                     .scaleEffect(hasQuery ? 0.985 : 1, anchor: .top)
@@ -3413,7 +3423,7 @@ private struct BookmarkShelf: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     private var reduceMotion: Bool { auditReduceMotion ?? systemReduceMotion }
-    @FocusState private var focusedID: BrowserBookmark.ID?
+    @FocusState.Binding var focusedID: BrowserBookmark.ID?
     @State private var viewportWidth: CGFloat = 0
     @State private var itemWidths: [BrowserBookmark.ID: CGFloat] = [:]
     @State private var itemFrames: [BrowserBookmark.ID: CGRect] = [:]
@@ -3500,6 +3510,16 @@ private struct BookmarkShelf: View {
                             .id(bookmark.id)
                             .focusable(true)
                             .focused($focusedID, equals: bookmark.id)
+                            .onKeyPress(keys: [.tab]) { press in
+                                guard press.modifiers.isEmpty || press.modifiers == .shift,
+                                      let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else {
+                                    return .ignored
+                                }
+                                let next = index + (press.modifiers == .shift ? -1 : 1)
+                                guard bookmarks.indices.contains(next) else { return .ignored }
+                                focusedID = bookmarks[next].id
+                                return .handled
+                            }
                             .help("Open \(bookmark.displayTitle)")
                             .accessibilityLabel(bookmark.displayTitle)
                             .contextMenu { removeMenu(for: bookmark) }
@@ -3653,6 +3673,7 @@ private struct AddressEntry: View {
     var committedAddress: String? = nil
     var rememberEdit: ((String?) -> Void)?
     var onPreview: ((String) -> Void)?
+    var focusBookmarks: (() -> Bool)?
 
     @Environment(\.browserViewportHeight) private var viewportHeight
     @Environment(\.colorScheme) private var colorScheme
@@ -3836,6 +3857,7 @@ private struct AddressEntry: View {
                         return true
                     },
                     onTab: {
+                        if text.isEmpty, activeShortcut == nil, focusBookmarks?() == true { return true }
                         guard let completion = SearchShortcut.tabCompletion(in: text) else { return false }
                         rememberEdit?(nil)
                         activeShortcut = completion.shortcut
