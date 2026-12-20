@@ -8,7 +8,7 @@ Use the [compatibility table](docs/roadmap/133-137.md#compatibility-evidence--20
 
 | Check | Current evidence and next step |
 |---|---|
-| Extensions | Store, Blocking and Consent passed. Signed 50615995337 passed editable-page activation, worker persistence and same-URL windows. Verify the new address shortcut with 50617219725. API badge readback alone cannot establish toolbar rendering. |
+| Extensions | Store, Blocking and Consent passed. [Signed 50617219725](https://github.com/shay2000/Kestrel-chromium/actions/runs/50617219725) passed both shortcut paths, worker persistence and same-URL windows. API badge readback alone cannot establish toolbar rendering. |
 | Actions | Motion 50615747144 passed interaction checks. Its separate Translate popup check missed a small visible link. Inspect 50617318388 for a genuine options page after native click. |
 | Files | 50617073734 timed out on duplicate names. Check Everyday 50617822741 and Reading 50617857636 at `d1c85c1` for four distinct post-relaunch SHA-256 results and native upload cancellation in Everyday. A full HTTP 200 from byte zero is a retry. |
 | Navigation | 50616004852 passed the full-screen journal after fixing history keys. Run `python3 scripts/check-everyday-chromium.py` for a Chromium control. Native composition still needs an IME. |
