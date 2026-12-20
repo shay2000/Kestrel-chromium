@@ -2986,6 +2986,77 @@ class MenuAudit:
         self.key(53)
         record(self.out, self.events, "bookmark_shelf_passed")
 
+    def desktop_chrome_checks(self):
+        """Review the loaded page, rail, Assistant and split without leaving native full screen."""
+        import http.server
+        import threading
+        from loopback_fixture import LoopbackServer
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                name = "Harbour" if self.path == "/left" else "Orchard"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write((f"<title>{name}</title><style>body{{font:20px system-ui;"
+                                  "margin:48px;color:#203344;background:#eef4f8}</style>"
+                                  f"<h1>{name}</h1><p>Desktop layout fixture</p>").encode())
+
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        def frame(label):
+            return next((row["frame"] for row in probe("layout") if row.get("frame")
+                         and label in (row["AXTitle"], row["AXDescription"])), None)
+
+        def capture(stage, *labels):
+            time.sleep(0.9)
+            state = probe("fullscreen-state")
+            if not state["full"] or not state["coversDisplay"]:
+                raise RuntimeError("Lost native full screen at " + stage)
+            image = capture_screenshot(self.out / f"screens/kestrel-settings-desktop-{stage}.jpg", quality=92)
+            run([str(self.ocr_helper), str(image), *labels])
+
+        with LoopbackServer(("127.0.0.1", 0), Page) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                base = f"http://127.0.0.1:{server.server_port}"
+                run(["open", "-a", str(self.app), base + "/left"])
+                time.sleep(2)
+                if not probe("fullscreen-state")["full"]:
+                    probe("set-fullscreen", "on")
+                self.wait(lambda: probe("fullscreen-state")["coversDisplay"], "loaded full screen")
+                capture("page", "Harbour")
+                self.key(1, "command,control")
+                self.wait(lambda: not frame("New tab"), "rail hidden")
+                capture("rail-hidden", "Harbour")
+                self.key(1, "command,control")
+                self.wait(lambda: frame("New tab"), "rail restored")
+                self.key(14, "command")
+                self.wait(lambda: probe("focused", "Assistant message")["focused"], "Assistant composer focus")
+                probe("native-key", "Unsent layout draft")
+                capture("assistant", "Harbour", "Unsent layout draft")
+                self.key(14, "command")
+                self.wait(lambda: not frame("Assistant message"), "Assistant dismissed")
+                self.key(17, "command")
+                self.wait(lambda: frame("Attach a file or tab"), "floating search")
+                capture("search", "Harbour", "Search or ask anything")
+                probe("native-key", base + "/right")
+                self.key(124, "command")
+                divider = "Resize split panes"
+                rect = self.wait(lambda: frame(divider), "split divider")
+                capture("split", "Harbour", "Orchard")
+                x, y = rect["x"] + rect["width"]/2, rect["y"] + rect["height"]/2
+                probe("drag", f"{x},{y},{x+110},{y}")
+                self.wait(lambda: frame(divider)["x"] > rect["x"] + 50, "split changed")
+                capture("unequal", "Harbour", "Orchard")
+                probe("menu_select", "Tabs|Equal Split Widths")
+                self.wait(lambda: abs(frame(divider)["x"] - rect["x"]) < 3, "split equalised")
+                capture("equal", "Harbour", "Orchard")
+                record(self.out, self.events, "desktop_chrome_passed")
+            finally:
+                server.shutdown()
+
     def run_audit(self, settings_only=False):
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out)
@@ -2995,7 +3066,7 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_SHELF_ONLY") == "true":
-                    checks = [self.shelf_checks]
+                    checks = [self.shelf_checks, self.desktop_chrome_checks]
                 elif os.getenv("KESTREL_PANELS_ONLY") == "true":
                     self.capture_settings(focused=True)
                     checks = []
