@@ -48,3 +48,32 @@ class ExtensionIdentityTests(unittest.TestCase):
         for before, after in (("same", "same"), (None, "next"), ("first", "")):
             with self.subTest(before=before, after=after), self.assertRaises(RuntimeError):
                 audit.verify_worker_wake(before, after)
+
+    def test_signed_update_only_adds_loopback_host_and_version(self):
+        import json
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        from unittest.mock import patch
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"KESTREL_SIGNED_IMPORT": "true"}):
+            audit_driver = audit.Audit(None, Path(folder) / "out", None, None, None, None)
+            source = audit_driver.package()
+            signer = Path(audit.__file__).with_name("sign-audit-extension.py")
+            identity = subprocess.check_output([sys.executable, signer, source], text=True).strip()
+            self.assertRegex(identity, r"^[a-p]{32}$")
+            with zipfile.ZipFile(source.with_suffix(".crx")) as first, \
+                    zipfile.ZipFile(source.with_suffix(".update.crx")) as second:
+                self.assertEqual(first.namelist(), second.namelist())
+                for name in first.namelist():
+                    if name != "manifest.json":
+                        self.assertEqual(first.read(name), second.read(name))
+                self.assertIn(identity.encode(), first.read("worker.js"))
+                expected = json.loads(first.read("manifest.json"))
+                self.assertEqual(expected["version"], "1.0.0")
+                self.assertEqual(expected["host_permissions"], ["http://127.0.0.1/*"])
+                expected["version"] = "2.0.0"
+                expected["host_permissions"].append("http://localhost/*")
+                self.assertEqual(json.loads(second.read("manifest.json")), expected)
