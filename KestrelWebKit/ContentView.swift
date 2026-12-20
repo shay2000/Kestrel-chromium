@@ -3217,9 +3217,19 @@ enum BookmarkShelfGeometry {
     static let moreButtonWidth: CGFloat = 36
     static let moreButtonGap: CGFloat = 8
     static let fadeReach: CGFloat = 18
+    static let shelfHorizontalInset: CGFloat = 8
 
     static func needsMoreButton(naturalWidth: CGFloat, viewportWidth: CGFloat) -> Bool {
         naturalWidth > viewportWidth + overflowTolerance
+    }
+
+    /// A single title can be wider than the shelf. Cap the chip instead of
+    /// making the scroller enormous: Text then truncates its tail, the favicon
+    /// and hit area stay intact, and the full title remains in AX and the
+    /// tooltip. The inset matches the scroll content's leading and trailing
+    /// padding so natural width still equals the shelf when one chip fits.
+    static func chipMaxWidth(scrollViewportWidth: CGFloat) -> CGFloat {
+        max(0, scrollViewportWidth - shelfHorizontalInset)
     }
 
     static func revealAnchor(frame: CGRect, viewportWidth: CGFloat) -> UnitPoint? {
@@ -3390,6 +3400,9 @@ private struct BookmarkShelf: View {
                                 }
                                 .padding(.leading, 5)
                                 .padding(.trailing, 11)
+                                .frame(maxWidth: BookmarkShelfGeometry.chipMaxWidth(
+                                    scrollViewportWidth: scrollViewportWidth
+                                ), alignment: .leading)
                                 .frame(height: 36)
                                 .background(
                                     .ultraThinMaterial,
@@ -3479,6 +3492,7 @@ private struct BookmarkShelf: View {
                         .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.7)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityLabel("More bookmarks")
         }
         .menuStyle(.borderlessButton)
         .buttonStyle(.plain)

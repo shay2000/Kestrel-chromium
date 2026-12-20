@@ -65,6 +65,14 @@ final class ReadingLayoutTests: XCTestCase {
         XCTAssertTrue(BookmarkShelfGeometry.needsMoreButton(naturalWidth: 300.6, viewportWidth: 300))
     }
 
+    func testBookmarkShelfChipMaxWidthReservesScrollInsets() {
+        XCTAssertEqual(BookmarkShelfGeometry.chipMaxWidth(scrollViewportWidth: 456), 448)
+    }
+
+    func testBookmarkShelfChipMaxWidthNeverGoesNegative() {
+        XCTAssertEqual(BookmarkShelfGeometry.chipMaxWidth(scrollViewportWidth: 4), 0)
+    }
+
     func testBookmarkShelfFullyVisibleHasNilRevealAnchor() {
         let frame = CGRect(x: 40, y: 0, width: 100, height: 30)
         XCTAssertNil(BookmarkShelfGeometry.revealAnchor(frame: frame, viewportWidth: 300))
