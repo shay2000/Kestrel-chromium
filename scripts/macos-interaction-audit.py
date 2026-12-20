@@ -757,6 +757,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                 urlFilter:"|" + result.result + "/audit-blocked|", resourceTypes:["xmlhttprequest"]
             }}]
         });
+        if (new URL(sender.url).pathname.startsWith("/version-")) {
+            action.version = chrome.runtime.getManifest().version;
+            action.addedHost = await chrome.permissions.contains({origins:["http://localhost/*"]});
+            action.check = new URL(sender.url).pathname;
+        }
         return action;
     })().then(reply, error => reply(error.message));
     return true;
@@ -915,20 +920,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.wait(lambda: self.count("Approve Import") == 0, "cancelling closes the permission review")
         self.snapshot("import-cancel", "Discarded Kestrel Local Import Audit")
         self.choose_package(path)
-        self.probe("scroll-article")
-        self.click("declarativeNetRequestWithHostAccess")
-        if signed:
-            self.click("nativeMessaging")
-        self.click("scripting")
-        self.click("storage")
-        if self.enabled("Approve Import"):
-            raise RuntimeError("Import approval became enabled without the required site access")
-        self.click("http://127.0.0.1/*")
-        self.wait(lambda: self.enabled("Approve Import"), "individual permission and site selection enabled approval")
-        self.snapshot("import-ready", "Approve Import")
-        self.click("Approve Import")
-        self.wait(lambda: self.has_text("Approved Kestrel Local Import Audit", "Restart Kestrel"), "approval and restart requirement visible")
-        self.snapshot("import-approved", "Approved Kestrel Local Import Audit", "Restart Kestrel")
+        self.approve_package(signed)
         self.quit()
         self.launch()
         self.open_fixture()
@@ -943,6 +935,55 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.snapshot("import-active", "Origin active")
         if os.environ.get("KESTREL_MIGRATION_ONLY") == "true":
             self.test_action_tabs(expected if signed else None)
+
+            if signed:
+                self.test_signed_update(path.with_suffix(".update.crx"), expected)
+
+    def approve_package(self, signed, update=False):
+        self.probe("scroll-article")
+        self.click("declarativeNetRequestWithHostAccess")
+        if signed:
+            self.click("nativeMessaging")
+        self.click("scripting")
+        self.click("storage")
+        if self.enabled("Approve Import"):
+            raise RuntimeError("Import approval became enabled without the required site access")
+        self.click("http://127.0.0.1/*")
+        if update:
+            if self.enabled("Approve Import"):
+                raise RuntimeError("Update did not require the additional host")
+            self.click("http://localhost/*")
+        self.wait(lambda: self.enabled("Approve Import"), "individual permission and site selection enabled approval")
+        self.snapshot("update-ready" if update else "import-ready", "Approve Import")
+        self.click("Approve Import")
+        self.wait(lambda: self.has_text("Approved Kestrel Local Import Audit", "Restart Kestrel"), "approval and restart requirement visible")
+        self.snapshot("update-approved" if update else "import-approved", "Approved Kestrel Local Import Audit", "Restart Kestrel")
+
+    def test_signed_update(self, path, expected):
+        for approve in (False, True):
+            stage = "approved" if approve else "cancelled"
+            self.probe("menu_select", "Extensions|Extension Settings and Imports…")
+            self.wait(lambda: self.enabled("Import WebExtension…"), "imports available for update")
+            self.choose_package(path)
+            self.wait(lambda: self.has_text("Replaces version", "Added", "localhost"), "permission delta visible")
+            self.snapshot("review-" + stage)
+            if approve:
+                self.approve_package(True, update=True)
+            else:
+                self.click("Cancel")
+                self.wait(lambda: self.count("Approve Import") == 0, "update cancelled")
+            self.quit()
+            self.launch()
+            check = "/version-" + stage
+            run("open", "-a", str(self.app), self.url.rstrip("/") + check)
+            self.wait(lambda: self.has_text("Origin active"), "extension active after update " + stage)
+            reports = [row for row in Fixture.actions if row.get("check") == check]
+            self.record("MV3 update observed", stage=stage, reports=reports)
+            if (len(reports) != 1 or reports[0]["id"] != expected or not reports[0]["previous"]
+                    or reports[0]["version"] != ("2.0.0" if approve else "1.0.0")
+                    or reports[0]["addedHost"] is not approve):
+                raise RuntimeError("Unexpected identity, state or host access after update " + stage)
+        self.record("MV3 signed update passed")
 
     def test_action_isolation(self, extension_id, popup):
         address = self.url + "isolation"

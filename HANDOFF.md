@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Performance, websites and extensions
 
-Organisation measures first and six repeat tab switches in full screen at 50, 100 and 200 restored tabs. Check crowded_metrics, the two actual page loads and the process tree. Timings include helper startup and loopback delivery. Inspect siteIssues in Blocking 50657797581 even if green. The Mac regression suite checks the new same-name import warning, discarded approvals and signed permission changes. Signed desktop replay follows.
+Organisation measures first and six repeat tab switches in full screen at 50, 100 and 200 restored tabs. Check crowded_metrics, the two actual page loads and the process tree. Timings include helper startup and loopback delivery. Inspect siteIssues in Blocking 50657797581 even if green. The Mac regression suite checks the new same-name import warning, discarded approvals and signed permission changes. Signed Migration now checks the new host in the review and reads the worker version, ID, permission and stored setting after both cancellation and approval.
 
 ## Workspace dots
 
