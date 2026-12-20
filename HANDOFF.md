@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Everyday now checks cancelling a native upload and selecting a single Unicode file next to an unselected file. Expect upload_passed after journal_passed and four download_verified relaunch events.
+
 Motion 50615747144 passed all interaction scenarios including local import, live pages, preview, recovery and device denial. Its separate Store action step missed the visible Translate footer. The audit now alternates the desktop with an enlarged crop and still requires the genuine options page after a pointer click.
 
 The address binding also yields to Reader, Log Out, Stickies and every configured browser command including Assistant. Replay Signed with the address editor bridge for registered local Command-Shift-letter actions. Page shortcuts remain native. Check that the popup reports the original tab exactly once.

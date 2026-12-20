@@ -1271,6 +1271,42 @@ class MenuAudit:
                     self.wait(lambda: not probe("document-fullscreen-state")["coversDisplay"], "desktop restored")
                     time.sleep(1)
 
+    def upload_checks(self):
+        from everyday_fixture import journal, UPLOAD_NAME, UPLOAD_BYTES
+
+        def probe(action, *args):
+            return helper_call(self.helper, self.pid, action, *args)
+
+        with journal() as (base, visits), tempfile.TemporaryDirectory() as directory:
+            selected = Path(directory) / UPLOAD_NAME
+            selected.write_bytes(UPLOAD_BYTES)
+            (Path(directory) / "Unselected.txt").write_text("Leave this file alone")
+            run(["open", "-a", str(self.app), base + "/attachment"])
+            self.wait(lambda: base + "/attachment" in probe("fields", "Address bar"), "attachment URL")
+            time.sleep(1)
+            for cancel in (True, False):
+                probe("fixture-click")
+                self.wait(lambda: probe("count", "Open")["count"] == 1, "native upload panel")
+                if cancel:
+                    self.key(53)
+                    self.wait(lambda: "cancelled" in visits, "picker cancellation")
+                    if "upload" in visits or "unexpected upload" in visits:
+                        raise RuntimeError("Cancelling sent attachment data")
+                    continue
+                self.key(5, "command,shift")
+                self.wait(lambda: probe("focused_text")["count"], "Go to Folder field")
+                probe("native-key", str(selected))
+                self.key(36)
+                self.wait(lambda: probe("enabled", "Open")["enabled"], "synthetic file selected")
+                probe("pointer", "Open")
+                self.wait(lambda: "upload" in visits, "synthetic attachment bytes")
+            time.sleep(0.6)
+            image = capture_screenshot(self.out / "screens/kestrel-settings-upload.jpg", quality=92)
+            run([str(self.ocr_helper), str(image), "Attachment received"])
+            if visits.count("upload") != 1 or "unexpected upload" in visits:
+                raise RuntimeError("Unexpected attachment request")
+            record(self.out, self.events, "upload_passed", submitted=1, cancelled=1)
+
     def download_checks(self):
         from loopback_fixture import LoopbackServer
         from download_fixture import DownloadFixture, payload
@@ -3441,7 +3477,7 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
-                    checks = [self.journal_checks, self.download_checks]
+                    checks = [self.journal_checks, self.download_checks, self.upload_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":
                     def private_windows():
                         self.reading_checks(isolation_only=True)

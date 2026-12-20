@@ -32,6 +32,26 @@ ARTICLE = STYLE + """<h1>Journal received</h1><p>Scroll to read the field notes.
 ) + """<h2>End of field notes</h2></article>"""
 
 
+UPLOAD_NAME = "Café 東京.txt"
+UPLOAD_BYTES = b"Kestrel synthetic attachment"
+UPLOAD = STYLE + """<h1>Attachment check</h1>
+<input type="file" multiple><script>
+const picker = document.querySelector("input");
+const status = document.querySelector("h1");
+picker.oncancel = () => fetch("/cancelled", {method:"POST"});
+picker.onchange = async () => {
+    const [file] = picker.files;
+    if (picker.files.length !== 1 || file.name.normalize("NFC") !== "Café 東京.txt" ||
+        file.size !== EXPECTED_SIZE) {
+        status.textContent = "Unexpected selection";
+        return;
+    }
+    const response = await fetch("/upload", {method:"POST",body:file});
+    if (response.ok) status.textContent = "Attachment received";
+};
+</script>""".replace("EXPECTED_SIZE", str(len(UPLOAD_BYTES)))
+
+
 class Journal(BaseHTTPRequestHandler):
     def send_page(self, page):
         data = page.encode()
@@ -48,6 +68,8 @@ class Journal(BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "/via" if route == "/start" else "/editor")
             self.end_headers()
+        elif route == "/attachment":
+            self.send_page(UPLOAD)
         elif route == "/editor":
             self.send_page(EDITOR)
         elif route == "/review":
@@ -56,7 +78,20 @@ class Journal(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == "/submit":
+        if self.path == "/upload":
+            if (self.headers.get("Content-Length") != str(len(UPLOAD_BYTES))
+                    or self.rfile.read(len(UPLOAD_BYTES)) != UPLOAD_BYTES):
+                self.server.visits.append("unexpected upload")
+                self.send_error(400)
+                return
+            self.server.visits.append("upload")
+            self.send_response(204)
+            self.end_headers()
+        elif self.path == "/cancelled":
+            self.server.visits.append("cancelled")
+            self.send_response(204)
+            self.end_headers()
+        elif self.path == "/submit":
             self.server.visits.append("POST")
             self.send_page(ARTICLE)
         elif self.path in ("/event/Draft%20saved", "/event/Empty%20editor"):
