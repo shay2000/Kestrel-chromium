@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Everyday browser checkpoint
 
+Media 50616773693 showed a captioned frame but looped several times per second without a stable playback sample. The hosted audit now embeds a fixed 120-frame VP8 file. Recreate with sh scripts/fixtures/make-video.sh.
+
 Everyday now checks cancelling a native upload and selecting a single Unicode file next to an unselected file. Expect upload_passed after journal_passed and four download_verified relaunch events.
 
 Motion 50615747144 passed all interaction scenarios including local import, live pages, preview, recovery and device denial. Its separate Store action step missed the visible Translate footer. The audit now alternates the desktop with an enlarged crop and still requires the genuine options page after a pointer click.

@@ -1448,7 +1448,10 @@ class MenuAudit:
         import threading
         events = []
         cold = {}
-        video = (Path(__file__).parent / "fixtures/automatic-video.html").read_bytes()
+        import base64
+        fixtures = Path(__file__).parent / "fixtures"
+        video = (fixtures / "automatic-video.html").read_bytes().replace(
+            b"KESTREL_CLIP", base64.b64encode((fixtures / "kestrel.webm").read_bytes()))
 
         class Player(http.server.BaseHTTPRequestHandler):
             def do_GET(self):

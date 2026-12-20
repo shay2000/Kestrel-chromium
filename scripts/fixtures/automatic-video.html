@@ -27,61 +27,23 @@ for(const name of ['playing','enterpictureinpicture','leavepictureinpicture','pa
       if(name==='playing'&&firstPlaying){firstPlaying=false;report('first-playing')}
       report(name)
     })
-const c=document.createElement('canvas')
-c.width=640;c.height=360
-const ctx=c.getContext('2d')
-let i=0
-function render(){
-  ctx.fillStyle='#413375';ctx.fillRect(0,0,640,360)
-  ctx.fillStyle='#adf6dd';ctx.fillRect((i++*8)%640,248,80,15)
-  ctx.font='bold 56px system-ui';ctx.fillText('Kestrel video',95,195)
+document.querySelector('button').onclick = event => {
+  if (params.has('manual')) {
+    const control = event.target
+    control.style.opacity=0.01
+    control.onclick=()=>v.click()
+  } else event.target.remove()
+  if (params.has('fullscreen')) v.requestFullscreen().catch(()=>report('fullscreen-failed'))
+  v.play().catch(()=>report('failed'))
 }
-render()
-const timer=setInterval(render,42)
-let attempts=0
-function record(){
-  attempts++
-  const stream=c.captureStream(24)
-  const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'})
-  recorder.ondataavailable=e=>{
-    stream.getTracks().forEach(t=>t.stop())
-    if(!e.data||!e.data.size){
-      report('empty')
-      if(attempts<4) setTimeout(record,300)
-      return
-    }
-    // A non-empty recording can contain a WebM header without a frame.
-    const source=URL.createObjectURL(e.data)
-    v.onerror=()=>{
-      v.onerror=v.onloadeddata=null
-      URL.revokeObjectURL(source)
-      report('recording-error-'+v.error.code)
-      if(attempts<4) setTimeout(record,300)
-    }
-    v.onloadeddata=()=>{
-      v.onerror=v.onloadeddata=null
-      clearInterval(timer)
-      report('ready')
-    }
-    v.src=source
-    document.querySelector('button').onclick = event => {
-      if (params.has('manual')) {
-        const control = event.target
-        control.style.opacity=0.01
-        control.onclick=()=>v.click()
-      } else event.target.remove()
-      if (params.has('fullscreen')) v.requestFullscreen().catch(()=>report('fullscreen-failed'))
-      v.play().catch(()=>report('failed'))
-    }
-    v.onclick=()=> {
-      if (params.has('manual')) {
-        return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
-      }
-      return v.paused ? v.play() : v.pause()
-    }
+v.onclick=()=> {
+  if (params.has('manual')) {
+    return document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()
   }
-  recorder.start()
-  setTimeout(()=>recorder.stop(),2400)
+  return v.paused ? v.play() : v.pause()
 }
-record()
+
+// The desktop server embeds the local clip. Wait for the first decoded frame.
+v.onloadeddata=()=>report('ready')
+v.src="data:video/webm;base64,KESTREL_CLIP"
 </script>
