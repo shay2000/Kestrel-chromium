@@ -1,5 +1,36 @@
 # Application cleanup and optimisation
 
+### Power and battery checks · 21 December 2026
+
+Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f power_only=true`. Use the Kestrel-settings artifact. Each `screens/kestrel-settings-power-*.json` contains two consecutive 10-second intervals after a five-second settling delay. The scrolling and video cases require frame progress in both intervals. No screenshot or AX navigation runs during the timed intervals.
+
+The Mac reported VirtualMac2,1 on external power, no battery and no usable process energy readings. The benchmark records missing power as null. CPU percentages use 100% for one core. Wakeups sum the kernel's interrupt and package-idle counters. CPU, disk I/O and wakeups use processes present at both endpoints with matching start times. Memory sums physical footprints at the end of each interval. Process changes can undercount activity. Even on Macs exposing process energy, the estimate omits display and other system loads.
+
+[Initial completed run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50921527163/artifacts/17490469279) at `b3ebde5` on macOS 26.7.3 and Xcode 26.6. The static sample overlapped a helper exit. Before and after Sleep Inactive Tabs, mean CPU went from 16.43% to 9.21%, wakeups/s from 332 to 82 and footprint from 2593 to 2636 MiB. The earlier 50919844439 ran the full-screen workload first and could not access the sleep menu. Run the 31-page test in a standard window before full screen.
+
+[Warmed repeat](https://github.com/shay2000/Kestrel-chromium/actions/runs/50923901056/artifacts/17491087498) at `98afc1a` on the same OS and Xcode versions. Each row averages the two intervals. The single-page fixture used native 1920 × 1200 full screen. Assistant was open without a model request. The muted WebM loop used the bundled fixture. The paused sample gained one helper in the second interval.
+
+| Workload | CPU % | Wakeups/s | Footprint MiB |
+|---|---:|---:|---:|
+| Static after warmup | 1.35 | 60 | 388 |
+| Assistant open | 2.33 | 72 | 374 |
+| Assistant closed again | 1.60 | 59 | 374 |
+| Continuous scrolling | 20.73 | 308 | 404 |
+| Playing video | 13.45 | 301 | 367 |
+| Paused video | 1.24 | 63 | 376 |
+| 31 loaded pages | 12.44 | 148 | 2596 |
+| After Sleep Inactive Tabs | 4.88 | 91 | 2602 |
+| Later sleep interval | 3.75 | 84 | 2594 |
+
+Sleep preserved the JavaScript heap on wake. No reload occurred on the tested tab. Both runs saw lower CPU and fewer wakeups after sleep, with little memory change. The ordering and short sampling periods make this directional evidence. The earlier interval also included disk writes. Investigate scrolling and active renderers before changing polling or sleep policies. Repeat with an untreated 31-tab control to separate sleep from natural settling.
+
+The separate full-screen restoration cases at 50, 100 and 200 tabs loaded exactly two pages each. Warm medians were 390, 635 and 538 ms. Five-second idle samples measured 641, 666 and 666 MiB respectively. Restored entries are much cheaper than live pages in this test.
+
+**Physical battery replay.** Run `python3 scripts/measure-battery-macos.py --minutes 30` while browsing with Kestrel on an unplugged MacBook. Keep brightness, refresh rate, power mode, network and background apps constant. Repeat the same workload with another build on the same Mac. The sampler reads raw charge and voltage every 30 seconds, stores no hardware identifiers and reports whole-device Wh, average watts, percent per hour and remaining hours at that rate. It requires at least 15 minutes and 2% discharge. Charging, gaps over 45 seconds, missing raw units and unexpected charge increases invalidate the trial. Only synthetic data has verified this estimator. Report the display settings, workload and charge interval with any battery result.
+
+**Related functional checks.** [Two media rounds](https://github.com/shay2000/Kestrel-chromium/actions/runs/50919617723/artifacts/17488793210) passed including playback, captions, seeking and automatic and manual PiP. [Desktop checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/50920047297/artifacts/17488793164) passed split layouts, Assistant and tab panel reversals, reduced motion, full-screen private browsing and private storage checks. The system had Reduce Motion enabled. The standard-motion launch used the runner override. [Public sites](https://github.com/shay2000/Kestrel-chromium/actions/runs/50919921224/artifacts/17488309077) failed the Guardian scroll check with filtering on and off. Both screenshots show a Legal Terms and Privacy prompt. Leave it unanswered. Wikipedia, Ars, The Verge and MDN scrolled in both modes. Article and Back checks, editor input and Undo, WebM and filter restoration passed. These workflows measure functionality separately from the power workload.
+
+
 ### Sidebar performance and UI · 21 December 2026
 
 Hosted macOS 26.7.3, Xcode 26.6, native 1920 × 1200 full screen. [Baseline 3131fac](https://github.com/shay2000/Kestrel-chromium/actions/runs/50834047841/artifacts/17451668269), [plain rows f3f405a](https://github.com/shay2000/Kestrel-chromium/actions/runs/50836133616/artifacts/17453467032), [final 1db8feb](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773/artifacts/17454498622). Each cell below uses that order. These are different hosted Macs. See `screens/kestrel-settings-crowded.json` for individual samples.
