@@ -1650,10 +1650,21 @@ struct TabStripView: View {
                             if !isCompact && !tabs.tabs.contains(where: { !$0.isPinned }) {
                                 Text("No open tabs").font(.callout).foregroundStyle(.secondary).padding(8)
                             }
-                            ForEach(BrowserTabRailItem.items(tabs: tabs.previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != tabs.previewID }, splits: tabs.splits)) { item in
-                                switch item {
-                                case .tab(let tab, let count): groupedRow(tab, headerCount: count)
-                                case .split(let split): splitRow(split)
+                            // A plain list has exactly one row per entry. Let
+                            // LazyVStack jump to a distant selection without
+                            // expanding the variable-size group builder.
+                            let previewID = tabs.previewID
+                            if tabs.splits.isEmpty && !tabs.tabs.contains(where: { $0.group != nil }) {
+                                ForEach(tabs.tabs.filter { !$0.isPinned && $0.id != previewID }) { tab in
+                                    row(for: tab)
+                                }
+                            } else {
+                                let visible = previewID == nil ? tabs.tabs : tabs.tabs.filter { $0.id != previewID }
+                                ForEach(BrowserTabRailItem.items(tabs: visible, splits: tabs.splits)) { item in
+                                    switch item {
+                                    case .tab(let tab, let count): groupedRow(tab, headerCount: count)
+                                    case .split(let split): splitRow(split)
+                                    }
                                 }
                             }
                         }

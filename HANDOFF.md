@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Optimisation and UI checks
 
-Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes at `6788d0f`. 50834364933 passed. 50834450593 recorded timings but the context pointer rejected the background tab. Replay using the measured tab centre. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Keep narrow and laptop checks paused.
+Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes at `6788d0f`. 50834364933 passed. 50834450593 recorded timings but the context pointer rejected the background tab. Replay using the measured tab centre. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Trial a single-row ForEach for ordinary ungrouped tabs. Compare with 50834364933 before retaining it. Keep narrow and laptop checks paused.
 
 ## Live action artwork
 
