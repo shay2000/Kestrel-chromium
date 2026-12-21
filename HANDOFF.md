@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Optimisation and UI checks
 
-Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Keep narrow and laptop checks paused.
+Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes at `6788d0f`. Repeat with a background tab context menu check. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Keep narrow and laptop checks paused.
 
 ## Live action artwork
 

@@ -2817,6 +2817,16 @@ class MenuAudit:
                     run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{page}"])
                     self.wait(lambda: row("Reading " + page), page)
                 screen("start")
+                # Open a background row's menu before reordering it. Its
+                # actions must still be available after deferring menu work.
+                action("context-pointer", "Reading Alpha")
+                try:
+                    screen("tab-menu")
+                    if self.ocr_helper:
+                        run([str(self.ocr_helper), str(self.out / "screens/kestrel-settings-organisation-tab-menu.jpg"),
+                             "Rename Tab", "Copy Link", "Open in Split View With"], timeout=30)
+                finally:
+                    self.key(53)
                 target = centre("Reading Alpha")
                 source = centre("Reading Beta")
                 action("drag", source + "," + str(float(target.split(",")[0])+300) + "," + target.split(",")[1])
