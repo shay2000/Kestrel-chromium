@@ -19,7 +19,7 @@ enum ChromiumExtensionActions {
 
     static func pinnedActions(in chrome: CefChromeBrowser, tabID: UUID,
                               installed: [ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] {
-        guard chrome.isWindowAlive, chrome.nsWindow?.isVisible == true else { return [] }
+        guard chrome.isWindowAlive, let page = chrome.nsWindow, page.isVisible else { return [] }
         let controls = Dictionary(grouping: nativeActionControls(in: chrome)) {
             label($0).components(separatedBy: "\n").first ?? ""
         }
@@ -28,8 +28,13 @@ enum ChromiumExtensionActions {
         return installed.compactMap { item in
             guard item.name != temporary, names[item.name]?.count == 1,
                   let matches = controls[item.name], matches.count == 1 else { return nil }
+            let frame = matches[0].accessibilityFrame()
+            let centre = CGPoint(x: page.frame.maxX - frame.midX, y: page.frame.maxY - frame.midY)
+            let valid = matches[0].accessibilityWindow() as AnyObject? === page &&
+                (24...48).contains(frame.width) && (24...40).contains(frame.height)
             return PinnedExtensionAction(id: item.id, tabID: tabID,
-                                         nativeValue: matches[0].accessibilityValue() as? String)
+                                         nativeValue: matches[0].accessibilityValue() as? String,
+                                         artwork: valid ? centre : nil)
         }
     }
 

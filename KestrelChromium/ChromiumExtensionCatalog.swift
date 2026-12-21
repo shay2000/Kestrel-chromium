@@ -4,9 +4,11 @@ import Foundation
 struct PinnedExtensionAction: Equatable {
     let id: String
     let tabID: UUID
+    let artwork: CGPoint? // centre measured from the top trailing corner
     private let badge: String?
 
-    init(id: String, tabID: UUID, nativeValue: String?) {
+    init(id: String, tabID: UUID, nativeValue: String?, artwork: CGPoint? = nil) {
+        self.artwork = artwork
         self.id = id
         self.tabID = tabID
         // Some native buttons expose no value. Do not parse a localised
@@ -21,6 +23,37 @@ struct PinnedExtensionAction: Equatable {
     }
 
     func badgeText(on tab: UUID) -> String? { tab == tabID ? badge : nil }
+}
+
+/// The CEF toolbar sits directly underneath the SwiftUI header. Only expose
+/// the centre of a matched action in that same tab's 40-point toolbar.
+struct ExtensionToolbarLayout {
+    let actions: [PinnedExtensionAction]
+    let trailing: CGFloat
+    let spacing: CGFloat
+    let centres: [CGPoint]
+
+    init(pinned: [PinnedExtensionAction], tab: UUID, limit: Int, compact: Bool, split: Bool) {
+        let selected = pinned.filter { $0.tabID == tab }
+        let ordered = selected.sorted { ($0.artwork?.x ?? 0) < ($1.artwork?.x ?? 0) }
+        let visible = Array(ordered.prefix(limit).reversed())
+        let points = visible.compactMap(\.artwork)
+        let distance = points.count == 2 ? points[0].x - points[1].x : 30
+        let reserved: CGFloat = 17 + (compact ? 30 : 100) + (split ? 31 : 0)
+        let end = (points.last?.x ?? 0) - reserved
+        if !points.isEmpty, points.count == visible.count, (2...132).contains(end),
+           (30...42).contains(distance), points.allSatisfy({ (12...28).contains($0.y) }) {
+            actions = visible
+            centres = points
+            trailing = end
+            spacing = distance - 26
+        } else {
+            actions = Array(pinned.prefix(limit))
+            centres = []
+            trailing = 7
+            spacing = 4
+        }
+    }
 }
 
 struct ChromiumExtensionDescriptor: Identifiable, Equatable, Sendable {

@@ -13,36 +13,56 @@ struct ExtensionActionIcon: View {
     }
 }
 
+struct ExtensionToolbarBackground: Shape {
+    let centres: [CGPoint]
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        for point in centres {
+            let tile = CGRect(x: rect.maxX - point.x - 12, y: rect.minY + point.y - 12,
+                              width: 24, height: 24)
+            if rect.contains(tile) { path.addRoundedRect(in: tile, cornerSize: CGSize(width: 5, height: 5)) }
+        }
+        return path
+    }
+}
+
 struct PinnedToolbarExtensionActions: View {
     @ObservedObject var tabs: TabStore
     @ObservedObject private var catalogue = ChromiumInstalledExtensions.shared
     let tabID: UUID
-    let limit: Int
-    private var pinned: [ChromiumExtensionDescriptor] {
-        catalogue.actions.filter { action in catalogue.pinnedActions.contains { $0.id == action.id } }
-    }
+    let layout: ExtensionToolbarLayout
     var body: some View {
-        ForEach(Array(pinned.prefix(limit))) { item in
-            let badge = catalogue.pinnedActions.first { $0.id == item.id }?.badgeText(on: tabID)
-            Button { tabs.showExtensionAction(item.id, for: tabID) } label: {
-                ExtensionActionIcon(item: item).frame(width: 26, height: 30).contentShape(Rectangle())
-                    .overlay(alignment: .bottomTrailing) {
-                        if let badge {
-                            Text(badge).font(.system(size: 9, weight: .bold))
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                                .foregroundStyle(.white).padding(.horizontal, 3)
-                                .background(Color(red: 0.70, green: 0.12, blue: 0.19), in: Capsule())
-                                .allowsHitTesting(false)
-                        }
-                    }
+        HStack(spacing: layout.spacing) {
+            ForEach(layout.actions, id: \.id) { action in
+                if let item = catalogue.actions.first(where: { $0.id == action.id }) {
+                    shortcut(item, badge: action.badgeText(on: tabID))
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(badge ?? "")
-            .help("Open \(item.name)")
-            .accessibilityLabel("Open \(item.name) toolbar extension")
-            .background(ExtensionControlAnchor(name: "Open \(item.name) toolbar extension").allowsHitTesting(false))
-            .disabled(!tabs.canShowExtensionActions(for: tabID))
         }
+    }
+
+    private func shortcut(_ item: ChromiumExtensionDescriptor, badge: String?) -> some View {
+        Button { tabs.showExtensionAction(item.id, for: tabID) } label: {
+            Group {
+                if layout.centres.isEmpty { ExtensionActionIcon(item: item) }
+                else { Color.clear }
+            }.frame(width: 26, height: 30).contentShape(Rectangle())
+                .overlay(alignment: .bottomTrailing) {
+                    if layout.centres.isEmpty, let badge {
+                        Text(badge).font(.system(size: 9, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(.white).padding(.horizontal, 3)
+                            .background(Color(red: 0.70, green: 0.12, blue: 0.19), in: Capsule())
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(badge ?? "")
+        .help("Open \(item.name)")
+        .accessibilityLabel("Open \(item.name) toolbar extension")
+        .background(ExtensionControlAnchor(name: "Open \(item.name) toolbar extension").allowsHitTesting(false))
+        .disabled(!tabs.canShowExtensionActions(for: tabID))
     }
 }
 

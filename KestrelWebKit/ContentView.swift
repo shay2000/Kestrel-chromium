@@ -2604,8 +2604,14 @@ private struct BrowserToolbar: View {
 
     }
 
+    @ObservedObject private var extensionCatalogue = ChromiumInstalledExtensions.shared
+
     private var navigationControls: some View {
-        HStack(spacing: 4) {
+        let layout = ExtensionToolbarLayout(pinned: extensionCatalogue.pinnedActions,
+            tab: paneID ?? tabs.selectedID,
+            limit: isNarrowPane || !settings.extensions.toolbarActionsVisible ? 0 : (isCompact ? 1 : 2),
+            compact: isCompact, split: paneID != nil)
+        return HStack(spacing: 4) {
             if showsTabStripToggle && !isNarrowPane {
                 Button(action: toggleTabStrip) {
                     Image(systemName: "sidebar.left")
@@ -2685,9 +2691,9 @@ private struct BrowserToolbar: View {
                 .accessibilityLabel(settings.isBookmarked(browser.addressText) ? "Remove bookmark" : "Add bookmark")
             }
 
-            if settings.extensions.toolbarActionsVisible {
+            if !layout.actions.isEmpty {
                 PinnedToolbarExtensionActions(tabs: tabs, tabID: paneID ?? tabs.selectedID,
-                                              limit: isNarrowPane ? 0 : (isCompact ? 1 : 2))
+                                              layout: layout)
             }
 
             if isNarrowPane {
@@ -2750,6 +2756,7 @@ private struct BrowserToolbar: View {
                     isAssistantPageShowing ? Color.accentColor.opacity(0.085) : Color.primary.opacity(0.055),
                     in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                 )
+                .frame(width: layout.centres.isEmpty ? nil : (isCompact ? 30 : 100))
                 .help("\(assistantControlLabel) (\(assistantShortcut.displayName))")
                 .accessibilityLabel(assistantControlLabel)
             }
@@ -2767,11 +2774,12 @@ private struct BrowserToolbar: View {
         }
         .buttonStyle(.plain)
         .padding(.leading, trafficLightsInset)
-        .padding(.trailing, 7)
+        .padding(.trailing, layout.trailing)
         .frame(height: BrowserChromeLayout.toolbarHeight)
         .background {
             ZStack {
-                toolbarColour
+                ExtensionToolbarBackground(centres: layout.centres)
+                    .fill(toolbarColour, style: FillStyle(eoFill: true))
                 // A native drag view across the whole background wins
                 // AppKit hit testing over SwiftUI-drawn buttons. Only the
                 // explicit, empty toolbar margins should receive it.

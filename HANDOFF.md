@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Live action artwork
+
+Testing a 24-point opening over the matched native control in the same CEF page. Inspect Signed Migration A → B → A and full screen before accepting. The earlier preview target excludes these changes.
+
 ## Extension placement replay
 
 [Signed Migration 50705356032](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032) passed at `367e8d7` on macOS 26.7.3 with Xcode 26.6. [Inspected screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032/artifacts/17399155327) show a 4-point gap left of Assistant across A → B → A, in full screen at 1920 × 1200 and after re-pinning. The toolbar opened B. Unpinning removed the button and the macOS Extensions menu opened A before and after restart without re-pinning. Use a standard window for native menu clicks because full screen hides the menu bar. The signed fixture still shows a generic puzzle piece with no visible badge and an empty accessibility value. No app source changes. Keep dynamic badge and icon mirroring open.
