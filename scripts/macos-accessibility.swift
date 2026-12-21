@@ -857,14 +857,26 @@ case "pointer-settings-category", "pointer-preview-note", "pointer-retry", "poin
         Thread.sleep(forTimeInterval: 0.04)
     }
     output = ["control": label, "x": point.x, "y": point.y]
-case "pointer", "context-pointer":
-    let targets = matches.filter { text($0, "AXRole") != "AXStaticText" && text($0, "AXEnabled") == "1" }
-    guard targets.count == 1, let node = targets.first,
-          let rect = frame(node), let windowRect = frame(window), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
-    let point = CGPoint(x: rect.midX, y: rect.midY)
+case "pointer", "context-pointer", "context-row":
+    let point: CGPoint
+    guard let windowRect = frame(window) else { fail("Missing window bounds") }
+    if arguments[2] == "context-row" {
+        // SwiftUI combines tab rows into static text. Use the same measured
+        // sidebar centre as the drag checks, scoped to the active document.
+        let coords = label.split(separator: ",").compactMap { Double($0) }
+        guard coords.count == 2, coords.allSatisfy({ $0.isFinite }),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail("Invalid tab target") }
+        point = CGPoint(x: coords[0], y: coords[1])
+        guard windowRect.contains(point) else { fail("Tab outside document") }
+    } else {
+        let targets = matches.filter { text($0, "AXRole") != "AXStaticText" && text($0, "AXEnabled") == "1" }
+        guard targets.count == 1, let node = targets.first,
+              let rect = frame(node), rect.width > 0, rect.height > 0 else { fail("No enabled visible pointer target: \(label)") }
+        point = CGPoint(x: rect.midX, y: rect.midY)
+    }
     guard point.x.isFinite, point.y.isFinite,
           windowRect.contains(point) || onscreen.contains(where: { $0.contains(point) }) else { fail("Pointer target outside window") }
-    let context = arguments[2] == "context-pointer"
+    let context = arguments[2] != "pointer"
     let click: [CGEventType] = context ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp]
     for kind in [.mouseMoved] + click {
         guard let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point,

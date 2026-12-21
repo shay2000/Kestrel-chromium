@@ -2819,7 +2819,7 @@ class MenuAudit:
                 screen("start")
                 # Open a background row's menu before reordering it. Its
                 # actions must still be available after deferring menu work.
-                action("context-pointer", "Reading Alpha")
+                action("context-row", centre("Reading Alpha"))
                 try:
                     screen("tab-menu")
                     if self.ocr_helper:
