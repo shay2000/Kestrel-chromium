@@ -2177,6 +2177,8 @@ class MenuAudit:
                     end = begin
             record(self.out, self.events, "power_stage_passed", stage=stage, seconds=time.monotonic()-start)
 
+        self.close()
+        self.start()
         source = run(["pmset", "-g", "batt"])
         record(self.out, self.events, "power_host", model=run(["sysctl", "-n", "hw.model"]),
                battery="InternalBattery" in source, external="AC Power" in source)
@@ -2204,6 +2206,8 @@ class MenuAudit:
                 server.shutdown()
                 if fullscreen():
                     helper("exit-document-fullscreen", "off")
+                    self.wait(lambda: not helper("document-fullscreen-state")["coversDisplay"],
+                              "power window leaves full screen")
                     time.sleep(2)
 
     def sleep_checks(self):
@@ -3739,7 +3743,7 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    checks = [self.power_checks, self.sleep_checks, self.crowded_rail_checks]
+                    checks = [self.sleep_checks, self.power_checks, self.crowded_rail_checks]
                 elif os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
                     checks = [self.journal_checks, self.download_checks, self.upload_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":
