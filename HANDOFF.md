@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Extension placement replay
 
-Signed Migration now checks the pinned action immediately left of Assistant on A → B → A, the actual toolbar click on B and a menu-bar action after unpin and restart. Run 50704243096 hit the hidden macOS menu bar. Retry with menu clicks in a standard window and a separate full-screen placement check. Inspect the menu and popup captures and confirm re-pinning before the disable check. Keep badge rendering separate.
+[Signed Migration 50705356032](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032) passed at `367e8d7` on macOS 26.7.3 with Xcode 26.6. [Inspected screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032/artifacts/17399155327) show a 4-point gap left of Assistant across A → B → A, in full screen at 1920 × 1200 and after re-pinning. The toolbar opened B. Unpinning removed the button and the macOS Extensions menu opened A before and after restart without re-pinning. Use a standard window for native menu clicks because full screen hides the menu bar. The signed fixture still shows a generic puzzle piece with no visible badge and an empty accessibility value. No app source changes. Keep dynamic badge and icon mirroring open.
 
 ## Preview preparation
 
