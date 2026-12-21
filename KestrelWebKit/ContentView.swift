@@ -2791,6 +2791,14 @@ private struct BrowserToolbar: View {
             }
         }
         .environment(\.colorScheme, toolbarScheme)
+        .task(id: tabs.selectedID) {
+            // Resolve the new page after attachment without waiting for
+            // the two-second catalogue poll or reading manifests again.
+            guard !extensionCatalogue.pinnedActions.isEmpty,
+                  paneID == nil || paneID == tabs.selectedID else { return }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            extensionCatalogue.refreshPins()
+        }
     }
 
     private func focusPane() {

@@ -1878,7 +1878,7 @@ final class TabStore: ObservableObject {
     }
 
     func pinnedExtensionActions(_ installed: [ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] {
-        guard CefRuntime.shared.isAcceptingBrowsers, let chrome = chromeBrowsers[selectedID] else { return [] }
+        guard canShowExtensionActions(for: selectedID), let chrome = chromeBrowsers[selectedID] else { return [] }
         return ChromiumExtensionActions.pinnedActions(in: chrome, tabID: selectedID, installed: installed)
     }
 

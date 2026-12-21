@@ -56,6 +56,10 @@ final class ChromiumInstalledExtensions: ObservableObject {
                 if !readFailed { readFailed = true }
             }
         }
+        refreshPins()
+    }
+
+    func refreshPins() {
         let visibleActions = actions
         let pinned = visibleActions.isEmpty ? [] : nativePinnedActions(visibleActions)
         if pinnedActions != pinned { pinnedActions = pinned }

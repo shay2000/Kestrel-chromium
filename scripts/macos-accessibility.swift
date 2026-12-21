@@ -31,7 +31,8 @@ guard arguments.count >= 3, let pid = Int32(arguments[1]) else {
 // A worker readback alone cannot distinguish rendered artwork from a placeholder.
 if arguments[2] == "action-pixels" {
     guard arguments.count == 8, let screen = NSScreen.screens.first,
-          let image = NSBitmapImageRep(contentsOfFile: arguments[3])?.cgImage,
+          let data = try? Data(contentsOf: URL(fileURLWithPath: arguments[3])),
+          let image = NSBitmapImageRep(data: data)?.cgImage,
           let x = Double(arguments[4]), let y = Double(arguments[5]),
           let w = Double(arguments[6]), let h = Double(arguments[7]) else { fail("Missing toolbar capture") }
     let scale = CGFloat(image.width) / screen.frame.width
@@ -43,10 +44,12 @@ if arguments[2] == "action-pixels" {
         for col in 0..<pixels.pixelsWide {
             guard let pixel = pixels.colorAt(x: col, y: row)?.usingColorSpace(.sRGB) else { continue }
             let (r, g, b) = (pixel.redComponent, pixel.greenComponent, pixel.blueComponent)
-            if b > 0.5 && g > 0.2 && r < 0.2 && b - g > 0.2 { blue += 1 }
-            if r > 0.5 && g > 0.2 && g < 0.5 && b < 0.2 { orange += 1 }
-            if r > 0.65 && g < 0.16 && b < 0.2 { red += 1 }
-            if g > 0.45 && r < 0.2 && b < 0.2 { green += 1 }
+            // Chromium blends inactive controls with white. Compare hue
+            // differences so those controls and active ones both count.
+            if b - g > 0.15 && g - r > 0.15 { blue += 1 }
+            if r - g > 0.15 && g - b > 0.12 { orange += 1 }
+            if r - g > 0.35 && abs(g - b) < 0.07 { red += 1 }
+            if g - r > 0.24 && abs(r - b) < 0.07 { green += 1 }
         }
     }
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:
