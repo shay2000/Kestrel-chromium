@@ -13,6 +13,14 @@ class ExtensionIdentityTests(unittest.TestCase):
         self.page = dict(kind="ready", tabId=10, windowId=20, id="fixture", badge="A")
         self.popup = dict(self.page, kind="popup", live=[10, 11], events=[["created", 10, 20]])
 
+    def test_pinned_action_is_adjacent_and_left_of_assistant(self):
+        action = dict(x=887, y=66, width=26, height=30)
+        assistant = dict(x=917, y=67, width=100, height=28)
+        self.assertEqual(audit.verify_toolbar_position(action, assistant), 4)
+        for change in (dict(x=1018), dict(x=900), dict(x=800), dict(y=101)):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                audit.verify_toolbar_position(dict(action, **change), assistant)
+
     def test_window_transfer_preserves_native_ids_and_evidence(self):
         current, live, events = audit.verify_popup(self.page, [self.popup], {9})
         self.assertEqual((current["tabId"], current["windowId"]), (10, 20))

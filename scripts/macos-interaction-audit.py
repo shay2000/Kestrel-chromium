@@ -1033,6 +1033,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                     or reports[0]["version"] != ("2.0.0" if approve else "1.0.0")
                     or reports[0]["addedHost"] is not approve):
                 raise RuntimeError("Unexpected identity, state or host access after update " + stage)
+        self.wait(lambda: self.count(self.toolbar_label) == 1, "pinned action persisted across update")
         self.record("MV3 signed update passed")
 
     def test_action_isolation(self, extension_id, popup):
@@ -1101,10 +1102,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
     toolbar_label = "Open Kestrel Local Import Audit toolbar extension"
 
-    def pin_audit_action(self):
+    def pin_audit_action(self, stage="badge-list"):
         self.probe("menu_select", "Extensions|Show Extensions")
         time.sleep(1)
-        self.snapshot("badge-list")
+        self.snapshot(stage)
         self.wait(lambda: self.count("Pin Kestrel Local Import Audit") == 1, "native pin available")
         self.click("Pin Kestrel Local Import Audit")
         time.sleep(1)
@@ -1260,8 +1261,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if expected:
             if self.count(self.toolbar_label):
                 raise RuntimeError("Restart repinned the toolbar action")
+            self.wait(lambda: self.count("Show assistant sidebar") == 1, "document toolbar ready")
+            try:
+                menu = self.probe("menu_open_path", "Extensions")
+                self.snapshot("unpinned-menu-bar")
+                entries = [row for row in menu["rows"] if row["title"] == "Kestrel Local Import Audit"]
+                if len(entries) != 1 or not entries[0]["enabled"]:
+                    raise RuntimeError("Missing or duplicate unpinned menu action")
+            finally:
+                self.probe("menu_cancel")
             popup(original, stage="unpinned-restart", unpinned=True)
             self.record("MV3 unpinned menu persistence passed")
+            # Keep the original disable-after-pin check meaningful.
+            self.pin_audit_action(stage="repin-list")
+            self.capture_badge("repinned", original)
         self.key(45, "command")
         time.sleep(1)
         run("open", "-a", str(self.app), self.url)

@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Extension placement replay
 
-Signed Migration now checks the pinned action immediately left of Assistant on A → B → A, the actual toolbar click on B and a menu-bar action after unpin and restart. Inspect the toolbar and popup captures. Keep badge rendering separate.
+Signed Migration now checks the pinned action immediately left of Assistant on A → B → A, the actual toolbar click on B and a menu-bar action after unpin and restart. Inspect the toolbar and popup captures from 50704243096. The follow-up also captures the menu bar and re-pins before the disable check. Keep badge rendering separate.
 
 ## Preview preparation
 
