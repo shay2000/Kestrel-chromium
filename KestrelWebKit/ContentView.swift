@@ -1532,6 +1532,12 @@ struct TabStripView: View {
         .background(WorkspaceSwipeSurface(tabs: tabs, enabled: draggedTabID == nil))
         .coordinateSpace(name: "tab-rail")
         .onPreferenceChange(TabFramePreference.self) { tabFrames.values = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+            // Right-clicking can leave the cursor over a tab while AppKit
+            // tracks its menu. Cancel pending and already visible cards.
+            hoverID = nil
+            previewLabelID = nil
+        }
         .task(id: hoverID) {
             previewLabelID = nil
             guard let id = hoverID else { return }

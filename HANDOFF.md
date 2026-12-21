@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Optimisation and UI checks
 
-Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes at `6788d0f`. 50834364933 passed. 50834450593 recorded timings but the context pointer rejected the background tab. Replay using the measured tab centre. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Trial a single-row ForEach for ordinary ungrouped tabs. Compare with 50834364933 before retaining it. Keep narrow and laptop checks paused.
+Organisation baseline 50834047841 at `3131fac` measured 849 ms warm at 200 tabs. Deferred menus and drag changes passed at `6788d0f` and `7b45d6d`. Single-row ForEach at `f3f405a` passed at 542 ms. Check the repeat and full build after dismissing hover cards on menu tracking. Compare `organisation-tab-menu.jpg` to 50836053901. Settings 50835991466 passed and light and dark screenshots were inspected. Keep narrow and laptop checks paused.
 
 ## Live action artwork
 
