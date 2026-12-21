@@ -50,6 +50,14 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
 
 
+def verify_toolbar_position(action, assistant):
+    gap = assistant["x"] - (action["x"] + action["width"])
+    centre = lambda frame: frame["y"] + frame["height"] / 2
+    if not 0 <= gap <= 16 or abs(centre(action) - centre(assistant)) > 3:
+        raise RuntimeError(f"Extension must sit immediately left of Assistant: {action}, {assistant}")
+    return gap
+
+
 def verify_worker_wake(before, after):
     if not before or not after or before == after:
         raise RuntimeError("A fresh extension worker was not observed after idle")
@@ -1103,14 +1111,41 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.key(53)
         self.wait(lambda: self.count(self.toolbar_label) == 1, "pinned toolbar shortcut visible")
 
+    def unpin_audit_action(self):
+        self.probe("menu_select", "Extensions|Show Extensions")
+        label = "Unpin Kestrel Local Import Audit"
+        self.wait(lambda: self.count(label) == 1, "native unpin available")
+        self.click(label)
+        time.sleep(1)
+        self.key(53)
+        self.wait(lambda: self.count(self.toolbar_label) == 0, "unpinned action left toolbar")
+        self.snapshot("unpinned-toolbar")
+
+    def placement_fullscreen(self, enabled):
+        self.probe("set-document-fullscreen" if enabled else "exit-document-fullscreen",
+                   "on" if enabled else "off")
+        time.sleep(2)
+        def settled():
+            state = self.probe("document-fullscreen-state")
+            return state["full"] == enabled and state["coversDisplay"] == enabled
+        self.wait(settled, "placement window settled")
+        self.record("placement window", **self.probe("document-fullscreen-state"))
+
     def capture_badge(self, stage, page):
         # The worker's API result cannot by itself prove the toolbar rendered it.
         time.sleep(1)
-        rows = [row for row in self.probe("layout") if row.get("onscreen") and
-                self.toolbar_label in (row["AXTitle"], row["AXDescription"])]
+        layout = [row for row in self.probe("layout") if row.get("onscreen") and row.get("insideMainWindow")]
+        rows = [row for row in layout if self.toolbar_label in (row["AXTitle"], row["AXDescription"])]
+        assistants = [row for row in layout if {"Show assistant sidebar", "Hide assistant sidebar"}
+                      .intersection((row["AXTitle"], row["AXDescription"]))]
         self.snapshot("badge-" + stage)
         if len(rows) != 1:
             raise RuntimeError("Expected one visible pinned action at " + stage)
+        if len(assistants) != 1:
+            raise RuntimeError(f"Expected one Assistant button, found {len(assistants)}")
+        assistant = assistants[0]["frame"]
+        gap = verify_toolbar_position(rows[0]["frame"], assistant)
+        self.record("MV3 toolbar placement", stage=stage, assistant=assistant, gap=gap)
         value = rows[0]["AXValue"]
         self.record("MV3 toolbar badge", stage=stage, expected=page["badge"], tab=page["tabId"],
                     value=value, frame=rows[0]["frame"])
@@ -1128,9 +1163,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         def retire(page):
             retired[page["tabId"]] = page["windowId"]
 
-        def popup(page, shortcut=False, stage="action"):
+        def popup(page, shortcut=False, stage="action", toolbar=False, unpinned=False):
             start = len(Fixture.actions)
-            if shortcut:
+            if toolbar:
+                self.click(self.toolbar_label)
+            elif shortcut:
                 self.key(40, "command,shift")
             else:
                 # A worker can start before the installed catalogue refreshes.
@@ -1145,7 +1182,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                         self.key(53)
                         time.sleep(1)
             self.wait(lambda: len(Fixture.actions) > start, "popup contacted page " + page["badge"], timeout=6)
-            time.sleep(0.5)
+            # Wait through a catalogue refresh while the native menu popup is visible.
+            time.sleep(2.5 if unpinned else 0.5)
+            if unpinned:
+                self.snapshot("menu-" + stage)
+                if self.count(self.toolbar_label):
+                    raise RuntimeError("Menu popup repinned a hidden toolbar action")
             observed = [row.copy() for row in Fixture.actions[start:]]
             worker = observed[0].pop("worker", None) if observed else None
             try:
@@ -1166,6 +1208,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if not first or (expected and first["id"] != expected):
             raise RuntimeError("Missing worker identity or wrong signed ID")
         if expected:
+            self.placement_fullscreen(True)
             self.pin_audit_action()
             self.capture_badge("first", first)
         run("open", "-a", str(self.app), self.url + "second")
@@ -1176,7 +1219,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.record("MV3 badge readback and icon updates", first=first, second=second)
         if expected:
             self.capture_badge("second", second)
-        popup(second)
+        popup(second, toolbar=bool(expected), stage="pinned-click" if expected else "action")
         self.probe("fixture-click")
         self.key(40)
         errors = []
@@ -1192,7 +1235,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "original action tab")
         if expected:
             self.capture_badge("return", first)
-        popup(first)
+            self.unpin_audit_action()
+        popup(first, unpinned=bool(expected), stage="after-unpin" if expected else "action")
         self.key(37, "command,control")
         self.wait(lambda: self.probe("focused", "Address bar")["focused"], "editing before action")
         try:
@@ -1201,6 +1245,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             self.snapshot("address-shortcut-failure")
             self.record("Address shortcut failed", detail=str(error))
             errors.append("address shortcut: " + str(error))
+        if expected:
+            self.placement_fullscreen(False)
         self.quit()
         Fixture.actions.clear()
         self.launch()
@@ -1211,6 +1257,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.record("MV3 action and worker persistence passed")
         self.wait(lambda: self.has_text("Origin active"), "restored content script")
         original = ready("A")
+        if expected:
+            if self.count(self.toolbar_label):
+                raise RuntimeError("Restart repinned the toolbar action")
+            popup(original, stage="unpinned-restart", unpinned=True)
+            self.record("MV3 unpinned menu persistence passed")
         self.key(45, "command")
         time.sleep(1)
         run("open", "-a", str(self.app), self.url)

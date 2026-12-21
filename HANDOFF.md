@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Extension placement replay
+
+Signed Migration now checks the pinned action immediately left of Assistant on A → B → A, the actual toolbar click on B and a menu-bar action after unpin and restart. Inspect the toolbar and popup captures. Keep badge rendering separate.
+
 ## Preview preparation
 
 Candidate `v1.2.2-chromium-preview.1` targets [the tested source](https://github.com/shay2000/Kestrel-chromium/commit/c17424ad0ab12f9fb6b20378c2e49eb4b877d034). No tag or release created. [Read-only preflight](https://github.com/shay2000/Kestrel-chromium/actions/runs/50696473373) verified both disk images and the candidate’s bundle ID, arm64 architecture, version and signature on macOS 26.7.3 with Xcode 26.6. [Four screenshots and result](https://github.com/shay2000/Kestrel-chromium/actions/runs/50696473373/artifacts/17394174682) show a synthetic bookmark and pin persisted through 1.0.4 → 1.2.2 → 1.0.4 → 1.2.2. The workflow uses app copies in the same disposable profile. It does not run a live updater. Repeat with `gh workflow run preview-preflight.yml --ref main`. The pinned Actions artifact expires on 19 January 2027. Rebuild and reverify if it expires.
