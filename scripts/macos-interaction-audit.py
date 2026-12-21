@@ -1209,7 +1209,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if not first or (expected and first["id"] != expected):
             raise RuntimeError("Missing worker identity or wrong signed ID")
         if expected:
-            self.placement_fullscreen(True)
             self.pin_audit_action()
             self.capture_badge("first", first)
         run("open", "-a", str(self.app), self.url + "second")
@@ -1236,6 +1235,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.wait(lambda: self.url in self.probe("fields", "Address bar"), "original action tab")
         if expected:
             self.capture_badge("return", first)
+            try:
+                self.placement_fullscreen(True)
+                self.capture_badge("fullscreen", first)
+            finally:
+                self.placement_fullscreen(False)
             self.unpin_audit_action()
         popup(first, unpinned=bool(expected), stage="after-unpin" if expected else "action")
         self.key(37, "command,control")
@@ -1246,8 +1250,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             self.snapshot("address-shortcut-failure")
             self.record("Address shortcut failed", detail=str(error))
             errors.append("address shortcut: " + str(error))
-        if expected:
-            self.placement_fullscreen(False)
         self.quit()
         Fixture.actions.clear()
         self.launch()
