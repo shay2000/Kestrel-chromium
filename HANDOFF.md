@@ -4,11 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Live action artwork
 
-Signed Migration 50807568674 at `6b96ac3` showed the live blue A → orange B → blue A and full-screen A through the matched control. Replay after speeding up tab refresh and correcting the pixel probe compilation in 50807947702. Check native colours in active and dimmed states. The earlier preview target excludes these changes.
+[Signed Migration 50810583137](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810583137) passed at `842983c` on macOS 26.7.3 with Xcode 26.6. [Screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810583137/artifacts/17443480473) show a blue icon with red A, orange with green B, then blue with red A. Full screen and re-pinning also showed A. All five captures passed the pixel checks and measured a 4-point gap left of Assistant. Clicking the pinned action reached B. After unpinning, the Extensions menu reached A before and after restart. The native accessibility value remains empty for this fixture.
 
-## Extension placement replay
+[Full Mac build 50810589178](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810589178) passed on the same revision with 708 Swift tests, five skipped and zero failures. The [Google Translate cold-start capture](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810589178/artifacts/17443237269) shows the native icon immediately left of Assistant. The signed fixture provides the dynamic badge proof.
 
-[Signed Migration 50705356032](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032) passed at `367e8d7` on macOS 26.7.3 with Xcode 26.6. [Inspected screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50705356032/artifacts/17399155327) show a 4-point gap left of Assistant across A → B → A, in full screen at 1920 × 1200 and after re-pinning. The toolbar opened B. Unpinning removed the button and the macOS Extensions menu opened A before and after restart without re-pinning. Use a standard window for native menu clicks because full screen hides the menu bar. The signed fixture still shows a generic puzzle piece with no visible badge and an empty accessibility value. No app source changes. Keep dynamic badge and icon mirroring open.
+The earlier preview target excludes this fix. Reverify the chosen app and DMG before moving the release target. For a replay, use a standard window for menu clicks and native full screen for the placement check. See [implementation and fallback](docs/roadmap/133-137.md#c-actions-updates-and-filtering).
 
 ## Preview preparation
 
