@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Optimisation and UI checks
+
+Compare Organisation baseline 50834047841 at `3131fac` with the deferred tab menu and drag changes. Check two page loads per size, six warm switches and correct restored selection. Inspect grouping, workspace dots and full-screen captures. Keep narrow and laptop checks paused.
+
 ## Live action artwork
 
 [Signed Migration 50810583137](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810583137) passed at `842983c` on macOS 26.7.3 with Xcode 26.6. [Screenshots and events](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810583137/artifacts/17443480473) show a blue icon with red A, orange with green B, then blue with red A. Full screen and re-pinning also showed A. All five captures passed the pixel checks and measured a 4-point gap left of Assistant. Clicking the pinned action reached B. After unpinning, the Extensions menu reached A before and after restart. The native accessibility value remains empty for this fixture.

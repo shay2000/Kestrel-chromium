@@ -1448,6 +1448,13 @@ private struct SplitPaneDivider: View {
     }
 }
 
+/// Delay URL validation, group scans and split candidates until SwiftUI
+/// asks for the menu body. None of these are needed to draw a row.
+private struct TabContextMenu<Content: View>: View {
+    let content: () -> Content
+    var body: some View { content() }
+}
+
 /// A small vertical tab rail with pinned shortcuts and grouped split tabs.
 struct TabStripView: View {
     @ObservedObject var tabs: TabStore
@@ -1602,7 +1609,7 @@ struct TabStripView: View {
                                     }
                                     .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
                                     .accessibilityValue(tabStatus(tab.id))
-                                    .contextMenu { tabMenu(for: tab) }
+                                    .contextMenu { TabContextMenu { tabMenu(for: tab) } }
                                     .onHover { hover($0, tab: tab) }
                                     .modifier(tabDragTarget(for: tab))
                                 }
@@ -1852,7 +1859,7 @@ struct TabStripView: View {
         )
         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
         .accessibilityValue(tabStatus(tab.id))
-        .contextMenu { tabMenu(for: tab) }
+        .contextMenu { TabContextMenu { tabMenu(for: tab) } }
         .onHover { hover($0, tab: tab) }
         .modifier(tabDragTarget(for: tab))
         .transition(.asymmetric(
@@ -1909,7 +1916,7 @@ struct TabStripView: View {
             .accessibilityAddTraits(tab.id == tabs.selectedID ? [.isSelected] : [])
             .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
             .accessibilityValue(tabStatus(tab.id))
-            .contextMenu { tabMenu(for: tab) }
+            .contextMenu { TabContextMenu { tabMenu(for: tab) } }
         }
     }
 
@@ -1958,7 +1965,8 @@ struct TabStripView: View {
         }
         .help(tab.isPinned ? "Remove this tab from the pinned section" : "Keep this website in the pinned section")
         .disabled(!tab.isPinned && (!tab.canPin || pinnedTabs.count >= PinnedTabArchive.maximumCount))
-        if let url = tabs.pageURL(for: tab.id), LocalSearch.clean(url) != url {
+        let pageURL = tabs.pageURL(for: tab.id)
+        if let url = pageURL, LocalSearch.clean(url) != url {
             Button("Copy Clean Link") {
                 let board = NSPasteboard.general
                 board.clearContents()
@@ -1971,11 +1979,11 @@ struct TabStripView: View {
             board.clearContents()
             if board.setString(url.absoluteString, forType: .string) { copyConfirmation = UUID() }
         }
-        .disabled(tabs.pageURL(for: tab.id) == nil)
+        .disabled(pageURL == nil)
         Button("Preview Webpage") {
             if let url = tabs.pageURL(for: tab.id) { tabs.previewPage(url.absoluteString) }
         }
-        .disabled(tabs.pageURL(for: tab.id) == nil || tabs.previewID != nil)
+        .disabled(pageURL == nil || tabs.previewID != nil)
         if !tab.isAssistant {
             Button(tabs.mutedIDs.contains(tab.id) ? "Unmute Tab" : "Mute Tab") { tabs.toggleMute(tab.id) }
         }
@@ -1990,7 +1998,7 @@ struct TabStripView: View {
         Button("Open in Default Browser") {
             _ = tabs.openPageInDefaultBrowser(for: tab.id)
         }
-            .disabled(tabs.pageURL(for: tab.id) == nil)
+            .disabled(pageURL == nil)
             .help("Open this page in your default browser, where macOS Passwords and passkeys are available.")
         Menu("Open in Split View With") {
             ForEach(tabs.tabs.filter { $0.id != tab.id }) { other in
@@ -2175,7 +2183,8 @@ private struct TabFramePreference: PreferenceKey {
 
 private struct TabDragTarget: ViewModifier {
     let tab: BrowserTab
-    @ObservedObject var tabs: TabStore
+    // TabStripView observes the store. Only use it here during a drag.
+    let tabs: TabStore
     let reduceMotion: Bool
     let frames: TabRailFrames
     @Binding var draggedID: UUID?
@@ -2199,9 +2208,10 @@ private struct TabDragTarget: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let offset = previewOffset
         content
-            .offset(previewOffset)
-            .animation(reduceMotion || draggedID == nil ? nil : .snappy(duration: 0.16), value: previewOffset)
+            .offset(offset)
+            .animation(reduceMotion || draggedID == nil ? nil : .snappy(duration: 0.16), value: offset)
             .background {
                 GeometryReader { geometry in
                     Color.clear.preference(key: TabFramePreference.self,
