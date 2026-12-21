@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Power measurements
 
-Run desktop diagnostics with audit_settings and power_only. Inspect power_host and power_stage_passed plus the two ten-second samples per workload. Zero or unavailable energy counters mean unknown. Never convert process CPU energy to whole-device battery life. Power 50919844439 showed a VirtualMac2,1 without battery or energy readings. All five full-screen stages passed. Replay sleep before entering full screen because the menu was hidden. Media 50919617723 and sites 50919921224 are separate. scripts/measure-battery-macos.py requires a physical unplugged Mac. Its unit conversions and refusal of invalid samples have synthetic test coverage.
+Run desktop diagnostics with audit_settings and power_only. Inspect power_host and power_stage_passed plus the two ten-second samples per workload. Zero or unavailable energy counters mean unknown. Never convert process CPU energy to whole-device battery life. Power 50919844439 showed a VirtualMac2,1 without battery or energy readings. All five full-screen stages passed. Sleep before full screen passed on 50921527163. Replay with warmup, closed Assistant control and a later sleep interval to separate startup and freezing costs. Media 50919617723 and sites 50919921224 are separate. scripts/measure-battery-macos.py requires a physical unplugged Mac. Its unit conversions and refusal of invalid samples have synthetic test coverage.
 
 ## Optimisation and UI checks
 

@@ -2192,12 +2192,16 @@ class MenuAudit:
                 time.sleep(2)
                 self.activate()
                 record(self.out, self.events, "power_display", **self.wait(fullscreen, "full-screen document"))
+                # Let browser startup helpers exit before comparing the same
+                # stationary page with Assistant closed, open and closed again.
+                time.sleep(20)
                 measure("static")
                 self.key(14, "command")
                 self.wait(lambda: helper("count", "Resize assistant sidebar")["count"] == 1, "Assistant visible")
                 measure("assistant")
                 self.key(14, "command")
                 self.wait(lambda: helper("count", "Resize assistant sidebar")["count"] == 0, "Assistant hidden")
+                measure("assistant-closed")
                 for stage in ("scroll", "video", "paused"):
                     helper("fixture-click")
                     self.wait(lambda: any(name == stage for name, _ in events), stage)
@@ -2251,12 +2255,14 @@ class MenuAudit:
                     self.wait(lambda: f"load-{i}" in events, f"load tab {i}")
                 time.sleep(2)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
+                    time.sleep(20)
                     self.power_sample("before-sleep")
                 report["beforeKiB"] = rss()
                 helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
                 time.sleep(6)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
                     self.power_sample("after-sleep")
+                    self.power_sample("settled-sleep")
                 report["afterKiB"] = rss()
                 capture_screenshot(self.out / "screens/kestrel-settings-sleep.jpg", quality=88)
                 helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
