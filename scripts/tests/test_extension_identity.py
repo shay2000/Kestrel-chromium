@@ -21,6 +21,15 @@ class ExtensionIdentityTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(RuntimeError):
                 audit.verify_toolbar_position(dict(action, **change), assistant)
 
+    def test_artwork_requires_both_icon_and_badge_for_selected_tab(self):
+        a = dict(blue=80, red=60, orange=0, green=0)
+        b = dict(blue=0, red=0, orange=80, green=60)
+        audit.verify_action_pixels("A", a)
+        audit.verify_action_pixels("B", b)
+        for pixels in (b, dict(a, red=0), dict(a, blue=0)):
+            with self.assertRaises(RuntimeError):
+                audit.verify_action_pixels("A", pixels)
+
     def test_window_transfer_preserves_native_ids_and_evidence(self):
         current, live, events = audit.verify_popup(self.page, [self.popup], {9})
         self.assertEqual((current["tabId"], current["windowId"]), (10, 20))

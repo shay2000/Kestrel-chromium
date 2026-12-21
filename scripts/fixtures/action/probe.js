@@ -6,6 +6,7 @@ async function actionProbe(tab, url) {
     for (let p = 0; p < image.data.length; p += 4)
         image.data.set(badge === "A" ? [0, 90, 180, 255] : [180, 80, 0, 255], p);
     await chrome.action.setIcon({tabId, imageData: image});
+    await chrome.action.setBadgeBackgroundColor({tabId, color: badge === "A" ? "#d00000" : "#008800"});
     await chrome.action.setBadgeText({tabId, text: badge});
     if (await chrome.action.getBadgeText({tabId}) !== badge) throw Error("wrong badge");
     const previous = (await chrome.storage.local.get("importAudit")).importAudit === true;

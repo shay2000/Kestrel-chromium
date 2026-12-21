@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Live action artwork
 
-Testing a 24-point opening over the matched native control in the same CEF page. Inspect Signed Migration A → B → A and full screen before accepting. The earlier preview target excludes these changes.
+Testing a 24-point opening over the matched native control in the same CEF page. Inspect Signed Migration 50807568674 for A → B → A and full screen. The next replay requires distinct icon and badge colours in the screenshot at each step. The earlier preview target excludes these changes.
 
 ## Extension placement replay
 

@@ -50,6 +50,12 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True, timeout=90).stdout.strip()
 
 
+def verify_action_pixels(badge, pixels):
+    expected = {"A": ("blue", "red"), "B": ("orange", "green")}[badge]
+    if any(pixels[colour] < 12 for colour in expected):
+        raise RuntimeError(f"Missing rendered icon or badge on {badge}: {pixels}")
+
+
 def verify_toolbar_position(action, assistant):
     gap = assistant["x"] - (action["x"] + action["width"])
     centre = lambda frame: frame["y"] + frame["height"] / 2
@@ -1139,7 +1145,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         rows = [row for row in layout if self.toolbar_label in (row["AXTitle"], row["AXDescription"])]
         assistants = [row for row in layout if {"Show assistant sidebar", "Hide assistant sidebar"}
                       .intersection((row["AXTitle"], row["AXDescription"]))]
-        self.snapshot("badge-" + stage)
+        path = self.snapshot("badge-" + stage)
         if len(rows) != 1:
             raise RuntimeError("Expected one visible pinned action at " + stage)
         if len(assistants) != 1:
@@ -1147,6 +1153,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         assistant = assistants[0]["frame"]
         gap = verify_toolbar_position(rows[0]["frame"], assistant)
         self.record("MV3 toolbar placement", stage=stage, assistant=assistant, gap=gap)
+        frame = rows[0]["frame"]
+        pixels = self.probe("action-pixels", str(path), *(str(frame[k]) for k in ("x", "y", "width", "height")))
+        self.record("MV3 artwork", stage=stage, pixels=pixels)
+        verify_action_pixels(page["badge"], pixels)
         value = rows[0]["AXValue"]
         self.record("MV3 toolbar badge", stage=stage, expected=page["badge"], tab=page["tabId"],
                     value=value, frame=rows[0]["frame"])

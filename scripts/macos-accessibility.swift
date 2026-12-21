@@ -27,6 +27,33 @@ let arguments = CommandLine.arguments
 guard arguments.count >= 3, let pid = Int32(arguments[1]) else {
     fail("Usage: macos-accessibility PID dump|fields|count|click [label]")
 }
+// Read only the signed fixture's toolbar button in an existing audit screenshot.
+// A worker readback alone cannot distinguish rendered artwork from a placeholder.
+if arguments[2] == "action-pixels" {
+    guard arguments.count == 8, let screen = NSScreen.screens.first,
+          let image = NSBitmapImageRep(contentsOfFile: arguments[3])?.cgImage,
+          let x = Double(arguments[4]), let y = Double(arguments[5]),
+          let w = Double(arguments[6]), let h = Double(arguments[7]) else { fail("Missing toolbar capture") }
+    let scale = CGFloat(image.width) / screen.frame.width
+    let rect = CGRect(x: x * scale, y: y * scale, width: w * scale, height: h * scale)
+    guard let crop = image.cropping(to: rect) else { fail("Toolbar button outside capture") }
+    let pixels = NSBitmapImageRep(cgImage: crop)
+    var blue = 0, orange = 0, red = 0, green = 0
+    for row in 0..<pixels.pixelsHigh {
+        for col in 0..<pixels.pixelsWide {
+            guard let pixel = pixels.colorAt(x: col, y: row)?.usingColorSpace(.sRGB) else { continue }
+            let (r, g, b) = (pixel.redComponent, pixel.greenComponent, pixel.blueComponent)
+            if b > 0.5 && g > 0.2 && r < 0.2 && b - g > 0.2 { blue += 1 }
+            if r > 0.5 && g > 0.2 && g < 0.5 && b < 0.2 { orange += 1 }
+            if r > 0.65 && g < 0.16 && b < 0.2 { red += 1 }
+            if g > 0.45 && r < 0.2 && b < 0.2 { green += 1 }
+        }
+    }
+    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:
+        ["blue": blue, "orange": orange, "red": red, "green": green]))
+    exit(0)
+}
+
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, 3)
 func attribute(_ node: AXUIElement, _ name: String) -> CFTypeRef? {

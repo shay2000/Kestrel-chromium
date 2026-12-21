@@ -13,6 +13,40 @@ final class ChromiumExtensionCatalogTests: XCTestCase {
         }
     }
 
+    func testNativeArtworkFollowsChromeOrderAndLeavesSpaceForAssistant() {
+        let tab = UUID()
+        func action(_ id: String, _ x: CGFloat) -> PinnedExtensionAction {
+            PinnedExtensionAction(id: id, tabID: tab, nativeValue: nil, artwork: CGPoint(x: x, y: 17))
+        }
+        let items = [action("right", 149), action("overflow", 221), action("left", 185)]
+        let layout = ExtensionToolbarLayout(pinned: items, tab: tab, limit: 2, compact: false, split: false)
+        XCTAssertEqual(layout.actions.map(\.id), ["left", "right"])
+        XCTAssertEqual(layout.centres.map(\.x), [185, 149])
+        XCTAssertEqual(layout.spacing, 10)
+        XCTAssertEqual(layout.trailing + 100 + 4 + 13, 149)
+        let compact = ExtensionToolbarLayout(pinned: items, tab: tab, limit: 1, compact: true, split: true)
+        XCTAssertEqual(compact.actions.map(\.id), ["right"])
+        XCTAssertEqual(compact.trailing + 31 + 30 + 4 + 13, 149)
+    }
+
+    func testNativeArtworkRejectsStaleOrUnusableFrames() {
+        let tab = UUID()
+        func layout(_ points: [CGPoint?], selected: UUID? = nil, limit: Int = 2) -> ExtensionToolbarLayout {
+            let items = points.enumerated().map { index, point in
+                PinnedExtensionAction(id: String(index), tabID: tab, nativeValue: nil, artwork: point)
+            }
+            return ExtensionToolbarLayout(pinned: items, tab: selected ?? tab, limit: limit, compact: false, split: false)
+        }
+        let centre = CGPoint(x: 149, y: 17)
+        XCTAssertTrue(layout([centre], selected: UUID()).centres.isEmpty)
+        XCTAssertTrue(layout([centre], limit: 0).actions.isEmpty)
+        XCTAssertTrue(layout([nil]).centres.isEmpty)
+        XCTAssertTrue(layout([CGPoint(x: 149, y: 42)]).centres.isEmpty)
+        XCTAssertTrue(layout([CGPoint(x: 30, y: 20)]).centres.isEmpty)
+        XCTAssertTrue(layout([centre, centre]).centres.isEmpty)
+        XCTAssertTrue(layout([centre, CGPoint(x: 250, y: 17)]).centres.isEmpty)
+    }
+
     func testEnabledStoreActionUsesLocalizedNameAndSafeIcon() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
