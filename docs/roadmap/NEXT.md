@@ -2,6 +2,8 @@
 
 **Preview checkpoint** — Read [the handoff](../../HANDOFF.md#preview-preparation). Use `gh workflow run preview-preflight.yml --ref main` for a read-only rehearsal. The proposed tag targets `c17424a`. Keep release publication separate from testing. If app code changes, select and verify a fresh successful build before changing the proposed tag target.
 
+**Performance and UI priority** — [Latest full-screen comparison](../../OPTIMISATION_LOG.md#sidebar-performance-and-ui--21-december-2026). Repeat a baseline and candidate on the same host, especially at 100 tabs. Compare cold selection separately from six warm switches. Preserve two lazy loads, background tab menu actions, grouping and workspace dots.
+
 **Next extension task** — Verify custom shortcut changes. Preserve the [live icon and badge checks](133-137.md#c-actions-updates-and-filtering) in Signed Migration, including the A → B → A screenshots, full screen, menu after unpinning and restart, same-window targeting, disable and uninstall. Keep companion registration on disposable hosted Macs only. Keep the packaged private-window agent replay deferred and narrow and laptop checks paused.
 
 Use [ROADMAP.md](../../ROADMAP.md) for milestone status and [HANDOFF.md](../../HANDOFF.md) for the last verified revision. The numbered guides describe the full design, including work already completed. Use the queue below to choose the next change.

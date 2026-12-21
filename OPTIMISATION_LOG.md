@@ -1,5 +1,21 @@
 # Application cleanup and optimisation
 
+### Sidebar performance and UI · 21 December 2026
+
+Hosted macOS 26.7.3, Xcode 26.6, native 1920 × 1200 full screen. [Baseline 3131fac](https://github.com/shay2000/Kestrel-chromium/actions/runs/50834047841/artifacts/17451668269), [plain rows f3f405a](https://github.com/shay2000/Kestrel-chromium/actions/runs/50836133616/artifacts/17453467032), [final 1db8feb](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773/artifacts/17454498622). Each cell below uses that order. These are different hosted Macs. See `screens/kestrel-settings-crowded.json` for individual samples.
+
+| Restored tabs | First switch ms | Warm median ms | Tree MiB | Tree CPU % | Tree wakeups/s |
+|---|---|---|---|---|---|
+| 50 | 1023 / 937 / 805 | 472 / 409 / 377 | 550 / 557 / 565 | 3.76 / 2.72 / 4.26 | 133 / 99 / 168 |
+| 100 | 1007 / 1077 / 1176 | 585 / 526 / 633 | 631 / 640 / 638 | 5.38 / 4.86 / 3.62 | 212 / 214 / 73 |
+| 200 | 1405 / 1150 / 1333 | 849 / 542 / 624 | 635 / 644 / 645 | 5.66 / 3.59 / 2.93 | 87 / 136 / 108 |
+
+Each size opened only the two selected pages and persisted the final selection. Timing includes the keyboard helper, activation wait and two animation frames. Six warm switches alternate between the first and last tabs. Both later runs improved the 50- and 200-tab warm medians. Results were mixed at 100 tabs and memory was slightly higher. Compare on one Mac before drawing conclusions about CPU, energy or typical latency.
+
+`TabStripView` defers menu construction, reuses the page URL for menu availability and avoids subscribing every drag modifier to the whole tab store. [First run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50834364933) and [repeat](https://github.com/shay2000/Kestrel-chromium/actions/runs/50836053901) measured 652 and 670 ms warm at 200 tabs. The intervening test 50834450593 failed because the pointer helper excluded the combined tab label. The repeat right-clicked the measured background row and verified Rename Tab, Copy Link and Open in Split View With. Ordinary lists now use one row per unpinned tab, preserving the existing grouped and split rendering.
+
+Compare the [earlier menu capture](https://github.com/shay2000/Kestrel-chromium/actions/runs/50836053901/artifacts/17452934583) with the final `organisation-tab-menu.jpg`. Menu tracking now clears the hover preview behind the menu. Checked workspace dots, collapsed and expanded groups, and selected rows in the full-screen runs. [Settings panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/50835991466/artifacts/17453242107) passed at `b3cd311`. Inspected all seven category captures and General in dark appearance. Settings and right-click checks use a standard window.
+
 ### Restored tab switching · 20 December 2026
 
 [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566) at `c63b30b` on macOS 26.7.3 with Xcode 26.6. [Metrics and screenshots](https://github.com/shay2000/Kestrel-chromium/actions/runs/50659649566/artifacts/17380645317) cover native full screen at 1920 × 1200. Session restoration excludes literal loopback addresses. The runner maps rail.test locally inside CEF. The harness reactivates Kestrel after the Space transition and checks display coverage.

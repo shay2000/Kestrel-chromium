@@ -4,7 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Optimisation and UI checks
 
-Organisation baseline 50834047841 at `3131fac` measured 849 ms warm at 200 tabs. Deferred menus and drag changes passed at `6788d0f` and `7b45d6d`. Single-row ForEach at `f3f405a` passed at 542 ms. Check the repeat and full build after dismissing hover cards on menu tracking. Compare `organisation-tab-menu.jpg` to 50836053901. Settings 50835991466 passed and light and dark screenshots were inspected. Keep narrow and laptop checks paused.
+Latest tested app `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned. The proposed preview target excludes the optimisation and live artwork fixes.
+
+[Performance and UI evidence](OPTIMISATION_LOG.md#sidebar-performance-and-ui--21-december-2026) covers two updated builds and a fresh baseline. At 200 tabs the median of six warm switches went from 849 ms to 542 and 624 ms. At 100 tabs results were mixed. Compare on the same Mac next. Right-clicking a tab no longer leaves a hover preview behind its menu. Settings passed in a separate run. Keep narrow and laptop checks paused.
 
 ## Live action artwork
 
