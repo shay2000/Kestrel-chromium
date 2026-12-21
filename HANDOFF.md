@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Power measurements
+
+Run desktop diagnostics with audit_settings and power_only. Inspect power_host and power_stage_passed plus the two ten-second samples per workload. Zero or unavailable energy counters mean unknown. Never convert process CPU energy to whole-device battery life. Media replay 50919617723 runs separately.
+
 ## Optimisation and UI checks
 
 Latest tested app `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned. The proposed preview target excludes the optimisation and live artwork fixes.

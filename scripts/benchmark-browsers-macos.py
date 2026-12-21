@@ -41,28 +41,49 @@ def process_tree(root):
         tree.update(children)
 
 
-def idle(pid, probe, seconds):
+def idle(pid, probe, seconds, settle=8):
     def snapshot():
         return json.loads(probe("benchmark-rusage", *map(str, sorted(process_tree(pid)))))
 
-    time.sleep(8)
+    time.sleep(settle)
     first = snapshot()
     start = time.monotonic()
     time.sleep(seconds)
     last = snapshot()
     elapsed = time.monotonic() - start
+    return resource_delta(pid, first, last, elapsed)
+
+
+def resource_delta(pid, first, last, elapsed):
     main = str(pid)
-    if main not in first or main not in last:
-        raise RuntimeError("Browser exited or its process counters were unavailable")
     matched = [p for p in first.keys() & last.keys() if first[p]["start"] == last[p]["start"]]
+    if main not in matched or elapsed <= 0:
+        raise RuntimeError("Browser exited, restarted or its counters were unavailable")
+
+    def delta(field, processes=matched):
+        differences = [last[p][field] - first[p][field] for p in processes]
+        if any(value < 0 for value in differences):
+            raise RuntimeError("Counter regressed: " + field)
+        return sum(differences)
+
+    # On virtual Macs energy counters may stay at zero. Do not turn
+    # unsupported telemetry into a claim that the browser used no power.
+    energy = delta("energy_nj")
+    stable = len(first) == len(last) == len(matched)
     return {
-        "main_cpu_pct": round(100 * (last[main]["cpu_ns"] - first[main]["cpu_ns"]) / elapsed / 1e9, 3),
-        "tree_cpu_pct": round(100 * sum(last[p]["cpu_ns"] - first[p]["cpu_ns"] for p in matched) / elapsed / 1e9, 3),
-        "main_wakeups_per_sec": round((last[main]["wakeups"] - first[main]["wakeups"]) / elapsed, 2),
-        "tree_wakeups_per_sec": round(sum(last[p]["wakeups"] - first[p]["wakeups"] for p in matched) / elapsed, 2),
+        "elapsed_s": round(elapsed, 3),
+        "main_cpu_pct": round(100 * delta("cpu_ns", [main]) / elapsed / 1e9, 3),
+        "tree_cpu_pct": round(100 * delta("cpu_ns") / elapsed / 1e9, 3),
+        "main_wakeups_per_sec": round(delta("wakeups", [main]) / elapsed, 2),
+        "tree_wakeups_per_sec": round(delta("wakeups") / elapsed, 2),
+        "tree_cpu_energy_nj": energy if stable and energy else None,
+        "tree_cpu_power_mw": round(energy / elapsed / 1e6, 3) if stable and energy else None,
+        "tree_read_bytes": delta("read_bytes"),
+        "tree_written_bytes": delta("written_bytes"),
         "tree_footprint_mib": round(sum(row["footprint"] for row in last.values()) / 1024 ** 2, 1),
         "tree_processes_before": len(first),
         "tree_processes_after": len(last),
+        "tree_processes_matched": len(matched),
     }
 
 
@@ -324,7 +345,7 @@ def main():
         medians[name] = {
             key: {"median": statistics.median(values), "samples": len(values)}
             for key in sorted({key for row in flat for key in row})
-            if (values := [row[key] for row in flat if key in row])
+            if (values := [row[key] for row in flat if row.get(key) is not None])
         }
     (args.out / "summary.json").write_text(json.dumps({"medians": medians, "trials": results}, indent=2))
     helper.unlink()

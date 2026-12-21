@@ -68,6 +68,10 @@ on:
         description: With audit_settings, run only groups, workspaces, profiles and crowded rail
         type: boolean
         default: false
+      power_only:
+        description: With audit_settings, compare idle, scrolling, video, panels, sleeping and restored tabs
+        type: boolean
+        default: false
       media_only:
         description: With audit_settings, exercise playback, seek, fullscreen, sleep and automatic PiP
         type: boolean
@@ -94,7 +98,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.everyday_only && 'everyday-' || inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix || inputs.cookie_banners || inputs.adblock_sites) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.power_only && 'power-' || inputs.everyday_only && 'everyday-' || inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix || inputs.cookie_banners || inputs.adblock_sites) && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -536,7 +540,7 @@ jobs:
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
       - name: Verify the published 1.0.4 preview for the upgrade and rollback test
-        if: inputs.audit_settings && !inputs.everyday_only && !inputs.shelf_only && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only && !inputs.media_only
+        if: inputs.audit_settings && !inputs.everyday_only && !inputs.shelf_only && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only && !inputs.media_only && !inputs.power_only
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -568,6 +572,7 @@ jobs:
           KESTREL_EVERYDAY_ONLY: ${{ inputs.everyday_only }}
           KESTREL_SHELF_ONLY: ${{ inputs.shelf_only }}
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}
+          KESTREL_POWER_ONLY: ${{ inputs.power_only }}
           KESTREL_MEDIA_ONLY: ${{ inputs.media_only }}
           KESTREL_MEDIA_REPEATS: ${{ inputs.media_repeats }}
           KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}

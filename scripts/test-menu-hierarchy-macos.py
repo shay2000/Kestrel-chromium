@@ -2123,6 +2123,89 @@ class MenuAudit:
             finally:
                 server.shutdown()
 
+    def power_sample(self, stage):
+        import runpy
+        sample = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
+        def probe(operation, *args):
+            return run([str(self.helper), str(self.pid), operation, *args])
+        values = [sample(self.pid, probe, 10, settle=settle) for settle in (5, 0)]
+        record(self.out, self.events, "power_sample", stage=stage, samples=values)
+        write_json(self.out / f"screens/kestrel-settings-power-{stage}.json", values)
+        return values
+
+    def power_checks(self):
+        from loopback_fixture import LoopbackServer
+        import base64
+        import http.server
+        import threading
+        fixtures = Path(__file__).parent / "fixtures"
+        page = (fixtures / "power.html").read_bytes().replace(
+            b"KESTREL_CLIP", base64.b64encode((fixtures / "kestrel.webm").read_bytes()))
+        events = []
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/event/"):
+                    events.append((self.path[7:], time.monotonic()))
+                self.send_response(200 if self.path == "/" else 204)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                if self.path == "/":
+                    self.wfile.write(page)
+
+        def helper(operation, *args):
+            return helper_call(self.helper, self.pid, operation, *args)
+
+        def fullscreen():
+            state = helper("document-fullscreen-state")
+            return state if state["full"] and state["coversDisplay"] else None
+
+        def measure(stage, active=False):
+            if not fullscreen():
+                raise RuntimeError("Lost full screen during " + stage)
+            capture_screenshot(self.out / f"screens/kestrel-settings-power-{stage}.jpg", quality=88)
+            start = time.monotonic()
+            samples = self.power_sample(stage)
+            if active:
+                # Only scrolling animation frames and presented video frames
+                # can emit these signals. Check both timed intervals.
+                end = time.monotonic()
+                for sample in reversed(samples):
+                    begin = end - sample["elapsed_s"]
+                    if sum(name == stage and begin <= t <= end for name, t in events) < 5:
+                        raise RuntimeError("Insufficient frame progress during " + stage)
+                    end = begin
+            record(self.out, self.events, "power_stage_passed", stage=stage, seconds=time.monotonic()-start)
+
+        source = run(["pmset", "-g", "batt"])
+        record(self.out, self.events, "power_host", model=run(["sysctl", "-n", "hw.model"]),
+               battery="InternalBattery" in source, external="AC Power" in source)
+        with LoopbackServer(("127.0.0.1", 0), Site) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/"])
+                self.wait(lambda: events, "power page ready")
+                time.sleep(2)
+                helper("set-document-fullscreen", "on")
+                time.sleep(2)
+                self.activate()
+                record(self.out, self.events, "power_display", **self.wait(fullscreen, "full-screen document"))
+                measure("static")
+                self.key(14, "command")
+                self.wait(lambda: helper("count", "Resize assistant sidebar")["count"] == 1, "Assistant visible")
+                measure("assistant")
+                self.key(14, "command")
+                self.wait(lambda: helper("count", "Resize assistant sidebar")["count"] == 0, "Assistant hidden")
+                for stage in ("scroll", "video", "paused"):
+                    helper("fixture-click")
+                    self.wait(lambda: any(name == stage for name, _ in events), stage)
+                    measure(stage, stage != "paused")
+            finally:
+                server.shutdown()
+                if fullscreen():
+                    helper("exit-document-fullscreen", "off")
+                    time.sleep(2)
+
     def sleep_checks(self):
         from loopback_fixture import LoopbackServer
         import http.server
@@ -2163,9 +2246,13 @@ class MenuAudit:
                     run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{i}"])
                     self.wait(lambda: f"load-{i}" in events, f"load tab {i}")
                 time.sleep(2)
+                if os.getenv("KESTREL_POWER_ONLY") == "true":
+                    self.power_sample("before-sleep")
                 report["beforeKiB"] = rss()
                 helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
                 time.sleep(6)
+                if os.getenv("KESTREL_POWER_ONLY") == "true":
+                    self.power_sample("after-sleep")
                 report["afterKiB"] = rss()
                 capture_screenshot(self.out / "screens/kestrel-settings-sleep.jpg", quality=88)
                 helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
@@ -3651,7 +3738,9 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
+                if os.getenv("KESTREL_POWER_ONLY") == "true":
+                    checks = [self.power_checks, self.sleep_checks, self.crowded_rail_checks]
+                elif os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
                     checks = [self.journal_checks, self.download_checks, self.upload_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":
                     def private_windows():

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Power checks</title>
+<style>
+body { margin: 0; background:#edf3f6; color:#15374f; font:20px system-ui }
+header { position:fixed; top:0; left:0; right:0; background:#12354b; color:white; padding:24px 8%; font-weight:600 }
+main { margin:110px auto; max-width:720px }
+video { width:100%; max-height:60vh; background:black }
+</style>
+<header>Static page</header>
+<main><video muted loop playsinline hidden preload="none" src="data:video/webm;base64,KESTREL_CLIP"></video>
+<article></article></main>
+<script>
+const video = document.querySelector("video");
+const article = document.querySelector("article");
+const report = name => fetch("/event/" + name, {cache:"no-store"});
+article.innerHTML = Array.from({length:200}, (_,i) =>
+    "<h2>Reading sample " + (i+1) + "</h2><p>Local text and headings provide a repeatable scrolling test without external requests or tracking.</p>").join("");
+let step = 0, previous = 0;
+function progress(now, name) {
+    if (now - previous >= 1000) { previous = now; report(name); }
+}
+function scrollPage(now) {
+    if (step !== 1) return;
+    window.scrollBy(0, 3);
+    if (window.scrollY > 0) progress(now, "scroll");
+    requestAnimationFrame(scrollPage);
+}
+function frame(now) {
+    if (step !== 2) return;
+    progress(now, "video");
+    video.requestVideoFrameCallback(frame);
+}
+document.addEventListener("click", () => {
+    const header = document.querySelector("header");
+    if (++step === 1) {
+        header.textContent = "Continuous scrolling";
+        requestAnimationFrame(scrollPage);
+    } else if (step === 2) {
+        header.textContent = "Looping WebM";
+        window.scrollTo(0,0);
+        article.hidden = true;
+        video.hidden = false;
+        video.requestVideoFrameCallback(frame);
+        video.play();
+    } else if (step === 3) {
+        header.textContent = "Paused WebM";
+        video.addEventListener("pause", () => report("paused"), {once:true});
+        video.pause();
+    }
+});
+report("ready");
+</script>

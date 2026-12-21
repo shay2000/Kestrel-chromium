@@ -124,15 +124,18 @@ if arguments[2] == "benchmark-rusage" {
     mach_timebase_info(&timebase)
     var rows: [String: [String: UInt64]] = [:]
     for sampledPID in [pid] + arguments.dropFirst(3).compactMap(Int32.init) {
-        var usage = rusage_info_v0()
+        var usage = rusage_info_v6()
         let status = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                proc_pid_rusage(sampledPID, RUSAGE_INFO_V0, $0)
+                proc_pid_rusage(sampledPID, RUSAGE_INFO_V6, $0)
             }
         }
         guard status == 0 else { continue }
         rows[String(sampledPID)] = [
             "cpu_ns": (usage.ri_user_time + usage.ri_system_time) * UInt64(timebase.numer) / UInt64(timebase.denom),
+            "energy_nj": usage.ri_energy_nj,
+            "read_bytes": usage.ri_diskio_bytesread,
+            "written_bytes": usage.ri_diskio_byteswritten,
             "wakeups": usage.ri_pkg_idle_wkups + usage.ri_interrupt_wkups,
             "footprint": usage.ri_phys_footprint,
             "start": usage.ri_proc_start_abstime
