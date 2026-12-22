@@ -466,6 +466,15 @@ class MenuAudit:
                         self.wait(save_panel, "native bookmark save panel and plaintext warning", timeout=12)
                     finally:
                         self.key(53)
+                    time.sleep(0.5)
+                    for _ in range(4):
+                        helper_call(self.helper, self.pid, "scroll-article")
+                    time.sleep(0.6)
+                    capture_screenshot(self.out / "screens/kestrel-settings-power-card.jpg", quality=88)
+                    helper_call(self.helper, self.pid, "pointer", "Power mode")
+                    time.sleep(0.4)
+                    capture_screenshot(self.out / "screens/kestrel-settings-power-menu.jpg", quality=88)
+                    self.key(53)
             elif category == "Assistant":
                 self.capture_settings_control("Assistant provider", "WorkBuddy", menu=True)
                 self.capture_settings_control("Connection details", "Executable")
@@ -2130,9 +2139,30 @@ class MenuAudit:
         import threading
         import statistics
         rates = []
+        events = []
+        medians = {}
 
         class Page(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if self.path.startswith("/event/"):
+                    events.append(self.path[7:])
+                    self.send_response(204)
+                    self.end_headers()
+                    return
+                if self.path in ("/form", "/idle"):
+                    name = self.path[1:]
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html")
+                    self.end_headers()
+                    form = "<textarea>Protected draft</textarea>" if name == "form" else ""
+                    self.wfile.write(f"""<title>Test {name}</title><h1>Test {name}</h1>{form}
+                    <script>
+                    let frozen = 0;
+                    document.addEventListener('freeze', () => frozen++);
+                    document.addEventListener('resume', () => fetch('/event/{name}-resume-' + frozen));
+                    fetch('/event/{name}-ready');
+                    </script>""".encode())
+                    return
                 if self.path.startswith("/frames/"):
                     rates.append(float(self.path.rsplit("/", 1)[1]))
                     self.send_response(204)
@@ -2166,6 +2196,7 @@ class MenuAudit:
         def measure(choice):
             self.wait(lambda: len(rates) >= 7, "seven visible frame samples for " + choice)
             samples = rates[-5:]
+            medians[choice] = statistics.median(samples)
             record(self.out, self.events, "power_mode_frames", choice=choice, samples=samples,
                    median=statistics.median(samples))
             capture_screenshot(self.out / f"screens/kestrel-settings-mode-{choice}.jpg", quality=88)
@@ -2178,8 +2209,12 @@ class MenuAudit:
             helper("menu_click_path", "Tabs|Power Mode|" + label)
             line = self.wait(lambda: observed(choice), "native mode " + choice)
             record(self.out, self.events, "power_choice", state=line)
+            if choice != "automatic" and "effective=" + choice + " " not in line:
+                raise RuntimeError("Power override did not take effect")
             rates.clear()
             measure(choice)
+            if choice in ("pluggedIn", "battery", "ultra"):
+                self.power_sample("animation-" + choice)
 
         self.close()
         trace = self.out / "modes.log"
@@ -2201,7 +2236,48 @@ class MenuAudit:
                 rates.clear()
                 run(["open", "-a", str(self.app), url])
                 measure("restored")
+                # Verify automatic freezing against a real clock. A form and
+                # the foreground page must remain active, and the idle tab
+                # must wake in the same JavaScript heap.
+                for name in ("form", "idle"):
+                    run(["open", "-a", str(self.app), url + name])
+                    self.wait(lambda: name + "-ready" in events, name + " loaded")
+                rates.clear()
+                run(["open", "-a", str(self.app), url + "foreground"])
+                self.wait(lambda: len(rates) > 1, "foreground animation")
+                helper("set-document-fullscreen", "on")
+                time.sleep(2)
+                self.activate()
+                self.wait(lambda: helper("document-fullscreen-state")["coversDisplay"], "Ultra full screen")
+                rates.clear()
+                measure("ultra-fullscreen")
+
+                def tab_sleeping(name):
+                    matches = [row for row in helper("layout")
+                               if "Test " + name in (row["AXTitle"], row["AXDescription"])]
+                    if not matches:
+                        raise RuntimeError("Missing tab " + name)
+                    return any("Sleeping" in row["AXValue"] for row in matches)
+
+                time.sleep(100)
+                self.wait(lambda: tab_sleeping("idle"), "automatic Ultra sleep", timeout=70)
+                if tab_sleeping("form"):
+                    raise RuntimeError("Ultra froze an editable page")
+                capture_screenshot(self.out / "screens/kestrel-settings-mode-sleep.jpg", quality=88)
+                self.key(123, "command,control,option")
+                self.wait(lambda: "idle-resume-1" in events, "same heap after automatic sleep")
+                if events.count("idle-ready") != 1:
+                    raise RuntimeError("Ultra reloaded the sleeping tab")
+                record(self.out, self.events, "power_auto_sleep_passed")
+                self.key(124, "command,control,option")
+                helper("exit-document-fullscreen", "off")
+                time.sleep(2)
                 select("automatic", "Automatic")
+                if medians["pluggedIn"] > 40:
+                    if any(medians[key] > 32 for key in ("ultra", "restored", "ultra-fullscreen")):
+                        raise RuntimeError("Ultra page exceeded 30 fps tolerance")
+                    if "effective=pluggedIn" in observed("automatic") and medians["automatic"] <= 40:
+                        raise RuntimeError("Page refresh rate did not recover on AC")
                 record(self.out, self.events, "power_mode_controls_passed")
             finally:
                 server.shutdown()
