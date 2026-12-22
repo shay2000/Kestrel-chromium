@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Adaptive scrolling
+
+Verify scroll and panel changes on the Mac runners. A hosted 60 Hz screen cannot verify ProMotion. Keep Ultra capped.
+
 ## Adaptive power modes
 
 App `5c6cfed` passed the [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109538986) with 710 tests, five skips and zero failures, plus [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109553360), [signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109547406) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109742333). Reviewed the power picker, picture-in-picture and pinned and unpinned artwork. [Power replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51113696871) passed at `ec53f1a` including Ultra restart, native full screen, automatic sleep, form protection, wake and AC recovery. Keep manual sleep before full screen to avoid a hidden menu.

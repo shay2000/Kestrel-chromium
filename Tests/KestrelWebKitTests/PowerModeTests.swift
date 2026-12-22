@@ -13,9 +13,21 @@ final class PowerModeTests: XCTestCase {
         }
     }
 
+    func testScrollBoostRespectsDisplaySpeedAndPower() {
+        for mode in [PowerMode.pluggedIn, .battery, .ultra] {
+            XCTAssertEqual(mode.scrollBoostDuration(maximum: 60, pointsPerSecond: 2000), 0)
+            XCTAssertEqual(mode.scrollBoostDuration(maximum: 120, pointsPerSecond: 100), 0)
+        }
+        XCTAssertEqual(PowerMode.ultra.scrollBoostDuration(maximum: 120, pointsPerSecond: 2000), 0)
+        XCTAssertEqual(PowerMode.battery.scrollBoostDuration(maximum: 120, pointsPerSecond: 450), 0)
+        let battery = PowerMode.battery.scrollBoostDuration(maximum: 120, pointsPerSecond: 1200)
+        XCTAssertGreaterThan(battery, 0)
+        XCTAssertLessThan(battery, PowerMode.pluggedIn.scrollBoostDuration(maximum: 120, pointsPerSecond: 450))
+    }
+
     func testLimitsAndExplicitOverrides() {
         let modes = [PowerMode.pluggedIn, .battery, .ultra]
-        XCTAssertEqual(modes.map { $0.panelRate(120) }, [120, 60, 30])
+        XCTAssertEqual(modes.map { $0.panelRate(120) }, [120, 120, 30])
         XCTAssertEqual(modes.map { $0.panelRate(24) }, [24, 24, 24])
         XCTAssertEqual(modes.map { $0.sleepDelay(PowerMode.followMode) }, [0, 10, 2])
         XCTAssertEqual(modes.map { $0.mediaSeconds(active: false) }, [2, 4, 6])

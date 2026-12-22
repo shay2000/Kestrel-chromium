@@ -24,7 +24,16 @@ enum PowerMode: String, CaseIterable, Identifiable {
     }
 
     func panelRate(_ maximum: Int) -> Int {
-        min(maximum, self == .ultra ? 30 : self == .battery ? 60 : maximum)
+        self == .ultra ? min(maximum, 30) : maximum
+    }
+
+    // Let the system pace gentle motion. Request peak only during brisk
+    // scrolling, with a short hold to bridge gaps between wheel events.
+    func scrollBoostDuration(maximum: Int, pointsPerSecond: Double) -> TimeInterval {
+        guard maximum > 60, self != .ultra else { return 0 }
+        let saving = self == .battery
+        guard pointsPerSecond >= (saving ? 600 : 300) else { return 0 }
+        return saving ? 0.08 : 0.14
     }
 
     var extensionSeconds: Int { self == .ultra ? 10 : self == .battery ? 5 : 2 }

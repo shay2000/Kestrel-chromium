@@ -1604,9 +1604,9 @@ private struct PowerSettingsCard: View {
         case .ultra:
             return "Targets 30 fps for pages and panels. Skips online suggestions and AI chat titles. Eligible tabs sleep after 2 minutes."
         case .battery:
-            return "Limits panels to 60 fps, reduces polling and skips AI chat titles. Eligible tabs sleep after 10 minutes."
+            return "Adapts to scrolling, eases off sooner and skips AI chat titles. Eligible tabs sleep after 10 minutes."
         default:
-            return "Keeps Assistant responsive, uses the display’s native rate for panels and leaves eligible tabs awake."
+            return "Adapts to scrolling and panel movement. Keeps Assistant responsive and leaves eligible tabs awake."
         }
     }
     var body: some View {
