@@ -2123,6 +2123,89 @@ class MenuAudit:
             finally:
                 server.shutdown()
 
+    def power_mode_checks(self):
+        """Drive native menu items, then count page callbacks without a UI overlay."""
+        from loopback_fixture import LoopbackServer
+        import http.server
+        import threading
+        import statistics
+        rates = []
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.startswith("/frames/"):
+                    rates.append(float(self.path.rsplit("/", 1)[1]))
+                    self.send_response(204)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"""<!doctype html><title>Power modes</title>
+                <style>body{background:#e7eff6;font:24px system-ui;color:#15374f;margin:10%}
+                div{background:#228878;height:60px;width:60px;border-radius:50%}</style>
+                <h1>Frame cadence</h1><div></div><p></p><script>
+                let start, n=0;
+                function tick(t) {
+                  if(start===undefined) start=t;
+                  document.querySelector('div').style.transform='translateX('+(t%2000)/5+'px)';
+                  if(t-start>=1000) {
+                    const rate=(1000*n/(t-start)).toFixed(1);
+                    document.querySelector('p').textContent=rate+' frames per second';
+                    fetch('/frames/'+rate,{cache:'no-store'});
+                    n=0; start=t;
+                  }
+                  ++n; requestAnimationFrame(tick);
+                }
+                requestAnimationFrame(tick);
+                </script>""")
+
+        def helper(*args):
+            return helper_call(self.helper, self.pid, *args)
+
+        def measure(choice):
+            self.wait(lambda: len(rates) >= 7, "seven visible frame samples for " + choice)
+            samples = rates[-5:]
+            record(self.out, self.events, "power_mode_frames", choice=choice, samples=samples,
+                   median=statistics.median(samples))
+            capture_screenshot(self.out / f"screens/kestrel-settings-mode-{choice}.jpg", quality=88)
+
+        def observed(choice):
+            lines = trace.read_text(errors="replace").splitlines()
+            return next((line for line in reversed(lines) if line.startswith("KESTREL_POWER choice=" + choice + " ")), None)
+
+        def select(choice, label):
+            helper("menu_click_path", "Tabs|Power Mode|" + label)
+            line = self.wait(lambda: observed(choice), "native mode " + choice)
+            record(self.out, self.events, "power_choice", state=line)
+            rates.clear()
+            measure(choice)
+
+        self.close()
+        trace = self.out / "modes.log"
+        self.start(stderr_path=trace)
+        with LoopbackServer(("127.0.0.1", 0), Page) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                url = f"http://127.0.0.1:{server.server_port}/"
+                run(["open", "-a", str(self.app), url])
+                measure("initial")
+                select("pluggedIn", "Plugged In")
+                select("battery", "Battery")
+                select("ultra", "Ultra Low Power")
+                self.close()
+                trace = self.out / "modes-restored.log"
+                self.start(stderr_path=trace)
+                line = self.wait(lambda: observed("ultra"), "restored Ultra Low Power preference")
+                record(self.out, self.events, "power_restored", state=line)
+                rates.clear()
+                run(["open", "-a", str(self.app), url])
+                measure("restored")
+                select("automatic", "Automatic")
+                record(self.out, self.events, "power_mode_controls_passed")
+            finally:
+                server.shutdown()
+
     def power_sample(self, stage):
         import runpy
         sample = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
@@ -3749,7 +3832,7 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    checks = [self.sleep_checks, self.power_checks, self.crowded_rail_checks]
+                    checks = [self.power_mode_checks, self.sleep_checks, self.power_checks, self.crowded_rail_checks]
                 elif os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
                     checks = [self.journal_checks, self.download_checks, self.upload_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":

@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Adaptive power modes
 
-Testing Automatic, Plugged In, Battery and Ultra Low Power. Validate the Chromium saver request and actual page cadence separately from panel motion. Do not move the preview target before verifying the new build.
+Testing Automatic, Plugged In, Battery and Ultra Low Power. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Do not move the preview target before verifying the new build.
 
 ## Power measurements
 
