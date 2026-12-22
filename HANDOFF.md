@@ -4,17 +4,19 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Adaptive power modes
 
-Run 51105735598 passed the four choices. Page frame medians were 60 fps in Plugged In and Battery, 30 fps in Ultra and on restart, then 60 fps in Automatic on AC. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Run 51109736690 passed Ultra full screen, sleep, form protection and wake, then macOS reopened in full screen and hid the manual sleep menu. Repeat with the 31-tab test first. Keep the preview target unchanged.
+App `5c6cfed` passed the [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109538986) with 710 tests, five skips and zero failures, plus [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109553360), [signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109547406) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109742333). Reviewed the power picker, picture-in-picture and pinned and unpinned artwork. [Power replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51113696871) passed at `ec53f1a` including Ultra restart, native full screen, automatic sleep, form protection, wake and AC recovery. Keep manual sleep before full screen to avoid a hidden menu.
+
+[Measurements](OPTIMISATION_LOG.md#adaptive-power-modes--22-december-2026) show 30 fps and about 40% lower CPU in Ultra on a local animation. Battery retained 60 fps with inconsistent CPU changes. Next test longer idle and Assistant workloads and actual battery transitions. The preview target still excludes these changes.
 
 ## Power measurements
 
-[Power checks and battery replay](OPTIMISATION_LOG.md#power-and-battery-checks--21-december-2026) passed on [the warmed run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50923901056) at `98afc1a` for hosted measurements. VirtualMac2,1 has no battery and returned no usable energy readings. Keep watts and hours unreported until a physical unplugged Mac trial. The new scripts change diagnostics only. The app remains at `1db8feb`.
+[Power checks and battery replay](OPTIMISATION_LOG.md#power-and-battery-checks--21-december-2026) passed on [the warmed run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50923901056) at `98afc1a` for hosted measurements. VirtualMac2,1 has no battery and returned no usable energy readings. Keep watts and hours unreported until a physical unplugged Mac trial.
 
 Next compare sleep with a time-matched untreated control and profile continuous scrolling. Media and desktop checks passed. The public site workflow failed Guardian scrolling behind a legal prompt in both modes. No consent was given. Local tests passed 70 Python and 14 video checks.
 
 ## Optimisation and UI checks
 
-Latest tested app `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned. The proposed preview target excludes the optimisation and live artwork fixes.
+Earlier build `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned. The proposed preview target excludes the optimisation and live artwork fixes.
 
 [Performance and UI evidence](OPTIMISATION_LOG.md#sidebar-performance-and-ui--21-december-2026) covers two updated builds and a fresh baseline. At 200 tabs the median of six warm switches went from 849 ms to 542 and 624 ms. At 100 tabs results were mixed. Compare on the same Mac next. Right-clicking a tab no longer leaves a hover preview behind its menu. Settings passed in a separate run. Keep narrow and laptop checks paused.
 

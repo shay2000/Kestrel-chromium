@@ -1,5 +1,19 @@
 # Application cleanup and optimisation
 
+### Adaptive power modes · 22 December 2026
+
+[Mac replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51113696871/artifacts/17570134066) at `ec53f1a`, app source `5c6cfed`. The native Tabs menu selected each profile on the same visible local animation. FPS is the median of five one-second requestAnimationFrame samples. CPU and wakeups are process-tree means over two subsequent ten-second windows after five seconds of settling. Seven processes matched in each animation sample. CPU of 100% represents one core.
+
+| Mode | Page fps | CPU % | Wakeups/s | Footprint MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Plugged In | 60 | 22.80 | 283 | 408 |
+| Battery | 60 | 24.71 | 304 | 401 |
+| Ultra Low Power | 30 | 13.73 | 284 | 374 |
+
+Ultra used 40% less CPU than Plugged In for this animation. Wakeups were similar. [First comparison](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109736690) recorded 23.53%, 23.27% and 13.74% CPU respectively. Its later manual sleep test failed when macOS restored full screen. Keep the 31-tab test first. Battery showed no consistent foreground CPU saving. Repeat with randomized order, longer idle periods, Assistant use and typical browsing before drawing broader conclusions.
+
+Ultra held 30 fps after relaunch and in native full screen. An eligible background page slept under the two-minute policy while the form remained awake. The sleeping page resumed the same JavaScript heap. Automatic on AC restored 60 fps. Separately, the 31-tab manual sleep test recorded 8.83% CPU before sleep and 3.88% settled, without a time-matched control. The hosted Mac had no battery or usable energy readings. Physical power transitions, watts and runtime remain unverified. See the battery protocol below.
+
 ### Power and battery checks · 21 December 2026
 
 Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f power_only=true`. Use the Kestrel-settings artifact. Each `screens/kestrel-settings-power-*.json` contains two consecutive 10-second intervals after a five-second settling delay. The scrolling and video cases require frame progress in both intervals. No screenshot or AX navigation runs during the timed intervals.
