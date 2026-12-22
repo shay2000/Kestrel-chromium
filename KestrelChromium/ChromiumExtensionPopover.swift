@@ -88,7 +88,14 @@ final class ChromiumExtensionPopover {
             windows[window.windowNumber] = WeakWindow(window)
         }
         let visible = windows.values.contains { $0.value?.isVisible == true }
-        if hadVisibleWindow && !visible { scheduleIdleClose() }
+        if hadVisibleWindow && !visible {
+            scheduleIdleClose()
+            // Closing the pin menu should not wait for the power-saving poll.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                ChromiumInstalledExtensions.shared.refreshPins()
+            }
+        }
         hadVisibleWindow = visible
         guard !windows.values.contains(where: { $0.value?.attachedSheet != nil }) else { return }
         adjusting = true

@@ -134,7 +134,10 @@ struct KestrelChromiumApp: CefSwiftApp {
             }
         }
         chat.localTitleGenerator = { prompt, answer in
-            await AppleLocalModelProvider.generateConversationTitle(prompt: prompt, answer: answer)
+            // The chat store already falls back to a short prompt title.
+            // Never interrupt a reply or change the user-selected provider.
+            guard KestrelPower.shared.effective == .pluggedIn else { return nil }
+            return await AppleLocalModelProvider.generateConversationTitle(prompt: prompt, answer: answer)
         }
         chat.autoApproveSafeBrowsingProvider = { [weak settings] in
             settings?.autoApproveSafeBrowsing ?? false

@@ -67,7 +67,7 @@ struct SettingsView: View {
 
     private var filteredPages: [Page] {
         let terms: [Page: String] = [
-            .general: "theme appearance bookmarks tags search engine restore history video picture pip sleep",
+            .general: "theme appearance bookmarks tags search engine restore history video picture pip sleep power energy battery ultra refresh rate",
             .personalisation: "profile address name filling",
             .shortcuts: "keyboard bindings",
             .assistant: "models provider cli keys codex workbuddy",
@@ -1596,16 +1596,15 @@ private struct SettingsDisclosureStyle: DisclosureGroupStyle {
     }
 }
 
-/// A shared text column keeps controls and descriptions aligned across pages.
 #if canImport(CefKit)
 private struct PowerSettingsCard: View {
     @ObservedObject private var power = KestrelPower.shared
     private var detail: String {
         switch power.effective {
         case .ultra:
-            return "Limits panel motion to 30 fps, pauses decorative animations and sleeps eligible tabs after 2 minutes."
+            return "Targets 30 fps for pages and panels. Skips online suggestions and AI chat titles. Eligible tabs sleep after 2 minutes."
         case .battery:
-            return "Limits panel motion to 60 fps, checks background activity less often and sleeps eligible tabs after 10 minutes."
+            return "Limits panels to 60 fps, reduces polling and skips AI chat titles. Eligible tabs sleep after 10 minutes."
         default:
             return "Keeps Assistant responsive, uses the display’s native rate for panels and leaves eligible tabs awake."
         }
@@ -1621,12 +1620,16 @@ private struct PowerSettingsCard: View {
             if power.effective == .ultra && !power.saverApplied {
                 Text("Chromium’s energy saver is unavailable. The panel limit still applies.").settingsSupportingCopy()
             }
-            Text("Automatic follows the power source and uses Ultra Low Power when macOS Low Power Mode is on while unplugged. A custom sleep timer below takes priority.").settingsSupportingCopy()
+            if power.selection == .automatic {
+                Text("Automatic follows the power source. On battery, macOS Low Power Mode selects Ultra Low Power.").settingsSupportingCopy()
+            }
+            Text("Active Assistant tasks continue in all modes. A custom sleep timer below takes priority.").settingsSupportingCopy()
         }
     }
 }
 #endif
 
+/// A shared text column keeps controls and descriptions aligned across pages.
 private struct SettingsRow<Control: View>: View {
     let title: String
     let detail: String?

@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Adaptive power modes
 
-Testing Automatic, Plugged In, Battery and Ultra Low Power. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Do not move the preview target before verifying the new build.
+Run 51105735598 passed the four choices. Page frame medians were 60 fps in Plugged In and Battery, 30 fps in Ultra and on restart, then 60 fps in Automatic on AC. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Do not move the preview target before verifying the new build.
 
 ## Power measurements
 

@@ -2314,21 +2314,36 @@ private struct TabDragTarget: ViewModifier {
     }
 }
 
-private struct AgentTabFeedback: View {
-    let state: AIChatStore.TabTaskState?
+private struct RunningAgentIndicator: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
     @ObservedObject private var power = KestrelPower.shared
     var body: some View {
         let still = reduceMotion || power.effective != .pluggedIn
+        if still {
+            indicator
+        } else {
+            indicator
+                .onAppear { pulse = true }
+                .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
+                .onDisappear { pulse = false }
+        }
+    }
+
+    private var indicator: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.purple.opacity(reduceMotion || power.effective != .pluggedIn ? 0.16 : (pulse ? 0.20 : 0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.purple.opacity(0.32), lineWidth: 1))
+            .accessibilityLabel("Agent working")
+    }
+}
+
+private struct AgentTabFeedback: View {
+    let state: AIChatStore.TabTaskState?
+    var body: some View {
         ZStack(alignment: .trailing) {
             if state == .running {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.purple.opacity(still ? 0.16 : (pulse ? 0.20 : 0.05)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.purple.opacity(0.32), lineWidth: 1))
-                    .onAppear { pulse = true }
-                    .animation(still ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
-                    .accessibilityLabel("Agent working")
+                RunningAgentIndicator()
             } else if state == .completed {
                 Image(systemName: "checkmark")
                     .font(.system(size: 8, weight: .bold)).foregroundStyle(Color.purple)
@@ -4146,7 +4161,7 @@ private struct AddressEntry: View {
             let found = await Task.detached(priority: .utility) { ProfileHistory.search(query) }.value
             guard !Task.isCancelled, key == suggestionTaskID else { return }
             response = SearchResponse(key: key, visits: found)
-            guard !suggestionQuery.isEmpty else { return }
+            guard KestrelPower.shared.effective != .ultra, !suggestionQuery.isEmpty else { return }
             let results = await SearchSuggestions.fetch(for: suggestionQuery, engine: searchEngine)
             guard !Task.isCancelled, key == suggestionTaskID else { return }
             response.accept(results, for: key)

@@ -25,6 +25,11 @@ final class MediaPreferencesTests: XCTestCase {
                 XCTAssertEqual(restored.sleepMinutes, 30)
             }
         }
+        for value in [0, PowerMode.followMode] {
+            let settings = AppSettings(defaults: defaults)
+            settings.sleepMinutes = value
+            XCTAssertEqual(AppSettings(defaults: defaults).sleepMinutes, value)
+        }
         defaults.set(-1, forKey: "kestrel.tabs.sleepMinutes")
         XCTAssertEqual(AppSettings(defaults: defaults).sleepMinutes, 0)
     }
