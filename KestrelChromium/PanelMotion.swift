@@ -65,7 +65,7 @@ struct PanelFrameClock: NSViewRepresentable {
 
         private func requestRefreshRate(_ clock: CADisplayLink) {
             guard let hz = window?.screen?.maximumFramesPerSecond, hz > 0 else { return }
-            let peak = Float(hz)
+            let peak = Float(KestrelPower.shared.effective.panelRate(hz))
             if clock.preferredFrameRateRange.preferred != peak {
                 clock.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, peak),
                     maximum: peak, preferred: peak)

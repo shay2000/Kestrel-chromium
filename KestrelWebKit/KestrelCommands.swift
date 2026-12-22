@@ -119,6 +119,7 @@ struct KestrelCommands: Commands {
             if let group = tabs.selectedTab?.group {
                 Button("Ungroup Tabs") { tabs.ungroup(group.id) }
             }
+            PowerModeMenu()
             Button("Sleep Inactive Tabs") { tabs.sleepInactiveTabs() }
             Button("Clean Up Tabs…") { tabs.requestCleanup(for: tabs.selectedID) }
                 .disabled(tabs.cleanupInProgress)

@@ -1470,10 +1470,12 @@ struct ThinkingDots: View {
     private static let dotCount = 3
     /// Thirty a second is smooth for three dots and leaves the rest of the
     /// sidebar alone.
-    private static let frameInterval: Double = 1.0 / 30.0
+    @ObservedObject private var power = KestrelPower.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: Self.frameInterval, paused: reduceMotion)) { timeline in
+        let still = reduceMotion || power.effective == .ultra
+        let interval = power.effective == .battery ? 1.0 / 12 : 1.0 / 30
+        TimelineView(.animation(minimumInterval: interval, paused: still)) { timeline in
             let phase = timeline.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: Self.cycle) / Self.cycle
 
@@ -1484,12 +1486,12 @@ struct ThinkingDots: View {
                     // A smooth bump per cycle: each dot rises, peaks and settles
                     // a third of a cycle apart, so the eye reads a wave moving
                     // along the row rather than three dots blinking together.
-                    let lift = reduceMotion ? 0.5 : (1 - cos(local * 2 * .pi)) / 2
+                    let lift = still ? 0.5 : (1 - cos(local * 2 * .pi)) / 2
 
                     Circle()
                         .fill(tint.opacity(0.28 + 0.72 * lift))
                         .frame(width: dotSize, height: dotSize)
-                        .scaleEffect(reduceMotion ? 1 : 0.82 + 0.24 * lift)
+                        .scaleEffect(still ? 1 : 0.82 + 0.24 * lift)
                 }
             }
         }

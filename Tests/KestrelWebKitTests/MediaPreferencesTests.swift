@@ -14,7 +14,7 @@ final class MediaPreferencesTests: XCTestCase {
                 if !tab && !window {
                     XCTAssertFalse(original.pipOnTab)
                     XCTAssertFalse(original.pipOnWindow)
-                    XCTAssertEqual(original.sleepMinutes, 0)
+                    XCTAssertEqual(original.sleepMinutes, PowerMode.followMode)
                 }
                 original.pipOnTab = tab
                 original.pipOnWindow = window

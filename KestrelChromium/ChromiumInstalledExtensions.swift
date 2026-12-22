@@ -21,7 +21,7 @@ final class ChromiumInstalledExtensions: ObservableObject {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.refresh()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                try? await Task.sleep(for: .seconds(KestrelPower.shared.effective.extensionSeconds), tolerance: .milliseconds(200))
             }
         }
     }

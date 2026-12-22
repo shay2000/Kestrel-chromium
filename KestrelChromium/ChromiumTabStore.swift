@@ -228,13 +228,14 @@ final class TabStore: ObservableObject {
                 } else if self.preferences?.pipOnTab == true {
                     for id in self.visibleIDs { self.installMediaObserver(for: id) }
                 }
-                if previousMinutes > 0 && minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
+                if previousMinutes != 0 && minutes == 0 { self.sleepingIDs.forEach { self.wake($0) } }
                 previousMinutes = minutes
             }
         mediaTask?.cancel()
         mediaTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                let seconds = self?.mediaInterval ?? 2
+                try? await Task.sleep(for: .seconds(seconds), tolerance: .milliseconds(100))
                 guard self != nil, !Task.isCancelled else { return }
                 await self?.sampleMedia()
             }
@@ -414,6 +415,15 @@ final class TabStore: ObservableObject {
         model.kestrelExecuteJavaScript(TabMediaProbe.command(command))
     }
 
+    private var mediaInterval: Int {
+        KestrelPower.shared.effective.mediaSeconds(active: playback != nil || automaticVideoID != nil
+            || !audibleIDs.isEmpty || !observedVideo.isEmpty)
+    }
+
+    private var sleepDelay: Int {
+        KestrelPower.shared.effective.sleepDelay(preferences?.sleepMinutes ?? 0)
+    }
+
     private func sampleMedia() async {
         var targets = visibleIDs.union(audibleIDs)
         if let id = automaticVideoID { targets.insert(id) }
@@ -475,14 +485,15 @@ final class TabStore: ObservableObject {
                 }
             }
         }
-        guard let minutes = preferences?.sleepMinutes, minutes > 0,
+        let minutes = sleepDelay
+        guard minutes > 0,
               Date().timeIntervalSince(lastSleepSweep) > 30 else { return }
         lastSleepSweep = Date()
         // A restored tab without a live renderer has nothing to freeze.
         let live = Set(chromeBrowsers.keys)
         let cutoff = lastSleepSweep.addingTimeInterval(-Double(minutes) * 60)
         for tab in tabs where live.contains(tab.id) && (lastUsed[tab.id] ?? tab.createdAt) <= cutoff {
-            guard !Task.isCancelled, preferences?.sleepMinutes == minutes else { return }
+            guard !Task.isCancelled, sleepDelay == minutes else { return }
             await sleepPage(tab.id, automatic: true)
         }
     }
@@ -549,12 +560,13 @@ final class TabStore: ObservableObject {
               freezing.insert(id).inserted else { return }
         defer { freezing.remove(id) }
         let url = model.url
+        let delay = sleepDelay
         guard let state = await mediaState(id, model), state["safe"] == true, canSleep(id),
               chromeBrowsers[id]?.browser === browser, model.url == url,
-              !automatic || (preferences?.sleepMinutes ?? 0) > 0 else { return }
+              !automatic || (delay > 0 && sleepDelay == delay) else { return }
         if await browser.setPageFrozen(true) {
             if canSleep(id), chromeBrowsers[id]?.browser === browser,
-               !automatic || (preferences?.sleepMinutes ?? 0) > 0 {
+               !automatic || (delay > 0 && sleepDelay == delay) {
                 sleepingIDs.insert(id)
             } else {
                 _ = await browser.setPageFrozen(false)

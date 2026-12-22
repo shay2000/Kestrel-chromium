@@ -264,7 +264,12 @@ final class AppSettings: ObservableObject {
         self.pipOnTab = defaults.bool(forKey: "kestrel.video.tab")
         self.pipOnWindow = defaults.bool(forKey: "kestrel.video.window")
         let minutes = defaults.integer(forKey: "kestrel.tabs.sleepMinutes")
+        #if canImport(CefKit)
+        self.sleepMinutes = defaults.object(forKey: "kestrel.tabs.sleepMinutes") == nil
+            ? PowerMode.followMode : ([PowerMode.followMode, 15, 30, 60].contains(minutes) ? minutes : 0)
+        #else
         self.sleepMinutes = [15, 30, 60].contains(minutes) ? minutes : 0
+        #endif
         self.restoreSession = defaults.bool(forKey: Self.restoreKey)
         self.personalProfile = Self.load(PersonalProfile.self, key: Self.personalProfileKey, from: defaults)?.normalised ?? .init()
         self.searchEngine = Self.load(SearchEngine.self, key: Self.searchEngineKey, from: defaults) ?? .default

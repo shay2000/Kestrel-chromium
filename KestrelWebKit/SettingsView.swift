@@ -291,9 +291,11 @@ struct SettingsView: View {
                 Divider()
                 SettingsToggle("When switching windows or apps", isOn: $settings.pipOnWindow)
             }
+            PowerSettingsCard()
             SettingsCard("Inactive tabs") {
                 SettingsRow("Sleep background tabs", detail: "Pause eligible pages in memory without reloading them. Media, forms, pins and downloads stay awake.") {
                     Picker("Sleep background tabs", selection: $settings.sleepMinutes) {
+                        Text("Follow power mode").tag(PowerMode.followMode)
                         Text("Never").tag(0)
                         Text("After 15 minutes").tag(15)
                         Text("After 30 minutes").tag(30)
@@ -1595,6 +1597,36 @@ private struct SettingsDisclosureStyle: DisclosureGroupStyle {
 }
 
 /// A shared text column keeps controls and descriptions aligned across pages.
+#if canImport(CefKit)
+private struct PowerSettingsCard: View {
+    @ObservedObject private var power = KestrelPower.shared
+    private var detail: String {
+        switch power.effective {
+        case .ultra:
+            return "Limits panel motion to 30 fps, pauses decorative animations and sleeps eligible tabs after 2 minutes."
+        case .battery:
+            return "Limits panel motion to 60 fps, checks background activity less often and sleeps eligible tabs after 10 minutes."
+        default:
+            return "Keeps Assistant responsive, uses the display’s native rate for panels and leaves eligible tabs awake."
+        }
+    }
+    var body: some View {
+        SettingsCard("Power") {
+            SettingsRow("Power mode", detail: "Active · " + power.effective.title) {
+                Picker("Power mode", selection: $power.selection) {
+                    ForEach(PowerMode.allCases) { mode in Text(mode.title).tag(mode) }
+                }.labelsHidden().frame(width: 190)
+            }
+            Text(detail).settingsSupportingCopy()
+            if power.effective == .ultra && !power.saverApplied {
+                Text("Chromium’s energy saver is unavailable. The panel limit still applies.").settingsSupportingCopy()
+            }
+            Text("Automatic follows the power source and uses Ultra Low Power when macOS Low Power Mode is on while unplugged. A custom sleep timer below takes priority.").settingsSupportingCopy()
+        }
+    }
+}
+#endif
+
 private struct SettingsRow<Control: View>: View {
     let title: String
     let detail: String?

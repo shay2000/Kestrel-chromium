@@ -49,3 +49,9 @@ git -C "$CHECKOUT" apply "$INCOGNITO"
 
 git -C "$CHECKOUT" apply --check "$MEDIA"
 git -C "$CHECKOUT" apply "$MEDIA"
+
+POWER="$ROOT/patches/cefswift-power.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$POWER" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$POWER"
+  git -C "$CHECKOUT" apply "$POWER"
+fi

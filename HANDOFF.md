@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Adaptive power modes
+
+Testing Automatic, Plugged In, Battery and Ultra Low Power. Validate the Chromium saver request and actual page cadence separately from panel motion. Do not move the preview target before verifying the new build.
+
 ## Power measurements
 
 [Power checks and battery replay](OPTIMISATION_LOG.md#power-and-battery-checks--21-december-2026) passed on [the warmed run](https://github.com/shay2000/Kestrel-chromium/actions/runs/50923901056) at `98afc1a` for hosted measurements. VirtualMac2,1 has no battery and returned no usable energy readings. Keep watts and hours unreported until a physical unplugged Mac trial. The new scripts change diagnostics only. The app remains at `1db8feb`.

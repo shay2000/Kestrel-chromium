@@ -317,6 +317,7 @@ struct KestrelChromiumApp: CefSwiftApp {
         WindowGroup("Kestrel", id: "browser") {
             BrowserDocument(windows: windows, chat: chat, settings: settings)
                 .environmentObject(mcpServer.control)
+                .onAppear { KestrelPower.shared.refresh() }
                 .frame(minWidth: 700, minHeight: 520)
                 .preferredColorScheme(branding.colorScheme)
                 .animation(.easeInOut(duration: 0.22), value: settings.appearanceMode)

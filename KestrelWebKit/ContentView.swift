@@ -1075,6 +1075,7 @@ struct ChromeEdgeReflection: View {
 /// indicator is app-rendered feedback; page actions remain the fixed,
 /// allow-listed browser operations in `BrowserOperator`.
 private struct AgentCursorOverlay: View {
+    @ObservedObject private var power = KestrelPower.shared
     @ObservedObject var browser: BrowserStore
     let isActive: Bool
     let stop: () -> Void
@@ -1083,7 +1084,8 @@ private struct AgentCursorOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             if isActive {
-                AgentPageGlow(reduceMotion: reduceMotion)
+                AgentPageGlow(reduceMotion: reduceMotion || power.effective != .pluggedIn)
+                    .id(power.effective)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 AgentModePointer()
@@ -2316,14 +2318,16 @@ private struct AgentTabFeedback: View {
     let state: AIChatStore.TabTaskState?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
+    @ObservedObject private var power = KestrelPower.shared
     var body: some View {
+        let still = reduceMotion || power.effective != .pluggedIn
         ZStack(alignment: .trailing) {
             if state == .running {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.purple.opacity(reduceMotion ? 0.16 : (pulse ? 0.20 : 0.05)))
+                    .fill(Color.purple.opacity(still ? 0.16 : (pulse ? 0.20 : 0.05)))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.purple.opacity(0.32), lineWidth: 1))
                     .onAppear { pulse = true }
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
+                    .animation(still ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
                     .accessibilityLabel("Agent working")
             } else if state == .completed {
                 Image(systemName: "checkmark")
@@ -4136,7 +4140,7 @@ private struct AddressEntry: View {
             highlightedSuggestion = 0
             // Keep the first rows immediate and the network debounce short
             // enough that suggestions feel like they unfold with typing.
-            try? await Task.sleep(nanoseconds: 120_000_000)
+            try? await Task.sleep(nanoseconds: KestrelPower.shared.effective.suggestionDelay)
             guard !Task.isCancelled else { return }
             guard !assistantOnly, !query.isEmpty, !LocalSearch.isLocal(query) else { return }
             let found = await Task.detached(priority: .utility) { ProfileHistory.search(query) }.value

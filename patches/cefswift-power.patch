@@ -1,0 +1,41 @@
+--- a/Sources/CCef/include/ccef_symbols.h
++++ b/Sources/CCef/include/ccef_symbols.h
+@@ -116,4 +116,5 @@
+ 
+ // --- Values ----------------------------------------------------------------------
++CCEF_SYM(cef_preference_manager_t*, cef_preference_manager_get_global, (void), ())
+ CCEF_SYM(cef_value_t*, cef_value_create, (void), ())
+ CCEF_SYM(cef_binary_value_t*, cef_binary_value_create,
+diff --git a/Sources/CefKit/CefPower.swift b/Sources/CefKit/CefPower.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/CefKit/CefPower.swift
+@@ -0,0 +1,28 @@
++import CCef
++
++extension CefRuntime {
++    /// Chromium 156's BatterySaverModeState in Local State. Managed
++    /// preferences remain owned by Chromium. No preference file edits.
++    @MainActor public func batterySaverState(setting state: Int32? = nil) -> Int32? {
++        guard isAcceptingBrowsers, let prefs = cef_preference_manager_get_global() else { return nil }
++        defer { cefRelease(UnsafeMutableRawPointer(prefs)) }
++        return CefStringUtil.withCefString("performance_tuning.battery_saver_mode.state") { key -> Int32? in
++            guard prefs.pointee.has_preference?(prefs, key) == 1 else { return nil }
++            if let state {
++                guard (0...3).contains(state), prefs.pointee.can_set_preference?(prefs, key) == 1,
++                      let set = prefs.pointee.set_preference, let value = cef_value_create() else { return nil }
++                guard value.pointee.set_int?(value, state) == 1 else {
++                    cefRelease(UnsafeMutableRawPointer(value))
++                    return nil
++                }
++                var error = cef_string_t()
++                defer { ccef_string_clear(&error) }
++                // The C API consumes the value's +1.
++                guard set(prefs, key, value, &error) == 1 else { return nil }
++            }
++            guard let value = prefs.pointee.get_preference?(prefs, key) else { return nil }
++            defer { cefRelease(UnsafeMutableRawPointer(value)) }
++            return value.pointee.get_int?(value)
++        }
++    }
++}
