@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Adaptive power modes
 
-Run 51105735598 passed the four choices. Page frame medians were 60 fps in Plugged In and Battery, 30 fps in Ultra and on restart, then 60 fps in Automatic on AC. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Replay on 5c6cfed with real two-minute automatic sleep, protected form, animated CPU samples and full-screen FPS. Do not move the preview target before verifying the new build.
+Run 51105735598 passed the four choices. Page frame medians were 60 fps in Plugged In and Battery, 30 fps in Ultra and on restart, then 60 fps in Automatic on AC. Use power_only to validate the native menu, restart, Chromium saver request and actual page cadence separately from panel motion. Run 51109736690 passed Ultra full screen, sleep, form protection and wake, then macOS reopened in full screen and hid the manual sleep menu. Repeat with the 31-tab test first. Keep the preview target unchanged.
 
 ## Power measurements
 

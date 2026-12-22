@@ -3908,7 +3908,8 @@ class MenuAudit:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    checks = [self.power_mode_checks, self.sleep_checks, self.power_checks, self.crowded_rail_checks]
+                    # macOS can reopen in full screen and hide the manual sleep menu.
+                    checks = [self.sleep_checks, self.power_mode_checks, self.power_checks, self.crowded_rail_checks]
                 elif os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
                     checks = [self.journal_checks, self.download_checks, self.upload_checks]
                 elif os.getenv("KESTREL_SHELF_ONLY") == "true":

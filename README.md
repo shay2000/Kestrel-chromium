@@ -6,6 +6,16 @@
 
 **Workspaces** — Click a dot above Chats, drag across the dots, or swipe horizontally over the tab sidebar. The larger colored dot marks your current workspace. Hover over a dot to see its name. Right-click the dots or choose Tabs → Workspaces to create, edit or switch workspaces.
 
+**Power** — Choose **Tabs → Power Mode** or **Settings → General → Power**. Automatic follows the power source and switches to Ultra Low Power when macOS Low Power Mode is on while running on battery. A manual choice stays in effect across restarts until you select Automatic again.
+
+| Mode | Assistant and background work | Motion and inactive tabs |
+| --- | --- | --- |
+| Plugged In | Live Assistant feedback, AI chat titles and frequent media and extension checks | Native panel refresh rate, no automatic tab sleep |
+| Battery | Fewer idle checks, reduced animation and chat titles from your prompt | Up to 60 fps for panels, eligible tabs sleep after 10 minutes |
+| Ultra Low Power | Longer idle intervals, static Assistant feedback and local address suggestions only | Targets 30 fps for Chromium pages and sidebar motion, eligible tabs sleep after 2 minutes |
+
+Active Assistant requests continue in every mode. The frame limit applies inside Kestrel and leaves the Mac’s display settings alone. Under **Inactive tabs**, a fixed timer or **Never** overrides the mode. Choose **Follow power mode** to use the defaults above.
+
 **Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
 
 **Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.
