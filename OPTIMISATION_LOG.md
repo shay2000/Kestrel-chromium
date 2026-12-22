@@ -1,5 +1,13 @@
 # Application cleanup and optimisation
 
+### Adaptive scrolling · 22 December 2026
+
+App `5987ca8` allows panels to use the display peak in Plugged In and Battery. The panel link stops when the transition ends. For normal browser windows above 60 Hz, a separate window display link requests peak during brisk wheel or momentum input. Plugged In requests it from 300 points/s with a 140 ms hold. Battery uses 600 points/s and 80 ms. Slower movement lets the hint expire. Ultra and screens at or below 60 Hz skip the hint. Chromium still schedules page frames.
+
+[Power and scroll replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120384589/artifacts/17575630927) at `2bcacda` passed native wheel displacement, scrollend and return to the top in each manual mode and full-screen Ultra. Separate animation medians were 59.9, 60 and 30 fps respectively, 30 after restart and in full screen, then 60 on Automatic. [Full-screen panel checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120563648) passed standard and reduced-motion paths for both sidebars.
+
+The hosted run verifies input and the 60 Hz fallback. The 120 Hz policy has unit coverage. On physical ProMotion hardware, compare identical slow and fast trackpad gestures, momentum and rest with and without the hint. Measure delivered page movement, display cadence and energy separately. Confirm the extra link stops at rest and after switching to Ultra. No high-refresh or battery gain has been measured.
+
 ### Adaptive power modes · 22 December 2026
 
 [Mac replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51113696871/artifacts/17570134066) at `ec53f1a`, app source `5c6cfed`. The native Tabs menu selected each profile on the same visible local animation. FPS is the median of five one-second requestAnimationFrame samples. CPU and wakeups are process-tree means over two subsequent ten-second windows after five seconds of settling. Seven processes matched in each animation sample. CPU of 100% represents one core.
