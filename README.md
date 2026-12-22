@@ -10,11 +10,11 @@
 
 | Mode | Assistant and background work | Motion and inactive tabs |
 | --- | --- | --- |
-| Plugged In | Live Assistant feedback, AI chat titles and frequent media and extension checks | Native panel refresh rate, no automatic tab sleep |
-| Battery | Fewer idle checks, reduced animation and chat titles from your prompt | Up to 60 fps for panels, eligible tabs sleep after 10 minutes |
+| Plugged In | Live Assistant feedback, AI chat titles and frequent media and extension checks | Adaptive scrolling and panels, no automatic tab sleep |
+| Battery | Fewer idle checks, reduced animation and chat titles from your prompt | Adaptive scrolling and panels, eligible tabs sleep after 10 minutes |
 | Ultra Low Power | Longer idle intervals, static Assistant feedback and local address suggestions only | Targets 30 fps for Chromium pages and sidebar motion, eligible tabs sleep after 2 minutes |
 
-Active Assistant requests continue in every mode. The frame limit applies inside Kestrel and leaves the Mac’s display settings alone. Under **Inactive tabs**, a fixed timer or **Never** overrides the mode. Choose **Follow power mode** to use the defaults above.
+On displays above 60 Hz, brisk scrolling requests the display’s peak rate. Battery waits for faster movement and releases the request sooner. macOS and Chromium determine the delivered cadence. Active Assistant requests continue in every mode. The frame limit applies inside Kestrel and leaves the Mac’s display settings alone. Under **Inactive tabs**, a fixed timer or **Never** overrides the mode. Choose **Follow power mode** to use the defaults above.
 
 **Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
 

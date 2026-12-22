@@ -2172,9 +2172,19 @@ class MenuAudit:
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
                 self.wfile.write(b"""<!doctype html><title>Power modes</title>
-                <style>body{background:#e7eff6;font:24px system-ui;color:#15374f;margin:10%}
+                <style>body{background:#e7eff6;font:24px system-ui;color:#15374f;margin:10%;min-height:300vh}
                 div{background:#228878;height:60px;width:60px;border-radius:50%}</style>
                 <h1>Frame cadence</h1><div></div><p></p><script>
+                let resetting=false;
+                addEventListener('scrollend', () => {
+                  if (scrollY>0 && !resetting) {
+                    resetting=true;
+                    scrollTo(0,0);
+                  } else if (scrollY===0 && resetting) {
+                    resetting=false;
+                    fetch('/event/scroll-returned');
+                  }
+                });
                 let start, n=0;
                 function tick(t) {
                   if(start===undefined) start=t;
@@ -2215,6 +2225,14 @@ class MenuAudit:
             measure(choice)
             if choice in ("pluggedIn", "battery", "ultra"):
                 self.power_sample("animation-" + choice)
+                check_wheel(choice)
+
+        def check_wheel(choice):
+            # Native pixel scroll through the browser, outside the timed sample.
+            before = events.count("scroll-returned")
+            helper("scroll-article")
+            self.wait(lambda: events.count("scroll-returned") > before, "wheel and return " + choice)
+            record(self.out, self.events, "power_wheel_passed", choice=choice)
 
         self.close()
         trace = self.out / "modes.log"
@@ -2251,6 +2269,7 @@ class MenuAudit:
                 self.wait(lambda: helper("document-fullscreen-state")["coversDisplay"], "Ultra full screen")
                 rates.clear()
                 measure("ultra-fullscreen")
+                check_wheel("ultra-fullscreen")
 
                 def tab_sleeping(name):
                     matches = [row for row in helper("layout")
