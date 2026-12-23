@@ -43,6 +43,8 @@ try:
     time.sleep(0.35)
     check_text("kt-493782-z")
     if sys.argv[5:] == ["--windows"]:
+        probe("native-keycode", "48")
+        time.sleep(0.4)
         before = rows()
         probe("pointer", "New tab")
         time.sleep(0.7)

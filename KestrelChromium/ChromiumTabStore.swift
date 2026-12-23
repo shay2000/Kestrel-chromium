@@ -1145,7 +1145,7 @@ final class TabStore: ObservableObject {
     @discardableResult
     func openNewTabDashboard() -> UUID {
         let id = newTab()
-        presentNewTabSearch()
+        focusDashboardSearch()
         return id
     }
 
@@ -1167,6 +1167,16 @@ final class TabStore: ObservableObject {
             .isEmpty
     }
 
+    private func focusDashboardSearch() {
+        presentNewTabSearch()
+        // A blank tab can already be showing search while the bookmark shelf
+        // owns the keyboard. SwiftUI won't fire onChange for true → true.
+        // A newly mounted editor still takes focus in its onAppear.
+        if let documentWindow {
+            _ = AddressTextField.focus(.newTab, in: documentWindow)
+        }
+    }
+
     /// What the New Tab command does.
     ///
     /// On a real page it toggles the overlay, which is what ⌘T has always done
@@ -1182,7 +1192,7 @@ final class TabStore: ObservableObject {
             _ = newTab()
             presentNewTabSearch()
         } else if selectedTabHasNoPage {
-            presentNewTabSearch()
+            focusDashboardSearch()
         } else {
             toggleNewTabSearch()
         }

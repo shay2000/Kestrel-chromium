@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Local launch investigation
 
-Reported missing tabs and input on local launch. Check blank-tab row and native typing before any URL handoff. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
+Run 51323830256 reproduced lost input after Tab to bookmarks and Command-T in a replacement window. AX showed YouTube focused and an empty editor. Blank launch, typing, a second tab and Command-N worked. Check the direct editor focus fix in panels_only and full build. Missing rows at startup remain unconfirmed. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
 
 ## Adaptive scrolling
 
