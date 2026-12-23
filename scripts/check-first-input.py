@@ -16,7 +16,8 @@ def probe(*args):
 def rows():
     nodes = [n for n in json.loads(probe("layout")) if "New Tab" in (n["AXTitle"], n["AXDescription"])]
 
-    return {n["frame"]["y"] for n in nodes if n.get("frame") and n["AXRole"] == "AXButton"}
+    # Only the selected row is exposed as a button.
+    return {n["frame"]["y"] for n in nodes if n.get("frame") and n["AXRole"] in ("AXButton", "AXStaticText")}
 
 
 def check_text(marker):
