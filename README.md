@@ -1,8 +1,10 @@
 # Kestrel Chromium
 
-**Version 1.2.3 on `main`** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
+**[1.2.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1)** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[1.2.3 Preview 1 notes](docs/releases/v1.2.3-chromium-preview.1.md) · [Changes](CHANGELOG.md)
+[Download for Apple Silicon](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.3-chromium-preview.1/Kestrel-Chromium-1.2.3-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.3-chromium-preview.1/Kestrel-Chromium-1.2.3-arm64.dmg.sha256) · [Release notes](docs/releases/v1.2.3-chromium-preview.1.md)
+
+Requires macOS 14 or later. This preview is ad-hoc signed and has no Apple notarisation. Gatekeeper may block it. Updates are manual.
 
 **Workspaces** — Click a dot above Chats, drag across the dots, or swipe horizontally over the tab sidebar. The larger colored dot marks your current workspace. Hover over a dot to see its name. Right-click the dots or choose Tabs → Workspaces to create, edit or switch workspaces.
 
@@ -42,11 +44,9 @@ On first launch, Kestrel seeds YouTube, Gmail, Google Drive, X, Reddit, and OneD
 
 In **1.0.4 Preview 1**, open Settings → Connections to set up a local MCP client. For a floating webpage, press ⌘T, type a URL or search and choose **Preview**. Escape closes the preview. **Open in Tab** or ⌘Return keeps the page and your form entries.
 
-For Apple silicon Macs running macOS 14 or later. The app is **ad-hoc signed and not notarised**, so Gatekeeper may block it.
-
 ## Connect an agent
 
-On the development branch, opening or focusing a private window ends agent page access, including automatic access. Grant access again in Settings → Connections after returning to Personal. Bookmarks remain local. The [encrypted sync simulation](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target) uses disposable test data only.
+Opening or focusing a private window ends agent page access, including automatic access. Grant access again in Settings → Connections after returning to Personal. Bookmarks remain local. The [encrypted sync simulation](docs/FOLLOW_UP_RESEARCH.md#synthetic-checks-in-the-test-target) uses disposable test data only.
 
 [Setup guide for WorkBuddy, Codex, Kilo, Claude and other MCP clients](docs/CONNECT_AGENTS.md). The 1.0.4 preview includes the client picker and the Claude Desktop bridge. See the [release roadmap](ROADMAP.md) for upcoming work.
 

@@ -2,7 +2,7 @@
 
 ## [1.2.3 Preview 1](docs/releases/v1.2.3-chromium-preview.1.md)
 
-This preview includes the work below since 1.0.4, plus the following changes.
+[Published 23 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1). Includes the work below since 1.0.4, plus the following changes.
 
 - Add automatic and manual power profiles, adaptive scrolling and a 30 fps Ultra Low Power target.
 - Reduce idle background checks and protect active tasks when sleeping inactive tabs.

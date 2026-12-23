@@ -4,11 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.3 Preview 1
 
-Source `ae4ee55` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335943136) on macOS 26.7.3 and Xcode 26.6 with 711 tests, five skips and zero failures. [Launch, tab and page input](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335947989) and [DMG verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/51339906556) passed. Release manifest pins artifact 17663729216. Rehearse against 1.0.4 before publication. The older 1.2.2 candidate is superseded.
+Source `ae4ee55` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335943136) on macOS 26.7.3 and Xcode 26.6 with 711 tests, five skips and zero failures. [Launch, tab and page input](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335947989) and [DMG verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/51339906556) passed. Release manifest pins artifact 17663729216. [Published 23 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1) after [upgrade, rollback and return](https://github.com/shay2000/Kestrel-chromium/actions/runs/51340268859) from 1.0.4. The four screenshots show the test bookmark. The pin and bookmark survived every launch. [Publication](https://github.com/shay2000/Kestrel-chromium/actions/runs/51340806024) downloaded and checked both assets. The public DMG digest matches the [release notes](docs/releases/v1.2.3-chromium-preview.1.md). The older 1.2.2 candidate is superseded.
 
 ## Local launch investigation
 
-[Before the fix](https://github.com/shay2000/Kestrel-chromium/actions/runs/51323830256), Tab to bookmarks followed by Command-T left YouTube focused and search empty. At `53e2ca4` the dashboard explicitly focuses its native editor even when the search overlay is already visible. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466) passed 711 tests, five skipped, zero failures and native focus checks. Inspected the launch screenshot with one selected New Tab and the search caret. [Development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466/artifacts/17661440616). Preview target unchanged.
+[Before the fix](https://github.com/shay2000/Kestrel-chromium/actions/runs/51323830256), Tab to bookmarks followed by Command-T left YouTube focused and search empty. At `53e2ca4` the dashboard explicitly focuses its native editor even when the search overlay is already visible. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466) passed 711 tests, five skipped, zero failures and native focus checks. Inspected the launch screenshot with one selected New Tab and the search caret. [Development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466/artifacts/17661440616). Included in 1.2.3.
 
 [Ordinary launch replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51326151761) at `782c6fc` passed without audit flags or preloaded preferences. It checked the initial row, first text, second tab via pointer, last-window close and Command-N, Command-T from bookmarks, typed navigation, page text and date editing. Repeat with `audit_settings=true` and `panels_only=true`. The separate report of missing tabs at local launch remains unconfirmed. If it recurs, capture the launch method, sidebar visibility, restore preference and a redacted screenshot before changing profile state.
 
@@ -16,13 +16,13 @@ Physical evidence at `ed27a85` combines partial runs on a battery-powered MacBoo
 
 ## Adaptive scrolling
 
-App `5987ca8` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120227136) with 711 tests, five skipped and zero failures, and [signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120233681). At `2bcacda`, [native wheel replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120384589), [full-screen panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120563648) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120390318) passed. Reviewed the power card and cadence screenshots. See [adaptive scrolling](OPTIMISATION_LOG.md#adaptive-scrolling--22-december-2026) for physical ProMotion checks. The hosted display cannot establish a 120 Hz result. Keep the preview target unchanged.
+App `5987ca8` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120227136) with 711 tests, five skipped and zero failures, and [signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120233681). At `2bcacda`, [native wheel replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120384589), [full-screen panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120563648) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120390318) passed. Reviewed the power card and cadence screenshots. See [adaptive scrolling](OPTIMISATION_LOG.md#adaptive-scrolling--22-december-2026) for physical ProMotion checks. The hosted display cannot establish a 120 Hz result.
 
 ## Adaptive power modes
 
 App `5c6cfed` passed the [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109538986) with 710 tests, five skips and zero failures, plus [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109553360), [signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109547406) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51109742333). Reviewed the power picker, picture-in-picture and pinned and unpinned artwork. [Power replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51113696871) passed at `ec53f1a` including Ultra restart, native full screen, automatic sleep, form protection, wake and AC recovery. Keep manual sleep before full screen to avoid a hidden menu.
 
-[Measurements](OPTIMISATION_LOG.md#adaptive-power-modes--22-december-2026) show 30 fps and about 40% lower CPU in Ultra on a local animation. Battery retained 60 fps with inconsistent CPU changes. Next test longer idle and Assistant workloads and actual battery transitions. The preview target still excludes these changes.
+[Measurements](OPTIMISATION_LOG.md#adaptive-power-modes--22-december-2026) show 30 fps and about 40% lower CPU in Ultra on a local animation. Battery retained 60 fps with inconsistent CPU changes. Next test longer idle and Assistant workloads and actual battery transitions.
 
 ## Power measurements
 
@@ -32,7 +32,7 @@ Next compare sleep with a time-matched untreated control and profile continuous 
 
 ## Optimisation and UI checks
 
-Earlier build `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned. The proposed preview target excludes the optimisation and live artwork fixes.
+Earlier build `1db8feb` passed [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838070773), [full build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838075361) with 708 tests, five skipped and zero failures, and [signed extension replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50838097306/artifacts/17455571395). Inspected live A → B → A, full screen and unpinned.
 
 [Performance and UI evidence](OPTIMISATION_LOG.md#sidebar-performance-and-ui--21-december-2026) covers two updated builds and a fresh baseline. At 200 tabs the median of six warm switches went from 849 ms to 542 and 624 ms. At 100 tabs results were mixed. Compare on the same Mac next. Right-clicking a tab no longer leaves a hover preview behind its menu. Settings passed in a separate run. Keep narrow and laptop checks paused.
 
@@ -42,11 +42,11 @@ Earlier build `1db8feb` passed [Organisation](https://github.com/shay2000/Kestre
 
 [Full Mac build 50810589178](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810589178) passed on the same revision with 708 Swift tests, five skipped and zero failures. The [Google Translate cold-start capture](https://github.com/shay2000/Kestrel-chromium/actions/runs/50810589178/artifacts/17443237269) shows the native icon immediately left of Assistant. The signed fixture provides the dynamic badge proof.
 
-The earlier preview target excludes this fix. Reverify the chosen app and DMG before moving the release target. For a replay, use a standard window for menu clicks and native full screen for the placement check. See [implementation and fallback](docs/roadmap/133-137.md#c-actions-updates-and-filtering).
+For a replay, use a standard window for menu clicks and native full screen for the placement check. See [implementation and fallback](docs/roadmap/133-137.md#c-actions-updates-and-filtering).
 
 ## Preview preparation
 
-Candidate `v1.2.2-chromium-preview.1` targets [the tested source](https://github.com/shay2000/Kestrel-chromium/commit/c17424ad0ab12f9fb6b20378c2e49eb4b877d034). No tag or release created. [Read-only preflight](https://github.com/shay2000/Kestrel-chromium/actions/runs/50696473373) verified both disk images and the candidate’s bundle ID, arm64 architecture, version and signature on macOS 26.7.3 with Xcode 26.6. [Four screenshots and result](https://github.com/shay2000/Kestrel-chromium/actions/runs/50696473373/artifacts/17394174682) show a synthetic bookmark and pin persisted through 1.0.4 → 1.2.2 → 1.0.4 → 1.2.2. The workflow uses app copies in the same disposable profile. It does not run a live updater. Repeat with `gh workflow run preview-preflight.yml --ref main`. The pinned Actions artifact expires on 19 January 2027. Rebuild and reverify if it expires.
+The 1.2.2 candidate at `c17424a` was rehearsed but never tagged. For the next release, update the previous version, download name and SHA-256 in `scripts/preview_preflight.py` to the published 1.2.3 image. Preserve the current 1.0.4 → 1.2.3 rehearsal until the next candidate is selected.
 
 [Disposable Sparkle](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694545749) passed. Recovery 50694542331 failed before launch because an old baseline inherited the current media patch. [Isolated worktree replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694653554) passed interruption, tampered payload, staging interruption, upgrade, no update, manual rollback and return. The Sparkle feed uses synthetic versions.
 
@@ -99,7 +99,7 @@ To repeat, push the checkpoint and run `gh workflow run macos-desktop-diagnostic
 
 The [Reading audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433518717) and [Clients audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50433538104) passed at `ab99219`. The private marker was absent after forced termination (1,234 files checked) and clean close (1,274 files). Windows run 50476112654 passed after retrying missing Images dropdown text on the same screenshot. The [full-screen audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/50477121085) passed at `3c90eee` after fixing Control-Command-F with the private address field focused. The runner verified native full screen at 1920 × 1200, switched and closed tabs, returned to windowed mode and found no private marker in 1,442 files. All 48 Python tests passed.
 
-## Last verified build
+## Earlier 1.2.2 build
 
 The [full Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144) at `c17424a` passed on macOS 26.7.3 arm64 with Xcode 26.6. The clean ZIP passed the new bundle ID and version checks before upload. [Swift tests](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144/artifacts/17389625698) reported 701 passes, five skips and zero failures. Reviewed [launch, navigation, selection and Store captures](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144/artifacts/17388584362). At candidate build time 61 Python tests and 14 video tests passed. The preview preparation suite now includes three additional publication checks. [Download the app artifact](https://github.com/shay2000/Kestrel-chromium/actions/runs/50681700144/artifacts/17389636169).
 
@@ -124,8 +124,8 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 ## Release and testing limits
 
 - Physical ProMotion cadence, power modes, sleep and crowded-rail profiling passed at `575a356` on the developer's MacBook Pro on battery ([report](docs/PROMOTION_POWER_2026-12-23.md) and [JSON evidence](docs/evidence/2026-12-23-physical-mac)); 120 Hz → 30 Hz Ultra → 120 Hz Automatic, 31-tab sleep, six workload stages and 50/100/200-tab warm switches. Sustained 30-minute battery drain per profile and repeatable trackpad-gesture comparisons remain open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
-- The release feed returns 404. All seven releases are previews without an appcast.
-- The checked-in preview manifest targets 1.2.2. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
+- The release feed returns 404. All eight releases are previews without an appcast.
+- The checked-in preview manifest records the published 1.2.3 Preview 1. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
 
 ## Evidence
 
