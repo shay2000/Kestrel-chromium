@@ -4,7 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Local launch investigation
 
-Run 51323830256 reproduced lost input after Tab to bookmarks and Command-T in a replacement window. AX showed YouTube focused and an empty editor. Blank launch, typing, a second tab and Command-N worked. Direct editor focus at 53e2ca4 passed all five native text checks in 51324767384. Follow up with typed loopback navigation and HTML text and date controls. Missing rows at startup remain unconfirmed. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
+[Before the fix](https://github.com/shay2000/Kestrel-chromium/actions/runs/51323830256), Tab to bookmarks followed by Command-T left YouTube focused and search empty. At `53e2ca4` the dashboard explicitly focuses its native editor even when the search overlay is already visible. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466) passed 711 tests, five skipped, zero failures and native focus checks. Inspected the launch screenshot with one selected New Tab and the search caret. [Development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466/artifacts/17661440616). Preview target unchanged.
+
+[Ordinary launch replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51326151761) at `782c6fc` passed without audit flags or preloaded preferences. It checked the initial row, first text, second tab via pointer, last-window close and Command-N, Command-T from bookmarks, typed navigation, page text and date editing. Repeat with `audit_settings=true` and `panels_only=true`. The separate report of missing tabs at local launch remains unconfirmed. If it recurs, capture the launch method, sidebar visibility, restore preference and a redacted screenshot before changing profile state.
+
+Physical evidence at `ed27a85` combines partial runs on a battery-powered MacBook. [120 → 30 → 120 fps](docs/PROMOTION_POWER_2026-12-23.md) verifies page cadence. The manually selected Plugged In profile was tested on battery. A power-source transition and sustained battery life remain unverified.
 
 ## Adaptive scrolling
 
