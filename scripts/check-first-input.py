@@ -13,6 +13,12 @@ def probe(*args):
     return subprocess.check_output([helper, pid, *args], text=True, timeout=10).strip()
 
 
+def rows():
+    nodes = [n for n in json.loads(probe("layout")) if "New Tab" in (n["AXTitle"], n["AXDescription"])]
+    print("launch_rows", nodes, flush=True)
+    return {n["frame"]["y"] for n in nodes if n.get("frame") and n["AXRole"] != "AXWindow"}
+
+
 def check_text(marker):
     probe("native-key", marker)
     for _ in range(20):
@@ -37,9 +43,10 @@ try:
     time.sleep(0.35)
     check_text("kestrel test")
     if sys.argv[5:] == ["--windows"]:
+        before = rows()
         probe("pointer", "New tab")
         time.sleep(0.7)
-        if json.loads(probe("count", "New Tab"))["count"] != 2:
+        if len(rows()) != len(before) + 1:
             raise RuntimeError("New tab button did not create a second row")
         check_text("second tab")
         probe("close-document")
