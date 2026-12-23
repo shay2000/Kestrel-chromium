@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## 1.2.3 Preview 1
+
+Build the updated VERSION on main, pin its successful artifact, rehearse against 1.0.4 and publish the tested DMG. The older 1.2.2 candidate is superseded.
+
 ## Local launch investigation
 
 [Before the fix](https://github.com/shay2000/Kestrel-chromium/actions/runs/51323830256), Tab to bookmarks followed by Command-T left YouTube focused and search empty. At `53e2ca4` the dashboard explicitly focuses its native editor even when the search overlay is already visible. [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466) passed 711 tests, five skipped, zero failures and native focus checks. Inspected the launch screenshot with one selected New Tab and the search caret. [Development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51324771466/artifacts/17661440616). Preview target unchanged.

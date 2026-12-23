@@ -1,8 +1,17 @@
 # Kestrel Chromium changelog
 
-## [1.2.2 Preview 1 candidate](docs/releases/v1.2.2-chromium-preview.1.md)
+## [1.2.3 Preview 1](docs/releases/v1.2.3-chromium-preview.1.md)
 
-The development milestones below are included in the tested 1.2.2 build. The preview is awaiting publication approval.
+This preview includes the work below since 1.0.4, plus the following changes.
+
+- Add automatic and manual power profiles, adaptive scrolling and a 30 fps Ultra Low Power target.
+- Reduce idle background checks and protect active tasks when sleeping inactive tabs.
+- Display live extension icons and badges where supported and keep unpinned actions in the Extensions menu.
+- Restore search focus on blank tabs after keyboard navigation to bookmarks.
+
+## [1.2.2 development candidate](docs/releases/v1.2.2-chromium-preview.1.md)
+
+The 1.2.2 candidate was tested and folded into 1.2.3 without a separate release.
 
 ### Additional changes
 
