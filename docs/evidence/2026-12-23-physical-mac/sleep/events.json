@@ -1,0 +1,140 @@
+[
+  {
+    "action": "application_started",
+    "time": 1798023203.621,
+    "engine": "kestrel",
+    "pid": 13056,
+    "executable": "Kestrel"
+  },
+  {
+    "action": "power_sample",
+    "time": 1798023260.024,
+    "stage": "before-sleep",
+    "samples": [
+      {
+        "elapsed_s": 10.09,
+        "main_cpu_pct": 2.293,
+        "tree_cpu_pct": 14.758,
+        "main_wakeups_per_sec": 32.21,
+        "tree_wakeups_per_sec": 75.12,
+        "tree_cpu_energy_nj": null,
+        "tree_cpu_power_mw": null,
+        "tree_read_bytes": 65536,
+        "tree_written_bytes": 0,
+        "tree_footprint_mib": 6039.8,
+        "tree_processes_before": 39,
+        "tree_processes_after": 38,
+        "tree_processes_matched": 38
+      },
+      {
+        "elapsed_s": 10.092,
+        "main_cpu_pct": 0.614,
+        "tree_cpu_pct": 2.364,
+        "main_wakeups_per_sec": 32.6,
+        "tree_wakeups_per_sec": 70.55,
+        "tree_cpu_energy_nj": 10271096,
+        "tree_cpu_power_mw": 1.018,
+        "tree_read_bytes": 0,
+        "tree_written_bytes": 0,
+        "tree_footprint_mib": 6039.8,
+        "tree_processes_before": 38,
+        "tree_processes_after": 38,
+        "tree_processes_matched": 38
+      }
+    ]
+  },
+  {
+    "action": "power_sample",
+    "time": 1798023295.175,
+    "stage": "after-sleep",
+    "samples": [
+      {
+        "elapsed_s": 10.086,
+        "main_cpu_pct": 2.736,
+        "tree_cpu_pct": 8.763,
+        "main_wakeups_per_sec": 34.9,
+        "tree_wakeups_per_sec": 96.47,
+        "tree_cpu_energy_nj": 591294755,
+        "tree_cpu_power_mw": 58.623,
+        "tree_read_bytes": 8192,
+        "tree_written_bytes": 20480,
+        "tree_footprint_mib": 6059.6,
+        "tree_processes_before": 39,
+        "tree_processes_after": 39,
+        "tree_processes_matched": 39
+      },
+      {
+        "elapsed_s": 10.094,
+        "main_cpu_pct": 1.655,
+        "tree_cpu_pct": 2.54,
+        "main_wakeups_per_sec": 33.39,
+        "tree_wakeups_per_sec": 46.56,
+        "tree_cpu_energy_nj": null,
+        "tree_cpu_power_mw": null,
+        "tree_read_bytes": 8192,
+        "tree_written_bytes": 45056,
+        "tree_footprint_mib": 6024.5,
+        "tree_processes_before": 39,
+        "tree_processes_after": 38,
+        "tree_processes_matched": 38
+      }
+    ]
+  },
+  {
+    "action": "power_sample",
+    "time": 1798023320.506,
+    "stage": "settled-sleep",
+    "samples": [
+      {
+        "elapsed_s": 10.096,
+        "main_cpu_pct": 1.954,
+        "tree_cpu_pct": 2.504,
+        "main_wakeups_per_sec": 32.09,
+        "tree_wakeups_per_sec": 48.24,
+        "tree_cpu_energy_nj": 32738279,
+        "tree_cpu_power_mw": 3.243,
+        "tree_read_bytes": 49152,
+        "tree_written_bytes": 0,
+        "tree_footprint_mib": 6019.2,
+        "tree_processes_before": 38,
+        "tree_processes_after": 38,
+        "tree_processes_matched": 38
+      },
+      {
+        "elapsed_s": 10.086,
+        "main_cpu_pct": 0.978,
+        "tree_cpu_pct": 1.334,
+        "main_wakeups_per_sec": 31.73,
+        "tree_wakeups_per_sec": 37.87,
+        "tree_cpu_energy_nj": 14998679,
+        "tree_cpu_power_mw": 1.487,
+        "tree_read_bytes": 139264,
+        "tree_written_bytes": 0,
+        "tree_footprint_mib": 6017.1,
+        "tree_processes_before": 38,
+        "tree_processes_after": 38,
+        "tree_processes_matched": 38
+      }
+    ]
+  },
+  {
+    "action": "application_started",
+    "time": 1798023325.619,
+    "engine": "kestrel",
+    "pid": 13392,
+    "executable": "Kestrel"
+  },
+  {
+    "action": "power_mode_frames",
+    "time": 1798023333.078,
+    "choice": "initial",
+    "samples": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "median": 30.0
+  }
+]

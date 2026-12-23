@@ -1,5 +1,15 @@
 # Application cleanup and optimisation
 
+### Physical ProMotion and power verification · 23 December 2026
+
+Ran the current `main` build (`575a356`, 1.2.2) on the developer's physical `MacBookPro18,3` on battery, built-in Liquid Retina XDR `3024 × 1964` (native full screen `1512 × 949`). Full report and checked-in JSON evidence: [docs/PROMOTION_POWER_2026-12-23.md](docs/PROMOTION_POWER_2026-12-23.md).
+
+The 120 Hz policy is now measured on real ProMotion hardware, not just unit-covered. RequestAnimationFrame medians were 120.0 fps initially, 120.0 Plugged In, 120.0 Battery, 30.0 Ultra Low Power, 30.0 after restart and in native full screen, and 120.0 on Automatic recovery. Native wheel replay passed in every mode; Ultra slept an eligible idle tab in the same JavaScript heap while keeping an editable form awake. Under the same animation, Ultra used roughly one-third of the 120 Hz tree CPU (16.67% / 25.14% versus 48.4–48.6%), with 314–358 wakeups/s versus 348–408. Plugged In and Battery at 120 Hz had comparable CPU, with Battery showing somewhat fewer wakeups.
+
+The 31-tab manual sleep check passed (settled tree CPU 2.50% → 1.33%, wakeups 48.24 → 37.87, no reload on resume); six 25-second full-screen workload stages passed (static, assistant, assistant-closed, scroll, video, paused; video 16.5% CPU, 11–12 mW, paused 1.3–1.5%, 1.1–1.3 mW); crowded rail passed at 50, 100 and 200 tabs with six warm switches of 327–438 ms in every case and only two page loads.
+
+Local-only harness adaptations (not committed to source): a notch-aware AX helper allowing the 33 pt menu-bar strip, a retry wrapper for transient AppKit menu-frame gaps, and a local driver for the automatic-sleep tail because `open --stderr` stopped exposing `KESTREL_POWER` lines in this macOS session. Sustained 30-minute battery drain per profile and repeatable trackpad-gesture comparisons with and without the high-refresh hint remain open.
+
 ### Adaptive scrolling · 22 December 2026
 
 App `5987ca8` allows panels to use the display peak in Plugged In and Battery. The panel link stops when the transition ends. For normal browser windows above 60 Hz, a separate window display link requests peak during brisk wheel or momentum input. Plugged In requests it from 300 points/s with a 140 ms hold. Battery uses 600 points/s and 80 ms. Slower movement lets the hint expire. Ultra and screens at or below 60 Hz skip the hint. Chromium still schedules page frames.

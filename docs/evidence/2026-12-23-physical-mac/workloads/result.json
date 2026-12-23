@@ -1,0 +1,7 @@
+{
+  "passed": false,
+  "errors": [
+    "sleep_checks: command exited 1: Menu element has no visible frame: Sleep Inactive Tabs",
+    "power_mode_checks: command exited 1: Menu element has no visible frame: Power Mode"
+  ]
+}

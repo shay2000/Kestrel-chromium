@@ -1,0 +1,8 @@
+{
+  "passed": false,
+  "errors": [
+    "power_mode_checks: Timed out waiting for Ultra full screen; last value: False",
+    "power_checks: Timed out waiting for full-screen document; last value: None",
+    "crowded_rail_checks: Timed out waiting for crowded rail native full screen; last value: None"
+  ]
+}

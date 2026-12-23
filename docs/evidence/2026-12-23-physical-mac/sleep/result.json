@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "errors": [
+    "power_mode_checks: Timed out waiting for native mode pluggedIn; last value: None"
+  ]
+}

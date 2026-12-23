@@ -1,0 +1,111 @@
+[
+  {
+    "action": "power_mode_frames",
+    "time": 1798023849.751,
+    "choice": "initial",
+    "samples": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "median": 30.0
+  },
+  {
+    "action": "power_tail_stage_passed",
+    "time": 1798023849.938,
+    "stage": "initial"
+  },
+  {
+    "action": "power_mode_frames",
+    "time": 1798023859.979,
+    "choice": "ultra",
+    "samples": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "median": 30.0
+  },
+  "scroll-returned",
+  {
+    "action": "power_tail_stage_passed",
+    "time": 1798023886.399,
+    "stage": "ultra"
+  },
+  {
+    "action": "power_mode_frames",
+    "time": 1798023896.749,
+    "choice": "restored",
+    "samples": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "median": 30.0
+  },
+  {
+    "action": "power_restored",
+    "time": 1798023896.931,
+    "choice": "ultra",
+    "median": 30.0
+  },
+  "form-ready",
+  "idle-ready",
+  {
+    "action": "power_mode_frames",
+    "time": 1798023908.899,
+    "choice": "ultra-fullscreen",
+    "samples": [
+      30.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "median": 30.0
+  },
+  "scroll-returned",
+  {
+    "action": "power_tail_stage_passed",
+    "time": 1798023909.895,
+    "stage": "ultra-fullscreen"
+  },
+  "idle-resume-1",
+  {
+    "action": "power_auto_sleep_passed",
+    "time": 1798024047.141
+  },
+  {
+    "action": "power_mode_frames",
+    "time": 1798024058.015,
+    "choice": "automatic",
+    "samples": [
+      119.9,
+      120.0,
+      120.0,
+      120.1,
+      119.9
+    ],
+    "median": 120.0
+  },
+  {
+    "action": "power_tail_stage_passed",
+    "time": 1798024058.208,
+    "stage": "automatic"
+  },
+  {
+    "action": "power_mode_controls_passed",
+    "time": 1798024058.208,
+    "initial": 30.0,
+    "ultra": 30.0,
+    "restored": 30.0,
+    "ultra_fullscreen": 30.0,
+    "automatic": 120.0
+  }
+]

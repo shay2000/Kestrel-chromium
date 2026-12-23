@@ -1,0 +1,32 @@
+[
+  {
+    "elapsed_s": 10.063,
+    "main_cpu_pct": 1.659,
+    "tree_cpu_pct": 6.689,
+    "main_wakeups_per_sec": 31.11,
+    "tree_wakeups_per_sec": 70.16,
+    "tree_cpu_energy_nj": null,
+    "tree_cpu_power_mw": null,
+    "tree_read_bytes": 294912,
+    "tree_written_bytes": 0,
+    "tree_footprint_mib": 5853.6,
+    "tree_processes_before": 38,
+    "tree_processes_after": 37,
+    "tree_processes_matched": 37
+  },
+  {
+    "elapsed_s": 10.064,
+    "main_cpu_pct": 1.022,
+    "tree_cpu_pct": 2.315,
+    "main_wakeups_per_sec": 32.69,
+    "tree_wakeups_per_sec": 61.01,
+    "tree_cpu_energy_nj": 29507968,
+    "tree_cpu_power_mw": 2.932,
+    "tree_read_bytes": 81920,
+    "tree_written_bytes": 0,
+    "tree_footprint_mib": 5843.7,
+    "tree_processes_before": 37,
+    "tree_processes_after": 37,
+    "tree_processes_matched": 37
+  }
+]

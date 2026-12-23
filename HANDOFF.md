@@ -111,10 +111,10 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 
 ## Release and testing limits
 
-- Physical 60 Hz and ProMotion profiling remains open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
+- Physical ProMotion cadence, power modes, sleep and crowded-rail profiling passed at `575a356` on the developer's MacBook Pro on battery ([report](docs/PROMOTION_POWER_2026-12-23.md) and [JSON evidence](docs/evidence/2026-12-23-physical-mac)); 120 Hz → 30 Hz Ultra → 120 Hz Automatic, 31-tab sleep, six workload stages and 50/100/200-tab warm switches. Sustained 30-minute battery drain per profile and repeatable trackpad-gesture comparisons remain open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
 - The release feed returns 404. All seven releases are previews without an appcast.
 - The checked-in preview manifest targets 1.2.2. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
 
 ## Evidence
 
-[R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [R5 Kilo work log](docs/R5_KILO_WORK_LOG_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)
+[R4 release rehearsal](docs/RELEASE_REHEARSAL_2026-12-18.md) · [R5 update inventory](docs/UPDATE_CONFIGURATION_2026-12-18.md) · [R5 Kilo work log](docs/R5_KILO_WORK_LOG_2026-12-18.md) · [December verification](docs/VERIFICATION_2026-12-15_TO_18.md) · [Physical ProMotion and power](docs/PROMOTION_POWER_2026-12-23.md) · [Performance measurements](OPTIMISATION_LOG.md) · [Changelog](CHANGELOG.md) · [Earlier development records](archive/development/README.md)
