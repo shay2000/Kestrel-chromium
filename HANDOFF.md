@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Local launch investigation
 
-Run 51323830256 reproduced lost input after Tab to bookmarks and Command-T in a replacement window. AX showed YouTube focused and an empty editor. Blank launch, typing, a second tab and Command-N worked. Check the direct editor focus fix in panels_only and full build. Missing rows at startup remain unconfirmed. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
+Run 51323830256 reproduced lost input after Tab to bookmarks and Command-T in a replacement window. AX showed YouTube focused and an empty editor. Blank launch, typing, a second tab and Command-N worked. Direct editor focus at 53e2ca4 passed all five native text checks in 51324767384. Follow up with typed loopback navigation and HTML text and date controls. Missing rows at startup remain unconfirmed. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
 
 ## Adaptive scrolling
 
