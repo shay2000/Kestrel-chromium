@@ -111,6 +111,14 @@ jobs:
         run: bash scripts/smoke-macos-app.sh build/Kestrel.app "$RUNNER_TEMP/kestrel-chromium-runtime-smoke" launch
         shell: bash
 
+      - name: Check blank tab and first keystrokes before URL handoff
+        shell: bash
+        run: |
+          swiftc scripts/macos-accessibility.swift -o "$RUNNER_TEMP/first-input-ax"
+          python3 scripts/check-first-input.py "$RUNNER_TEMP/first-input-ax" \
+            "$(awk 'NR==1 {print $1}' "$RUNNER_TEMP/kestrel-chromium-runtime-smoke/process.txt")" \
+            build/Kestrel.app "$RUNNER_TEMP/kestrel-chromium-runtime-smoke"
+
       - name: Upload first-run screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -118,6 +126,7 @@ jobs:
           name: Kestrel-Chromium-first-run-screenshot
           path: |
             ${{ runner.temp }}/kestrel-chromium-runtime-smoke/first-launch.png
+            ${{ runner.temp }}/kestrel-chromium-runtime-smoke/first-input-*
             ${{ runner.temp }}/kestrel-chromium-runtime-smoke/launch.txt
           if-no-files-found: ignore
           retention-days: 30

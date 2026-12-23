@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Local launch investigation
+
+Reported missing tabs and input on local launch. Check blank-tab row and native typing before any URL handoff. Preserve user profiles. Physical evidence at ed27a85 used disposable profiles and combined partial runs.
+
 ## Adaptive scrolling
 
 App `5987ca8` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120227136) with 711 tests, five skipped and zero failures, and [signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120233681). At `2bcacda`, [native wheel replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120384589), [full-screen panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120563648) and [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/51120390318) passed. Reviewed the power card and cadence screenshots. See [adaptive scrolling](OPTIMISATION_LOG.md#adaptive-scrolling--22-december-2026) for physical ProMotion checks. The hosted display cannot establish a 120 Hz result. Keep the preview target unchanged.
