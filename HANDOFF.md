@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.3 Preview 1
 
-Build the updated VERSION on main, pin its successful artifact, rehearse against 1.0.4 and publish the tested DMG. The older 1.2.2 candidate is superseded.
+Source `ae4ee55` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335943136) on macOS 26.7.3 and Xcode 26.6 with 711 tests, five skips and zero failures. [Launch, tab and page input](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335947989) and [DMG verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/51339906556) passed. Release manifest pins artifact 17663729216. Rehearse against 1.0.4 before publication. The older 1.2.2 candidate is superseded.
 
 ## Local launch investigation
 
