@@ -566,6 +566,24 @@ jobs:
           swiftc scripts/verify-macos-screenshot.swift -o "$RUNNER_TEMP/macos-ocr"
           mkdir -p "$RUNNER_TEMP/kestrel-full-menu-audit"
 
+      - name: Verify ordinary launch, sidebar tabs and replacement window before seeding preferences
+        if: inputs.audit_settings && inputs.panels_only
+        shell: bash
+        run: |
+          app="$GITHUB_WORKSPACE/build/Kestrel.app"
+          out="$RUNNER_TEMP/kestrel-full-menu-audit/kestrel/screens"
+          mkdir -p "$out"
+          open -n "$app"
+          sleep 10
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          pid="$(pgrep -x "$executable")"
+          python3 scripts/check-first-input.py "$RUNNER_TEMP/macos-accessibility" "$pid" "$app" "$out" --windows
+          for i in {1..30}; do
+            if ! kill -0 "$pid" 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
         env:

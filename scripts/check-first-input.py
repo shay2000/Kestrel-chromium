@@ -6,7 +6,7 @@ import sys
 import time
 
 
-helper, pid, app, directory = sys.argv[1:]
+helper, pid, app, directory = sys.argv[1:5]
 
 
 def probe(*args):
@@ -36,6 +36,26 @@ try:
     probe("native-keycode", "17", "command")
     time.sleep(0.35)
     check_text("kestrel test")
+    if sys.argv[5:] == ["--windows"]:
+        probe("pointer", "New tab")
+        time.sleep(0.7)
+        if json.loads(probe("count", "New Tab"))["count"] != 2:
+            raise RuntimeError("New tab button did not create a second row")
+        check_text("second tab")
+        probe("close-document")
+        time.sleep(1)
+        probe("native-keycode", "45", "command")
+        time.sleep(2)
+        check_text("new window")
+        # Give the bookmark shelf keyboard focus, then ask for a new search.
+        probe("native-keycode", "48")
+        time.sleep(0.4)
+        if json.loads(probe("focused", "Address bar"))["focused"]:
+            raise RuntimeError("Tab did not leave search")
+        probe("native-keycode", "17", "command")
+        time.sleep(0.4)
+        check_text("back to search")
+        probe("native-keycode", "12", "command")
 except Exception:
     subprocess.run(["screencapture", "-x", directory + "/first-input-failure.png"])
     Path(directory, "first-input-layout.json").write_text(probe("layout"))
