@@ -114,6 +114,10 @@ try:
             raise RuntimeError("Missing or repeated starter site " + title)
     if not count("Import bookmarks"):
         raise RuntimeError("Missing first-run import button")
+    if sys.argv[5:] == ["--before-relaunch"]:
+        screenshot("before-relaunch")
+        probe("native-keycode", "12", "command")
+        sys.exit(0)
     check_text("2026-12-23")
     probe("native-keycode", "17", "command")
     time.sleep(0.35)

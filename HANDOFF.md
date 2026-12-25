@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## In progress
+
+The panels-only Mac audit now quits before interacting with the fresh dashboard and launches again. Check whether starter bookmarks incorrectly switch the welcome action to Connections on launch two.
+
 ## 1.2.4 Preview 1
 
 Source `6a972db` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837268023) on macOS 26.7.3 with Xcode 26.6, 712 XCTest cases, five skips, zero failures and 11 Swift Testing passes. Verified [DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839739443) artifact 17869338771. [Published on 25 December](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1) after [four launches](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839856677) preserved the test bookmark and pin through 1.2.3 → 1.2.4 → 1.2.3 → 1.2.4. The workflow failed to write tag and release metadata. Git and the GitHub API completed those steps. The [publication workflow](https://github.com/shay2000/Kestrel-chromium/actions/runs/51840138213) uploaded and verified the assets.

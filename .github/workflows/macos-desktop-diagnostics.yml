@@ -577,16 +577,18 @@ jobs:
           app="$GITHUB_WORKSPACE/build/Kestrel.app"
           out="$RUNNER_TEMP/kestrel-full-menu-audit/kestrel/screens"
           mkdir -p "$out"
-          open -n "$app"
-          sleep 10
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
-          pid="$(pgrep -x "$executable")"
-          python3 scripts/check-first-input.py "$RUNNER_TEMP/macos-accessibility" "$pid" "$app" "$out" --windows
-          for i in {1..30}; do
-            if ! kill -0 "$pid" 2>/dev/null; then exit 0; fi
-            sleep 1
+          for phase in --before-relaunch --windows; do
+            open -n "$app"
+            sleep 10
+            pid="$(pgrep -x "$executable")"
+            python3 scripts/check-first-input.py "$RUNNER_TEMP/macos-accessibility" "$pid" "$app" "$out" "$phase"
+            for i in {1..30}; do
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$pid" 2>/dev/null; then exit 1; fi
           done
-          exit 1
 
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
