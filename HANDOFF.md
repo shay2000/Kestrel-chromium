@@ -4,7 +4,11 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.4 Preview 1 work
 
-Merged the [Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md). The retained settings report showed seven missing menu frames in full screen. Repeat the full audit in windowed mode for menu actions. Run 51836162636 passed duplicate filtering and native website pin and unpin. Laptop run 51836249779 passed at 700, 1512 and 1728 points. 51836246641 passed both local media passes but failed direct YouTube playback at a sign-in prompt. Repeat separately with audit_settings, media_only and check_youtube. Check import, full settings and rollback.
+Source `6a972db` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837268023) on macOS 26.7.3 with Xcode 26.6, 712 XCTest cases, five skips, zero failures and 11 Swift Testing passes. Verified [DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839739443) artifact 17869338771. Rehearse against 1.2.3 before publishing.
+
+[Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md) merged. The [full settings run](https://github.com/shay2000/Kestrel-chromium/actions/runs/51836080831) at identical app source passed all 16 reading checks including the seven previously blocked by hidden full-screen menus. [First-run controls](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837265071) passed the six pin labels, hidden-sidebar bookmarks, keyboard, native site pin and unpin, and import action. Reviewed the [laptop layouts](https://github.com/shay2000/Kestrel-chromium/actions/runs/51836249779) at 700, 1512 and 1728 points, [everyday interaction and drag](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837270411) and [signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837273147). YouTube and Gmail swapped x positions 393.5 and 455 and returned to their original tiles. Virtual display geometry cannot confirm physical camera clearance.
+
+[Local media](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837680198) passed twice. The [direct YouTube test](https://github.com/shay2000/Kestrel-chromium/actions/runs/51836246641) failed at a sign-in challenge. Repeat on a hosted runner with audit_settings, media_only and check_youtube. Never treat loading the player as proof of playback. The probe requires two seconds and at least 20 frames of the target video.
 
 ## 1.2.3 Preview 1
 

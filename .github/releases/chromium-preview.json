@@ -1,12 +1,12 @@
 {
   "repository": "shay2000/Kestrel-chromium",
-  "tag": "v1.2.3-chromium-preview.1",
-  "title": "Kestrel Chromium 1.2.3 Preview 1 — Workspaces, Incognito and adaptive power",
-  "source": "ae4ee550a595ce91785577920d24f95ca71d49f0",
-  "run_id": 51335943136,
-  "artifact_id": 17663729216,
-  "artifact_digest": "sha256:d6fd55a8bb5b8ddfcca534b8b65fb07b32c3cca5ab45fa2e2e3d0155c7723107",
-  "dmg": "Kestrel-Chromium-1.2.3-arm64.dmg",
-  "dmg_sha256": "dc2b0b1f6cd7cffef46b9dafc2d7fe2fea7ec405b6e8551e182f288fbe757a3c",
-  "notes": "docs/releases/v1.2.3-chromium-preview.1.md"
+  "tag": "v1.2.4-chromium-preview.1",
+  "title": "Kestrel Chromium 1.2.4 Preview 1 — New Tab, bookmarks and site pins",
+  "source": "6a972dbbaeec56402252c5e3acbdccef9346e818",
+  "run_id": 51837268023,
+  "artifact_id": 17869338771,
+  "artifact_digest": "sha256:03bf28e7747b16effc0efcaa4bddfb9087af2939caba26a5da0d1f3d40874082",
+  "dmg": "Kestrel-Chromium-1.2.4-arm64.dmg",
+  "dmg_sha256": "67a8487a34fd0445bc35d95c2a14f2c421ceb0a7c040ea42234ca19f3b99c8a9",
+  "notes": "docs/releases/v1.2.4-chromium-preview.1.md"
 }
