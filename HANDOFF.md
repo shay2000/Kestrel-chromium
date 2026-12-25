@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress
 
-The panels-only Mac audit now quits before interacting with the fresh dashboard and launches again. Check whether starter bookmarks incorrectly switch the welcome action to Connections on launch two.
+The panels-only Mac audit now quits before interacting with the fresh dashboard and launches again. The fix records the pending import version when seeding a new profile. Check the baseline and candidate Mac audits and the full build. Existing profiles without this marker retain their upgrade behaviour.
 
 ## 1.2.4 Preview 1
 

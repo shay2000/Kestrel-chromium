@@ -210,8 +210,12 @@ final class AppSettings: ObservableObject {
     }
     private static let historyLinksKey = "kestrel.import.links.v1"
 
+    private static let welcomeVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+    private static let pendingImportKey = "kestrel.pendingImportVersion"
+
     func dismissWelcome() {
-        defaults.set(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev", forKey: "kestrel.seenVersion")
+        defaults.set(Self.welcomeVersion, forKey: "kestrel.seenVersion")
+        defaults.removeObject(forKey: Self.pendingImportKey)
         welcome = nil
     }
 
@@ -254,10 +258,11 @@ final class AppSettings: ObservableObject {
         self.consentEnabled = defaults.bool(forKey: BundledBlocker.consentKey)
         self.bundledBlockerEnabled = BundledBlocker.requested(defaults)
         self.importedHistory = Self.load([BrowserBookmark].self, key: Self.historyLinksKey, from: defaults) ?? []
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        let version = Self.welcomeVersion
         let previous = defaults.string(forKey: "kestrel.seenVersion")
         if previous != version {
-            let upgrade = previous != nil || defaults.object(forKey: Self.bookmarksKey) != nil
+            let pendingImport = defaults.string(forKey: Self.pendingImportKey) == version
+            let upgrade = previous != nil || (!pendingImport && defaults.object(forKey: Self.bookmarksKey) != nil)
             self.isUpgrade = upgrade
             self.welcome = upgrade ? "New in \(version) · Reconnect agents for per-tab access" : "Import bookmarks"
         }
@@ -309,6 +314,10 @@ final class AppSettings: ObservableObject {
         guard defaults.object(forKey: Self.bookmarksKey) == nil else {
             defaults.set(true, forKey: Self.defaultBookmarksSeededKey)
             return
+        }
+        // Keep the first-run action stable when seeding creates the bookmark list.
+        if welcome != nil && !isUpgrade {
+            defaults.set(Self.welcomeVersion, forKey: Self.pendingImportKey)
         }
         bookmarks = Self.firstRunBookmarks
         defaults.set(true, forKey: Self.defaultBookmarksSeededKey)

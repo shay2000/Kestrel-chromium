@@ -78,6 +78,42 @@ final class TransferTests: XCTestCase {
     }
 
     @MainActor
+    func testImportWelcomeSurvivesStarterBookmarksAndRelaunch() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let fresh = AppSettings(defaults: defaults)
+        fresh.seedDefaultBookmarksIfNeeded()
+        XCTAssertEqual(fresh.welcome, "Import bookmarks")
+        let first = try XCTUnwrap(fresh.bookmarks.first)
+        fresh.removeBookmark(id: first.id)
+
+        let reopened = AppSettings(defaults: defaults)
+        reopened.seedDefaultBookmarksIfNeeded()
+        XCTAssertFalse(reopened.isUpgrade)
+        XCTAssertEqual(reopened.welcome, "Import bookmarks")
+        XCTAssertEqual(reopened.bookmarks, fresh.bookmarks)
+        reopened.dismissWelcome()
+        XCTAssertNil(AppSettings(defaults: defaults).welcome)
+    }
+
+    @MainActor
+    func testLegacyAndOlderStarterProfilesStillShowUpgrade() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(Data("[]".utf8), forKey: "kestrel.browser.bookmarks.v1")
+        let legacy = AppSettings(defaults: defaults)
+        legacy.seedDefaultBookmarksIfNeeded()
+        XCTAssertTrue(legacy.isUpgrade)
+        XCTAssertTrue(legacy.bookmarks.isEmpty)
+        XCTAssertTrue(AppSettings(defaults: defaults).isUpgrade)
+
+        defaults.set("1.0.7", forKey: "kestrel.pendingImportVersion")
+        XCTAssertTrue(AppSettings(defaults: defaults).isUpgrade)
+    }
+
+    @MainActor
     func testCancelUndoAndWelcome() async throws {
         let name = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -95,6 +131,7 @@ final class TransferTests: XCTestCase {
         XCTAssertTrue(settings.importedHistory.isEmpty)
         defaults.set("1.0.7", forKey: "kestrel.seenVersion")
         let upgrade = AppSettings(defaults: defaults)
+        XCTAssertTrue(upgrade.isUpgrade)
         XCTAssertNotNil(upgrade.welcome)
         upgrade.dismissWelcome()
         XCTAssertNil(AppSettings(defaults: defaults).welcome)

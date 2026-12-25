@@ -1,5 +1,9 @@
 # Kestrel Chromium changelog
 
+## Unreleased
+
+- Keep Import bookmarks available after restarting a fresh profile until the prompt is used or dismissed on that version.
+
 ## [1.2.4 Preview 1](docs/releases/v1.2.4-chromium-preview.1.md)
 
 [Published 25 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1).
