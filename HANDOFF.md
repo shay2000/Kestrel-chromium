@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.4 Preview 1 work
 
-Merged the [Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md). The retained settings report showed seven missing menu frames in full screen. Repeat the full audit in windowed mode for menu actions. Run 51836162636 passed duplicate filtering and native website pin and unpin. Laptop run 51836249779 passed at 700, 1512 and 1728 points. Check the import action, playback, full settings and previous-preview rollback before release.
+Merged the [Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md). The retained settings report showed seven missing menu frames in full screen. Repeat the full audit in windowed mode for menu actions. Run 51836162636 passed duplicate filtering and native website pin and unpin. Laptop run 51836249779 passed at 700, 1512 and 1728 points. 51836246641 passed both local media passes but failed direct YouTube playback at a sign-in prompt. Repeat separately with audit_settings, media_only and check_youtube. Check import, full settings and rollback.
 
 ## 1.2.3 Preview 1
 

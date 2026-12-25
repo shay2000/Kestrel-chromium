@@ -76,6 +76,10 @@ on:
         description: With audit_settings, exercise playback, seek, fullscreen, sleep and automatic PiP
         type: boolean
         default: false
+      check_youtube:
+        description: With audit_settings and media_only, additionally require direct playback on YouTube
+        type: boolean
+        default: false
       media_repeats:
         description: Number of times to repeat the Media playback combinations
         type: string
@@ -617,11 +621,11 @@ jobs:
           exit "$KESTREL_STATUS"
 
       - uses: actions/setup-node@v4
-        if: inputs.audit_settings && inputs.media_only
+        if: inputs.audit_settings && inputs.media_only && inputs.check_youtube
         with:
           node-version: 22
       - name: Check public YouTube playback separately from local media
-        if: inputs.audit_settings && inputs.media_only
+        if: inputs.audit_settings && inputs.media_only && inputs.check_youtube
         run: node scripts/check-youtube.mjs "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel/screens/kestrel-settings-youtube"
 
       - name: Retain Kestrel settings screenshots

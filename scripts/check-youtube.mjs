@@ -18,6 +18,8 @@ async function sample() {
     const expression = `(() => {
         if (location.origin !== 'https://www.youtube.com' ||
             new URL(location.href).searchParams.get('v') !== '${id}') return {reason:'Redirect'};
+        if (/sign in to confirm you.re not a bot/i.test(document.body?.innerText ?? ''))
+            return {reason:'YouTube requires sign-in'};
         const player=document.querySelector('#movie_player');
         const video=player?.querySelector('video');
         if (player?.classList.contains('ad-showing')) return {reason:'Ad'};
@@ -60,6 +62,7 @@ try {
         }
         const state = await sample();
         result.reason = state.reason ?? 'No sustained playback';
+        if (state.reason === 'YouTube requires sign-in') break;
         if (state.reason || state.paused || !state.width) { first = undefined; continue; }
         first ??= state;
         if (state.seconds-first.seconds >= 2 && state.frames-first.frames >= 20) {
