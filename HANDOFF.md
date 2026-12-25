@@ -2,9 +2,11 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## In progress
+## Unreleased · first-run bookmark import
 
-The panels-only Mac audit now quits before interacting with the fresh dashboard and launches again. The fix records the pending import version when seeding a new profile. Check the baseline and candidate Mac audits and the full build. Existing profiles without this marker retain their upgrade behaviour.
+The [baseline restart](https://github.com/shay2000/Kestrel-chromium/actions/runs/51853739679) reproduced the switch to Reconnect agents after seeding. At `dda53c1` a fresh profile records its pending import version until dismissal. Older profiles without that marker keep existing upgrade behaviour. The [panels audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/51853828828) passed a full quit and relaunch and opened Browser data. See Kestrel-settings artifact 17874649711.
+
+[Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51853831552) passed on macOS 26.7.3 with Xcode 26.6, 714 XCTest cases with five skips and zero failures, plus 11 Swift Testing cases. Kestrel-Chromium-macOS-DMG artifact 17876440449 is a test build. All 70 local Python tests passed. The published preview is unchanged.
 
 ## 1.2.4 Preview 1
 
