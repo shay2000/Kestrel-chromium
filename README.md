@@ -36,7 +36,7 @@ CRX3 imports verify RSA/SHA-256 or ECDSA/P-256 signatures and preserve the signe
 
 The Chromium build keeps its own browser profile. Cookies and history from a WebKit build are not migrated. Saved chats are imported from the older WebKit sandbox only when the current archive is absent; existing or deliberately empty archives are preserved. Other current settings and Keychain stores retain their values.
 
-On first launch, Kestrel seeds YouTube, Gmail, Google Drive, X, Reddit, and OneDrive into both the bookmarks and the pinned site tiles above the tab list. Existing bookmark lists and pinned sites, including deliberately empty lists, are kept as they are.
+On first launch, **Import bookmarks** opens the browser data controls. YouTube, Gmail, Google Drive, X, Reddit and OneDrive start as sidebar tiles. New Tab hides their matching starter bookmarks while the tiles are visible. Hide the sidebar or unpin a site to see its bookmark. Choose **Tabs → Pin Tab** or **Unpin Tab** for the current site. Existing saved bookmarks and pins are preserved.
 
 ## Public preview history
 

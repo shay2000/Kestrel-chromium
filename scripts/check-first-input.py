@@ -149,6 +149,18 @@ try:
         probe("native-keycode", "1", "command,control")
         time.sleep(0.8)
         check_page()
+        probe("pointer", "New tab")
+        time.sleep(0.8)
+        screenshot("fresh-dashboard")
+        probe("pointer", "Import bookmarks")
+        for _ in range(20):
+            time.sleep(0.4)
+            if count("Choose file…"):
+                break
+        else:
+            raise RuntimeError("Import bookmarks did not open Browser data")
+        screenshot("import")
+        print("bookmark_import_entry_passed", flush=True)
         probe("native-keycode", "12", "command")
 except Exception:
     subprocess.run(["screencapture", "-x", directory + "/first-input-failure.png"])
