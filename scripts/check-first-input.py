@@ -33,6 +33,14 @@ def check_text(marker):
     raise RuntimeError("Missing native input in New Tab for " + marker)
 
 
+def count(label):
+    return json.loads(probe("count", label))["count"]
+
+
+def screenshot(stage):
+    subprocess.run(["screencapture", "-x", str(Path(directory, "first-input-" + stage + ".png"))], check=True)
+
+
 def check_page():
     """Navigate via the real field and edit a page without renderer automation."""
     from http.server import BaseHTTPRequestHandler
@@ -85,6 +93,13 @@ def check_page():
             probe("native-keycode", "29")
             probe("native-keycode", "19")
             expect("/date")
+            for command, expected in [("Pin Tab", 1), ("Unpin Tab", 0)]:
+                probe("menu_click_path", "Tabs|" + command)
+                time.sleep(0.75)
+                if count("Pinned tab: Input check") != expected or not count("Pinned tab: YouTube"):
+                    raise RuntimeError("Unexpected website tile after " + command)
+                screenshot("pinned" if expected else "unpinned")
+                print("site_tile_passed", command, flush=True)
         finally:
             server.shutdown()
 
@@ -94,6 +109,11 @@ if Path(probe("benchmark-identity")).resolve() != Path(app).resolve():
 try:
     if not json.loads(probe("count", "New tab"))["count"] or len(rows()) != 1:
         raise RuntimeError("Expected a New Tab control and one blank tab row")
+    for title in ("YouTube", "Gmail", "Google Drive", "X", "Reddit", "OneDrive"):
+        if not count("Pinned tab: " + title) or count(title):
+            raise RuntimeError("Missing or repeated starter site " + title)
+    if not count("Import bookmarks"):
+        raise RuntimeError("Missing first-run import button")
     check_text("2026-12-23")
     probe("native-keycode", "17", "command")
     time.sleep(0.35)
@@ -112,6 +132,12 @@ try:
         probe("native-keycode", "45", "command")
         time.sleep(2)
         check_text("kw-271903-z")
+        # Hidden pins should reveal the original bookmarks for keyboard traversal.
+        probe("native-keycode", "1", "command,control")
+        time.sleep(0.8)
+        if not count("YouTube") or count("Pinned tab: YouTube"):
+            raise RuntimeError("Starter bookmarks did not return with hidden sidebar")
+        screenshot("bookmarks")
         # Give the bookmark shelf keyboard focus, then ask for a new search.
         probe("native-keycode", "48")
         time.sleep(0.4)
@@ -120,6 +146,8 @@ try:
         probe("native-keycode", "17", "command")
         time.sleep(0.4)
         check_text("kb-184275-z")
+        probe("native-keycode", "1", "command,control")
+        time.sleep(0.8)
         check_page()
         probe("native-keycode", "12", "command")
 except Exception:
