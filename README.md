@@ -1,8 +1,8 @@
 # Kestrel Chromium
 
-**[1.2.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1)** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
+**[1.2.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1)** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[Download for Apple Silicon](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.3-chromium-preview.1/Kestrel-Chromium-1.2.3-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.3-chromium-preview.1/Kestrel-Chromium-1.2.3-arm64.dmg.sha256) · [Release notes](docs/releases/v1.2.3-chromium-preview.1.md)
+[Download for Apple Silicon](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.4-chromium-preview.1/Kestrel-Chromium-1.2.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.4-chromium-preview.1/Kestrel-Chromium-1.2.4-arm64.dmg.sha256) · [Release notes](docs/releases/v1.2.4-chromium-preview.1.md)
 
 Requires macOS 14 or later. This preview is ad-hoc signed and has no Apple notarisation. Gatekeeper may block it. Updates are manual.
 

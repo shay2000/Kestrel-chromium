@@ -2,9 +2,9 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## 1.2.4 Preview 1 work
+## 1.2.4 Preview 1
 
-Source `6a972db` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837268023) on macOS 26.7.3 with Xcode 26.6, 712 XCTest cases, five skips, zero failures and 11 Swift Testing passes. Verified [DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839739443) artifact 17869338771. Rehearse against 1.2.3 before publishing.
+Source `6a972db` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837268023) on macOS 26.7.3 with Xcode 26.6, 712 XCTest cases, five skips, zero failures and 11 Swift Testing passes. Verified [DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839739443) artifact 17869338771. [Published on 25 December](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1) after [four launches](https://github.com/shay2000/Kestrel-chromium/actions/runs/51839856677) preserved the test bookmark and pin through 1.2.3 → 1.2.4 → 1.2.3 → 1.2.4. The workflow failed to write tag and release metadata. Git and the GitHub API completed those steps. The [publication workflow](https://github.com/shay2000/Kestrel-chromium/actions/runs/51840138213) uploaded and verified the assets.
 
 [Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md) merged. The [full settings run](https://github.com/shay2000/Kestrel-chromium/actions/runs/51836080831) at identical app source passed all 16 reading checks including the seven previously blocked by hidden full-screen menus. [First-run controls](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837265071) passed the six pin labels, hidden-sidebar bookmarks, keyboard, native site pin and unpin, and import action. Reviewed the [laptop layouts](https://github.com/shay2000/Kestrel-chromium/actions/runs/51836249779) at 700, 1512 and 1728 points, [everyday interaction and drag](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837270411) and [signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/51837273147). YouTube and Gmail swapped x positions 393.5 and 455 and returned to their original tiles. Virtual display geometry cannot confirm physical camera clearance.
 
@@ -56,7 +56,7 @@ For a replay, use a standard window for menu clicks and native full screen for t
 
 ## Preview preparation
 
-The 1.2.2 candidate at `c17424a` was rehearsed but never tagged. For the next release, update the previous version, download name and SHA-256 in `scripts/preview_preflight.py` to the published 1.2.3 image. Preserve the current 1.0.4 → 1.2.3 rehearsal until the next candidate is selected.
+The 1.2.2 candidate at `c17424a` was rehearsed but never tagged. For the next release, update the previous version, download name and SHA-256 in `scripts/preview_preflight.py` to the published 1.2.4 image. Preserve the current 1.2.3 → 1.2.4 rehearsal until the next candidate is selected.
 
 [Disposable Sparkle](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694545749) passed. Recovery 50694542331 failed before launch because an old baseline inherited the current media patch. [Isolated worktree replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/50694653554) passed interruption, tampered payload, staging interruption, upgrade, no update, manual rollback and return. The Sparkle feed uses synthetic versions.
 
@@ -134,8 +134,8 @@ The [focused updater run](https://github.com/shay2000/Kestrel-chromium/actions/r
 ## Release and testing limits
 
 - Physical ProMotion cadence, power modes, sleep and crowded-rail profiling passed at `575a356` on the developer's MacBook Pro on battery ([report](docs/PROMOTION_POWER_2026-12-23.md) and [JSON evidence](docs/evidence/2026-12-23-physical-mac)); 120 Hz → 30 Hz Ultra → 120 Hz Automatic, 31-tab sleep, six workload stages and 50/100/200-tab warm switches. Sustained 30-minute battery drain per profile and repeatable trackpad-gesture comparisons remain open. Small-window and laptop checks are paused. Password management, credential autofill and passkey changes remain deferred.
-- The release feed returns 404. All eight releases are previews without an appcast.
-- The checked-in preview manifest records the published 1.2.3 Preview 1. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
+- The release feed returns 404. All nine releases are previews without an appcast.
+- The checked-in preview manifest records the published 1.2.4 Preview 1. Publishing requires explicitly authorised manual dispatch from main. Use the read-only rehearsal for checks.
 
 ## Evidence
 

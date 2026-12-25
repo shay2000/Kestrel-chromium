@@ -1,6 +1,8 @@
 # Kestrel Chromium changelog
 
-## 1.2.4 Preview 1
+## [1.2.4 Preview 1](docs/releases/v1.2.4-chromium-preview.1.md)
+
+[Published 25 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1).
 
 - Keep starter sites in the sidebar and hide matching starter bookmarks on New Tab while their tiles are visible. Preserve saved bookmarks.
 - Make Import bookmarks a visible first-run button and add Pin Tab and Unpin Tab to the Tabs menu.

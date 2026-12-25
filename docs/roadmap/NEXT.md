@@ -1,6 +1,6 @@
 # Start here for the next Kestrel task
 
-**Published preview** — [1.2.3 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1) uses `ae4ee55`. See [release evidence](../../HANDOFF.md#123-preview-1). For a future release, pin a fresh passing build and compare it against 1.2.3 in the read-only rehearsal. Keep publication separate from testing.
+**Published preview** — [1.2.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1) uses `6a972db`. See [release evidence](../../HANDOFF.md#124-preview-1). For a future release, pin a fresh passing build and compare it against 1.2.4 in the read-only rehearsal. Keep publication separate from testing.
 
 **Performance and UI priority** — [Power results and replay](../../OPTIMISATION_LOG.md#adaptive-power-modes--22-december-2026). Compare 31 loaded pages with and without sleep at the same elapsed time. Profile scrolling and distinguish browser CPU from device energy. [Latest full-screen comparison](../../OPTIMISATION_LOG.md#sidebar-performance-and-ui--21-december-2026). Repeat a baseline and candidate on the same host, especially at 100 tabs. Compare cold selection separately from six warm switches. Preserve two lazy loads, background tab menu actions, grouping and workspace dots.
 
