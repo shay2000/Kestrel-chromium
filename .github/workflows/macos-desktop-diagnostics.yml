@@ -616,6 +616,14 @@ jobs:
             --ocr-helper "$RUNNER_TEMP/macos-ocr" || KESTREL_STATUS=$?
           exit "$KESTREL_STATUS"
 
+      - uses: actions/setup-node@v4
+        if: inputs.audit_settings && inputs.media_only
+        with:
+          node-version: 22
+      - name: Check public YouTube playback separately from local media
+        if: inputs.audit_settings && inputs.media_only
+        run: node scripts/check-youtube.mjs "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/kestrel-full-menu-audit/kestrel/screens/kestrel-settings-youtube"
+
       - name: Retain Kestrel settings screenshots
         if: always() && (inputs.audit_full_menus || inputs.audit_settings)
         uses: actions/upload-artifact@v4
