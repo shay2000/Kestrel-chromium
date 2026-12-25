@@ -259,7 +259,7 @@ final class AppSettings: ObservableObject {
         if previous != version {
             let upgrade = previous != nil || defaults.object(forKey: Self.bookmarksKey) != nil
             self.isUpgrade = upgrade
-            self.welcome = upgrade ? "New in \(version) · Reconnect agents for per-tab access" : "Bring your links to Kestrel"
+            self.welcome = upgrade ? "New in \(version) · Reconnect agents for per-tab access" : "Import bookmarks"
         }
         self.pipOnTab = defaults.bool(forKey: "kestrel.video.tab")
         self.pipOnWindow = defaults.bool(forKey: "kestrel.video.window")

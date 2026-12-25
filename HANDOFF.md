@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## 1.2.4 Preview 1 work
+
+Merged the [Mac follow-up](docs/RELEASE_1_2_3_MAC_USER_FOLLOWUP_2026-12-23.md). The retained settings report showed seven missing menu frames in full screen. Repeat the full audit in windowed mode for menu actions. Verify first-run import, duplicate filtering, native site pinning, playback and previous-preview rollback.
+
 ## 1.2.3 Preview 1
 
 Source `ae4ee55` passed [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335943136) on macOS 26.7.3 and Xcode 26.6 with 711 tests, five skips and zero failures. [Launch, tab and page input](https://github.com/shay2000/Kestrel-chromium/actions/runs/51335947989) and [DMG verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/51339906556) passed. Release manifest pins artifact 17663729216. [Published 23 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.3-chromium-preview.1) after [upgrade, rollback and return](https://github.com/shay2000/Kestrel-chromium/actions/runs/51340268859) from 1.0.4. The four screenshots show the test bookmark. The pin and bookmark survived every launch. [Publication](https://github.com/shay2000/Kestrel-chromium/actions/runs/51340806024) downloaded and checked both assets. The public DMG digest matches the [release notes](docs/releases/v1.2.3-chromium-preview.1.md). The older 1.2.2 candidate is superseded.

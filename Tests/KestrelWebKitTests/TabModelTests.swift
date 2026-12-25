@@ -6,6 +6,19 @@ import AppKit
 @testable import KestrelWebKit
 
 final class TabModelTests: XCTestCase {
+    func testStarterShelfOnlyHidesExactVisibleDuplicates() {
+        let saved = DefaultBrowserApps.bookmarks
+        let pins = saved.map { BrowserTab(title: $0.title, urlString: $0.urlString, isPinned: true) }
+        XCTAssertTrue(DefaultBrowserApps.shelf(saved, tabs: pins, sidebar: true).isEmpty)
+        XCTAssertEqual(DefaultBrowserApps.shelf(saved, tabs: pins, sidebar: false), saved)
+        XCTAssertEqual(DefaultBrowserApps.shelf(saved, tabs: Array(pins.dropFirst()), sidebar: true), [saved[0]])
+        let custom = BrowserBookmark(title: "Study videos", urlString: saved[0].urlString)
+        XCTAssertEqual(DefaultBrowserApps.shelf(saved + [custom], tabs: pins, sidebar: true), [custom])
+        var renamed = pins
+        renamed[0].customTitle = "Watch"
+        XCTAssertEqual(DefaultBrowserApps.shelf(saved, tabs: renamed, sidebar: true), [saved[0]])
+    }
+
     func testSplitRailCombinesMembersInVisualPaneOrderWithoutDuplicateRows() {
         let left = BrowserTab(title: "Left")
         let other = BrowserTab(title: "Other")

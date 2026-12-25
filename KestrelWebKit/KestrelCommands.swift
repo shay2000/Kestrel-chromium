@@ -119,6 +119,12 @@ struct KestrelCommands: Commands {
             if let group = tabs.selectedTab?.group {
                 Button("Ungroup Tabs") { tabs.ungroup(group.id) }
             }
+            if let tab = tabs.selectedTab {
+                Button(tab.isPinned ? "Unpin Tab" : "Pin Tab") {
+                    tabs.setPinned(!tab.isPinned, for: tab.id)
+                }
+                .disabled(!tab.isPinned && (!tab.canPin || tabs.collection.pinnedTabs.count >= PinnedTabArchive.maximumCount))
+            }
             PowerModeMenu()
             Button("Sleep Inactive Tabs") { tabs.sleepInactiveTabs() }
             Button("Clean Up Tabs…") { tabs.requestCleanup(for: tabs.selectedID) }

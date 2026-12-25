@@ -276,6 +276,20 @@ struct BrowserBookmark: Identifiable, Codable, Equatable, Sendable {
 /// bookmark shelf and the pinned site tiles so the two first-run surfaces stay
 /// in sync.
 enum DefaultBrowserApps {
+    /// Presentation only. Keep saved items, search results and custom labels intact.
+    static func shelf(_ saved: [BrowserBookmark], tabs: [BrowserTab], sidebar: Bool) -> [BrowserBookmark] {
+        guard sidebar else { return saved }
+        let duplicated = Set(tabs.compactMap { tab -> String? in
+            guard tab.isPinned, let home = tab.pinnedPage,
+                  starterTitles[home.urlString] == tab.displayTitle else { return nil }
+            return home.urlString
+        })
+        guard !duplicated.isEmpty else { return saved }
+        return saved.filter { !duplicated.contains($0.urlString) || starterTitles[$0.urlString] != $0.title }
+    }
+
+    private static let starterTitles = Dictionary(uniqueKeysWithValues: bookmarks.map { ($0.urlString, $0.title) })
+
     static let bookmarks = [
         BrowserBookmark(title: "YouTube", urlString: "https://www.youtube.com/"),
         BrowserBookmark(title: "Gmail", urlString: "https://mail.google.com/"),

@@ -2554,7 +2554,15 @@ class MenuAudit:
                 run([str(self.ocr_helper), str(path), *expected], timeout=30)
 
         def menu(path):
-            helper_call(self.helper, self.pid, "menu_click_path", path)
+            for attempt in range(3):
+                try:
+                    helper_call(self.helper, self.pid, "menu_click_path", path)
+                    break
+                except RuntimeError as error:
+                    if attempt == 2 or "Menu element has no visible frame:" not in str(error):
+                        raise
+                    self.cancel_menus()
+                    time.sleep(0.3)
             time.sleep(0.5)
 
         def type_text(value):
@@ -3026,6 +3034,15 @@ class MenuAudit:
                     self.start()
                     time.sleep(0.8)
                     try:
+                        # macOS can restore the previous full-screen Space after a
+                        # relaunch. Native menu tests need a visible menu bar.
+                        def state():
+                            return helper_call(self.helper, self.pid, "document-fullscreen-state")
+                        if state()["full"]:
+                            helper_call(self.helper, self.pid, "exit-document-fullscreen", "off")
+                            self.wait(lambda: not state()["full"] and not state()["coversDisplay"],
+                                      "windowed reading fixture")
+                            time.sleep(1)
                         check()
                         record(self.out, self.events, "reading_passed", check=check.__name__)
                     except Exception as error:

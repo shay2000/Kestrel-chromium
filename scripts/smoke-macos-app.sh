@@ -77,7 +77,7 @@ case "$STAGE" in
     ps -p "$PID" -o pid=,comm= > "$EVIDENCE_DIR/process.txt"
     screencapture -x "$EVIDENCE_DIR/first-launch.png"
     swift "$SCRIPT_DIR/verify-macos-screenshot.swift" "$EVIDENCE_DIR/first-launch.png" \
-      "YouTube" "Gmail" "Google Drive" "X" "Reddit" "OneDrive"
+      "New Tab" "Import bookmarks"
     printf 'Kestrel stayed alive for 12 seconds after a blank launch.\n' \
       | tee -a "$EVIDENCE_DIR/launch.txt"
     ;;

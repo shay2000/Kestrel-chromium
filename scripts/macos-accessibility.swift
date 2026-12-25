@@ -619,9 +619,13 @@ case "fullscreen-state", "document-fullscreen-state":
         fail("Missing frontmost window or native full-screen state")
     }
     let display = CGDisplayBounds(CGMainDisplayID())
+    // A notched Mac can reserve the top safe area even in native full screen.
+    let inset = NSScreen.screens.first?.safeAreaInsets.top ?? 0
+    let fullHeight = abs(bounds.height - display.height) < 2
+    let belowCamera = full.boolValue && inset > 0 && abs(bounds.minY - display.minY - inset) < 2 &&
+        abs(bounds.maxY - display.maxY) < 2
     output = ["full": full.boolValue, "width": bounds.width, "height": bounds.height,
-              "coversDisplay": abs(bounds.width - display.width) < 2 &&
-                  abs(bounds.height - display.height) < 2]
+              "coversDisplay": abs(bounds.width - display.width) < 2 && (fullHeight || belowCamera)]
 case "window-bounds":
     guard let bounds = frame(window) else { fail("No window frame") }
     output = ["x": bounds.minX, "y": bounds.minY, "width": bounds.width, "height": bounds.height,

@@ -2934,6 +2934,10 @@ private struct FloatingNewTabSearch: View {
 
     private let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
 
+    private var shelfBookmarks: [BrowserBookmark] {
+        DefaultBrowserApps.shelf(bookmarks, tabs: openTabs, sidebar: localTabs.isSidebarVisible)
+    }
+
     private var hasQuery: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -2985,11 +2989,16 @@ private struct FloatingNewTabSearch: View {
                     .accessibilityAddTraits(.isHeader)
                 if let note = settings.welcome, query.isEmpty {
                     HStack(spacing: 10) {
-                        Button(note) {
+                        Button {
                             settings.showWelcomeSettings = true
                             settings.dismissWelcome()
                             openSettings()
+                        } label: {
+                            Label(note, systemImage: settings.isUpgrade ? "link" : "square.and.arrow.down")
+                                .font(.callout.weight(.medium))
                         }
+                        .buttonStyle(.bordered)
+                        .tint(.accentColor)
                         Button { settings.dismissWelcome() } label: { Image(systemName: "xmark") }
                             .accessibilityLabel("Dismiss welcome")
                     }.buttonStyle(.borderless).font(.callout)
@@ -3023,7 +3032,7 @@ private struct FloatingNewTabSearch: View {
                         // The CEF child window's key loop skips the SwiftUI
                         // shelf. Keep native traversal on the New Tab page.
                         guard !showsLabel, !hasQuery, attachments.isEmpty,
-                              let first = bookmarks.first else { return false }
+                              let first = shelfBookmarks.first else { return false }
                         activeAddressField = nil
                         focusedBookmarkID = first.id
                         return true
@@ -3079,8 +3088,8 @@ private struct FloatingNewTabSearch: View {
                 .transition(.opacity)
             }
 
-            if !bookmarks.isEmpty {
-                BookmarkShelf(bookmarks: bookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
+            if !shelfBookmarks.isEmpty {
+                BookmarkShelf(bookmarks: shelfBookmarks, open: onOpenBookmark, remove: onRemoveBookmark,
                               onFocusSearch: onFocusSearch, focusAttachment: {
                                   attachmentFocusRequest = UUID()
                               }, focusedID: $focusedBookmarkID)
@@ -3145,7 +3154,7 @@ private struct FloatingNewTabSearch: View {
                                  upload: uploadFiles, connect: connect) { backwards in
                 if backwards {
                     onFocusSearch()
-                } else if !hasQuery, attachments.isEmpty, let first = bookmarks.first {
+                } else if !hasQuery, attachments.isEmpty, let first = shelfBookmarks.first {
                     focusedBookmarkID = first.id
                 } else {
                     return false
