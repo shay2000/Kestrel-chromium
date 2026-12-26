@@ -24,7 +24,10 @@ SCRIPTS = ("control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/b
 class Handler(Fixture):
     def do_GET(self):
         path = self.path.split("?")[0].lstrip("/")
-        if path in SCRIPTS:
+        if path == "index.html":
+            data = (ROOT / "fixtures/extension-page.html").read_bytes()
+            mime = "text/html"
+        elif path in SCRIPTS:
             data = b'document.currentScript.dataset.ran = "yes";'
             mime = "application/javascript"
         elif path in ("consent-banner.html", "unsupported-consent.html"):
@@ -68,7 +71,7 @@ def browser(engine, profile, extension=None):
 
 def filtering(context, blocked):
     page = context.new_page()
-    page.goto("http://localhost:18743/")
+    page.goto("http://localhost:18743/index.html")
     results = page.evaluate("""paths => Promise.all(paths.map(path => new Promise(resolve => {
         const s = document.createElement('script');
         s.src = 'http://127.0.0.1:18743/' + path;
@@ -182,7 +185,7 @@ def store(engine, root, temp):
             assert json.loads((extension / "manifest.json").read_text()) == entry["manifest"]
             with browser(engine, temp / (name + "-profile"), extension) as (context, worker):
                 page = context.new_page()
-                page.goto("http://localhost:18743/")
+                page.goto("http://localhost:18743/index.html")
                 page.bring_to_front()
                 page.wait_for_timeout(2500)
                 if name == "dark-reader":
@@ -191,7 +194,8 @@ def store(engine, root, temp):
                 if name == "ublock-origin-lite":
                     filtering(context, True)
                     page.bring_to_front()
-                print("Store ID", entry["id"], "control ID", worker.evaluate("chrome.runtime.id"))
+                assert worker.evaluate("chrome.runtime.id") == entry["id"], "Store ID mismatch"
+                print("Matched Store ID", entry["id"])
                 worker.evaluate("chrome.action.openPopup()")
                 page.wait_for_timeout(1500)
                 assert worker.evaluate("""async () => (await chrome.runtime.getContexts({

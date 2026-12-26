@@ -46,7 +46,7 @@ struct ChromeWebStoreAcceptance {
             output = URL(fileURLWithPath: CommandLine.arguments[2]).standardizedFileURL
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try await launch(reuse: true)
-            await widenRunnerWindow()
+            try await prepareStoreWindow()
             try await inspectWindowSurfaces(stage: "before-install")
             if let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"], let testedPID {
                 let store = "https://chromewebstore.google.com/category/extensions"
@@ -90,7 +90,7 @@ struct ChromeWebStoreAcceptance {
             if ProcessInfo.processInfo.environment["KESTREL_REQUIRE_EXTENSION_WINDOW_FIXTURE"] == "1" {
                 try await verifyFixtureOptions()
             }
-            if !installed.isEmpty { try await launch(); await widenRunnerWindow() }
+            if !installed.isEmpty { try await launch(); try await prepareStoreWindow() }
             for item in items where installed.contains(item.id) {
                 guard let manifest = try installedManifest(id: item.id) else {
                     throw StoreProbeError(message: "Installed extension disappeared after restart: \(item.name)")
@@ -227,7 +227,14 @@ struct ChromeWebStoreAcceptance {
             let titles = lines.map { $0.text.lowercased().trimmingCharacters(in: .whitespaces) }
             guard titles.contains(where: { $0.contains("dark reader") }),
                   titles.contains("cancel"), titles.contains(cancelInstall ? "add extension" : "remove") else { continue }
-            let matches = titles.indices.filter { titles[$0] == label }
+            // Behind the confirmation sheet, every extension card has a Remove button.
+            let anchors = titles.indices.filter { titles[$0] == (cancelInstall ? "add extension" : "cancel") }
+            guard anchors.count == 1, let anchor = anchors.first else { continue }
+            let box = lines[anchor].box
+            let matches = titles.indices.filter {
+                titles[$0] == label && abs(lines[$0].box.midY - box.midY) < box.height &&
+                abs(lines[$0].box.midX - box.midX) < 0.18
+            }
             if matches.count == 1, let index = matches.first {
                 clickScreen(lines[index].box)
                 return
@@ -239,7 +246,7 @@ struct ChromeWebStoreAcceptance {
     static func checkDarkReaderLifecycle() async throws {
         let id = items[1].id
         for stage in ["disable", "remove", "removed"] {
-            let manager = try await open("https://example.org/?manager=" + stage)
+            let manager = try await open("http://localhost:18743/index.html?manager=" + stage)
             _ = try await cdp(manager, "Page.navigate", ["url":"chrome://extensions/"])
             let expected = stage == "disable" ? "ENABLED" : stage == "remove" ? "DISABLED" : "ABSENT"
             let selector = stage == "disable" ? "#enableToggle" : "#removeButton"
@@ -286,12 +293,12 @@ struct ChromeWebStoreAcceptance {
             if stage == "removed" { break }
             await pause(3)
             try await launch()
-            await widenRunnerWindow()
-            let page = try await open("https://example.com/?after=" + stage)
+            try await prepareStoreWindow()
+            let page = try await open("http://localhost:18743/index.html?after=" + stage)
             await pause(6)
             guard try await evaluate(page, """
-                location.origin==='https://example.com' && document.readyState==='complete' &&
-                document.querySelector('h1')?.textContent==='Example Domain' &&
+                location.origin==='http://localhost:18743' && document.readyState==='complete' &&
+                document.title==='Local extension network test' &&
                 !document.querySelector('style.darkreader,meta[name=darkreader]')
                 """) as? Bool == true else { throw StoreProbeError(message:"Check page after " + stage) }
             record("dark_reader_inactive_after_restart", ["stage":stage])
@@ -301,7 +308,7 @@ struct ChromeWebStoreAcceptance {
     }
 
     static func verifyEnabled(_ ids: Set<String>) async throws {
-        let page = try await open("https://example.org/?kestrel-extension-status")
+        let page = try await open("http://localhost:18743/index.html?kestrel-extension-status")
         _ = try await cdp(page, "Page.navigate", ["url": "chrome://extensions/"])
         let expression = """
         new Promise(resolve => chrome.developerPrivate.getExtensionsInfo(
@@ -334,7 +341,7 @@ struct ChromeWebStoreAcceptance {
             guard let row = rows.first(where: { $0["id"] as? String == item.id }),
                   let name = row["name"] as? String else { continue }
             do {
-                _ = try await open("https://example.org/?action=" + item.slug)
+                _ = try await open("http://localhost:18743/index.html?action=" + item.slug)
                 await pause(2)
                 let existing = Set(try await targets().compactMap { $0["id"] as? String })
                 try command(driver, [String(testedPID), "menu_select", "Extensions|" + name])
@@ -387,6 +394,21 @@ struct ChromeWebStoreAcceptance {
         }
         try await inspectWindowSurfaces(stage: "after-actions")
         if !failures.isEmpty { throw StoreProbeError(message: "Popup checks failed for " + failures.joined(separator: ", ")) }
+    }
+
+    static func prepareStoreWindow() async throws {
+        await widenRunnerWindow()
+        guard auditStoreLifecycle, let pid = testedPID,
+              let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"] else { return }
+        try command(driver,[String(pid),"set-document-fullscreen","on"])
+        await pause(2)
+        try command(driver,[String(pid),"document-fullscreen-state"])
+        let root = AXUIElementCreateApplication(pid)
+        let windows = ax(root, "AXWindows") as? [AXUIElement] ?? []
+        guard windows.contains(where: { (ax($0, "AXFullScreen") as? NSNumber)?.boolValue == true }) else {
+            throw StoreProbeError(message:"Store audit requires native full screen")
+        }
+        record("store_fullscreen", ["pid":pid])
     }
 
     static func widenRunnerWindow() async {
@@ -945,7 +967,7 @@ struct ChromeWebStoreAcceptance {
     }
 
     static func verifyDarkReader(stage: String) async throws {
-        let page = try await open("https://example.com/")
+        let page = try await open(expanded ? "http://localhost:18743/index.html?dark=" + stage : "https://example.com/")
         for _ in 0..<30 {
             let value = try await evaluate(page, "({styles:document.querySelectorAll('style.darkreader').length,meta:!!document.querySelector('meta[name=darkreader]'),background:document.documentElement ? getComputedStyle(document.documentElement).backgroundColor : null,url:location.href})") as? [String: Any] ?? [:]
             if (value["styles"] as? Int ?? 0) > 0 || value["meta"] as? Bool == true {
