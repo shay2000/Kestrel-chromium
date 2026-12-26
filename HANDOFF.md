@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Extension comparison in progress
 
-Check the Store, Signed Migration and build runs at `cc1a954` and compare loopback behavior with the manual Chromium extension reference workflow.
+[Chromium 156](https://github.com/shay2000/Kestrel-chromium/actions/runs/52019801366) passed both checksum-pinned bundles and the unsigned local MV3 fixture on loopback. Check the Store, Signed Migration and build runs at `cc1a954`, Motion at `47ac9eb` and the new Store lifecycle and reference runs.
 
 ## Runner checks · 26 December 2026
 

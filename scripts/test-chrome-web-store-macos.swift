@@ -642,6 +642,11 @@ struct ChromeWebStoreAcceptance {
             if let manifest = try installedManifest(id: id) {
                 try save("\(slug)-installed.json", ["id": id, "manifestPath": manifest.path,
                         "manifest": try JSONSerialization.jsonObject(with: Data(contentsOf: manifest))])
+                if auditStoreLifecycle, let directory = ProcessInfo.processInfo.environment["KESTREL_STORE_REFERENCE"] {
+                    // Retain the Store files only in runner temp, never in the uploaded artifact.
+                    let copy = URL(fileURLWithPath:directory).appendingPathComponent(id)
+                    try FileManager.default.copyItem(at:manifest.deletingLastPathComponent(), to:copy)
+                }
                 record("installed", ["name": name, "id": id, "manifest": manifest.path])
                 try capture("\(slug)-installed"); return
             }

@@ -203,6 +203,8 @@ jobs:
               scripts/test-chrome-web-store-macos.swift scripts/test-blocker-macos.swift -o "$RUNNER_TEMP/store"
           else
             swiftc -swift-version 5 -parse-as-library scripts/test-chrome-web-store-macos.swift -o "$RUNNER_TEMP/store"
+            export KESTREL_STORE_REFERENCE="$RUNNER_TEMP/store-reference"
+            mkdir "$KESTREL_STORE_REFERENCE"
             # Exercise the Store copy in isolation, without the default blocker.
             defaults write com.shayprasad.Kestrel kestrel.extensions.ubol.enabled -bool false
           fi
@@ -224,6 +226,17 @@ jobs:
           name: Kestrel-extension-matrix
           path: ${{ runner.temp }}/matrix
           retention-days: 14
+      - name: Replay matching Store files in isolated Chromium profiles
+        if: ${{ !cancelled() && inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/pw"
+          test -d "$RUNNER_TEMP/store-reference"
+          source "$RUNNER_TEMP/pw/bin/activate"
+          python -m pip install playwright==1.64.0
+          python -m playwright install chromium --no-shell
+          python -u scripts/test-extension-reference.py "$RUNNER_TEMP/matrix" --store
       - name: Stop realistic display
         if: always()
         shell: bash

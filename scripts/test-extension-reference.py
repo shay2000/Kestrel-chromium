@@ -1,6 +1,7 @@
 """Reference behavior on stock Chromium, using only disposable profiles and local pages."""
 import json
 import runpy
+import shutil
 import sys
 import tempfile
 import threading
@@ -46,6 +47,7 @@ def browser(engine, profile, extension=None):
     context = engine.launch_persistent_context(profile, channel="chromium", args=flags)
     try:
         context.set_default_timeout(15000)
+        print("Browser", context.new_cdp_session(context.pages[0]).send("Browser.getVersion")["product"])
         if extension:
             worker = (context.service_workers or [context.wait_for_event("serviceworker")])[0]
             # The serviceworker event can precede extension API initialization.
@@ -165,11 +167,49 @@ def actions(engine, root, temp):
     assert Fixture.control_requests == 4 and Fixture.blocked_requests == 0
 
 
+def store(engine, root, temp):
+    # Only unpacked runtime behavior is comparable. Kestrel handles Store installation.
+    installed = sorted(root.glob("*-installed.json"))
+    assert len(installed) == 4, "Incomplete Store matrix"
+    failed = []
+    for evidence in installed:
+        name = evidence.name.removesuffix("-installed.json")
+        try:
+            entry = json.loads(evidence.read_text())
+            source = root.parent / "store-reference" / entry["id"]
+            extension = temp / name
+            shutil.copytree(source, extension, ignore=shutil.ignore_patterns("_metadata"))
+            assert json.loads((extension / "manifest.json").read_text()) == entry["manifest"]
+            with browser(engine, temp / (name + "-profile"), extension) as (context, worker):
+                page = context.new_page()
+                page.goto("http://localhost:18743/")
+                page.bring_to_front()
+                page.wait_for_timeout(2500)
+                if name == "dark-reader":
+                    page.locator("style.darkreader,meta[name=darkreader]").first.wait_for(state="attached")
+                    print("PASS Dark Reader styles")
+                if name == "ublock-origin-lite":
+                    filtering(context, True)
+                    page.bring_to_front()
+                print("Store ID", entry["id"], "control ID", worker.evaluate("chrome.runtime.id"))
+                worker.evaluate("chrome.action.openPopup()")
+                page.wait_for_timeout(1500)
+                assert worker.evaluate("""async () => (await chrome.runtime.getContexts({
+                    contextTypes:['POPUP']})).length === 1"""), "missing popup context"
+                print("PASS popup context", name)
+        except Exception:
+            traceback.print_exc()
+            failed.append(name)
+    if failed:
+        raise RuntimeError("Store reference failed for " + ", ".join(failed))
+
+
 def main():
     failed = []
     with ThreadingHTTPServer(("127.0.0.1", 18743), Handler) as server, sync_playwright() as playwright:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        for check in (baseline, blocker, consent, actions):
+        checks = (store,) if sys.argv[2:] == ["--store"] else (baseline, blocker, consent, actions)
+        for check in checks:
             try:
                 with tempfile.TemporaryDirectory() as directory:
                     check(playwright.chromium, Path(sys.argv[1]).resolve(), Path(directory))
