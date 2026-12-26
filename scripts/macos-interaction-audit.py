@@ -1174,14 +1174,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         self.probe("menu_select", "Extensions|Extension Keyboard Shortcuts…")
         self.wait(lambda: self.has_text("Kestrel Local Import Audit"), "shortcut editor opened")
         self.snapshot("shortcut-before")
-        layout = self.probe("layout")
-        (self.out / "shortcut-layout.json").write_text(json.dumps(layout, indent=2))
-        edits = [label for node in layout if node["AXRole"] == "AXButton"
-                 for label in [node["AXDescription"] or node["AXTitle"]]
-                 if "edit" in label.lower() and "shortcut" in label.lower()]
-        if len(edits) != 1:
-            raise RuntimeError("Expected one shortcut edit button: " + repr(edits))
-        self.click(edits[0])
+        self.click("Edit shortcut Activate the extension for Kestrel Local Import Audit")
         time.sleep(0.5)
         self.key(38, "command,shift")  # J
         time.sleep(1)
@@ -1193,6 +1186,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                 self.launch()
             self.open_fixture()
             self.wait(lambda: ready("A"), "remap target ready")
+            if ready("A").get("shortcut") != "⇧⌘J":
+                raise RuntimeError("Chromium did not report the new shortcut: " + str(ready("A")))
             self.key(37, "command,control")
             self.wait(lambda: self.probe("focused", "Address bar")["focused"], "remap field focused")
             start = len(Fixture.actions)
