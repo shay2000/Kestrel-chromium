@@ -104,6 +104,7 @@ struct ChromeWebStoreAcceptance {
                 try await verifyFiltering(stage: "restart")
             }
             if !failures.isEmpty { throw StoreProbeError(message: failures.joined(separator: "; ")) }
+            if auditStoreLifecycle { try await checkDarkReaderLifecycle() }
             await pause(15)
             guard !collectCrashReports() else { throw StoreProbeError(message: "A tested Kestrel process crashed during quit/restart") }
             collectLifecycleLog()
@@ -211,6 +212,92 @@ struct ChromeWebStoreAcceptance {
         guard states == expected else {
             throw StoreProbeError(message: "Unexpected uBlock Origin Lite script filtering at " + stage)
         }
+    }
+
+    // Restrict destructive UI checks to the disposable four-item Store run.
+    static var auditStoreLifecycle: Bool {
+        expanded && ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted"
+    }
+
+    static func darkReaderPrompt(cancelInstall: Bool) async throws {
+        let label = cancelInstall ? "cancel" : "remove"
+        for attempt in 0..<8 {
+            await pause(1)
+            let lines = try capture("dark-reader-" + label + "-prompt-" + String(attempt))
+            let titles = lines.map { $0.text.lowercased().trimmingCharacters(in: .whitespaces) }
+            guard titles.contains(where: { $0.contains("dark reader") }),
+                  titles.contains("cancel"), titles.contains(cancelInstall ? "add extension" : "remove") else { continue }
+            let matches = titles.indices.filter { titles[$0] == label }
+            if matches.count == 1, let index = matches.first {
+                clickScreen(lines[index].box)
+                return
+            }
+        }
+        throw StoreProbeError(message: "No unique Dark Reader prompt action for " + label)
+    }
+
+    static func checkDarkReaderLifecycle() async throws {
+        let id = items[1].id
+        for stage in ["disable", "remove", "removed"] {
+            let manager = try await open("https://example.org/?manager=" + stage)
+            _ = try await cdp(manager, "Page.navigate", ["url":"chrome://extensions/"])
+            let expected = stage == "disable" ? "ENABLED" : stage == "remove" ? "DISABLED" : "ABSENT"
+            let selector = stage == "disable" ? "#enableToggle" : "#removeButton"
+            let expression = """
+            (() => {
+              const list = document.querySelector('extensions-manager')?.shadowRoot
+                ?.querySelector('extensions-item-list')?.shadowRoot;
+              const item = list?.getElementById('\(id)');
+              const control = item?.shadowRoot?.querySelector('\(selector)');
+              if (!control || control.disabled || item.data?.state !== '\(expected)') return null;
+              control.scrollIntoView({block:'center',behavior:'instant'});
+              const rect = control.getBoundingClientRect();
+              const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+              return control.contains(item.shadowRoot.elementFromPoint(x,y)) ? {x,y} : null;
+            })()
+            """
+            var verified = false
+            for _ in 0..<15 {
+                await pause(1)
+                let inventory = """
+                new Promise(resolve => chrome.developerPrivate.getExtensionsInfo(
+                  {includeDisabled:true,includeTerminated:true}, items => resolve(
+                    items.filter(i=>i.state==='ENABLED' && i.id==='\(items[0].id)').length === 1
+                      ? (items.find(i=>i.id==='\(id)')?.state ?? 'ABSENT') : 'NOT_READY')))
+                """
+                guard let response = try? await cdp(manager,"Runtime.evaluate",[
+                    "expression":inventory, "awaitPromise":true, "returnByValue":true]),
+                    (response["result"] as? [String:Any])?["value"] as? String == expected else { continue }
+                if stage != "removed" {
+                    guard let point = try await evaluate(manager,expression) as? [String:Any],
+                          let x = point["x"] as? Double, let y = point["y"] as? Double else { continue }
+                    try capture("dark-reader-" + stage)
+                    for event in ["mousePressed","mouseReleased"] {
+                        _ = try await cdp(manager,"Input.dispatchMouseEvent",
+                            ["type":event,"x":x,"y":y,"button":"left","clickCount":1])
+                    }
+                    if stage == "remove" { try await darkReaderPrompt(cancelInstall:false) }
+                }
+                verified = true
+                break
+            }
+            guard verified else { throw StoreProbeError(message:"Dark Reader manager failed at " + stage) }
+            record("dark_reader_inventory", ["state":expected])
+            if stage == "removed" { break }
+            await pause(3)
+            try await launch()
+            await widenRunnerWindow()
+            let page = try await open("https://example.com/?after=" + stage)
+            await pause(6)
+            guard try await evaluate(page, """
+                location.origin==='https://example.com' && document.readyState==='complete' &&
+                document.querySelector('h1')?.textContent==='Example Domain' &&
+                !document.querySelector('style.darkreader,meta[name=darkreader]')
+                """) as? Bool == true else { throw StoreProbeError(message:"Check page after " + stage) }
+            record("dark_reader_inactive_after_restart", ["stage":stage])
+            try capture("dark-reader-after-" + stage + "-restart")
+        }
+        try await verifyFiltering(stage:"after-removal")
     }
 
     static func verifyEnabled(_ ids: Set<String>) async throws {
@@ -541,6 +628,15 @@ struct ChromeWebStoreAcceptance {
             throw StoreProbeError(message: "No unique enabled visible Add to Chrome button for \(name)")
         }
         record("clicked_store_install", ["name": name])
+        if auditStoreLifecycle && id == items[1].id {
+            try await darkReaderPrompt(cancelInstall:true)
+            await pause(3)
+            guard try installedManifest(id:id) == nil,
+                  try await clickPageButton(page, label:"Add to Chrome") else {
+                throw StoreProbeError(message:"Dark Reader cancellation left a package or prevented retry")
+            }
+            record("cancelled_install_and_retried", ["id":id])
+        }
         try await confirmNativeInstall(name: name, slug: slug)
         for _ in 0..<40 {
             if let manifest = try installedManifest(id: id) {
