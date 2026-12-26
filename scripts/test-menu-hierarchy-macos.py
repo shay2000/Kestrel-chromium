@@ -2399,9 +2399,10 @@ class MenuAudit:
                     time.sleep(2)
 
     def sleep_checks(self):
+        # Reverse the original control-first replay, including sample deadlines.
+        self.sleep_trial(control=False)
         if os.getenv("KESTREL_POWER_ONLY") == "true":
             self.sleep_trial(control=True)
-        self.sleep_trial(control=False)
 
     def sleep_trial(self, *, control):
         from loopback_fixture import LoopbackServer
@@ -2409,7 +2410,8 @@ class MenuAudit:
         import threading
         events = []
         ticks, frozen = [], []
-        report = {"events": events, "control": control, "background": {}, "frozen": frozen}
+        report = {"events": events, "control": control, "background": {}, "frozen": frozen,
+                  "trialStartedAt": time.time()}
         prefix = "control-" if control else ""
 
         class Page(http.server.BaseHTTPRequestHandler):

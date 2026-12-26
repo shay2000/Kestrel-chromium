@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## In progress
+
+Repeat power_only with sleep first and the same timing. Check Guardian scrolling and the extension popup controls on disposable Mac runners. Verify unsupported cookie prompts stay untouched.
+
 ## Unreleased · tab sleep, first selection and site exceptions
 
 [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011872466) at `cc95385` passed on macOS 26.7.3 with Xcode 26.6, 715 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17937528687. All 71 Python tests passed. Subsequent changes are confined to diagnostics and docs. The published preview remains unchanged.
