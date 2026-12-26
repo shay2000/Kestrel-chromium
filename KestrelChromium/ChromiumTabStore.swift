@@ -548,25 +548,41 @@ final class TabStore: ObservableObject {
             && tabs.contains(where: { $0.id == id && !$0.isPinned && !$0.isAssistant })
     }
 
+    private func sleepSnapshot(_ id: UUID, automatic: Bool) -> TabSleepSnapshot? {
+        guard canSleep(id), let document = browserStores[id]?.documentID else { return nil }
+        return TabSleepSnapshot(document: document, lastUsed: lastUsed[id],
+                                automaticDelay: automatic ? sleepDelay : nil)
+    }
+
     func sleepInactiveTabs() {
-        let candidates = tabs.map(\.id).filter { canSleep($0) }
+        // A later tab can change while earlier tabs in this batch freeze.
+        let candidates = tabs.compactMap { tab in
+            sleepSnapshot(tab.id, automatic: false).map { (tab.id, $0) }
+        }
         Task { @MainActor [weak self] in
-            for id in candidates { await self?.sleepPage(id) }
+            for (id, snapshot) in candidates { await self?.sleepPage(id, snapshot: snapshot) }
         }
     }
 
     func sleepPage(_ id: UUID, automatic: Bool = false) async {
-        guard canSleep(id), let model = webViews[id], let browser = chromeBrowsers[id]?.browser,
+        guard let snapshot = sleepSnapshot(id, automatic: automatic) else { return }
+        await sleepPage(id, snapshot: snapshot)
+    }
+
+    private func sleepPage(_ id: UUID, snapshot: TabSleepSnapshot) async {
+        guard let model = webViews[id], let browser = chromeBrowsers[id]?.browser,
               freezing.insert(id).inserted else { return }
         defer { freezing.remove(id) }
         let url = model.url
-        let delay = sleepDelay
-        guard let state = await mediaState(id, model), state["safe"] == true, canSleep(id),
-              chromeBrowsers[id]?.browser === browser, model.url == url,
-              !automatic || (delay > 0 && sleepDelay == delay) else { return }
+        func stillEligible() -> Bool {
+            !Task.isCancelled && canSleep(id) && chromeBrowsers[id]?.browser === browser &&
+                model.url == url && snapshot.isCurrent(document: browserStores[id]?.documentID,
+                                                        lastUsed: lastUsed[id], delay: sleepDelay)
+        }
+        guard stillEligible(), let state = await mediaState(id, model),
+              state["safe"] == true, stillEligible() else { return }
         if await browser.setPageFrozen(true) {
-            if canSleep(id), chromeBrowsers[id]?.browser === browser,
-               !automatic || (delay > 0 && sleepDelay == delay) {
+            if stillEligible() {
                 sleepingIDs.insert(id)
             } else {
                 _ = await browser.setPageFrozen(false)

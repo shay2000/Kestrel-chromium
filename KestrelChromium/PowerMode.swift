@@ -1,5 +1,19 @@
 import Foundation
 
+/// A page can reload at the same URL or briefly regain focus while the
+/// renderer answers an asynchronous safety probe.
+struct TabSleepSnapshot: Equatable {
+    let document: UUID
+    let lastUsed: Date?
+    let automaticDelay: Int?
+
+    func isCurrent(document: UUID?, lastUsed: Date?, delay: Int) -> Bool {
+        guard document == self.document, lastUsed == self.lastUsed else { return false }
+        guard let automaticDelay else { return true }
+        return automaticDelay > 0 && automaticDelay == delay
+    }
+}
+
 enum PowerMode: String, CaseIterable, Identifiable {
     case automatic, pluggedIn, battery, ultra
     var id: Self { self }

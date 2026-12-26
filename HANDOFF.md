@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress
 
-Check the new power_only background timer counts and renderer/GPU-process CPU. Repeat 100-tab first selection in reverse order. Verify blocking and consent separately on hosted Macs.
+Sleep now rechecks document identity and last use at each asynchronous step, including queued manual requests. Run the Mac build and check the new power_only background timer counts and renderer/GPU-process CPU. Repeat 100-tab first selection in reverse order. Verify blocking and consent separately on hosted Macs.
 
 ## Unreleased · shortcuts and sidebar performance
 

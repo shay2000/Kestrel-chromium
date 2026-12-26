@@ -2,6 +2,20 @@ import XCTest
 @testable import KestrelWebKit
 
 final class PowerModeTests: XCTestCase {
+    func testSleepRequiresTheSameIdleDocumentAcrossAsyncChecks() {
+        let document = UUID()
+        let used = Date(timeIntervalSince1970: 100)
+        let automatic = TabSleepSnapshot(document: document, lastUsed: used, automaticDelay: 2)
+        XCTAssertTrue(automatic.isCurrent(document: document, lastUsed: used, delay: 2))
+        XCTAssertFalse(automatic.isCurrent(document: UUID(), lastUsed: used, delay: 2))
+        XCTAssertFalse(automatic.isCurrent(document: nil, lastUsed: used, delay: 2))
+        XCTAssertFalse(automatic.isCurrent(document: document, lastUsed: used.addingTimeInterval(1), delay: 2))
+        XCTAssertFalse(automatic.isCurrent(document: document, lastUsed: used, delay: 10))
+        let manual = TabSleepSnapshot(document: document, lastUsed: nil, automaticDelay: nil)
+        XCTAssertTrue(manual.isCurrent(document: document, lastUsed: nil, delay: 0))
+        XCTAssertFalse(manual.isCurrent(document: document, lastUsed: used, delay: 0))
+    }
+
     func testAutomaticFollowsSourceAndSystemSaver() {
         XCTAssertEqual(PowerMode.automatic.resolved(onBattery: false, lowPower: false), .pluggedIn)
         XCTAssertEqual(PowerMode.automatic.resolved(onBattery: false, lowPower: true), .pluggedIn)
