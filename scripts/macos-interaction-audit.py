@@ -1430,7 +1430,8 @@ def main():
     if os.environ.get("CI") != "true":
         parser.error("Run this on a disposable CI desktop")
     args.out.mkdir(parents=True, exist_ok=True)
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+    from loopback_fixture import LoopbackServer
+    with LoopbackServer(("127.0.0.1", 0), Fixture) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         audit = Audit(args.app, args.out, args.helper, args.recorder, args.ocr,
                       f"http://127.0.0.1:{server.server_port}/")

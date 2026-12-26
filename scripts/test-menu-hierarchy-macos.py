@@ -3134,6 +3134,14 @@ class MenuAudit:
 
         self.close()
         self.start()
+        # macOS may restore a full-screen Space from a paired rail run.
+        def document_state():
+            return helper_call(self.helper, self.pid, "document-fullscreen-state")
+        if document_state()["full"]:
+            action("exit-document-fullscreen", "off")
+            self.wait(lambda: not document_state()["full"] and not document_state()["coversDisplay"],
+                      "windowed before positioning")
+            time.sleep(1)
         action("resize", "1200,800")
         with LoopbackServer(("127.0.0.1", 0), Page) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -3404,6 +3412,7 @@ class MenuAudit:
                 server.shutdown()
 
     def crowded_rail_checks(self):
+        from loopback_fixture import LoopbackServer
         import http.server
         import threading
 
@@ -3434,7 +3443,7 @@ class MenuAudit:
                     report();
                     </script>""")
 
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tab) as server:
+        with LoopbackServer(("127.0.0.1", 0), Tab) as server:
             server.loads, server.events = [], []
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
@@ -4020,6 +4029,9 @@ class MenuAudit:
                 elif os.getenv("KESTREL_READING_ONLY") == "true":
                     checks = [self.download_checks, self.session_checks, self.mixed_session_checks,
                               self.crowded_rail_checks, self.reading_checks]
+                elif os.getenv("KESTREL_RAIL_COMPARED") == "true":
+                    # The paired step has already checked the candidate at all three sizes.
+                    checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks]
                 elif os.getenv("KESTREL_ORGANISATION_ONLY") != "true":
                     checks.append(self.reading_checks)
                     self.capture_settings(focused=True)

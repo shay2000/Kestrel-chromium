@@ -630,6 +630,7 @@ jobs:
           KESTREL_MEDIA_REPEATS: ${{ inputs.media_repeats }}
           KESTREL_WINDOWS_ONLY: ${{ inputs.windows_only }}
           KESTREL_READING_ONLY: ${{ inputs.reading_only }}
+          KESTREL_RAIL_COMPARED: ${{ inputs.compare_tabs && inputs.organisation_only }}
           KESTREL_ORGANISATION_ONLY: ${{ inputs.organisation_only }}
           KESTREL_SCREENSHOT_DISPLAY_FILE: ${{ runner.temp }}/kestrel-display-index
           KESTREL_SCREENSHOT_MIN_SIZE: 1600x900
