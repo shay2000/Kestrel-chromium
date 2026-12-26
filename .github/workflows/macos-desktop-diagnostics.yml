@@ -228,10 +228,14 @@ jobs:
           retention-days: 14
       - name: Replay matching Store files in isolated Chromium profiles
         timeout-minutes: 9
-        if: inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners
+        if: ${{ !cancelled() && inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ ! -f "$RUNNER_TEMP/matrix/enabled.json" ]]; then
+            echo "::warning::Store inventory unavailable for comparison"
+            exit 0
+          fi
           python3 -m venv "$RUNNER_TEMP/pw"
           test -d "$RUNNER_TEMP/store-reference"
           source "$RUNNER_TEMP/pw/bin/activate"

@@ -90,7 +90,7 @@ struct ChromeWebStoreAcceptance {
             if ProcessInfo.processInfo.environment["KESTREL_REQUIRE_EXTENSION_WINDOW_FIXTURE"] == "1" {
                 try await verifyFixtureOptions()
             }
-            if !installed.isEmpty { try await launch(); try await prepareStoreWindow() }
+            if !installed.isEmpty { try await restartStoreWindow() }
             for item in items where installed.contains(item.id) {
                 guard let manifest = try installedManifest(id: item.id) else {
                     throw StoreProbeError(message: "Installed extension disappeared after restart: \(item.name)")
@@ -292,8 +292,7 @@ struct ChromeWebStoreAcceptance {
             record("dark_reader_inventory", ["state":expected])
             if stage == "removed" { break }
             await pause(3)
-            try await launch()
-            try await prepareStoreWindow()
+            try await restartStoreWindow()
             let page = try await open("http://localhost:18743/index.html?after=" + stage)
             await pause(6)
             guard try await evaluate(page, """
@@ -396,16 +395,37 @@ struct ChromeWebStoreAcceptance {
         if !failures.isEmpty { throw StoreProbeError(message: "Popup checks failed for " + failures.joined(separator: ", ")) }
     }
 
+    static func restartStoreWindow() async throws {
+        if auditStoreLifecycle, let pid = testedPID,
+           let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"] {
+            try command(driver,[String(pid),"exit-document-fullscreen","off"])
+            await pause(2)
+        }
+        try await launch()
+        try await prepareStoreWindow()
+    }
+
     static func prepareStoreWindow() async throws {
         await widenRunnerWindow()
         guard auditStoreLifecycle, let pid = testedPID,
               let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"] else { return }
+        // A restored document can appear on the second hosted display.
+        // Anchor it to the display used by the menu driver and screenshot tool.
+        try command(driver,[String(pid),"resize","1440,900"])
+        await pause(1)
         try command(driver,[String(pid),"set-document-fullscreen","on"])
         await pause(2)
         try command(driver,[String(pid),"document-fullscreen-state"])
         let root = AXUIElementCreateApplication(pid)
         let windows = ax(root, "AXWindows") as? [AXUIElement] ?? []
-        guard windows.contains(where: { (ax($0, "AXFullScreen") as? NSNumber)?.boolValue == true }) else {
+        let display = CGDisplayBounds(CGMainDisplayID())
+        guard windows.contains(where: { window in
+            guard (ax(window,"AXFullScreen") as? NSNumber)?.boolValue == true,
+                  let raw = ax(window,"AXPosition"), CFGetTypeID(raw) == AXValueGetTypeID() else { return false }
+            var origin = CGPoint.zero
+            return AXValueGetValue(unsafeBitCast(raw, to: AXValue.self), .cgPoint, &origin) &&
+                display.contains(origin)
+        }) else {
             throw StoreProbeError(message:"Store audit requires native full screen")
         }
         record("store_fullscreen", ["pid":pid])
