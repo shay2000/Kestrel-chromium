@@ -640,6 +640,7 @@ jobs:
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/screens/first-input-*
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/result.json
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/sleep.json
+            ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/control-sleep.json
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/video-events.json
             ${{ runner.temp }}/kestrel-full-menu-audit/kestrel/video-trace-*.log
           retention-days: 14

@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Current work
+
+Replay power_only with a separate 31-page no-sleep control, elapsed offsets and a scrolling profile. Check control-sleep.json and sleep.json alongside the CPU samples. Custom extension shortcut replay follows.
+
 ## Unreleased · first-run bookmark import
 
 The [baseline restart](https://github.com/shay2000/Kestrel-chromium/actions/runs/51853739679) reproduced the switch to Reconnect agents after seeding. At `dda53c1` a fresh profile records its pending import version until dismissal. Older profiles without that marker keep existing upgrade behaviour. The [panels audit](https://github.com/shay2000/Kestrel-chromium/actions/runs/51853828828) passed a full quit and relaunch and opened Browser data. See Kestrel-settings artifact 17874649711.

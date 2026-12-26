@@ -2384,6 +2384,10 @@ class MenuAudit:
                     helper("fixture-click")
                     self.wait(lambda: any(name == stage for name, _ in events), stage)
                     measure(stage, stage != "paused")
+                    if stage == "scroll" and os.getenv("GITHUB_ACTIONS") == "true":
+                        # Profile separately so sampling overhead stays out of CPU measurements.
+                        path = self.out / "screens/kestrel-settings-scroll-profile.txt"
+                        run(["sample", str(self.pid), "5", "10", "-file", str(path)], timeout=30)
             finally:
                 server.shutdown()
                 if fullscreen():
@@ -2393,11 +2397,17 @@ class MenuAudit:
                     time.sleep(2)
 
     def sleep_checks(self):
+        if os.getenv("KESTREL_POWER_ONLY") == "true":
+            self.sleep_trial(control=True)
+        self.sleep_trial(control=False)
+
+    def sleep_trial(self, *, control):
         from loopback_fixture import LoopbackServer
         import http.server
         import threading
         events = []
-        report = {"events": events}
+        report = {"events": events, "control": control}
+        prefix = "control-" if control else ""
 
         class Page(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -2431,24 +2441,40 @@ class MenuAudit:
                 for i in range(31):
                     run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{i}"])
                     self.wait(lambda: f"load-{i}" in events, f"load tab {i}")
+                loaded = time.monotonic()
+                def sample(stage):
+                    report[stage + "StartSeconds"] = round(time.monotonic() - loaded, 2)
+                    self.power_sample(prefix + stage)
+
                 time.sleep(2)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
                     time.sleep(20)
-                    self.power_sample("before-sleep")
+                    sample("before-sleep")
                 report["beforeKiB"] = rss()
-                helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
+                if not control:
+                    helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
                 time.sleep(6)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    self.power_sample("after-sleep")
-                    self.power_sample("settled-sleep")
+                    sample("after-sleep")
+                    sample("settled-sleep")
                 report["afterKiB"] = rss()
+                if sorted(events) != sorted(f"load-{i}" for i in range(31)):
+                    raise RuntimeError("Unexpected reload or resume during 31-tab trial")
+                if control:
+                    # Probe the same tab as the sleep trial. An automatic freeze
+                    # would invalidate this comparison.
+                    helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
+                    time.sleep(2)
+                    if len(events) != 31:
+                        raise RuntimeError("Control tab resumed or reloaded")
+                    return
                 capture_screenshot(self.out / "screens/kestrel-settings-sleep.jpg", quality=88)
                 helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
                 self.wait(lambda: "resumed-29-1" in events, "resume with the same JavaScript heap")
                 if events.count("load-29") != 1:
                     raise RuntimeError("Wake reloaded tab 29")
             finally:
-                write_json(self.out / "sleep.json", report)
+                write_json(self.out / (prefix + "sleep.json"), report)
                 server.shutdown()
 
     def reading_checks(self, *, isolation_only=False):
