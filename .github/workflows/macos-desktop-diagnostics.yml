@@ -92,6 +92,10 @@ on:
         description: With audit_settings, run downloads, reading, tab search, history, zoom, print and PDF checks
         type: boolean
         default: false
+      compare_tabs:
+        description: With audit_settings and organisation_only, compare full-screen switching against baseline_run
+        type: boolean
+        default: false
       baseline_run:
         description: Successful macOS build run containing the Kestrel-Chromium-macOS artifact
         type: string
@@ -438,7 +442,7 @@ jobs:
       - name: Download the previous Kestrel build from the verified runner
         id: benchmark-baseline
         continue-on-error: true
-        if: inputs.compare_ardia
+        if: inputs.compare_ardia || (inputs.compare_tabs && inputs.audit_settings && inputs.organisation_only)
         uses: actions/download-artifact@v4
         with:
           name: Kestrel-Chromium-macOS
@@ -589,6 +593,31 @@ jobs:
             done
             if kill -0 "$pid" 2>/dev/null; then exit 1; fi
           done
+
+      - name: Compare lazy tab switching on the same Mac
+        if: inputs.audit_settings && inputs.organisation_only && inputs.compare_tabs
+        shell: bash
+        env:
+          KESTREL_RAIL_ONLY: true
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/kestrel-baseline"
+          ditto -x -k "$baseline/Kestrel-Chromium-macOS.zip" "$baseline"
+          codesign --verify --deep --strict "$baseline/Kestrel.app"
+          for build in baseline candidate; do
+            app="$baseline/Kestrel.app"
+            if [[ "$build" == candidate ]]; then app="$GITHUB_WORKSPACE/build/Kestrel.app"; fi
+            python3 scripts/test-menu-hierarchy-macos.py kestrel "$app" \
+              "$RUNNER_TEMP/rail-comparison/$build" "$RUNNER_TEMP/macos-accessibility" --settings-only
+          done
+
+      - name: Retain paired switching measurements
+        if: always() && inputs.audit_settings && inputs.organisation_only && inputs.compare_tabs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-rail-comparison
+          path: ${{ runner.temp }}/rail-comparison/*/screens/kestrel-settings-crowded*
+          if-no-files-found: error
 
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit

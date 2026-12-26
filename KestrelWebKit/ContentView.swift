@@ -1865,17 +1865,13 @@ struct TabStripView: View {
             playing: tabs.audibleIDs.contains(tab.id),
             sleeping: tabs.sleepingIDs.contains(tab.id),
             muted: tabs.mutedIDs.contains(tab.id),
-            toggleMute: { tabs.toggleMute(tab.id) },
             tab: tab,
             isSelected: tab.id == tabs.selectedID,
             isCompact: isCompact,
-            select: { tabs.dismissNewTabSearch(); tabs.select(id: tab.id) },
-            close: {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.20)) {
-                    tabs.closeTab(id: tab.id)
-                }
-            }
+            reduceMotion: reduceMotion,
+            tabs: tabs
         )
+        .equatable()
         .overlay { AgentTabFeedback(state: chat.tabTaskStates[tab.id]) }
         .accessibilityValue(tabStatus(tab.id))
         .contextMenu { TabContextMenu { tabMenu(for: tab) } }
@@ -2407,16 +2403,34 @@ private struct TabCleanupReview: View {
     }
 }
 
-private struct TabRowView: View {
+private struct TabRowView: View, Equatable {
     let playing: Bool
     let sleeping: Bool
     let muted: Bool
-    let toggleMute: () -> Void
     let tab: BrowserTab
     let isSelected: Bool
     let isCompact: Bool
-    let select: () -> Void
-    let close: () -> Void
+    let reduceMotion: Bool
+    // The parent supplies all display state. Keep the store only for actions
+    // so selection changes can skip unrelated rows without retaining old callbacks.
+    let tabs: TabStore
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.tabs === rhs.tabs && lhs.tab == rhs.tab && lhs.isSelected == rhs.isSelected
+            && lhs.isCompact == rhs.isCompact && lhs.reduceMotion == rhs.reduceMotion
+            && lhs.playing == rhs.playing && lhs.sleeping == rhs.sleeping && lhs.muted == rhs.muted
+    }
+
+    private func select() {
+        tabs.dismissNewTabSearch()
+        tabs.select(id: tab.id)
+    }
+
+    private func close() {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.20)) {
+            tabs.closeTab(id: tab.id)
+        }
+    }
 
     @State private var isHovering = false
 
@@ -2425,12 +2439,13 @@ private struct TabRowView: View {
     private var closeColor: Color { .secondary }
 
     var body: some View {
+        let title = tab.displayTitle
         HStack(spacing: isCompact ? 0 : 9) {
             if isCompact { Spacer(minLength: 0) }
             if sleeping {
                 Image(systemName: "moon.zzz").help("Sleeping — select to wake")
             } else if muted || playing {
-                Button(action: toggleMute) {
+                Button(action: { tabs.toggleMute(tab.id) }) {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 16)
                 }.buttonStyle(.plain).help(muted ? "Unmute tab" : "Mute tab").accessibilityLabel(muted ? "Unmute tab" : "Mute tab")
             } else {
@@ -2438,7 +2453,7 @@ private struct TabRowView: View {
             }
 
             if !isCompact {
-                Text(tab.displayTitle)
+                Text(title)
                     .font(KestrelTypography.chromeLabel.weight(isSelected ? .medium : .regular))
                     .foregroundStyle(titleColor)
                     .lineLimit(1)
@@ -2458,7 +2473,7 @@ private struct TabRowView: View {
                 .opacity(isHovering || isSelected ? 1 : 0)
                 .allowsHitTesting(isHovering || isSelected)
                 .help("Close tab")
-                .accessibilityLabel("Close tab \(tab.displayTitle)")
+                .accessibilityLabel("Close tab \(title)")
             }
             if isCompact { Spacer(minLength: 0) }
         }
@@ -2476,11 +2491,11 @@ private struct TabRowView: View {
         .modifier(TabSelectionSurface(isSelected: isSelected, cornerRadius: 10))
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { isHovering = $0 }
-        .help(tab.displayTitle)
+        .help(title)
         .onTapGesture(perform: select)
         .accessibilityAction(named: "Close tab", close)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(tab.displayTitle)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 }

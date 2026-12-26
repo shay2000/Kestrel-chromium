@@ -3468,6 +3468,9 @@ class MenuAudit:
         run(["swift", prefs, bundle, str(fixture)], timeout=60)
         # Session restore excludes literal loopback addresses. Resolve only this fixture locally.
         self.start(extra_args=("--host-resolver-rules=MAP rail.test 127.0.0.1",))
+        launched = Path(run([str(self.helper), str(self.pid), "benchmark-identity"]))
+        if launched.resolve() != self.app.resolve():
+            raise RuntimeError("Wrong Kestrel build in crowded tab trial")
         # Allow the restored page to attach before moving the document to a Space.
         self.wait(lambda: helper_call(self.helper, self.pid, "count", "Resize tab sidebar")["count"] == 1,
                   "restored sidebar")
@@ -3969,7 +3972,9 @@ class MenuAudit:
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
-                if os.getenv("KESTREL_POWER_ONLY") == "true":
+                if os.getenv("KESTREL_RAIL_ONLY") == "true":
+                    checks = [self.crowded_rail_checks]
+                elif os.getenv("KESTREL_POWER_ONLY") == "true":
                     # macOS can reopen in full screen and hide the manual sleep menu.
                     checks = [self.sleep_checks, self.power_mode_checks, self.power_checks, self.crowded_rail_checks]
                 elif os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
