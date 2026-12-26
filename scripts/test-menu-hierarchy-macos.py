@@ -3471,9 +3471,15 @@ class MenuAudit:
             record(self.out, self.events, "crowded_metrics", count=count, **measurements[count])
             write_json(self.out / "screens/kestrel-settings-crowded.json", measurements)
             helper_call(self.helper, self.pid, "exit-document-fullscreen", "off")
-            self.wait(lambda: not helper_call(self.helper, self.pid, "document-fullscreen-state")["coversDisplay"],
-                      "crowded rail full screen exited")
-            time.sleep(1)
+            def windowed():
+                state = helper_call(self.helper, self.pid, "document-fullscreen-state")
+                return not state["full"] and not state["coversDisplay"]
+            self.wait(windowed, "crowded rail full screen exited")
+            time.sleep(2)
+            if os.getenv("KESTREL_RAIL_ONLY") == "true":
+                # Give AppKit a normal shutdown between bundles with the same ID.
+                self.key(12, "command")
+                self.wait(lambda: not process_id(self.executable), "crowded rail quit")
 
     def crowded_rail(self, count, server):
         self.close()
@@ -4047,6 +4053,8 @@ class MenuAudit:
                             self.key(53)
                 result = {"passed": not self.errors, "errors": self.errors}
                 write_json(self.out / "result.json", result)
+                if self.errors:
+                    print(json.dumps(result), flush=True)
                 return result
             self.capture_layouts()
             if self.engine == "kestrel":

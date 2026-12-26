@@ -616,7 +616,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Kestrel-rail-comparison
-          path: ${{ runner.temp }}/rail-comparison/*/screens/kestrel-settings-crowded*
+          path: |
+            ${{ runner.temp }}/rail-comparison/*/screens/kestrel-settings-*
+            ${{ runner.temp }}/rail-comparison/*/result.json
           if-no-files-found: error
 
       - name: Capture layouts and click every safe menu item in Kestrel
