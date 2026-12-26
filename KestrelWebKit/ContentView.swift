@@ -1679,6 +1679,7 @@ struct TabStripView: View {
                         .padding(.horizontal, 6)
                         .padding(.top, 4)
                         .padding(.bottom, 10)
+                        .id(TabRailEdge.end)
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -1691,7 +1692,15 @@ struct TabStripView: View {
                     // measured. Keep the user's scroll position for visible tabs.
                     if tabs.split == nil, let row = tabFrames.values[id],
                        railViewport.contains(row), !row.isEmpty { return }
-                    proxy.scrollTo(tabs.split?.id ?? id)
+                    // A distant last tab has no measured row yet. The stack's
+                    // bottom is already known, so avoid resolving every row ID.
+                    if tabs.tabs.last?.id == id, tabs.tabs.last?.isPinned == false,
+                       tabs.previewID == nil, tabs.splits.isEmpty,
+                       !tabs.tabs.contains(where: { $0.group != nil }) {
+                        proxy.scrollTo(TabRailEdge.end, anchor: .bottom)
+                    } else {
+                        proxy.scrollTo(tabs.split?.id ?? id)
+                    }
                 }
             }
             .overlay(alignment: .bottom) {
@@ -2188,6 +2197,8 @@ private struct AddPinnedWebsiteSheet: View {
 private final class TabRailFrames {
     var values: [UUID: CGRect] = [:]
 }
+
+private enum TabRailEdge: Hashable { case end }
 
 private struct TabFramePreference: PreferenceKey {
     static var defaultValue: [UUID: CGRect] { [:] }
