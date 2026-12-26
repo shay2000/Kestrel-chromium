@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## In progress
+
+Check the new power_only background timer counts and renderer/GPU-process CPU. Repeat 100-tab first selection in reverse order. Verify blocking and consent separately on hosted Macs.
+
 ## Unreleased · shortcuts and sidebar performance
 
 [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51877311690) at `e2244b4` passed on macOS 26.7.3 with Xcode 26.6. 714 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17884574554. All 70 local Python tests passed. Later changes affect runner checks and documentation only.

@@ -51,7 +51,36 @@ def idle(pid, probe, seconds, settle=8):
     time.sleep(seconds)
     last = snapshot()
     elapsed = time.monotonic() - start
-    return resource_delta(pid, first, last, elapsed)
+    result = resource_delta(pid, first, last, elapsed)
+    # Classify only helper processes that survived the interval. Never log
+    # command lines, which can include paths or site data.
+    children = sorted((first.keys() & last.keys()) - {str(pid)})
+    if children:
+        rows = run("ps", "-ww", "-p", ",".join(children), "-o", "pid=,args=")
+        result.update(helper_metrics(first, last, elapsed, rows))
+    return result
+
+
+def helper_metrics(first, last, elapsed, rows):
+    groups = {"renderer": [], "gpu-process": []}
+    for line in rows.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        pid = fields[0]
+        if pid not in first or pid not in last or first[pid]["start"] != last[pid]["start"]:
+            continue
+        for role in groups:
+            if "--type=" + role in fields:
+                groups[role].append(pid)
+                break
+    metrics = {}
+    for role, pids in groups.items():
+        key = role.replace("-", "_")
+        metrics[key + "_count"] = len(pids)
+        cpu = sum(last[p]["cpu_ns"] - first[p]["cpu_ns"] for p in pids)
+        metrics[key + "_cpu_pct"] = round(100 * cpu / elapsed / 1e9, 3) if pids else None
+    return metrics
 
 
 def resource_delta(pid, first, last, elapsed):

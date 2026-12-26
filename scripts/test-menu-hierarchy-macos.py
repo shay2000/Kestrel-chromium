@@ -2344,6 +2344,8 @@ class MenuAudit:
             capture_screenshot(self.out / f"screens/kestrel-settings-power-{stage}.jpg", quality=88)
             start = time.monotonic()
             samples = self.power_sample(stage)
+            if stage == "scroll" and any(not x["renderer_count"] or not x["gpu_process_count"] for x in samples):
+                raise RuntimeError("Missing renderer or GPU process during scrolling")
             if active:
                 # Only scrolling animation frames and presented video frames
                 # can emit these signals. Check both timed intervals.
@@ -2406,11 +2408,17 @@ class MenuAudit:
         import http.server
         import threading
         events = []
-        report = {"events": events, "control": control}
+        ticks = []
+        report = {"events": events, "control": control, "background": {}}
         prefix = "control-" if control else ""
 
         class Page(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                if self.path.startswith("/tick/"):
+                    ticks.append((time.monotonic(), self.path[6:]))
+                    self.send_response(204)
+                    self.end_headers()
+                    return
                 if self.path.startswith("/event/"):
                     events.append(self.path[7:])
                     self.send_response(204)
@@ -2423,6 +2431,11 @@ class MenuAudit:
                 <script>
                 const id = location.pathname.slice(1);
                 let state = 0;
+                // A small, deterministic periodic task on the 30 background
+                // pages. Count successful tasks independently of load/resume.
+                if (/^(?:[0-9]|[12][0-9])$/.test(id)) setInterval(() => {
+                    if (document.hidden) fetch('/tick/'+id, {cache:'no-store'});
+                }, 5000);
                 fetch('/event/load-'+id);
                 document.addEventListener('freeze',()=>{ state++ });
                 document.addEventListener('resume',()=>fetch('/event/resumed-'+id+'-'+state));
@@ -2451,6 +2464,13 @@ class MenuAudit:
                     if elapsed > offset + 1:
                         raise RuntimeError("Missed matched sample window for " + stage)
                     self.power_sample(prefix + stage)
+                    hits = [page for when, page in ticks if when >= loaded + elapsed]
+                    report["background"][stage] = {"requests": len(hits), "pages": len(set(hits))}
+                    if control or stage == "before-sleep":
+                        if len(set(hits)) < 25:
+                            raise RuntimeError("Insufficient background activity in " + stage)
+                    elif stage == "settled-sleep" and hits:
+                        raise RuntimeError("Sleeping timers still active: " + str(sorted(set(hits))))
 
                 time.sleep(2)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":

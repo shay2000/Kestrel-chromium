@@ -14,6 +14,18 @@ def counters(value, start=1):
 
 
 class EnergyTests(unittest.TestCase):
+    def test_helper_cpu_uses_live_matching_processes_only(self):
+        metrics = runpy.run_path(str(scripts / "benchmark-browsers-macos.py"))["helper_metrics"]
+        first = {str(i): counters(0) for i in range(1, 6)}
+        last = {str(i): counters(10000000*i) for i in range(1, 6)}
+        last["4"]["start"] = 2
+        result = metrics(first, last, 1, "1 a --type=renderer\n2 b --type=renderer\n"
+                         "3 c --type=gpu-process\n4 d --type=renderer\n5 e --type=utility")
+        self.assertEqual(result["renderer_count"], 2)
+        self.assertEqual(result["renderer_cpu_pct"], 3)
+        self.assertEqual(result["gpu_process_cpu_pct"], 3)
+        self.assertIsNone(metrics(first, last, 1, "")["renderer_cpu_pct"])
+
     def test_counter_units_and_tree(self):
         result = delta(1, {"1": counters(0), "2": counters(0)},
                        {"1": counters(100000000), "2": counters(50000000)}, 2)
