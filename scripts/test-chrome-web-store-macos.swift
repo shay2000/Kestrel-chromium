@@ -150,7 +150,7 @@ struct ChromeWebStoreAcceptance {
         guard let result = response["result"] as? [String: Any], let states = result["value"] as? [String],
               states.count == 12 else { throw StoreProbeError(message: "Missing network test results") }
         record("filtering", ["stage": stage, "scripts": states])
-        let expected = states.indices.map { stage != "before" && [6,7].contains($0) ? "blocked" : "ran" }
+        let expected = states.indices.map { !["before", "exempt"].contains(stage) && [6,7].contains($0) ? "blocked" : "ran" }
         guard states == expected else {
             throw StoreProbeError(message: "Unexpected uBlock Origin Lite script filtering at " + stage)
         }

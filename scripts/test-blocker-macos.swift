@@ -263,6 +263,47 @@ struct BlockerAcceptance {
         }
     }
 
+    // The disposable runner uses the bundled extension's own settings channel.
+    // Check both the exception and a separate origin that must stay filtered.
+    static func checkExceptions() async throws {
+        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+              let worker = try await Probe.targets().first(where: {
+                  ($0["type"] as? String) == "service_worker" &&
+                  ($0["url"] as? String)?.hasSuffix("/js/background.js") == true
+              }), try await Probe.evaluate(worker,
+                  "chrome.runtime.getManifest().options_page === 'dashboard.html' && (chrome.runtime.openOptionsPage(), true)") as? Bool == true
+        else { throw StoreProbeError(message: "Missing bundled blocker worker") }
+        await Probe.pause(2)
+        guard let origin = (worker["url"] as? String)?.components(separatedBy: "/js/").first,
+              origin.hasPrefix("chrome-extension://") else { throw StoreProbeError(message:"Invalid blocker origin") }
+        let options = try await Probe.target(matching: origin + "/dashboard.html")
+        func level(_ host: String, set: Int? = nil) async throws -> Int {
+            let request = set.map { "what:'setFilteringMode',level:\($0)" } ?? "what:'getFilteringMode'"
+            let response = try await Probe.cdp(options, "Runtime.evaluate", [
+                "expression":"chrome.runtime.sendMessage({hostname:'\(host)',\(request)})",
+                "awaitPromise": true, "returnByValue": true])
+            guard let result = response["result"] as? [String:Any], let value = result["value"] as? Int else {
+                throw StoreProbeError(message: "No filtering mode for " + host)
+            }
+            return value
+        }
+        for host in ["localhost", "www.theguardian.com"] {
+            let original = try await level(host)
+            guard original > 0, try await level(host, set: 0) == 0 else {
+                throw StoreProbeError(message: "Failed to exempt " + host)
+            }
+            await Probe.pause(1)
+            try await Probe.verifyFiltering(stage: host == "localhost" ? "exempt" : "other-origin")
+            if host != "localhost" { try await visit("guardian", "https://www.theguardian.com/international", "exception") }
+            guard try await level(host, set: original) == original else {
+                throw StoreProbeError(message: "Failed to restore " + host)
+            }
+            await Probe.pause(1)
+            try await Probe.verifyFiltering(stage: "reset-" + host)
+            Probe.record("exception_restored", ["host":host, "level":original])
+        }
+    }
+
     static func main() async {
         do {
             Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -278,6 +319,7 @@ struct BlockerAcceptance {
                 await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
                 if mode == "restored" { break }
+                if mode == "on" { try await checkExceptions() }
                 let pid = String(Probe.testedPID!)
                 try Probe.command(driver, [pid, "set-document-fullscreen", "on"])
                 await Probe.pause(2)

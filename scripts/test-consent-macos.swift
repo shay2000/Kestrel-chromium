@@ -33,6 +33,57 @@ struct CookieAcceptance {
         }
     }
 
+    // Read aggregate page state only. A missing regional banner is inconclusive.
+    static func publicCheck(_ mode: String) async throws {
+        let page = try await Probe.open("https://www.cookiebot.com/en/")
+        await Probe.pause(8)
+        let state = try await Probe.evaluate(page, """
+        (() => ({loaded:location.hostname === 'www.cookiebot.com' && document.links.length > 5,
+                 banner:!!document.querySelector('#CybotCookiebotDialog')?.getClientRects().length,
+                 decision:window.Cookiebot?.hasResponse === true,
+                 optional:['marketing','preferences','statistics'].some(k => window.Cookiebot?.consent?.[k] === true)}))()
+        """) as? [String:Any] ?? [:]
+        Probe.record("public_banner", ["mode":mode,"state":state])
+        try Probe.capture("public-" + mode)
+    }
+
+    static func exceptions(_ options: [String:Any]) async throws {
+        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" else {
+            throw StoreProbeError(message:"Disposable runner required")
+        }
+        for exempt in [true, false] {
+            // Mirror Consent-O-Matic 1.1.5's per-host toggle, preserving unrelated entries.
+            let expression = """
+            (async () => {
+              if (chrome.runtime.getManifest().name !== 'Consent-O-Matic') return false;
+              const {disabledPages} = await chrome.storage.sync.get({disabledPages:{}});
+              for (const key of ['127.0.0.1:18743','www.cookiebot.com']) {
+                if (\(exempt)) disabledPages[key] = true;
+                else delete disabledPages[key];
+              }
+              await chrome.storage.sync.set({disabledPages});
+              return true;
+            })()
+            """
+            let result = try await Probe.cdp(options, "Runtime.evaluate", ["expression":expression,
+                "awaitPromise":true, "returnByValue":true])
+            guard (result["result"] as? [String:Any])?["value"] as? Bool == true else {
+                throw StoreProbeError(message:"Missing site preference")
+            }
+            let stage = exempt ? "exempt" : "reset"
+            for host in ["127.0.0.1", "localhost"] {
+                let page = try await Probe.open("http://" + host + ":18743/consent.html?mode=" + stage)
+                await Probe.pause(6)
+                let expected = exempt && host == "127.0.0.1" ? "Awaiting choices" : "Necessary only"
+                guard try await Probe.evaluate(page,"document.querySelector('#result')?.innerText") as? String == expected else {
+                    throw StoreProbeError(message:"Wrong cookie handling at " + host + " " + stage)
+                }
+                Probe.record("consent_exception",["host":host,"stage":stage,"choice":expected])
+            }
+            if exempt { try await publicCheck(stage) }
+        }
+    }
+
     static func main() async {
         do {
             Probe.app = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -69,6 +120,7 @@ struct CookieAcceptance {
                     throw StoreProbeError(message:"Unexpected cookie choice in " + mode)
                 }
                 Probe.record("cookie_choice", ["mode":mode,"essential":true,"optional":false])
+                try await publicCheck(mode)
                 if mode == "disabled" { break }
                 try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                 await Probe.pause(2)
@@ -90,6 +142,7 @@ struct CookieAcceptance {
                         throw StoreProbeError(message:"Category options did not render in the extension origin")
                     }
                     try await checkCategory(options)
+                    try await exceptions(options)
                     try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                     await Probe.pause(2)
                     try Probe.capture("return-settings")
