@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Extension comparison in progress
 
-[Chromium 156](https://github.com/shay2000/Kestrel-chromium/actions/runs/52019801366) passed both checksum-pinned bundles and the unsigned local MV3 fixture on loopback. Check the Store, Signed Migration and build runs at `cc1a954`, Motion at `47ac9eb` and the new Store lifecycle and reference runs.
+[Chromium 156](https://github.com/shay2000/Kestrel-chromium/actions/runs/52019801366) passed both checksum-pinned bundles and the unsigned local MV3 fixture on loopback. [Store and signed extension evidence](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026) passed at `cc1a954`. Check the build, Motion and the full-screen Store lifecycle and reference results. The first disable test expected an obsolete public heading. Run 52021001315 uses the shared local fixture.
 
 ## Runner checks · 26 December 2026
 
