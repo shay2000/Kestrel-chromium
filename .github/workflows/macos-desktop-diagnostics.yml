@@ -227,7 +227,8 @@ jobs:
           path: ${{ runner.temp }}/matrix
           retention-days: 14
       - name: Replay matching Store files in isolated Chromium profiles
-        if: ${{ !cancelled() && inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners }}
+        timeout-minutes: 6
+        if: inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners
         shell: bash
         run: |
           set -euo pipefail

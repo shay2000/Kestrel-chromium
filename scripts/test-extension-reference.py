@@ -196,7 +196,8 @@ def store(engine, root, temp):
                     page.bring_to_front()
                 assert worker.evaluate("chrome.runtime.id") == entry["id"], "Store ID mismatch"
                 print("Matched Store ID", entry["id"])
-                worker.evaluate("chrome.action.openPopup()")
+                worker.evaluate("""Promise.race([chrome.action.openPopup(), new Promise((_, reject) =>
+                    setTimeout(() => reject(Error('popup did not open')), 8000))])""")
                 page.wait_for_timeout(1500)
                 assert worker.evaluate("""async () => (await chrome.runtime.getContexts({
                     contextTypes:['POPUP']})).length === 1"""), "missing popup context"

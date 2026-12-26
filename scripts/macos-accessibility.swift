@@ -246,6 +246,20 @@ if arguments[2] == "menu_select" {
     }
     // A real menu-bar click starts ordinary AppKit tracking. AXPress/AXPick
     // can expose/highlight this SwiftUI menu without committing its action.
+    // In a full-screen Space, AX can report the menu heading while the bar is hidden.
+    // Reveal the bar before starting AppKit tracking, then re-read the heading frame.
+    if let raw = attribute(app, "AXMainWindow"),
+       let full = attribute(unsafeBitCast(raw, to: AXUIElement.self), "AXFullScreen") as? NSNumber,
+       full.boolValue {
+        let display = CGDisplayBounds(CGMainDisplayID())
+        for offset in [55, 15, 0, 0] {
+            let point = CGPoint(x:display.midX, y:display.minY + CGFloat(offset))
+            CGEvent(mouseEventSource:nil, mouseType:.mouseMoved, mouseCursorPosition:point,
+                    mouseButton:.left)?.post(tap:.cghidEventTap)
+            Thread.sleep(forTimeInterval:0.08)
+        }
+        Thread.sleep(forTimeInterval:0.7)
+    }
     let groupPoint = clickMenu(groups[0])
     var pending = attribute(groups[0], "AXChildren") as? [AXUIElement] ?? []
     var items: [AXUIElement] = []
