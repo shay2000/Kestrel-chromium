@@ -4,7 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress
 
-Repeat power_only with sleep first and the same timing. Check Guardian scrolling and the extension popup controls on disposable Mac runners. [Consent-O-Matic](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015722312) passed the popup exception, restoration and unsupported banner checks at `cb98ad9`.
+Repeat power_only with sleep first and the same timing.
+
+[Consent-O-Matic](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015722312) passed the popup exception, restoration and unsupported banner checks at `cb98ad9`.
 
 ## Unreleased · tab sleep, first selection and site exceptions
 
@@ -12,7 +14,7 @@ Repeat power_only with sleep first and the same timing. Check Guardian scrolling
 
 Sleep rechecks the document and last use after each asynchronous step. [Power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011984745) verified 30 distinct freezes, zero subsequent timer requests and one same-heap wake. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011830956) passed three fresh launches per build at 100 tabs, plus 50 and 200 tabs, workspace dots and profile checks. [Measurements and caveats](OPTIMISATION_LOG.md#first-selection-and-active-background-pages--26-december-2026).
 
-[Cookiebot](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011869830) and [blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52012475545) passed the per-site settings checks. Guardian scrolling was unverified in the final run because the site displayed its legal terms in both modes. Keep that separate from filtering. Next checks are in the queue.
+[Full-screen site checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015719577) passed the uBlock Origin Lite popup exception and restoration. Guardian’s public privacy page scrolled 550 px with filtering on and off. The homepage displayed legal terms in both modes and scrolling remains unverified there. See [site results](docs/roadmap/133-137.md#c-actions-updates-and-filtering) for separate request failures and broken images.
 
 ## Unreleased · shortcuts and sidebar performance
 
