@@ -11,6 +11,8 @@ Start with [the next executable task](NEXT.md). Use the short queue to choose th
 | [1.3.0 through 1.3.2](130-132.md) | Session recovery, rollback, delivery and private tabs |
 | [1.3.3 through 1.3.7](133-137.md) | Extensions, downloads, navigation, accessibility and organisation |
 
+For the bundled extension and local MV3 comparison, run `gh workflow run extension-reference.yml --ref main`. Check all four groups in the job log. The Store replay separately copies the installed versions into temporary profiles on the same hosted Mac. Only the extension files are reused. Do not transfer profiles, sign in, or upload Store packages.
+
 ## Before editing
 
 1. Read the top of HANDOFF.md. Run the following in the repository root. Preserve unrelated edits. If the local and remote heads differ, inspect `git log --left-right --oneline HEAD...origin/main` before integrating. Never discard work to obtain a clean checkout.
@@ -69,7 +71,7 @@ gh run list --workflow macos-desktop-diagnostics.yml --commit "$sha" --json data
 | Laptop (paused) | `-f audit_interactions=true -f laptop_only=true` | Actual geometry at each requested size |
 | Migration | `-f audit_interactions=true -f migration_only=true` | Transfer, offline recovery and extension lifecycle |
 | Signed Migration | `-f audit_interactions=true -f signed_import=true -f migration_only=true` | Signed fixture ID, five closed targets, profile isolation, idle worker restart, signed update grants, managed files, uninstall and companion |
-| Store | `-f extension_matrix=true` | Kestrel-extension-matrix |
+| Store | `-f extension_matrix=true` | Kestrel-extension-matrix for Kestrel UI results. Inspect the separate Chromium replay step for vendor comparisons |
 | Blocking | `-f adblock_sites=true` | Full-screen site loads, article and Back, ProseMirror input and Undo, public WebM playback |
 | Consent | `-f cookie_banners=true` | Consent choice and disable behaviour |
 | Clients | `-f audit_clients=true` | Tool discovery, grant denial and revocation |
