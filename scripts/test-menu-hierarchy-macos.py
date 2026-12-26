@@ -3446,6 +3446,7 @@ class MenuAudit:
                 if not self.path.startswith("/long-title-"):
                     self.send_error(404)
                     return
+                self.server.requested[self.path] = time.monotonic()
                 self.server.loads.append(self.path)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html")
@@ -3483,7 +3484,8 @@ class MenuAudit:
         import runpy
         idle = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
         measurements = {}
-        for count in (50, 100, 200):
+        sizes = (100,) if os.getenv("KESTREL_REPEAT_100") == "true" else (50, 100, 200)
+        for count in sizes:
             timings = self.crowded_rail(count, server)
             def probe(operation, *args):
                 return run([str(self.helper), str(self.pid), operation, *args])
@@ -3506,6 +3508,7 @@ class MenuAudit:
         prefs = str(Path(__file__).resolve().parent / "seed-macos-preferences.swift")
         bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
         server.loads.clear()
+        server.requested = {}
         server.events.clear()
         origin = f"http://rail.test:{server.server_port}"
         pages = [{"id": str(uuid.uuid4()).upper(), "address": origin + "/" + ("long-title-"*15) + f"{count}-{i}"}
@@ -3555,9 +3558,15 @@ class MenuAudit:
             self.key(key, "command,control")
             end = self.wait(lambda: next((t for path, t in server.events
                                           if path == target and t >= start), None), "tab visible after two frames")
+            if target == last and server.requested[last] >= start:
+                phases["request_ms"] = round(1000 * (server.requested[last] - start), 1)
+                phases["request_to_visible_ms"] = round(1000 * (end - server.requested[last]), 1)
             return round(1000 * (end - start), 1)
 
+        phases = {}
         cold = switch(25, last)
+        if not phases:
+            raise RuntimeError("Last tab loaded before first selection")
         warm = [switch(key, target) for _ in range(3) for key, target in [(18, first), (25, last)]]
         if sorted(server.loads) != sorted([first, last]):
             raise RuntimeError(f"Expected two lazy page loads, observed {len(server.loads)}")
@@ -3569,7 +3578,7 @@ class MenuAudit:
         if len(saved["pages"]) != count or saved["selected"] != pages[-1]["id"]:
             raise RuntimeError(f"Control-Command-9 failed. Restored {len(saved['pages'])} pages, selected index {next((i for i, item in enumerate(pages) if item['id'] == saved.get('selected')), None)}")
         record(self.out, self.events, "crowded_rail_passed", count=count)
-        return {"first_switch_ms": cold, "warm_switch_ms": warm, "page_loads": len(server.loads)}
+        return {**phases, "first_switch_ms": cold, "warm_switch_ms": warm, "page_loads": len(server.loads)}
 
     def shelf_checks(self):
         """Ordinary native full screen, then two large desktop window sizes."""

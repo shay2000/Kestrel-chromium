@@ -604,9 +604,13 @@ jobs:
           baseline="$RUNNER_TEMP/kestrel-baseline"
           ditto -x -k "$baseline/Kestrel-Chromium-macOS.zip" "$baseline"
           codesign --verify --deep --strict "$baseline/Kestrel.app"
-          for build in baseline candidate; do
+          # Reverse the original baseline-first comparison. Alternate order for
+          # fresh 100-tab launches, keeping both applications on the same Mac.
+          for build in candidate baseline baseline-2 candidate-2 candidate-3 baseline-3; do
             app="$baseline/Kestrel.app"
-            if [[ "$build" == candidate ]]; then app="$GITHUB_WORKSPACE/build/Kestrel.app"; fi
+            if [[ "$build" == candidate* ]]; then app="$GITHUB_WORKSPACE/build/Kestrel.app"; fi
+            export KESTREL_REPEAT_100=false
+            if [[ "$build" == *-* ]]; then export KESTREL_REPEAT_100=true; fi
             python3 scripts/test-menu-hierarchy-macos.py kestrel "$app" \
               "$RUNNER_TEMP/rail-comparison/$build" "$RUNNER_TEMP/macos-accessibility" --settings-only
           done
