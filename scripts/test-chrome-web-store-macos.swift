@@ -124,6 +124,63 @@ struct ChromeWebStoreAcceptance {
 
     // Use ordinary script elements against the same local server. All paths
     // contain identical inert JavaScript. No ad network or account is involved.
+    // Open the real extension surface through the app menu. Only the two
+    // bundled test extensions may operate on this disposable loopback page.
+    static func toggleLocalSite(consent: Bool, exempt: Bool) async throws {
+        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+              let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"],
+              let pid = testedPID else { throw StoreProbeError(message: "Hosted popup audit required") }
+        let name = consent ? "Consent-O-Matic" : "uBlock Origin Lite"
+        let slug = (consent ? "consent" : "blocker") + (exempt ? "-exclude" : "-restore")
+        let host = consent ? "127.0.0.1" : "localhost"
+        let address = "http://" + host + ":18743/index.html?popup=" + slug
+        _ = try await open(address)
+        await pause(2)
+        let existing = Set(try await targets().compactMap { $0["id"] as? String })
+        try command(driver, [String(pid), "menu_select", "Extensions|" + name])
+        let selector = consent ? ".siteselector span" : ".filteringModeSlider span[data-level='\(exempt ? 0 : 2)']"
+        let expression = """
+        (async () => {
+          if (location.protocol !== 'chrome-extension:' ||
+              !(await chrome.runtime.getContexts({contextTypes:['POPUP']})).some(c => c.documentUrl === location.href) ||
+              (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.url !== '(address)') return null;
+          const target = document.querySelector("\(selector)");
+          if (!target) return null;
+          if (\(consent)) {
+            if (document.querySelector('#site')?.textContent !== '127.0.0.1:18743' ||
+                document.querySelector('.siteselector input')?.checked !== \(exempt)) return null;
+          } else if (document.querySelector('.filteringModeSlider')?.dataset.level !== '\(exempt ? 2 : 0)') return null;
+          const rect = target.getBoundingClientRect();
+          const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+          return target.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+        })()
+        """
+        for _ in 0..<20 {
+            await pause(0.4)
+            guard let popup = try await targets().first(where: {
+                !existing.contains($0["id"] as? String ?? "") &&
+                ($0["url"] as? String)?.hasSuffix("/popup.html") == true
+            }), let state = try? await cdp(popup, "Runtime.evaluate", [
+                "expression":expression, "awaitPromise":true, "returnByValue":true]),
+                let result = state["result"] as? [String:Any], let point = result["value"] as? [String:Any],
+                let x = point["x"] as? Double, let y = point["y"] as? Double else { continue }
+            try capture(slug + "-before")
+            for event in ["mousePressed","mouseReleased"] {
+                _ = try await cdp(popup,"Input.dispatchMouseEvent",
+                    ["type":event,"x":x,"y":y,"button":"left","clickCount":1])
+            }
+            await pause(2)
+            try capture(slug + "-after")
+            if try await targets().contains(where: { $0["id"] as? String == popup["id"] as? String }) {
+                try command(driver, [String(pid),"native-keycode","53"])
+                await pause(0.5)
+            }
+            record("popup_site_click", ["stage":slug])
+            return
+        }
+        throw StoreProbeError(message: "No verified popup control for " + slug)
+    }
+
     static func verifyFiltering(stage: String) async throws {
         let page = try await open("http://localhost:18743/index.html?stage=" + stage)
         // A newly exposed target can still point at its provisional document.

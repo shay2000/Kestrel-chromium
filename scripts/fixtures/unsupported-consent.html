@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Unknown consent provider</title>
+<style>body{font:20px system-ui;margin:4em}aside{padding:2em;background:#eaf2f8}button{font:inherit}</style>
+<h1>Unknown consent provider</h1>
+<aside aria-label="Cookie choices">
+<p>Allow optional analytics cookies on this site?</p>
+<button>Accept all cookies</button> <button>Reject optional cookies</button>
+</aside>
+<p id="result">Waiting for a choice</p>
+<script>
+document.querySelector("aside").addEventListener("click", event => {
+  if (event.target.matches("button")) document.querySelector("#result").textContent = "Button pressed";
+});
+</script></html>

@@ -80,8 +80,15 @@ struct BlockerAcceptance {
             }
             blockedScrollChecks.append(mode + "/" + site)
             Probe.record("scroll_unverified", ["mode":mode,"site":site,"reason":"legal terms dialog"])
-            print("::warning::Guardian scroll unverified in " + mode + " due to legal terms")
+            print("::warning::Guardian homepage blocked by terms in " + mode + ". Checking its public privacy page separately.")
+            try await visit("guardian-privacy", "https://www.theguardian.com/help/privacy-policy", mode)
             return
+        }
+        if site.hasPrefix("guardian") {
+            guard try await Probe.evaluate(page, "location.origin === 'https://www.theguardian.com'") as? Bool == true else {
+                throw StoreProbeError(message:"Guardian navigation left the expected origin")
+            }
+            try Probe.capture(mode + "-" + site + "-scrolled")
         }
         guard ["wikipedia","ars","mdn"].contains(site) else { return }
         // Resolve relative and rewritten links as the browser does. Restrict
@@ -308,7 +315,12 @@ struct BlockerAcceptance {
         }
         for host in ["localhost", "www.theguardian.com"] {
             let original = try await level(host)
-            guard original > 0, try await level(host, set: 0) == 0 else {
+            func change(_ desired: Int) async throws -> Int {
+                if host != "localhost" { return try await level(host, set: desired) }
+                try await Probe.toggleLocalSite(consent: false, exempt: desired == 0)
+                return try await level(host)
+            }
+            guard original > 0, try await change(0) == 0 else {
                 throw StoreProbeError(message: "Failed to exempt " + host)
             }
             await Probe.pause(1)
@@ -317,7 +329,7 @@ struct BlockerAcceptance {
                 try await Probe.verifyFiltering(stage: host == "localhost" ? "exempt" : "other-origin")
                 if host != "localhost" { try await visit("guardian", "https://www.theguardian.com/international", "exception") }
             } catch { failure = error }
-            guard try await level(host, set: original) == original else {
+            guard try await change(original) == original else {
                 throw StoreProbeError(message: "Failed to restore " + host)
             }
             await Probe.pause(1)

@@ -60,12 +60,12 @@ struct CookieAcceptance {
             throw StoreProbeError(message:"Disposable runner required")
         }
         for exempt in [true, false] {
-            // Mirror Consent-O-Matic 1.1.5's per-host toggle, preserving unrelated entries.
+            // Only the public site uses a seeded exception. Exercise the popup for loopback.
             let expression = """
             (async () => {
               if (chrome.runtime.getManifest().name !== 'Consent-O-Matic') return false;
               const {disabledPages} = await chrome.storage.sync.get({disabledPages:{}});
-              for (const key of ['127.0.0.1:18743','www.cookiebot.com']) {
+              for (const key of ['www.cookiebot.com']) {
                 if (\(exempt)) disabledPages[key] = true;
                 else delete disabledPages[key];
               }
@@ -78,6 +78,7 @@ struct CookieAcceptance {
             guard (result["result"] as? [String:Any])?["value"] as? Bool == true else {
                 throw StoreProbeError(message:"Missing site preference")
             }
+            try await Probe.toggleLocalSite(consent: true, exempt: exempt)
             let stage = exempt ? "exempt" : "reset"
             for host in ["127.0.0.1", "localhost"] {
                 let page = try await Probe.open("http://" + host + ":18743/consent.html?mode=" + stage)
@@ -129,7 +130,16 @@ struct CookieAcceptance {
                     throw StoreProbeError(message:"Unexpected cookie choice in " + mode)
                 }
                 Probe.record("cookie_choice", ["mode":mode,"essential":true,"optional":false])
-                if mode != "enabled" { try await publicCheck(mode) }
+                if mode == "enabled" {
+                    let unknown = try await Probe.open("http://127.0.0.1:18743/unsupported-consent.html")
+                    await Probe.pause(7)
+                    try Probe.capture("unsupported")
+                    guard try await Probe.evaluate(unknown, """
+                    document.querySelector('#result')?.textContent === 'Waiting for a choice' &&
+                      [...document.querySelectorAll('aside button')].filter(b => b.checkVisibility()).length === 2
+                    """) as? Bool == true else { throw StoreProbeError(message:"Unknown banner changed") }
+                    Probe.record("unsupported_banner_untouched", ["visible":true])
+                } else { try await publicCheck(mode) }
                 if mode == "disabled" { break }
                 try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                 await Probe.pause(2)

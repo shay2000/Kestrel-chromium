@@ -212,6 +212,7 @@ jobs:
           for file in control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js pogoadkit.js anymanagerrecover.js adframe.js advertising.js ads/advertisement.js adserver/banner.js; do
             echo 'document.currentScript.dataset.ran = "yes";' > "$fixture/$file"
           done
+          cp scripts/fixtures/unsupported-consent.html "$fixture/"
           cp scripts/fixtures/consent-banner.html "$fixture/consent.html"
           python3 -m http.server 18743 --bind 127.0.0.1 --directory "$fixture" &
           server=$!
