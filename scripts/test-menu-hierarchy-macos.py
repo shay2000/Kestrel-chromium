@@ -2442,21 +2442,26 @@ class MenuAudit:
                     run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/{i}"])
                     self.wait(lambda: f"load-{i}" in events, f"load tab {i}")
                 loaded = time.monotonic()
-                def sample(stage):
-                    report[stage + "StartSeconds"] = round(time.monotonic() - loaded, 2)
+                def sample(stage, offset):
+                    # Anchor both trials to the last load. The menu action
+                    # itself can take several seconds on a busy virtual Mac.
+                    time.sleep(max(0, loaded + offset - time.monotonic()))
+                    elapsed = time.monotonic() - loaded
+                    report[stage + "StartSeconds"] = round(elapsed, 2)
+                    if elapsed > offset + 1:
+                        raise RuntimeError("Missed matched sample window for " + stage)
                     self.power_sample(prefix + stage)
 
                 time.sleep(2)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    time.sleep(20)
-                    sample("before-sleep")
+                    sample("before-sleep", 22)
                 report["beforeKiB"] = rss()
                 if not control:
                     helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Sleep Inactive Tabs")
                 time.sleep(6)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
-                    sample("after-sleep")
-                    sample("settled-sleep")
+                    sample("after-sleep", 65)
+                    sample("settled-sleep", 95)
                 report["afterKiB"] = rss()
                 if sorted(events) != sorted(f"load-{i}" for i in range(31)):
                     raise RuntimeError("Unexpected reload or resume during 31-tab trial")
@@ -2464,6 +2469,9 @@ class MenuAudit:
                     # Probe the same tab as the sleep trial. An automatic freeze
                     # would invalidate this comparison.
                     helper_call(self.helper, self.pid, "menu_click_path", "Tabs|Previous Tab")
+                    target = f"http://127.0.0.1:{server.server_port}/29"
+                    self.wait(lambda: target in helper_call(self.helper, self.pid, "fields", "Address bar"),
+                              "control selected tab 29")
                     time.sleep(2)
                     if len(events) != 31:
                         raise RuntimeError("Control tab resumed or reloaded")
