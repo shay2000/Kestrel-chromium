@@ -227,7 +227,7 @@ jobs:
           path: ${{ runner.temp }}/matrix
           retention-days: 14
       - name: Replay matching Store files in isolated Chromium profiles
-        timeout-minutes: 6
+        timeout-minutes: 9
         if: inputs.extension_matrix && !inputs.adblock_sites && !inputs.cookie_banners
         shell: bash
         run: |

@@ -1,7 +1,10 @@
 """Reference behavior on stock Chromium, using only disposable profiles and local pages."""
 import json
+import os
 import runpy
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -43,11 +46,11 @@ class Handler(Fixture):
 
 
 @contextmanager
-def browser(engine, profile, extension=None):
+def browser(engine, profile, extension=None, *, headless=True):
     flags = []
     if extension:
         flags = [f"--disable-extensions-except={extension}", f"--load-extension={extension}"]
-    context = engine.launch_persistent_context(profile, channel="chromium", args=flags)
+    context = engine.launch_persistent_context(profile, channel="chromium", args=flags, headless=headless)
     try:
         context.set_default_timeout(15000)
         print("Browser", context.new_cdp_session(context.pages[0]).send("Browser.getVersion")["product"])
@@ -170,51 +173,74 @@ def actions(engine, root, temp):
     assert Fixture.control_requests == 4 and Fixture.blocked_requests == 0
 
 
-def store(engine, root, temp):
+def store_item(engine, evidence, temp):
+    if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+        sys.exit("Store replay requires an isolated GitHub runner")
     # Only unpacked runtime behavior is comparable. Kestrel handles Store installation.
+    name = evidence.name.removesuffix("-installed.json")
+    entry = json.loads(evidence.read_text())
+    source = evidence.parent.parent / "store-reference" / entry["id"]
+    extension = temp / name
+    shutil.copytree(source, extension, ignore=shutil.ignore_patterns("_metadata"))
+    assert json.loads((extension / "manifest.json").read_text()) == entry["manifest"]
+    with browser(engine, temp / (name + "-profile"), extension, headless=False) as (context, worker):
+        assert worker.evaluate("chrome.runtime.id") == entry["id"], "Store ID mismatch"
+        print("Matched Store ID", entry["id"])
+        page = context.pages[0]
+        print("Loading loopback page")
+        page.goto("http://localhost:18743/index.html")
+        page.bring_to_front()
+        page.wait_for_timeout(2500)
+        if name == "dark-reader":
+            page.locator("style.darkreader,meta[name=darkreader]").first.wait_for(state="attached")
+            print("PASS Dark Reader styles")
+        if name == "ublock-origin-lite":
+            filtering(context, True)
+            page.bring_to_front()
+        print("Opening popup", name)
+        worker.evaluate("""Promise.race([chrome.action.openPopup(), new Promise((_, reject) =>
+            setTimeout(() => reject(Error('popup did not open')), 8000))])""")
+        page.wait_for_timeout(1500)
+        assert worker.evaluate("""async () => (await chrome.runtime.getContexts({
+            contextTypes:['POPUP']})).length === 1"""), "missing popup context"
+        print("PASS popup context", name)
+
+
+def store(root):
+    # A stalled vendor worker must leave time to exercise the other three profiles.
     installed = sorted(root.glob("*-installed.json"))
-    assert len(installed) == 4, "Incomplete Store matrix"
+    if len(installed) != 4:
+        sys.exit("Incomplete Store matrix")
     failed = []
     for evidence in installed:
-        name = evidence.name.removesuffix("-installed.json")
-        try:
-            entry = json.loads(evidence.read_text())
-            source = root.parent / "store-reference" / entry["id"]
-            extension = temp / name
-            shutil.copytree(source, extension, ignore=shutil.ignore_patterns("_metadata"))
-            assert json.loads((extension / "manifest.json").read_text()) == entry["manifest"]
-            with browser(engine, temp / (name + "-profile"), extension) as (context, worker):
-                page = context.new_page()
-                page.goto("http://localhost:18743/index.html")
-                page.bring_to_front()
-                page.wait_for_timeout(2500)
-                if name == "dark-reader":
-                    page.locator("style.darkreader,meta[name=darkreader]").first.wait_for(state="attached")
-                    print("PASS Dark Reader styles")
-                if name == "ublock-origin-lite":
-                    filtering(context, True)
-                    page.bring_to_front()
-                assert worker.evaluate("chrome.runtime.id") == entry["id"], "Store ID mismatch"
-                print("Matched Store ID", entry["id"])
-                worker.evaluate("""Promise.race([chrome.action.openPopup(), new Promise((_, reject) =>
-                    setTimeout(() => reject(Error('popup did not open')), 8000))])""")
-                page.wait_for_timeout(1500)
-                assert worker.evaluate("""async () => (await chrome.runtime.getContexts({
-                    contextTypes:['POPUP']})).length === 1"""), "missing popup context"
-                print("PASS popup context", name)
-        except Exception:
-            traceback.print_exc()
-            failed.append(name)
+        with tempfile.TemporaryDirectory() as directory:
+            child = subprocess.Popen([sys.executable, "-u", __file__, "--item", str(evidence), directory],
+                                     start_new_session=True)
+            try:
+                if child.wait(timeout=65):
+                    failed.append(evidence.name)
+            except subprocess.TimeoutExpired:
+                print("Timed out", evidence.name)
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+                failed.append(evidence.name)
     if failed:
-        raise RuntimeError("Store reference failed for " + ", ".join(failed))
+        sys.exit("Store reference failed for " + ", ".join(failed))
 
 
 def main():
+    if sys.argv[1] == "--item":
+        with sync_playwright() as playwright:
+            store_item(playwright.chromium, Path(sys.argv[2]), Path(sys.argv[3]))
+        return
     failed = []
     with ThreadingHTTPServer(("127.0.0.1", 18743), Handler) as server, sync_playwright() as playwright:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        checks = (store,) if sys.argv[2:] == ["--store"] else (baseline, blocker, consent, actions)
-        for check in checks:
+        if sys.argv[2:] == ["--store"]:
+            store(Path(sys.argv[1]).resolve())
+            server.shutdown()
+            return
+        for check in (baseline, blocker, consent, actions):
             try:
                 with tempfile.TemporaryDirectory() as directory:
                     check(playwright.chromium, Path(sys.argv[1]).resolve(), Path(directory))
