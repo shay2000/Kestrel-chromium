@@ -122,8 +122,6 @@ struct ChromeWebStoreAcceptance {
         }
     }
 
-    // Use ordinary script elements against the same local server. All paths
-    // contain identical inert JavaScript. No ad network or account is involved.
     // Open the real extension surface through the app menu. Only the two
     // bundled test extensions may operate on this disposable loopback page.
     static func toggleLocalSite(consent: Bool, exempt: Bool) async throws {
@@ -143,7 +141,7 @@ struct ChromeWebStoreAcceptance {
         (async () => {
           if (location.protocol !== 'chrome-extension:' ||
               !(await chrome.runtime.getContexts({contextTypes:['POPUP']})).some(c => c.documentUrl === location.href) ||
-              (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.url !== '(address)') return null;
+              (await chrome.tabs.query({active:true,currentWindow:true}))[0]?.url !== '\(address)') return null;
           const target = document.querySelector("\(selector)");
           if (!target) return null;
           if (\(consent)) {
@@ -181,6 +179,8 @@ struct ChromeWebStoreAcceptance {
         throw StoreProbeError(message: "No verified popup control for " + slug)
     }
 
+    // Use ordinary script elements against the same local server. All paths
+    // contain identical inert JavaScript. No ad network or account is involved.
     static func verifyFiltering(stage: String) async throws {
         let page = try await open("http://localhost:18743/index.html?stage=" + stage)
         // A newly exposed target can still point at its provisional document.
