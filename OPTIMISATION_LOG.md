@@ -25,7 +25,15 @@ Replay with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_s
 | 65 seconds | 145 / 0 | 5.63% / 3.52% | 128.84 / 111.89 |
 | 95 seconds | 146 / 0 | 5.42% / 2.49% | 102.96 / 63.75 |
 
-Requests cover settling and both samples. CPU and wakeups average the two ten-second intervals after settling. One awake-first pair on a virtual Mac cannot predict battery life. This result applies to recurring work. The earlier static trial below found no reliable saving.
+[Sleep first](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015520249/artifacts/17939320898) at `32a37da` reversed trial order. Both trials started sampling within 0.16 seconds of each target. All 30 background pages froze once and tab 29 resumed without reloading. The awake control recorded no freezes. Compare within each run because baseline CPU varied between hosts.
+
+| Sample start after load | Requests awake / sleep trial | Tree CPU awake / sleep trial | Wakeups per second awake / sleep trial |
+|---|---:|---:|---:|
+| 22 seconds, before sleep | 147 / 147 | 11.67% / 10.08% | 112.96 / 104.09 |
+| 65 seconds | 130 / 0 | 8.47% / 3.72% | 98.45 / 89.17 |
+| 95 seconds | 125 / 0 | 7.92% / 3.61% | 117.79 / 87.44 |
+
+Requests cover settling and both samples. CPU and wakeups average the two ten-second intervals after settling. Both trial orders on virtual Macs show lower CPU and wakeups after sleep. Physical battery life remains unmeasured. This result applies to recurring work. The earlier static trial below found no reliable saving.
 
 Continuous scroll used 17.84% tree CPU, including 4.01% in the main app, 8.13% in renderers and 5.54% in the GPU process. The last number measures CPU time in the GPU process, not hardware utilisation. Process IDs must match by launch timestamp at both sample boundaries. No raw process arguments are saved.
 
