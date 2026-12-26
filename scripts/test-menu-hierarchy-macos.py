@@ -3433,6 +3433,14 @@ class MenuAudit:
                 self.measure_crowded_rail(server)
             finally:
                 server.shutdown()
+                if os.getenv("KESTREL_RAIL_ONLY") == "true":
+                    self.close()
+                    fixture = self.out / "reset-rail.plist"
+                    fixture.write_bytes(plistlib.dumps({"kestrel.tabs.restoreOnLaunch": False,
+                                                       "kestrel.tabs.session.v1": b""}))
+                    bundle = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+                    run(["swift", str(Path(__file__).with_name("seed-macos-preferences.swift")),
+                         bundle, str(fixture)], timeout=60)
 
     def measure_crowded_rail(self, server):
         import runpy
@@ -3968,7 +3976,10 @@ class MenuAudit:
         if self.engine == "kestrel":
             seed_kestrel(self.app, self.out, shelf_base)
         try:
-            self.start()
+            # Each paired trial seeds and opens its own fixture. Never restore
+            # the previous build's 200 tabs against a retired loopback server.
+            if not (settings_only and os.getenv("KESTREL_RAIL_ONLY") == "true"):
+                self.start()
             if settings_only:
                 (self.out / "screens").mkdir(exist_ok=True)
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
