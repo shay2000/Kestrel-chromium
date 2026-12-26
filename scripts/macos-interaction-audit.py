@@ -214,10 +214,12 @@ class Audit:
         processes = subprocess.run(["pgrep", "-x", "Kestrel"], text=True, capture_output=True)
         return processes.stdout.splitlines()[0] if processes.returncode == 0 else None
 
-    def launch(self, profile=None):
+    def launch(self, profile=None, *, accessibility=False):
         if self.process_id():
             raise RuntimeError("The disposable Kestrel process was already running")
         flags = [] if os.environ.get("KESTREL_LAPTOP") == "true" else ["--kestrel-motion-audit"]
+        if accessibility:
+            flags.append("--force-renderer-accessibility")
         if profile is not None:
             flags.append("--kestrel-profile=" + str(profile).upper())
         self.panel_log = self.out.parent / ("panel-" + self.out.name + ".log")
@@ -1163,6 +1165,44 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if value and value != page["badge"]:
             raise RuntimeError("Toolbar exposed a stale badge at " + stage)
 
+    def test_remapped_action(self, popup, ready):
+        # Exercise Chromium's own editor on the signed fixture. Never write
+        # Chromium preference files or assume the manifest suggestion is active.
+        self.quit()
+        Fixture.actions.clear()
+        self.launch(accessibility=True)
+        self.probe("menu_select", "Extensions|Extension Keyboard Shortcuts…")
+        self.wait(lambda: self.has_text("Kestrel Local Import Audit"), "shortcut editor opened")
+        self.snapshot("shortcut-before")
+        layout = self.probe("layout")
+        (self.out / "shortcut-layout.json").write_text(json.dumps(layout, indent=2))
+        edits = [label for node in layout if node["AXRole"] == "AXButton"
+                 for label in [node["AXDescription"] or node["AXTitle"]]
+                 if "edit" in label.lower() and "shortcut" in label.lower()]
+        if len(edits) != 1:
+            raise RuntimeError("Expected one shortcut edit button: " + repr(edits))
+        self.click(edits[0])
+        time.sleep(0.5)
+        self.key(38, "command,shift")  # J
+        time.sleep(1)
+        self.snapshot("shortcut-after")
+        for stage in ("live", "restarted"):
+            if stage == "restarted":
+                self.quit()
+                Fixture.actions.clear()
+                self.launch()
+            self.open_fixture()
+            self.wait(lambda: ready("A"), "remap target ready")
+            self.key(37, "command,control")
+            self.wait(lambda: self.probe("focused", "Address bar")["focused"], "remap field focused")
+            start = len(Fixture.actions)
+            self.key(40, "command,shift")
+            time.sleep(1)
+            if len(Fixture.actions) != start or not self.probe("focused", "Address bar")["focused"]:
+                raise RuntimeError("Old shortcut still active after remap: " + stage)
+            popup(ready("A"), shortcut=True, keycode=38, stage="remap-" + stage)
+            self.record("MV3 custom shortcut passed", stage=stage)
+
     def test_action_tabs(self, expected):
         def ready(badge):
             return next((row for row in reversed(Fixture.actions)
@@ -1174,12 +1214,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         def retire(page):
             retired[page["tabId"]] = page["windowId"]
 
-        def popup(page, shortcut=False, stage="action", toolbar=False, unpinned=False):
+        def popup(page, shortcut=False, stage="action", toolbar=False, unpinned=False, keycode=40):
             start = len(Fixture.actions)
             if toolbar:
                 self.click(self.toolbar_label)
             elif shortcut:
-                self.key(40, "command,shift")
+                self.key(keycode, "command,shift")
             else:
                 # A worker can start before the installed catalogue refreshes.
                 # Retry only the pre-click lookup, never a dispatched action.
@@ -1378,6 +1418,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             # Chrome IDs are scoped to one running browser.
             retired.clear()
             self.test_signed_profiles(expected, popup)
+            self.test_remapped_action(popup, ready)
         if errors:
             raise RuntimeError("; ".join(errors))
         self.record("MV3 editor and address shortcuts passed")
