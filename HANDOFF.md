@@ -2,15 +2,19 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## In progress
+## Unreleased · tab sleep, first selection and site exceptions
 
-Sleep now rechecks document identity and last use at each asynchronous step, including queued manual requests. The [Cookiebot check](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011869830/artifacts/17937586400) passed with a fresh site exception before any saved decision. The [initial 100-tab trials](https://github.com/shay2000/Kestrel-chromium/actions/runs/52009920373) took a median 1332 ms on first selection. Check run 52011830956 for the sidebar change, 52011984745 for all freeze events, 52012475545 for blocker exceptions and 52011872466 for the full build.
+[Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011872466) at `cc95385` passed on macOS 26.7.3 with Xcode 26.6, 715 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17937528687. All 71 Python tests passed. Subsequent changes are confined to diagnostics and docs. The published preview remains unchanged.
+
+Sleep rechecks the document and last use after each asynchronous step. [Power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011984745) verified 30 distinct freezes, zero subsequent timer requests and one same-heap wake. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011830956) passed three fresh launches per build at 100 tabs, plus 50 and 200 tabs, workspace dots and profile checks. [Measurements and caveats](OPTIMISATION_LOG.md#first-selection-and-active-background-pages--26-december-2026).
+
+[Cookiebot](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011869830) and [blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52012475545) passed the per-site settings checks. Guardian scrolling was unverified in the final run because the site displayed its legal terms in both modes. Keep that separate from filtering. Next checks are in the queue.
 
 ## Unreleased · shortcuts and sidebar performance
 
 [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51877311690) at `e2244b4` passed on macOS 26.7.3 with Xcode 26.6. 714 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17884574554. All 70 local Python tests passed. Later changes affect runner checks and documentation only.
 
-[Signed migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880143147/artifacts/17885422832) changed Command-Shift-K to Command-Shift-J through Chromium. Checked both keys in the address field and editable page before and after restart, including typing, correct popup targeting, update and removal. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880539751) passed both builds at three tab counts, workspace dots and profile checks. [Timed sleep and scrolling](https://github.com/shay2000/Kestrel-chromium/actions/runs/51879068902) passed. See the [measurements](OPTIMISATION_LOG.md#sidebar-switching-and-timed-sleep--26-december-2026). Investigate 100-tab first selection and background wakeups next.
+[Signed migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880143147/artifacts/17885422832) changed Command-Shift-K to Command-Shift-J through Chromium. Checked both keys in the address field and editable page before and after restart, including typing, correct popup targeting, update and removal. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880539751) passed both builds at three tab counts, workspace dots and profile checks. [Timed sleep and scrolling](https://github.com/shay2000/Kestrel-chromium/actions/runs/51879068902) passed. See the [measurements](OPTIMISATION_LOG.md#sidebar-switching-and-timed-sleep--26-december-2026). See the follow-up above.
 
 ## Unreleased · first-run bookmark import
 

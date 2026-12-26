@@ -1,5 +1,34 @@
 # Application cleanup and optimisation
 
+### First selection and active background pages · 26 December 2026
+
+[Initial order reversal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52009920373/artifacts/17936272187) retested the earlier sidebar row reuse against build 51853831552. First selection at 100 tabs took 1332 ms on the candidate and 1288 ms on the baseline (medians across three launches per build). The previous improvement in warm medians did not extend consistently to 50 and 200 tabs. Most of the first-switch time elapsed before the local server received the request.
+
+[Follow-up on the same host for both builds](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011830956/artifacts/17937101960) compared the previous row reuse build 51877311690 with `fb57993`. For the last ordinary tab in an ungrouped, unsplit list Kestrel scrolls to the bottom of the stack. Visible tabs keep their position. The selected last row was visible in all three candidate screenshots. Grouping, workspace dots and profile switching passed.
+
+| 100 tabs | Baseline first (ms) | Candidate first (ms) | Baseline warm (ms) | Candidate warm (ms) |
+|---|---:|---:|---:|---:|
+| Candidate first | 1000 | 1131 | 534 | 580 |
+| Baseline first | 1186 | 1249 | 575 | 530 |
+| Candidate first | 1399 | 1077 | 516 | 461 |
+| Median | 1186 | 1131 | 534 | 530 |
+
+Each warm result is the median of six alternating switches. Only two pages loaded in each trial. Median first request time fell from 979 to 906 ms. The measured advantage varied by launch and the baseline won two first switches. Repeat before claiming a general speedup. First selection at 50 and 200 tabs took 1005 and 1177 ms against 1131 and 1262 ms on the baseline, one pair each. The timer includes the native keyboard helper and two frames.
+
+Replay with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f organisation_only=true -f compare_tabs=true -f baseline_run=51877311690`. Use an available verified app artifact after expiry.
+
+[Active background workload](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011984745/artifacts/17938580626) used 31 local tabs. Each of 30 background pages requested a local resource every five seconds. Chromium coalesced some timers, so the fixture counted freeze events separately from request activity. The awake trial recorded zero freezes, the sleep trial recorded exactly one per background page, and tab 29 resumed the same JavaScript heap without reloading. The new safety check rejects pending freezes if the document or last use changes.
+
+| Sample start after load | Requests awake / sleep trial | Tree CPU awake / sleep trial | Wakeups per second awake / sleep trial |
+|---|---:|---:|---:|
+| 22 seconds, before sleep | 150 / 158 | 5.54% / 5.31% | 89.34 / 97.84 |
+| 65 seconds | 145 / 0 | 5.63% / 3.52% | 128.84 / 111.89 |
+| 95 seconds | 146 / 0 | 5.42% / 2.49% | 102.96 / 63.75 |
+
+Requests cover settling and both samples. CPU and wakeups average the two ten-second intervals after settling. One awake-first pair on a virtual Mac cannot predict battery life. This result applies to recurring work. The earlier static trial below found no reliable saving.
+
+Continuous scroll used 17.84% tree CPU, including 4.01% in the main app, 8.13% in renderers and 5.54% in the GPU process. The last number measures CPU time in the GPU process, not hardware utilisation. Process IDs must match by launch timestamp at both sample boundaries. No raw process arguments are saved.
+
 ### Sidebar switching and timed sleep · 26 December 2026
 
 [Paired full-screen run](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880539751/artifacts/17886425287) compared build 51853831552 against `38e80ad` on the same hosted Mac. Both ran at 1920 × 1200. Each session loaded only the first and last pages and saved the final selection. The new sidebar reuses rows when the tab, selection, media state, layout, motion preference and owning store are unchanged. Each row trims its display title once.
