@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress
 
-Repeat power_only with sleep first and the same timing. Check Guardian scrolling and the extension popup controls on disposable Mac runners. Verify unsupported cookie prompts stay untouched.
+Repeat power_only with sleep first and the same timing. Check Guardian scrolling and the extension popup controls on disposable Mac runners. [Consent-O-Matic](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015722312) passed the popup exception, restoration and unsupported banner checks at `cb98ad9`.
 
 ## Unreleased · tab sleep, first selection and site exceptions
 
