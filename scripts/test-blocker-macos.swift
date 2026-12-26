@@ -49,6 +49,15 @@ struct BlockerAcceptance {
         Probe.record("site", ["mode":mode,"site":site,"requests":requests,"finished":finished,
             "failed":failed,"blocked":blocked,"bytes":bytes,"status":status,"page":state])
         try Probe.capture(mode + "-" + site)
+        if mode == "exception" {
+            // Verify filtering independently from navigation. An exempt site
+            // may present a consent wall. Never accept terms in the audit.
+            guard status == 200, (state["chars"] as? Int ?? 0) > 300, blocked == 0 else {
+                throw StoreProbeError(message: "Exempt page failed to render without client blocks")
+            }
+            Probe.record("exception_network", ["site":site, "blocked":blocked, "status":status])
+            return
+        }
         // The documentation sidebar scrolls independently on a wide display.
         let wheelX = try await Probe.evaluate(page, "Math.floor(innerWidth / 2)") as? Int ?? 400
         let startY = try await Probe.evaluate(page, "scrollY") as? Double ?? 0
@@ -293,14 +302,18 @@ struct BlockerAcceptance {
                 throw StoreProbeError(message: "Failed to exempt " + host)
             }
             await Probe.pause(1)
-            try await Probe.verifyFiltering(stage: host == "localhost" ? "exempt" : "other-origin")
-            if host != "localhost" { try await visit("guardian", "https://www.theguardian.com/international", "exception") }
+            var failure: Error?
+            do {
+                try await Probe.verifyFiltering(stage: host == "localhost" ? "exempt" : "other-origin")
+                if host != "localhost" { try await visit("guardian", "https://www.theguardian.com/international", "exception") }
+            } catch { failure = error }
             guard try await level(host, set: original) == original else {
                 throw StoreProbeError(message: "Failed to restore " + host)
             }
             await Probe.pause(1)
             try await Probe.verifyFiltering(stage: "reset-" + host)
             Probe.record("exception_restored", ["host":host, "level":original])
+            if let failure { throw failure }
         }
     }
 
@@ -319,11 +332,11 @@ struct BlockerAcceptance {
                 await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
                 if mode == "restored" { break }
-                if mode == "on" { try await checkExceptions() }
                 let pid = String(Probe.testedPID!)
                 try Probe.command(driver, [pid, "set-document-fullscreen", "on"])
                 await Probe.pause(2)
                 try Probe.command(driver, [pid, "document-fullscreen-state"])
+                if mode == "on" { try await checkExceptions() }
                 for (site,url) in sites {
                     do { try await visit(site,url,mode) }
                     catch {
