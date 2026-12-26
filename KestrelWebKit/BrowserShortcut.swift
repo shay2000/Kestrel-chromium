@@ -251,12 +251,10 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                        $0.window === window && $0.focusTarget != nil && $0.currentEditor() === editor
                    }),
                    let key = event.charactersIgnoringModifiers?.lowercased(),
-                   let action = ChromiumInstalledExtensions.shared.actions.first(where: { $0.commandShiftKey == key }),
-                   self.tabs.canShowExtensionActions(for: self.tabs.selectedID) {
-                    if self.settings.allowsExtensionAction(key: key) {
-                        if !event.isARepeat { self.tabs.showExtensionAction(action.id) }
-                        return nil
-                    }
+                   self.settings.allowsExtensionAction(key: key),
+                   let id = self.tabs.extensionActionID(forKey: key) {
+                    if !event.isARepeat { self.tabs.showExtensionAction(id) }
+                    return nil
                 }
                 #endif
                 guard let command = Self.commands.first(where: { command in

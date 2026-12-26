@@ -71,18 +71,28 @@ final class ChromiumExtensionCatalogTests: XCTestCase {
         let directory = root.appendingPathComponent("Extensions/\(id)/1_0")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try write(["name":"Test", "version":"1", "action":[:]], to: directory.appendingPathComponent("manifest.json"))
-        func read(_ key: String, global: Bool = false, command: String = "_execute_action") throws -> String? {
-            let binding: [String: Any] = ["extension":id, "global":global, "command_name":command]
-            let settings = [id:["path":"\(id)/1_0"]]
-            try write(["extensions":["settings":settings, "commands":[key:binding]]], to: root.appendingPathComponent("Preferences"))
-            return try XCTUnwrap(ChromiumExtensionCatalog.read(profile: root).first).commandShiftKey
+        let settings = [id:["path":"\(id)/1_0"]]
+        try write(["extensions":["settings":settings]], to: root.appendingPathComponent("Preferences"))
+        let installed = try ChromiumExtensionCatalog.read(profile: root)
+        var assigned = "mac:Command+Shift+K"
+        func action(_ key: String, global: Bool = false, command: String = "_execute_action", owner: String? = nil) -> String? {
+            ChromiumExtensionCatalog.localActionID(key: key, installed: installed) { binding in
+                binding == assigned ? (owner ?? id, command, global) : nil
+            }
         }
-        XCTAssertEqual(try read("mac:Command+Shift+K"), "k")
-        XCTAssertNil(try read("mac:Command+Shift+K", global: true))
-        XCTAssertNil(try read("mac:Command+Shift+K", command: "other"))
-        XCTAssertNil(try read("linux:Command+Shift+K"))
-        XCTAssertNil(try read("mac:Command+Shift+KK"))
-        XCTAssertNil(try read("mac:K"))
+        XCTAssertEqual(action("k"), id)
+        XCTAssertNil(action("k", global: true))
+        XCTAssertNil(action("k", command: "other"))
+        XCTAssertNil(action("k", owner: String(repeating: "b", count: 32)))
+        assigned = "mac:Command+Shift+J"
+        XCTAssertNil(action("k"))
+        XCTAssertEqual(action("j"), id)
+        assigned = "mac:Command+Shift+KK"
+        XCTAssertNil(action("kk"))
+        assigned = "linux:Command+Shift+K"
+        XCTAssertNil(action("k"))
+        assigned = ""
+        XCTAssertNil(action("j"))
     }
 
     func testWorkerOnlyExtensionDistinguishesOptionalFromRequiredNativeMessaging() throws {

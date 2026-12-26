@@ -1,0 +1,45 @@
+diff --git a/Sources/CefKit/CefExtensionCommand.swift b/Sources/CefKit/CefExtensionCommand.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/CefKit/CefExtensionCommand.swift
+@@ -0,0 +1,40 @@
++import CCef
++
++extension CefBrowser {
++    /// Read just one live shortcut from the ordinary browser's own context.
++    /// The command editor may not have flushed its changes to disk yet.
++    @MainActor public func extensionCommand(_ binding: String) -> (id: String, name: String, global: Bool)? {
++        var result: (id: String, name: String, global: Bool)?
++        withHostInternal { host in
++            guard let context = host.pointee.get_request_context?(host) else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(context)) }
++            guard context.pointee.is_global?(context) == 1 else { return }
++            // cef_request_context_t embeds its preference manager as its first field.
++            let prefs = UnsafeMutableRawPointer(context).assumingMemoryBound(to: cef_preference_manager_t.self)
++            let value = CefStringUtil.withCefString("extensions.commands") { key in
++                prefs.pointee.get_preference?(prefs, key)
++            }
++            guard let value else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(value)) }
++            guard let commands = value.pointee.get_dictionary?(value) else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(commands)) }
++            let entry = CefStringUtil.withCefString(binding) { key in
++                commands.pointee.get_dictionary?(commands, key)
++            }
++            guard let entry else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(entry)) }
++            func string(_ field: String) -> String? {
++                CefStringUtil.withCefString(field) { key in
++                    CefStringUtil.takingUserFree(entry.pointee.get_string?(entry, key))
++                }
++            }
++            guard let id = string("extension"), let name = string("command_name") else { return }
++            CefStringUtil.withCefString("global") { key in
++                guard entry.pointee.get_type?(entry, key) == VTYPE_BOOL,
++                      let global = entry.pointee.get_bool?(entry, key) else { return }
++                result = (id, name, global != 0)
++            }
++        }
++        return result
++    }
++}

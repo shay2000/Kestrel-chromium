@@ -1888,6 +1888,12 @@ final class TabStore: ObservableObject {
         return page.isVisible && page.parent != nil
     }
 
+    func extensionActionID(forKey key: String) -> String? {
+        guard canShowExtensionActions(for: selectedID), let chrome = chromeBrowsers[selectedID] else { return nil }
+        return ChromiumExtensionCatalog.localActionID(key: key, installed: ChromiumInstalledExtensions.shared.installed,
+                                                      lookup: chrome.browser.extensionCommand)
+    }
+
     func showExtensionMenu(for id: UUID, anchorLabel: String? = nil) {
         activateExtension(name: nil, for: id, anchorLabel: anchorLabel)
     }

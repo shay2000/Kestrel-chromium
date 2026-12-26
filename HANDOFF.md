@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Current work
 
-Replay power_only with a separate 31-page no-sleep control, elapsed offsets and a scrolling profile. Check control-sleep.json and sleep.json alongside the CPU samples. Signed migration tests the live shortcut editor and restart. Compare unchanged-row reuse against build 51853831552 with audit_settings, organisation_only and compare_tabs.
+Replay power_only with a separate 31-page no-sleep control, elapsed offsets and a scrolling profile. Check control-sleep.json and sleep.json alongside the CPU samples. Signed migration tests the live shortcut editor and restart. Address shortcuts now read the selected ordinary Chromium context on key-down. Verify both K and J on a hosted Mac before claiming the remap works. Compare unchanged-row reuse against build 51853831552 with audit_settings, organisation_only and compare_tabs.
 
 ## Unreleased · first-run bookmark import
 

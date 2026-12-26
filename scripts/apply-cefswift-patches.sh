@@ -55,3 +55,9 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$POWER" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$POWER"
   git -C "$CHECKOUT" apply "$POWER"
 fi
+
+COMMAND="$ROOT/patches/cefswift-extension-command.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$COMMAND" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$COMMAND"
+  git -C "$CHECKOUT" apply "$COMMAND"
+fi
