@@ -48,6 +48,12 @@ def browser(engine, profile, extension=None):
         context.set_default_timeout(15000)
         if extension:
             worker = (context.service_workers or [context.wait_for_event("serviceworker")])[0]
+            # The serviceworker event can precede extension API initialization.
+            deadline = monotonic() + 10
+            while not worker.evaluate("globalThis.chrome?.runtime?.id"):
+                if monotonic() >= deadline:
+                    raise RuntimeError(f"Extension runtime unavailable in {worker.url}")
+                context.pages[0].wait_for_timeout(100)
             version = worker.evaluate("chrome.runtime.getManifest().version")
             assert version == json.loads((extension / "manifest.json").read_text())["version"]
             print(extension.name, version)
