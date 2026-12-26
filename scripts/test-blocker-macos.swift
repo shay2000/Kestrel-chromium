@@ -6,6 +6,7 @@ import Foundation
 @main @MainActor
 struct BlockerAcceptance {
     typealias Probe = ChromeWebStoreAcceptance
+    static var blockedScrollChecks: [String] = []
     static let sites = [
         ("wikipedia", "https://en.wikipedia.org/wiki/Web_browser"),
         ("ars", "https://arstechnica.com/"),
@@ -48,7 +49,7 @@ struct BlockerAcceptance {
         Probe.observeNetwork = nil
         Probe.record("site", ["mode":mode,"site":site,"requests":requests,"finished":finished,
             "failed":failed,"blocked":blocked,"bytes":bytes,"status":status,"page":state])
-        try Probe.capture(mode + "-" + site)
+        let capture = try Probe.capture(mode + "-" + site)
         if mode == "exception" {
             // Verify filtering independently from navigation. An exempt site
             // may present a consent wall. Never accept terms in the audit.
@@ -66,12 +67,21 @@ struct BlockerAcceptance {
         await Probe.pause(1)
         let scroll = try await Probe.evaluate(page, "scrollY")
         Probe.record("scroll", ["mode":mode,"site":site,"x":wheelX,"startY":startY,"y":scroll])
-        guard let endY = scroll as? Double, endY > startY else {
-            throw StoreProbeError(message: "Wheel did not move the main document")
-        }
         guard status == 200, (state["chars"] as? Int ?? 0) > 300,
               (state["links"] as? Int ?? 0) > 5 else {
             throw StoreProbeError(message: "Inspect the rendered page for " + site)
+        }
+        guard let endY = scroll as? Double, endY > startY else {
+            // Record only this visibly identified legal wall as untested.
+            // Other immobile pages remain failures, including ordinary Guardian pages.
+            let text = capture.map(\.text).joined(separator: " ")
+            guard site == "guardian", text.contains("Legal Terms and Privacy"), text.contains("Continue") else {
+                throw StoreProbeError(message: "Wheel did not move the main document")
+            }
+            blockedScrollChecks.append(mode + "/" + site)
+            Probe.record("scroll_unverified", ["mode":mode,"site":site,"reason":"legal terms dialog"])
+            print("::warning::Guardian scroll unverified in " + mode + " due to legal terms")
+            return
         }
         guard ["wikipedia","ars","mdn"].contains(site) else { return }
         // Resolve relative and rewritten links as the browser does. Restrict
@@ -331,12 +341,14 @@ struct BlockerAcceptance {
                 }
                 await Probe.pause(1)
                 try await Probe.verifyFiltering(stage: mode == "off" ? "before" : mode)
-                if mode == "restored" { break }
+                if mode == "restored" {
+                    try await checkExceptions()
+                    break
+                }
                 let pid = String(Probe.testedPID!)
                 try Probe.command(driver, [pid, "set-document-fullscreen", "on"])
                 await Probe.pause(2)
                 try Probe.command(driver, [pid, "document-fullscreen-state"])
-                if mode == "on" { try await checkExceptions() }
                 for (site,url) in sites {
                     do { try await visit(site,url,mode) }
                     catch {
@@ -369,7 +381,7 @@ struct BlockerAcceptance {
                 await Probe.pause(1)
             }
             guard !Probe.collectCrashReports() else { throw StoreProbeError(message:"Kestrel crashed") }
-            try Probe.save("result.json", ["blockerPassed":true,"siteIssues":issues])
+            try Probe.save("result.json", ["blockerPassed":true,"siteIssues":issues,"unverifiedScroll":blockedScrollChecks])
             if !issues.isEmpty { exit(1) }
         } catch {
             try? Probe.capture("failure")
