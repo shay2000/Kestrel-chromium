@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress
 
-Sleep now rechecks document identity and last use at each asynchronous step, including queued manual requests. Run the Mac build and check the new power_only background timer counts and renderer/GPU-process CPU. Repeat 100-tab first selection in reverse order. Verify blocking and consent separately on hosted Macs.
+Sleep now rechecks document identity and last use at each asynchronous step, including queued manual requests. The [Cookiebot check](https://github.com/shay2000/Kestrel-chromium/actions/runs/52011869830/artifacts/17937586400) passed with a fresh site exception before any saved decision. The [initial 100-tab trials](https://github.com/shay2000/Kestrel-chromium/actions/runs/52009920373) took a median 1332 ms on first selection. Check run 52011830956 for the sidebar change, 52011984745 for all freeze events, 52012475545 for blocker exceptions and 52011872466 for the full build.
 
 ## Unreleased · shortcuts and sidebar performance
 

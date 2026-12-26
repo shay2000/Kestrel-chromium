@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cancel pending tab sleep if you revisit or reload the page during the safety check, including a reload at the same address.
 - Use Chromium’s current extension shortcut when the address bar has focus. Local Command-Shift-letter actions still yield to browser and system commands.
 - Reuse unchanged sidebar rows when switching tabs.
 
