@@ -1,0 +1,180 @@
+"""Reference behavior on stock Chromium, using only disposable profiles and local pages."""
+import json
+import runpy
+import sys
+import tempfile
+import threading
+import traceback
+import zipfile
+from contextlib import contextmanager
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from time import monotonic
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+AUDIT = runpy.run_path(str(ROOT / "macos-interaction-audit.py"))
+Fixture = AUDIT["Fixture"]
+SCRIPTS = ("control.js ads.js ads/ads.js pagead/show_ads.js adserver/ad.js ads/banner.js "
+           "pogoadkit.js anymanagerrecover.js adframe.js advertising.js ads/advertisement.js adserver/banner.js").split()
+
+
+class Handler(Fixture):
+    def do_GET(self):
+        path = self.path.split("?")[0].lstrip("/")
+        if path in SCRIPTS:
+            data = b'document.currentScript.dataset.ran = "yes";'
+            mime = "application/javascript"
+        elif path in ("consent-banner.html", "unsupported-consent.html"):
+            data = (ROOT / "fixtures" / path).read_bytes()
+            mime = "text/html"
+        else:
+            return super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@contextmanager
+def browser(engine, profile, extension=None):
+    flags = []
+    if extension:
+        flags = [f"--disable-extensions-except={extension}", f"--load-extension={extension}"]
+    context = engine.launch_persistent_context(profile, channel="chromium", args=flags)
+    try:
+        context.set_default_timeout(15000)
+        if extension:
+            worker = (context.service_workers or [context.wait_for_event("serviceworker")])[0]
+            version = worker.evaluate("chrome.runtime.getManifest().version")
+            assert version == json.loads((extension / "manifest.json").read_text())["version"]
+            print(extension.name, version)
+        else:
+            worker = None
+        yield context, worker
+    finally:
+        context.close()
+
+
+def filtering(context, blocked):
+    page = context.new_page()
+    page.goto("http://localhost:18743/")
+    results = page.evaluate("""paths => Promise.all(paths.map(path => new Promise(resolve => {
+        const s = document.createElement('script');
+        s.src = 'http://127.0.0.1:18743/' + path;
+        s.onload = () => resolve(s.dataset.ran === 'yes' ? 'ran' : 'empty');
+        s.onerror = () => resolve('blocked');
+        document.head.appendChild(s);
+    })))""", SCRIPTS)
+    print("scripts", results)
+    assert results == ["blocked" if blocked and i in (6, 7) else "ran" for i in range(12)]
+    page.close()
+
+
+def blocker(engine, root, temp):
+    with browser(engine, temp / "ubol", root / "uBOLite") as (context, worker):
+        dashboard = context.new_page()
+        dashboard.goto(worker.url.split("/js/")[0] + "/dashboard.html")
+        dashboard.wait_for_timeout(2000)
+        for level in (None, 0, 2):
+            actual = dashboard.evaluate("""level => chrome.runtime.sendMessage({
+                hostname:'localhost', what:level === null ? 'getFilteringMode' : 'setFilteringMode', level
+            })""", level)
+            print("localhost filtering level", actual)
+            assert actual == (2 if level is None else level)
+            filtering(context, actual > 0)
+
+
+def banner(context, host, active, unknown=False):
+    page = context.new_page()
+    name = "unsupported-consent" if unknown else "consent-banner"
+    page.goto(f"http://{host}:18743/{name}.html")
+    if active and not unknown:
+        page.wait_for_function("document.querySelector('#result').textContent !== 'Awaiting choices'")
+    else:
+        page.wait_for_timeout(6000)
+    result = page.locator("#result").inner_text()
+    print(name, host, result)
+    if unknown:
+        assert result == "Waiting for a choice" and page.locator("aside button:visible").count() == 2
+    else:
+        assert result == ("Necessary only" if active else "Awaiting choices")
+        assert page.evaluate("document.cookie") == "test_essential=1"
+    page.close()
+
+
+def baseline(engine, root, temp):
+    with browser(engine, temp / "baseline") as (context, _):
+        print("Browser", context.pages[0].evaluate("navigator.userAgent"))
+        filtering(context, False)
+        banner(context, "localhost", False)
+
+
+def consent(engine, root, temp):
+    with browser(engine, temp / "consent", root / "Consent-O-Matic") as (context, worker):
+        banner(context, "localhost", True, unknown=True)
+        banner(context, "127.0.0.1", True)
+        for exempt in (True, False):
+            worker.evaluate("""exempt => chrome.storage.sync.set({
+                disabledPages: exempt ? {'127.0.0.1:18743':true} : {}
+            })""", exempt)
+            banner(context, "127.0.0.1", not exempt)
+            banner(context, "localhost", True)
+
+
+def actions(engine, root, temp):
+    package = AUDIT["Audit"](None, temp / "audit", None, None, None, None).package()
+    with zipfile.ZipFile(package) as archive:
+        archive.extractall(temp)
+    for restart in (False, True):
+        with browser(engine, temp / "actions", temp / "Audit") as (context, worker):
+            pages = []
+            for path, badge in (("/", "A"), ("/second", "B")):
+                page = context.new_page()
+                page.goto("http://127.0.0.1:18743" + path)
+                assert page.locator("main h2").inner_text() == "Origin active"
+                report = Fixture.actions[-1]
+                assert report["badge"] == badge and report["previous"] == (restart or badge == "B")
+                pages.append((page, report))
+            assert pages[0][1]["tabId"] != pages[1][1]["tabId"]
+            for page, report in pages + pages[:1]:
+                page.bring_to_front()
+                active = worker.evaluate("""async () => {
+                    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+                    return [tab.id,tab.windowId,await chrome.action.getBadgeText({tabId:tab.id})]
+                }""")
+                print("active tab, window, badge", active)
+                assert active == [report[k] for k in ("tabId", "windowId", "badge")]
+            pages[1][0].close()
+            deadline = monotonic() + 5
+            while not worker.evaluate("""async id => (await chrome.storage.session.get('events')).events
+                .some(e => e[0] === 'removed' && e[1] === id)""", pages[1][1]["tabId"]):
+                assert monotonic() < deadline, "No tab removal event"
+                page.wait_for_timeout(100)
+            page.goto("http://localhost:18743/outside")
+            page.get_by_text("Page unchanged", exact=False).wait_for()
+            assert not page.locator("[data-audit-injected]").count()
+    assert Fixture.control_requests == 4 and Fixture.blocked_requests == 0
+
+
+def main():
+    failed = []
+    with ThreadingHTTPServer(("127.0.0.1", 18743), Handler) as server, sync_playwright() as playwright:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        for check in (baseline, blocker, consent, actions):
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    check(playwright.chromium, Path(sys.argv[1]).resolve(), Path(directory))
+                print("PASS", check.__name__)
+            except Exception:
+                traceback.print_exc()
+                failed.append(check.__name__)
+        server.shutdown()
+    if failed:
+        sys.exit("Failed: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()

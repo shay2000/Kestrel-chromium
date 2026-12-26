@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Extension comparison in progress
+
+Check the Store, Signed Migration and build runs at `cc1a954` and compare loopback behavior with the manual Chromium extension reference workflow.
+
 ## Runner checks · 26 December 2026
 
 [Sleep first](https://github.com/shay2000/Kestrel-chromium/actions/runs/52015520249) passed. At 95 seconds the sleeping trial recorded zero background requests and 3.61% process tree CPU against 125 requests and 7.92% awake. Both trial orders confirmed 30 freezes and a same-page resume. Physical battery testing and first-selection tracing remain in the queue.
