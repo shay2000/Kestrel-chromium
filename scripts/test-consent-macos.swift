@@ -45,6 +45,14 @@ struct CookieAcceptance {
         """) as? [String:Any] ?? [:]
         Probe.record("public_banner", ["mode":mode,"state":state])
         try Probe.capture("public-" + mode)
+        guard state["loaded"] as? Bool == true,
+              state["optional"] as? Bool == false else {
+            throw StoreProbeError(message:"Missing public page or unexpected opt-in at " + mode)
+        }
+        let awaiting = mode == "initial" || mode == "exempt"
+        guard state["banner"] as? Bool == awaiting, state["decision"] as? Bool == !awaiting else {
+            throw StoreProbeError(message:"Cannot verify public cookie banner at " + mode)
+        }
     }
 
     static func exceptions(_ options: [String:Any]) async throws {
@@ -80,7 +88,8 @@ struct CookieAcceptance {
                 }
                 Probe.record("consent_exception",["host":host,"stage":stage,"choice":expected])
             }
-            if exempt { try await publicCheck(stage) }
+            // Exempt first so a previously saved decision cannot mask a broken exception.
+            try await publicCheck(exempt ? stage : "enabled")
         }
     }
 
@@ -120,7 +129,7 @@ struct CookieAcceptance {
                     throw StoreProbeError(message:"Unexpected cookie choice in " + mode)
                 }
                 Probe.record("cookie_choice", ["mode":mode,"essential":true,"optional":false])
-                try await publicCheck(mode)
+                if mode != "enabled" { try await publicCheck(mode) }
                 if mode == "disabled" { break }
                 try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                 await Probe.pause(2)
