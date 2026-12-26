@@ -1,5 +1,31 @@
 # Application cleanup and optimisation
 
+### Sidebar switching and timed sleep · 26 December 2026
+
+[Paired full-screen run](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880539751/artifacts/17886425287) compared build 51853831552 against `38e80ad` on the same hosted Mac. Both ran at 1920 × 1200. Each session loaded only the first and last pages and saved the final selection. The new sidebar reuses rows when the tab, selection, media state, layout, motion preference and owning store are unchanged. Each row trims its display title once.
+
+| Tabs | First switch, baseline → current (ms) | Median of six warm switches, baseline → current (ms) |
+|---|---:|---:|
+| 50 | 2052 → 1070 | 594 → 497 |
+| 100 | 1304 → 1583 | 701 → 661 |
+| 200 | 1729 → 1324 | 847 → 755 |
+
+An [earlier pair](https://github.com/shay2000/Kestrel-chromium/actions/runs/51878208187) also improved warm medians at all sizes (633 → 383, 917 → 653, 734 → 508 ms). Its later organisation checks failed during window positioning and full-screen transition. The repeat passed after using the local-only server, quitting normally and checking the window state before positioning. First selection at 100 tabs was also slightly slower in the earlier pair (1404 → 1407 ms). Timings include keyboard dispatch and two animation frames. Both pairs ran baseline first. Reverse the order and collect several fresh launches before attributing cold-start differences to the row changes.
+
+Replay with `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f organisation_only=true -f compare_tabs=true -f baseline_run=51853831552`. Use another verified build run with its app artifact available when this one expires.
+
+[Power evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/51879068902/artifacts/17885287562) at `d72d8d3` used two fresh launches, 31 local pages each and two ten-second samples per interval after five seconds of settling. Timings below are seconds from the final page load to the start of settling. The two trials started corresponding intervals within 0.12 seconds of each other.
+
+| Interval | Awake tree CPU | Sleep trial tree CPU | Awake wakeups/s | Sleep trial wakeups/s |
+|---|---:|---:|---:|---:|
+| 22 s, before intervention | 11.79% | 5.89% | 91.95 | 112.81 |
+| 65 s | 4.87% | 3.11% | 86.78 | 78.89 |
+| 95 s | 2.65% | 2.95% | 60.03 | 90.57 |
+
+Tab 29 resumed its original heap once without reloading. The control had no resume or reload. Different initial CPU and higher settled wakeups leave savings unproven for static pages. Repeat with background work and alternating order. Keep the current sleep policy.
+
+Full-screen tree CPU averaged 1.75% static, 2.41% with Assistant, 2.49% after closing it, 26.04% scrolling, 18.68% playing video and 1.41% paused. The main app used 6.26% during scrolling. A separate five-second main-process sample mostly found waits. Profile renderer and GPU activity next. Hosted CPU does not measure MacBook battery life.
+
 ### Physical ProMotion and power verification · 23 December 2026
 
 Ran the current `main` build (`575a356`, 1.2.2) on the developer's physical `MacBookPro18,3` on battery, built-in Liquid Retina XDR `3024 × 1964` (native full screen `1512 × 949`). Full report and checked-in JSON evidence: [docs/PROMOTION_POWER_2026-12-23.md](docs/PROMOTION_POWER_2026-12-23.md).

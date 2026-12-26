@@ -2,9 +2,11 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Current work
+## Unreleased · shortcuts and sidebar performance
 
-[Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51877311690) at `e2244b4` passed on macOS 26.7.3 with Xcode 26.6. 714 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17884574554. The [signed fixture](https://github.com/shay2000/Kestrel-chromium/actions/runs/51878473736/artifacts/17885541650) changed Command-Shift-K to Command-Shift-J through Chromium. Checked the old and new bindings with focus in the address field before and after restart. Follow up with the remapped page editor, paired Organisation replay against 51853831552 and fixed-time power samples.
+[Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51877311690) at `e2244b4` passed on macOS 26.7.3 with Xcode 26.6. 714 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17884574554. All 70 local Python tests passed. Later changes affect runner checks and documentation only.
+
+[Signed migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880143147/artifacts/17885422832) changed Command-Shift-K to Command-Shift-J through Chromium. Checked both keys in the address field and editable page before and after restart, including typing, correct popup targeting, update and removal. [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/51880539751) passed both builds at three tab counts, workspace dots and profile checks. [Timed sleep and scrolling](https://github.com/shay2000/Kestrel-chromium/actions/runs/51879068902) passed. See the [measurements](OPTIMISATION_LOG.md#sidebar-switching-and-timed-sleep--26-december-2026). Investigate 100-tab first selection and background wakeups next.
 
 ## Unreleased · first-run bookmark import
 

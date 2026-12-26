@@ -8,6 +8,8 @@ For full-screen performance, keep the rail.test mapping confined to the Organisa
 
 For workspace switching, keep horizontal gestures inside the tab sidebar and give each page dot its own accessibility target. Test the Organisation workflow in native full screen. Check workspace_dots_passed and the 50, 100 and 200 tab results.
 
+Keep address-field extension action lookup scoped to the current ordinary Chromium context. Read the live local binding and preserve reserved browser commands. Replay both keys in the page editor and address field across restart.
+
 For extension identity, use Signed Migration with the disposable fixture. Check five retired targets including window undo. Require a new worker UUID with retained storage after idle. Check the same fixture URL in Personal, a second ordinary profile and Incognito. Compare the worker’s original tab and window IDs with fresh popup queries. Moving between Kestrel windows rehosts a CEF browser. Never substitute a Kestrel window number or a URL for a Chromium ID. Keep delayed actions scoped to the selected document and cancel them when ownership changes.
 
 For 1.1.5, use the window display link for tab and Assistant panel movement. Keep Reduce Motion instantaneous. Measure changed page edges separately from display refresh and callback counts. When testing extensions, open the native list through Extensions → Show Extensions. Verify that an unpinned action stays in the menu bar, that the pinned toolbar action works across restart and that sidebar choices are explicit.
