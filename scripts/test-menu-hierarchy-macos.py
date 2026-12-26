@@ -2408,11 +2408,19 @@ class MenuAudit:
         import http.server
         import threading
         events = []
-        ticks = []
-        report = {"events": events, "control": control, "background": {}}
+        ticks, frozen = [], []
+        report = {"events": events, "control": control, "background": {}, "frozen": frozen}
         prefix = "control-" if control else ""
 
         class Page(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                if not self.path.startswith("/iced/") or not self.path[6:].isdigit():
+                    self.send_error(400)
+                    return
+                frozen.append(self.path[6:])
+                self.send_response(204)
+                self.end_headers()
+
             def do_GET(self):
                 if self.path.startswith("/tick/"):
                     ticks.append((time.monotonic(), self.path[6:]))
@@ -2437,7 +2445,7 @@ class MenuAudit:
                     if (document.hidden) fetch('/tick/'+id, {cache:'no-store'});
                 }, 5000);
                 fetch('/event/load-'+id);
-                document.addEventListener('freeze',()=>{ state++ });
+                document.addEventListener('freeze',()=>{ state++; navigator.sendBeacon('/iced/'+id); });
                 document.addEventListener('resume',()=>fetch('/event/resumed-'+id+'-'+state));
                 </script>""")
 
@@ -2466,11 +2474,16 @@ class MenuAudit:
                     self.power_sample(prefix + stage)
                     hits = [page for when, page in ticks if when >= loaded + elapsed]
                     report["background"][stage] = {"requests": len(hits), "pages": len(set(hits))}
-                    if control or stage == "before-sleep":
-                        if len(set(hits)) < 25:
-                            raise RuntimeError("Insufficient background activity in " + stage)
-                    elif stage == "settled-sleep" and hits:
-                        raise RuntimeError("Sleeping timers still active: " + str(sorted(set(hits))))
+                    # Chromium can coalesce background timers even in the
+                    # control. Use lifecycle notifications to distinguish a
+                    # frozen page from one that simply missed a timer tick.
+                    if stage == "before-sleep" and len(set(hits)) != 30:
+                        raise RuntimeError("Not all 30 background tasks started")
+                    if control and (frozen or not hits):
+                        raise RuntimeError("Control froze or stopped all background work")
+                    if not control and stage == "settled-sleep":
+                        if hits or sorted(frozen) != sorted(str(i) for i in range(30)):
+                            raise RuntimeError("Expected 30 freezes and no more background work")
 
                 time.sleep(2)
                 if os.getenv("KESTREL_POWER_ONLY") == "true":
