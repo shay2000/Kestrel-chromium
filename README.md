@@ -32,6 +32,8 @@ The app carries over Kestrel's SwiftUI browser, tabs and split view, assistant a
 
 Open **Extensions → Show Extensions** in the macOS menu bar to pin or unpin an extension. Pinned shortcuts appear immediately left of Assistant when toolbar space allows. Pinned shortcuts show Chromium’s live icon and badge when the selected tab’s native button can be aligned. Otherwise Kestrel uses the manifest icon or a puzzle piece. Unpinning removes the shortcut. You can still open the extension directly from the **Extensions** menu.
 
+Change bindings in **Extensions → Extension Keyboard Shortcuts…**. In the address bar, local extension actions support Command-Shift-letter shortcuts that are free of browser and system conflicts. Web pages use Chromium’s own shortcut handling.
+
 CRX3 imports verify RSA/SHA-256 or ECDSA/P-256 signatures and preserve the signed developer extension ID when Chromium loads the extracted package. Conflicting manifest keys, tampered packages and legacy CRX2 files are rejected. ZIP and folder imports have no verified package signature. This verification does not prove Chrome Web Store provenance or broad API compatibility.
 
 The Chromium build keeps its own browser profile. Cookies and history from a WebKit build are not migrated. Saved chats are imported from the older WebKit sandbox only when the current archive is absent; existing or deliberately empty archives are preserved. Other current settings and Keychain stores retain their values.

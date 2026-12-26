@@ -1196,6 +1196,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             if len(Fixture.actions) != start or not self.probe("focused", "Address bar")["focused"]:
                 raise RuntimeError("Old shortcut still active after remap: " + stage)
             popup(ready("A"), shortcut=True, keycode=38, stage="remap-" + stage)
+            run("open", "-a", str(self.app), self.url + "second")
+            self.wait(lambda: ready("B"), "remapped editor target ready")
+            self.probe("fixture-click")
+            self.key(40)
+            start = len(Fixture.actions)
+            self.key(40, "command,shift")
+            time.sleep(1)
+            if len(Fixture.actions) != start:
+                raise RuntimeError("Old shortcut still active in the page editor")
+            popup(ready("B"), shortcut=True, keycode=38, stage="remap-editor-" + stage)
+            self.key(40)
+            self.wait(lambda: self.has_text("Typing preserved"), "remapped editor retained input")
             self.record("MV3 custom shortcut passed", stage=stage)
 
     def test_action_tabs(self, expected):

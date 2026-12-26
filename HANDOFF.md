@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Current work
 
-Replay power_only with a separate 31-page no-sleep control, elapsed offsets and a scrolling profile. Check control-sleep.json and sleep.json alongside the CPU samples. Signed migration tests the live shortcut editor and restart. Address shortcuts now read the selected ordinary Chromium context on key-down. Verify both K and J on a hosted Mac before claiming the remap works. Compare unchanged-row reuse against build 51853831552 with audit_settings, organisation_only and compare_tabs.
+[Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/51877311690) at `e2244b4` passed on macOS 26.7.3 with Xcode 26.6. 714 XCTest cases, five skips, zero failures and 11 Swift Testing cases. Test DMG artifact 17884574554. The [signed fixture](https://github.com/shay2000/Kestrel-chromium/actions/runs/51878473736/artifacts/17885541650) changed Command-Shift-K to Command-Shift-J through Chromium. Checked the old and new bindings with focus in the address field before and after restart. Follow up with the remapped page editor, paired Organisation replay against 51853831552 and fixed-time power samples.
 
 ## Unreleased · first-run bookmark import
 

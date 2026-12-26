@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use Chromium’s current extension shortcut when the address bar has focus. Local Command-Shift-letter actions still yield to browser and system commands.
+- Reuse unchanged sidebar rows when switching tabs.
+
 - Keep Import bookmarks available after restarting a fresh profile until the prompt is used or dismissed on that version.
 
 ## [1.2.4 Preview 1](docs/releases/v1.2.4-chromium-preview.1.md)
