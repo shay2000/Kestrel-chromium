@@ -422,6 +422,29 @@ async function cancelRepost({evaluate,navigate,ax}) {
   console.log('post_reload_escape_no_duplicate_passed');
 }
 
+async function cancelExternal({evaluate,call,ax,navigate}) {
+  await navigate(sites[0]+'/external-link');
+  const position = await evaluate(`(() => {
+    document.body.innerHTML = '<a href="mailto:">Write a draft</a>';
+    window.draft = 'unchanged';
+    const rect = document.querySelector('a').getBoundingClientRect();
+    return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  })()`);
+  const visible = ()=>ax('count','Open Link').count > 0;
+  await evaluate("document.querySelector('a').click();true");
+  await delay(500);
+  assert(!visible(),'Programmatic click should not prompt');
+  for (const type of ['mousePressed','mouseReleased']) {
+    await call('Input.dispatchMouseEvent',{type,...position,button:'left',clickCount:1});
+  }
+  await wait('external link confirmation',visible);
+  ax('native-keycode','53');
+  await wait('external link dismissed',()=>!visible());
+  assert(await evaluate('window.draft==="unchanged"'));
+  assert.equal(requests.get(sites[0]+'/external-link'),1);
+  console.log('external_link_cancel_without_navigation_passed');
+}
+
 async function rendererRecovery({evaluate,ax,openPage}) {
   // Two sites in two tabs. Only the foreground loopback fixture is stopped.
   const url = sites[1]+'/renderer-test';
@@ -622,7 +645,7 @@ async function siteChecks() {
   // Collect independent failures on separate profiles, so e.g. a renderer
   // regression cannot mask a second POST or TLS regression.
   const errors = [];
-  for (const test of [meetingReplay,certificateDenial,cancelRepost,rendererRecovery]) {
+  for (const test of [meetingReplay,certificateDenial,cancelRepost,cancelExternal,rendererRecovery]) {
     try {
       if (test===meetingReplay) await meetingReplay();
       else await launch(fixtureProfile(root).id,test);

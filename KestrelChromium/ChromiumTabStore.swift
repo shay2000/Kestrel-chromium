@@ -1978,10 +1978,16 @@ final class TabStore: ObservableObject {
         }
     }
 
+    static func externalLinkScheme(_ url: URL, userGesture: Bool, isRedirect: Bool) -> String? {
+        guard userGesture, !isRedirect, url.user == nil, url.password == nil,
+              let scheme = url.scheme?.lowercased(),
+              ["mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else { return nil }
+        return scheme
+    }
+
     @discardableResult
     func openExternalNavigation(_ url: URL, userGesture: Bool, isRedirect: Bool) -> Bool {
-        guard userGesture, !isRedirect, let scheme = url.scheme?.lowercased(),
-              ["mailto", "tel", "sms", "facetime", "maps", "itms-apps"].contains(scheme) else { return false }
+        guard Self.externalLinkScheme(url, userGesture: userGesture, isRedirect: isRedirect) != nil else { return false }
         return openExternalURL(url)
     }
 
