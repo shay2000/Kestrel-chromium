@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+Everyday now checks a moved file loses Reveal, verifies its bytes on return and records quarantine presence separately.
+
 [Runner map](docs/roadmap/RUNNERS.md) covers all open milestones. Bulk edits use the current filter, preview every affected item and reject stale selections and stale undo. Run TransferTests and Signed Migration.
 
 Engine candidate uses CEF 156.0.31 with Chromium 156.0.8078.100 from upstream 71fcf77 (20 November 2026). The manifest and two version headers match byte for byte after two patch applications. Recheck packaged startup and Store on this revision.

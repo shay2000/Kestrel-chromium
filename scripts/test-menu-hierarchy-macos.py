@@ -1393,6 +1393,8 @@ class MenuAudit:
                           "completed shelf row", timeout=35)
                 capture("completed", "Reveal")
                 original = verify("/sample.txt", "pause-resume")
+                quarantine = "com.apple.quarantine" in os.listxattr(original)
+                record(self.out, self.events, "download_quarantine", present=quarantine)
                 self.key(53)
                 receiver = self.out / "file-receiver"
                 run(["swiftc", str(Path(__file__).with_name("macos-file-drop.swift")), "-o", str(receiver)], timeout=60)
@@ -1422,6 +1424,22 @@ class MenuAudit:
                 capture_screenshot(self.out / "screens/kestrel-settings-transfer-finder.jpg", quality=88)
                 self.activate()
                 self.key(53)
+                # Move only the byte-verified fixture. Never replace another file.
+                parked = folder / (".kestrel-held-" + uuid.uuid4().hex)
+                os.link(original, parked)
+                original.unlink()
+                try:
+                    helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+                    capture("moved", "File unavailable")
+                    if helper_call(self.helper, self.pid, "count", "Reveal")["count"]:
+                        raise RuntimeError("Missing file still offers Reveal")
+                    self.key(53)
+                finally:
+                    os.link(parked, original)
+                    parked.unlink()
+                if ("com.apple.quarantine" in os.listxattr(original)) != quarantine:
+                    raise RuntimeError("Quarantine state changed during shelf actions")
+                verify("/sample.txt", "returned")
                 run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/cancel.txt"])
                 time.sleep(2)
                 helper_call(self.helper, self.pid, "pointer", "Recent downloads")
