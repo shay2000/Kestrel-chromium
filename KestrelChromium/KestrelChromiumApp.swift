@@ -77,7 +77,6 @@ struct KestrelChromiumApp: CefSwiftApp {
         }
         chat.loadSavedConversations()
         if CommandLine.arguments.contains("--kestrel-desktop-audit") {
-            let domain = Bundle.main.bundleIdentifier ?? "com.shayprasad.Kestrel"
             let data = BrowserProfile.defaults.data(forKey: "kestrel.assistant.conversations.v1")
             let decoded = data.flatMap { try? JSONDecoder().decode([AssistantConversation].self, from: $0) }
             let line = "KESTREL_DESKTOP archive settings=\(settings.assistantConversations.count) chat=\(chat.savedConversations.count) domain=\(decoded?.count ?? -1) bytes=\(data?.count ?? 0) bundle=\(Bundle.main.bundleIdentifier ?? "nil") home=\(NSHomeDirectory()) keys=\(BrowserProfile.defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix("kestrel.") }.count) migrated=\(importedLegacyChats)\n"

@@ -2,6 +2,7 @@ import Foundation
 
 #if canImport(Security)
 import Security
+import LocalAuthentication
 #endif
 
 /// A read-only source of secrets. A secret is looked up by an environment
@@ -217,7 +218,9 @@ struct KeychainSecretStore: SecretProviding, KeychainLookupDiagnosing {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         if !allowInteraction {
-            query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+            let context = LAContext()
+            context.interactionNotAllowed = true
+            query[kSecUseAuthenticationContext as String] = context
         }
         return query
     }

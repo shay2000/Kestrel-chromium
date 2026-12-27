@@ -1,6 +1,7 @@
 import XCTest
 #if canImport(Security)
 import Security
+import LocalAuthentication
 #endif
 @testable import KestrelWebKit
 
@@ -22,7 +23,9 @@ final class CodexAccountProviderTests: XCTestCase {
         XCTAssertEqual(interactions, [true])
         XCTAssertEqual(writes, 0)
         let query = KeychainSecretStore.lookupQuery(account: "fixture", service: "fixture", allowInteraction: false)
-        XCTAssertEqual(query[kSecUseAuthenticationUI as String] as? String, kSecUseAuthenticationUIFail as String)
+        XCTAssertEqual((query[kSecUseAuthenticationContext as String] as? LAContext)?.interactionNotAllowed, true)
+        let explicit = KeychainSecretStore.lookupQuery(account: "fixture", service: "fixture", allowInteraction: true)
+        XCTAssertNil(explicit[kSecUseAuthenticationContext as String])
     }
     #endif
 
