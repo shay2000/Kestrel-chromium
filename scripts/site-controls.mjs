@@ -90,10 +90,10 @@ async function connect(port) {
   return {evaluate,navigate,call,close:()=>ws.close()};
 }
 
-async function launch(profile, test) {
+async function launch(profile, test, extraArgs=[]) {
   const port = 18000 + Math.floor(Math.random()*10000);
   const child = spawn(app+'/Contents/MacOS/'+binary,['--kestrel-profile='+profile,'--kestrel-desktop-audit',
-    '--use-mock-keychain','--use-fake-device-for-media-stream','--remote-debugging-port='+port],{stdio:'ignore'});
+    '--use-mock-keychain','--use-fake-device-for-media-stream',...extraArgs,'--remote-debugging-port='+port],{stdio:'ignore'});
   const exited = once(child,'exit');
   try {
     await wait('startup',async()=>{
@@ -280,10 +280,13 @@ async function localMeeting({evaluate}) {
     video.autoplay = true;
     document.body.append(video);
     const errors = [];
+    const candidates = [];
     try {
       for (const [from,to] of [[sender,receiver],[receiver,sender]]) {
         from.onicecandidate = ({candidate})=>{
-          if (candidate) to.addIceCandidate(candidate).catch(e=>errors.push(e.name));
+          if (!candidate) return;
+          candidates.push(candidate.type);
+          to.addIceCandidate(candidate).catch(e=>errors.push(e.name));
         };
       }
       receiver.ontrack = e => { video.srcObject = e.streams[0]; };
@@ -312,7 +315,7 @@ async function localMeeting({evaluate}) {
             switched:outbound.track!==track && track.readyState==='ended',errors};
         }
       }
-      return {state:receiver.connectionState,errors};
+      return {state:receiver.connectionState,ice:receiver.iceGatheringState,candidates,errors};
     } finally {
       clearInterval(timer);
       stream.getTracks().forEach(track=>track.stop());
@@ -399,7 +402,6 @@ try {
   await externalLinks(primary,other);
   await launch(primary.id,async client=>{
     await pageControls(client);
-    await localMeeting(client);
     await inputAndForm(client);
   });
   for (const [target,control,tokens,controlTokens,index] of [
@@ -464,4 +466,7 @@ try {
   other.verifyBookmark();
   for (const site of sites) other.history(site,true);
   console.log('all_time_and_untouched_profile_passed');
+  // Hosted Macs can lack a usable non-loopback ICE interface. Enable loopback
+  // only for this fixture process with no external signalling or STUN servers.
+  await launch(primary.id,localMeeting,['--allow-loopback-in-peer-connection']);
 } finally {server.close();}

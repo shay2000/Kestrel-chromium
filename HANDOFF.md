@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+[Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. The first WebRTC fixture stayed in new state. Isolate it after privacy and IME with explicit loopback support.
+
 Build 52139322944 caught a missed retry metadata update. Identical interrupted snapshots can now gain direct retry eligibility. Different URLs, late progress and contradictory terminal events stay blocked. Check the replacement build before using a DMG.
 
 Everyday 52139931376 failed at a Linux-only Python xattr call after a verified transfer. Use macOS xattr. CI now reads cef_version_info from the packaged framework and rejects stale cache versions.
