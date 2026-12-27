@@ -2,9 +2,11 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Extension checks · 26 December 2026
+## Extension checks · 27 December 2026
 
-[Full-screen Store and matching Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52023094759) passed at `8cfe7b4`. All four IDs and versions matched. Dark Reader cancellation, retry, disable and removal passed. [Signed, ZIP, bundled, placement and build results](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026). At `a2f4b90`, inspect runs 52043686320 (two-host Dark Reader permission changes) and 52043742667 (signed fixture replay after the menu driver change). Changes so far affect tests and documentation only.
+[Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).
+
+Next test the site access editor and previously loaded tabs. Keep the reference profiles disposable. Only test and documentation files changed. The published preview is unchanged.
 
 ## Runner checks · 26 December 2026
 
