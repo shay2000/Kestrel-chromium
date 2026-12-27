@@ -17,6 +17,13 @@ if __name__ == "__main__":
     name = "Chromium Embedded Framework"
     binary = Path(sys.argv[1]).resolve(strict=True) / "Contents/Frameworks" / (name + ".framework") / name
     engine = ctypes.CDLL(str(binary))
+    # Match the first API call in CefRuntime. Verify the actual bundled library
+    # supports the ABI used to compile the pinned wrapper, including in cached builds.
+    engine.cef_api_hash.argtypes = [ctypes.c_int, ctypes.c_int]
+    engine.cef_api_hash.restype = ctypes.c_char_p
+    if engine.cef_api_hash(14800, 0) != b"c4a25b0e7f0beb51b9f5db9fb75904d11dd856a1":
+        raise SystemExit("Bundled engine does not support the pinned macOS CEF 14800 API")
+    print("macOS CEF 14800 ABI verified", flush=True)
     engine.cef_version_info.argtypes = [ctypes.c_int]
     engine.cef_version_info.restype = ctypes.c_int
     check(json.loads(Path(sys.argv[2]).read_text()), engine.cef_version_info)

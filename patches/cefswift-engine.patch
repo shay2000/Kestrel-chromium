@@ -1,13 +1,13 @@
 diff --git a/CEF_VERSION.json b/CEF_VERSION.json
-index e70a3c6..d72286e 100644
+index e70a3c6..719e3f8 100644
 --- a/CEF_VERSION.json
 +++ b/CEF_VERSION.json
 @@ -1,29 +1,29 @@
  {
 -  "cef": "156.0.14+g4fa4ab5+chromium-156.0.8078.48",
 -  "chromium": "156.0.8078.48",
-+  "cef": "156.0.31+ge603d97+chromium-156.0.8078.100",
-+  "chromium": "156.0.8078.100",
++  "cef": "158.0.7+g8900448+chromium-158.0.8127.108",
++  "chromium": "158.0.8127.108",
    "channel": "stable",
    "platforms": {
      "macosarm64": {
@@ -15,17 +15,17 @@ index e70a3c6..d72286e 100644
 -        "name": "cef_binary_156.0.14+g4fa4ab5+chromium-156.0.8078.48_macosarm64_minimal.tar.bz2",
 -        "sha1": "7359a9d293dd5c480bec3f18b762731b483b0e13",
 -        "size": 134887274
-+        "name": "cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosarm64_minimal.tar.bz2",
-+        "sha1": "7d1d513c779db3829f69a35567f3fd8e641ed5a9",
-+        "size": 134916866
++        "name": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2",
++        "sha1": "065a3f6ef3b792f634a000043e66904435a40b9f",
++        "size": 140860980
        },
        "standard": {
 -        "name": "cef_binary_156.0.14+g4fa4ab5+chromium-156.0.8078.48_macosarm64.tar.bz2",
 -        "sha1": "dd97a0bf9f25686b135858ea809780dfb9b57006",
 -        "size": 312251761
-+        "name": "cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosarm64.tar.bz2",
-+        "sha1": "3e6b33a30672188f09539383715a1df76b742571",
-+        "size": 312244444
++        "name": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64.tar.bz2",
++        "sha1": "2f7c88edad247ca465a96e1521fd48fdeb6ba677",
++        "size": 317346151
        }
      },
      "macosx64": {
@@ -33,60 +33,97 @@ index e70a3c6..d72286e 100644
 -        "name": "cef_binary_156.0.14+g4fa4ab5+chromium-156.0.8078.48_macosx64_minimal.tar.bz2",
 -        "sha1": "bc46c83878741fa2b23486940dacebabb294bf39",
 -        "size": 141687370
-+        "name": "cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosx64_minimal.tar.bz2",
-+        "sha1": "e52c87e35b44b526268f79f5fe63e2519c0ec6a8",
-+        "size": 141698452
++        "name": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosx64_minimal.tar.bz2",
++        "sha1": "7bbdda4e68b311ad5b62aa163b64e3afbfd870c1",
++        "size": 149281486
        },
        "standard": {
 -        "name": "cef_binary_156.0.14+g4fa4ab5+chromium-156.0.8078.48_macosx64.tar.bz2",
 -        "sha1": "7910915baa7865c2dc821d64422d7ea8fed27cff",
 -        "size": 360650608
-+        "name": "cef_binary_156.0.31+ge603d97+chromium-156.0.8078.100_macosx64.tar.bz2",
-+        "sha1": "bdd754b65b3ad9e196beeed0342d4afc7907d85d",
-+        "size": 360753363
++        "name": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosx64.tar.bz2",
++        "sha1": "c8b8ac166f7153d81f0e5c2e8e6030f7b3985fe8",
++        "size": 360268397
        }
      }
 diff --git a/Sources/CCef/include/include/cef_api_versions.h b/Sources/CCef/include/include/cef_api_versions.h
-index c752a3d..7c75778 100644
+index c752a3d..3dbf3f0 100644
 --- a/Sources/CCef/include/include/cef_api_versions.h
 +++ b/Sources/CCef/include/include/cef_api_versions.h
-@@ -330,5 +330,5 @@
+@@ -330,22 +330,32 @@
  #endif
  
 -// Next version last updated October 23, 2026.
-+// Next version last updated November 17, 2026.
++// Added November 05, 2026.
++#define CEF_API_VERSION_15800 15800
++#if defined(OS_WIN)
++#define CEF_API_HASH_15800 "30117326d4dc19db39e31a890ef52c85b8680e76"
++#elif defined(OS_MAC)
++#define CEF_API_HASH_15800 "ef54ab815fa59ca460eb89037ac5fbab8c2f6299"
++#elif defined(OS_LINUX)
++#define CEF_API_HASH_15800 "8897ebe542a667ae7611766e9f5be0d6d3d4d471"
++#endif
++
++// Next version last updated December 03, 2026.
  #define CEF_API_VERSION_999998 999998
  #if defined(OS_WIN)
-@@ -340,5 +340,5 @@
+-#define CEF_API_HASH_999998 "8f211699a44daedd96ae2a89bbf3a8f2abc229f3"
++#define CEF_API_HASH_999998 "30117326d4dc19db39e31a890ef52c85b8680e76"
+ #elif defined(OS_MAC)
+-#define CEF_API_HASH_999998 "e01e9208f887490aa249d57f56761ab9c0c3f7ac"
++#define CEF_API_HASH_999998 "ef54ab815fa59ca460eb89037ac5fbab8c2f6299"
+ #elif defined(OS_LINUX)
+-#define CEF_API_HASH_999998 "6dc09eb2834fe5b61d7d8c42bbb8d8c27a2bb1b6"
++#define CEF_API_HASH_999998 "8897ebe542a667ae7611766e9f5be0d6d3d4d471"
  #endif
  
 -// Experimental version last updated October 23, 2026.
-+// Experimental version last updated November 17, 2026.
++// Experimental version last updated December 03, 2026.
  #define CEF_API_VERSION_999999 999999
  #if defined(OS_WIN)
+-#define CEF_API_HASH_999999 "675a366a0df2e2fc012e078c9abbd7c37423b80e"
++#define CEF_API_HASH_999999 "14400c7a2a1d409ff2c224be448e173545463ee5"
+ #elif defined(OS_MAC)
+-#define CEF_API_HASH_999999 "57391896545d34a4c090c5e2ee5c7a7d902e61a6"
++#define CEF_API_HASH_999999 "00df354079525c0da54661df10277fb6c19e58a3"
+ #elif defined(OS_LINUX)
+-#define CEF_API_HASH_999999 "c90d62adf436038d9633b3bd18225126357b35ac"
++#define CEF_API_HASH_999999 "07f10587c4b38746a5ca0447b8aafd437d9d893c"
+ #endif
+ 
+@@ -354,5 +364,5 @@
+ 
+ // Newest supported CEF version.
+-#define CEF_API_VERSION_LAST CEF_API_VERSION_15600
++#define CEF_API_VERSION_LAST CEF_API_VERSION_15800
+ 
+ #endif  // CEF_INCLUDE_CEF_API_VERSIONS_H_
 diff --git a/Sources/CCef/include/include/cef_version.h b/Sources/CCef/include/include/cef_version.h
-index 246b29a..59d7a93 100644
+index 246b29a..a5eb109 100644
 --- a/Sources/CCef/include/include/cef_version.h
 +++ b/Sources/CCef/include/include/cef_version.h
-@@ -36,10 +36,10 @@
+@@ -36,16 +36,16 @@
  #define CEF_INCLUDE_CEF_VERSION_H_
  
 -#define CEF_VERSION "156.0.14+g4fa4ab5+chromium-156.0.8078.48"
-+#define CEF_VERSION "156.0.31+ge603d97+chromium-156.0.8078.100"
- #define CEF_VERSION_MAJOR 156
+-#define CEF_VERSION_MAJOR 156
++#define CEF_VERSION "158.0.7+g8900448+chromium-158.0.8127.108"
++#define CEF_VERSION_MAJOR 158
  #define CEF_VERSION_MINOR 0
 -#define CEF_VERSION_PATCH 14
 -#define CEF_COMMIT_NUMBER 3659
 -#define CEF_COMMIT_HASH "4fa4ab516dacf6c49fc7e6e70d2b7ebce29fa35f"
-+#define CEF_VERSION_PATCH 31
-+#define CEF_COMMIT_NUMBER 3676
-+#define CEF_COMMIT_HASH "e603d97dd5cb8b0e37d8f1daa2bc5c7eab1aa7a5"
++#define CEF_VERSION_PATCH 7
++#define CEF_COMMIT_NUMBER 3749
++#define CEF_COMMIT_HASH "89004482e7003e635a6178275ac8c294c1512103"
  #define COPYRIGHT_YEAR 2026
  
-@@ -47,5 +47,5 @@
+-#define CHROME_VERSION_MAJOR 156
++#define CHROME_VERSION_MAJOR 158
  #define CHROME_VERSION_MINOR 0
- #define CHROME_VERSION_BUILD 8078
+-#define CHROME_VERSION_BUILD 8078
 -#define CHROME_VERSION_PATCH 48
-+#define CHROME_VERSION_PATCH 100
++#define CHROME_VERSION_BUILD 8127
++#define CHROME_VERSION_PATCH 108
  
  #define CEF_SANDBOX_COMPAT_HASH ""

@@ -68,10 +68,15 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$POLICY" 2>/dev/null; then
   git -C "$CHECKOUT" apply "$POLICY"
 fi
 
-# Distribution and generated headers from CefSwift 71fcf772f5b949bca66a8ededf2cb41d0ae4e0da.
-# No changes to API hashes or the Swift wrapper on this patch line.
+# Distribution and generated headers from CefSwift 04379b3e05483995311b01108c0951d4ed1434ef.
+# CefSwift continues to use the versioned 14800 API. Its macOS hash is unchanged.
 ENGINE="$ROOT/patches/cefswift-engine.patch"
 if ! git -C "$CHECKOUT" apply --reverse --check "$ENGINE" 2>/dev/null; then
+  # Only undo the known previous engine patch on a cached development checkout.
+  PREVIOUS="$ROOT/patches/cefswift-engine-156.patch"
+  if git -C "$CHECKOUT" apply --reverse --check "$PREVIOUS" 2>/dev/null; then
+    git -C "$CHECKOUT" apply --reverse "$PREVIOUS"
+  fi
   git -C "$CHECKOUT" apply --check "$ENGINE"
   git -C "$CHECKOUT" apply "$ENGINE"
 fi
