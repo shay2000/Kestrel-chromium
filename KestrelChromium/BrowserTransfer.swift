@@ -12,6 +12,7 @@ struct BrowserTransfer: Identifiable {
         let title: String?
         let tags: [String]?
         let folders: [String]?
+        let folderOrdinals: [Int]?
     }
 
     private struct BookmarkExport: Encodable {
@@ -25,18 +26,30 @@ struct BrowserTransfer: Identifiable {
         guard items.count <= BrowserBookmarkImporter.maximumBookmarks else {
             throw BrowserBookmarkImporter.ImportError.fileTooLarge
         }
-        let links = items.compactMap { page -> Link? in
+        let links = try items.compactMap { page -> Link? in
             guard page.urlString.utf8.count <= 2048, page.normalizedURLString != nil,
                   let url = URL(string: page.urlString), url.query == nil, url.fragment == nil,
                   !url.path.lowercased().contains("/mcp/") else { return nil }
+            try validatePath(page.folders, ordinals: page.folderOrdinals)
             return Link(url: page.urlString, title: String(page.title.prefix(160)), tags: boundedTags(page.tags),
-                        folders: BrowserBookmark.folderPath(page.folders))
+                        folders: BrowserBookmark.folderPath(page.folders), folderOrdinals: page.folderOrdinals)
         }
         let data = try html ? bookmarkHTML(links) : JSONEncoder().encode(BookmarkExport(bookmarks: links))
         guard data.count <= BrowserBookmarkImporter.maximumFileBytes else {
             throw BrowserBookmarkImporter.ImportError.fileTooLarge
         }
         return (data, items.count - links.count)
+    }
+
+    private static func validatePath(_ folders: [String]?, ordinals: [Int]?) throws {
+        guard (folders?.count ?? 0) <= BrowserBookmark.maximumFolderDepth else {
+            throw BrowserBookmarkImporter.ImportError.folderDepth
+        }
+        guard let ordinals else { return }
+        guard let folders, folders.count == ordinals.count, !folders.isEmpty,
+              folders == BrowserBookmark.folderPath(folders), ordinals.allSatisfy({ $0 >= 0 }) else {
+            throw BrowserBookmarkImporter.ImportError.malformedFile
+        }
     }
 
     private static func bookmarkHTML(_ links: [Link]) throws -> Data {
@@ -56,14 +69,19 @@ struct BrowserTransfer: Identifiable {
 
         """.utf8)
         var path: [String] = []
+        var ordinals: [Int] = []
         for link in links {
             let next = link.folders ?? []
-            let shared = zip(path, next).prefix { $0.0 == $0.1 }.count
+            let nextOrdinals = link.folderOrdinals ?? Array(repeating: 0, count: next.count)
+            let shared = (0..<min(path.count, next.count)).prefix {
+                path[$0] == next[$0] && ordinals[$0] == nextOrdinals[$0]
+            }.count
             for _ in path.dropFirst(shared) { output.append(contentsOf: "</DL><p>\n".utf8) }
             for folder in next.dropFirst(shared) {
                 output.append(contentsOf: "<DT><H3>\(escape(folder))</H3>\n<DL><p>\n".utf8)
             }
             path = next
+            ordinals = nextOrdinals
             output.append(contentsOf: "<DT><A HREF=\"\(escape(link.url))\">\(escape(link.title ?? ""))</A>\n".utf8)
             guard output.count <= BrowserBookmarkImporter.maximumFileBytes else {
                 throw BrowserBookmarkImporter.ImportError.fileTooLarge
@@ -144,9 +162,11 @@ struct BrowserTransfer: Identifiable {
                 } catch {
                     throw BrowserBookmarkImporter.ImportError.malformedFile
                 }
-                result.pages[field] = links.map { link in
+                result.pages[field] = try links.map { link in
                     var page = BrowserBookmark(title: link.title ?? "", urlString: link.url)
                     if field == .bookmarks {
+                        try validatePath(link.folders, ordinals: link.folderOrdinals)
+                        page.folderOrdinals = link.folderOrdinals
                         page.tags = boundedTags(link.tags)
                         page.folders = BrowserBookmark.folderPath(link.folders)
                     }
@@ -171,6 +191,7 @@ struct BrowserTransfer: Identifiable {
                 var page = BrowserBookmark(title: String(item.title.prefix(160)), urlString: item.urlString)
                 page.tags = item.tags
                 page.folders = item.folders
+                page.folderOrdinals = item.folderOrdinals
                 return page
             }
         }

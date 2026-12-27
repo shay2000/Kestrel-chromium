@@ -70,6 +70,100 @@ final class TransferTests: XCTestCase {
         XCTAssertEqual(settings.bookmarks.first?.tags, ["keep"])
     }
 
+    @MainActor
+    func testSameNamedSiblingsRoundTripAndRemoveAllUndoStayInProfile() throws {
+        let names = [UUID().uuidString, UUID().uuidString]
+        let profiles = try names.map { name in try XCTUnwrap(UserDefaults(suiteName: name)) }
+        defer { for (profile, name) in zip(profiles, names) { profile.removePersistentDomain(forName: name) } }
+        let first = AppSettings(defaults: profiles[0])
+        let second = AppSettings(defaults: profiles[1])
+        let html = """
+        <!DOCTYPE NETSCAPE-Bookmark-file-1>
+        <DL><p>
+          <DT><H3>R&amp;D</H3><DL><p>
+            <DT><H3>旅行</H3><DL><p><DT><A HREF="https://example.org/a">A</A></DL>
+            <DT><H3>旅行</H3><DL><p><DT><A HREF="https://example.org/b">B</A>
+            <DT><A HREF="https://example.org/c">C</A></DL>
+          </DL>
+          <DT><H3>Other</H3><DL><p>
+            <DT><H3>旅行</H3><DL><p><DT><A HREF="https://example.org/d">D</A></DL>
+          </DL>
+        </DL>
+        """
+        let imported = try BrowserTransfer.parse(Data(html.utf8), filename: "Bookmarks.htm")
+        XCTAssertEqual(first.importBookmarks(try XCTUnwrap(imported.pages[.bookmarks])), 4)
+        let original = first.bookmarks
+        XCTAssertEqual(original.map(\.title), ["A", "B", "C", "D"])
+        XCTAssertEqual(original.map(\.folderOrdinals), [nil, [0, 1], [0, 1], nil])
+        XCTAssertEqual(original.last?.folders, ["Other", "旅行"])
+        let export = try BrowserTransfer.exportBookmarks(original)
+        let portable = try BrowserTransfer.parse(export.data, filename: "Bookmarks.json")
+        XCTAssertEqual(second.importBookmarks(try XCTUnwrap(portable.pages[.bookmarks])), 4)
+        let reopened = AppSettings(defaults: profiles[1])
+        XCTAssertEqual(reopened.bookmarks.map(\.folderOrdinals), original.map(\.folderOrdinals))
+        for _ in 0..<2 {
+            let output = try BrowserTransfer.exportBookmarks(reopened.bookmarks, html: true)
+            let text = String(decoding: output.data, as: UTF8.self)
+            XCTAssertEqual(text.components(separatedBy: "<H3>旅行</H3>").count - 1, 3)
+            let source = try BrowserTransfer.parse(output.data, filename: "bookmarks.html")
+            let pages = try XCTUnwrap(source.pages[.bookmarks])
+            XCTAssertEqual(pages.map(\.folders), original.map(\.folders))
+            XCTAssertEqual(pages.map(\.folderOrdinals), original.map(\.folderOrdinals))
+            XCTAssertEqual(pages.map(\.title), original.map(\.title))
+            XCTAssertEqual(reopened.importBookmarks(pages), 0)
+        }
+        let firstUndo = try XCTUnwrap(first.changeBookmarks(first.bookmarks, change: .remove))
+        let secondUndo = try XCTUnwrap(reopened.changeBookmarks(reopened.bookmarks, change: .remove))
+        XCTAssertTrue(first.bookmarks.isEmpty && reopened.bookmarks.isEmpty)
+        XCTAssertFalse(reopened.undoBookmarkChange(firstUndo))
+        XCTAssertFalse(first.undoBookmarkChange(secondUndo))
+        XCTAssertTrue(first.undoBookmarkChange(firstUndo))
+        XCTAssertEqual(first.bookmarks, original)
+        XCTAssertTrue(reopened.bookmarks.isEmpty)
+        XCTAssertTrue(reopened.undoBookmarkChange(secondUndo))
+        let removeAgain = try XCTUnwrap(first.changeBookmarks(first.bookmarks, change: .remove))
+        XCTAssertFalse(first.undoBookmarkChange(firstUndo))
+        XCTAssertTrue(first.undoBookmarkChange(removeAgain))
+    }
+
+    func testHTMLImportIgnoresCommentedLinksAndQuotedAttributeLookalikes() throws {
+        let markup = """
+        <!-- <A HREF="https://example.org/comment">Comment</A> -->
+        <A TITLE="Draft href='https://example.org/draft' >" HREF="https://example.org/real"
+           DESCRIPTION="a > b">Real &amp; &#x41;</A>
+        """
+        let parsed = try BrowserTransfer.parse(Data(markup.utf8), filename: "test.html")
+        XCTAssertEqual(parsed.pages[.bookmarks]?.map(\.urlString), ["https://example.org/real"])
+        XCTAssertEqual(parsed.pages[.bookmarks]?.first?.title, "Real & A")
+    }
+
+    func testDeepTreesFailBeforeReturningPartialImports() throws {
+        let depth = BrowserBookmark.maximumFolderDepth + 1
+        let nested = String(repeating: "<H3>X</H3><DL>", count: depth)
+        let link = #"<A HREF="https://example.org/a">A</A>"#
+        let html = link + nested + link + String(repeating: "</DL>", count: depth)
+        let portable: [String: Any] = ["kestrelLinks": 1, "bookmarks": [
+            ["url": "https://example.org/a", "folders": Array(repeating: "X", count: depth)]
+        ]]
+        var node: [String: Any] = ["type": "url", "url": "https://example.org/a"]
+        for _ in 0..<depth { node = ["type": "folder", "name": "X", "children": [node]] }
+        let chrome = ["roots": ["other": ["children": [node]]]]
+        let cases = [(Data(html.utf8), "test.htm"),
+                     (try JSONSerialization.data(withJSONObject: portable), "test.json"),
+                     (try JSONSerialization.data(withJSONObject: chrome), "Bookmarks")]
+        for (data, name) in cases {
+            XCTAssertThrowsError(try BrowserTransfer.parse(data, filename: name)) { error in
+                XCTAssertEqual(error as? BrowserBookmarkImporter.ImportError, .folderDepth)
+            }
+        }
+        for invalid in ["[]", "[-1]", "[0,1]"] {
+            let input = """
+            {"kestrelLinks":1,"bookmarks":[{"url":"https://example.org/a","folders":["X"],"folderOrdinals":\(invalid)}]}
+            """
+            XCTAssertThrowsError(try BrowserTransfer.parse(Data(input.utf8), filename: "bad.json"))
+        }
+    }
+
     func testLocalBookmarkExportRoundTrip() throws {
         var page = BrowserBookmark(title: "Station", urlString: "https://example.org/route", faviconURL: "https://example.org/private")
         page.tags = ["Rail", "Maps"]
