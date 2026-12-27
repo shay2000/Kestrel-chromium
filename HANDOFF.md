@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Runner batch in progress
 
-Track the named desktop runs on main, package checks and the specific-site editor test. Keep narrow layouts paused. No release publication.
+Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
 
 ## Extension checks · 27 December 2026
 

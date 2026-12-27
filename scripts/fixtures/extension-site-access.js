@@ -2,7 +2,6 @@
 // No calls from a web page, no grants outside this extension's declared hosts.
 async stage => {
     const extensionId = "eimadpbcbfnmbkopoojfekhnkhdbieeh";
-    const host = "http://localhost/*";
     if (location.protocol !== "chrome:" || location.hostname !== "extensions")
         throw Error("Expected the extensions manager");
     const api = chrome.developerPrivate;
@@ -15,13 +14,9 @@ async stage => {
     if (stage === "withhold") {
         if (before !== "ON_ALL_SITES") throw Error("Unexpected initial access " + before);
         await api.updateExtensionConfiguration({extensionId, hostAccess:"ON_CLICK"});
-    } else if (stage === "grant") {
-        await api.addHostPermission(extensionId, host);
-    } else if (stage === "revoke") {
-        await api.removeHostPermission(extensionId, host);
     } else if (stage === "restore") {
         await api.updateExtensionConfiguration({extensionId, hostAccess:"ON_ALL_SITES"});
-    } else if (stage !== "restart") {
+    } else if (!["cancel","grant","restart","cancelEdit","edit","revoke"].includes(stage)) {
         throw Error("Unknown stage");
     }
     return await access();

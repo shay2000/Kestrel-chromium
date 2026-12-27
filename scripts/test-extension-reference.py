@@ -208,12 +208,43 @@ def access_editor(context, extension_id):
     page.close()
 
 
-def dark_reader_access(context):
+def edit_site(manager, stage):
+    editor = manager.locator("extensions-runtime-host-permissions")
+    if stage in ("cancel", "grant"):
+        editor.locator("select:visible").select_option("ON_SPECIFIC_SITES")
+    else:
+        editor.locator("#hosts .site").first.wait_for()
+        action = "remove" if stage == "revoke" else "edit"
+        if editor.locator(".open-edit-host").is_visible():
+            editor.locator(".open-edit-host").click()
+            editor.locator("#action-menu-" + action).click()
+        else:
+            editor.locator("." + action + "-host").click()
+    if stage == "revoke":
+        return
+    dialog = editor.locator("extensions-runtime-hosts-dialog")
+    field = dialog.locator("input")
+    if stage == "cancel":
+        field.fill("bad host")
+        assert dialog.locator("#submit").is_disabled()
+    field.fill("http://127.0.0.1" if stage in ("edit", "cancelEdit") else "http://localhost")
+    dialog.locator(".cancel-button" if stage in ("cancel", "cancelEdit") else "#submit").click()
+    dialog.wait_for(state="detached")
+
+
+def dark_reader_access(context, extension_id):
     probe = (ROOT / "fixtures/extension-site-access.js").read_text()
-    for stage, expected in (("withhold", "ON_CLICK"), ("grant", "ON_SPECIFIC_SITES"),
+    for stage, expected in (("withhold", "ON_CLICK"), ("cancel", "ON_CLICK"),
+                            ("grant", "ON_SPECIFIC_SITES"), ("cancelEdit", "ON_SPECIFIC_SITES"),
+                            ("edit", "ON_SPECIFIC_SITES"),
                             ("revoke", "ON_CLICK"), ("restore", "ON_ALL_SITES")):
         manager = context.new_page()
-        manager.goto("chrome://extensions/")
+        manager.goto("chrome://extensions/?id=" + extension_id)
+        if stage not in ("withhold", "restore"):
+            edit_site(manager, stage)
+            manager.wait_for_function("""async ([id,mode]) => (await chrome.developerPrivate
+                .getExtensionInfo(id)).permissions.runtimeHostPermissions.hostAccess === mode""",
+                arg=[extension_id, expected])
         mode = manager.evaluate(probe, stage)
         print("Access", stage, mode)
         assert mode == expected
@@ -225,7 +256,8 @@ def dark_reader_access(context):
             assert page.title() == "Local extension network test"
             injected = page.locator("style.darkreader,meta[name=darkreader]").count() > 0
             print("Injection", host, injected)
-            assert injected == (stage == "restore" or (stage == "grant" and host == "localhost"))
+            selected_host = "127.0.0.1" if stage == "edit" else "localhost"
+            assert injected == (stage == "restore" or (expected == "ON_SPECIFIC_SITES" and host == selected_host))
             page.close()
 
 
@@ -262,7 +294,7 @@ def store_item(engine, evidence, temp):
         print("PASS popup context", name)
         if name == "dark-reader":
             access_editor(context, entry["id"])
-            dark_reader_access(context)
+            dark_reader_access(context, entry["id"])
 
 
 def store(root):
@@ -276,7 +308,7 @@ def store(root):
             child = subprocess.Popen([sys.executable, "-u", __file__, "--item", str(evidence), directory],
                                      start_new_session=True)
             try:
-                if child.wait(timeout=140 if evidence.name == "dark-reader-installed.json" else 65):
+                if child.wait(timeout=180 if evidence.name == "dark-reader-installed.json" else 65):
                     failed.append(evidence.name)
             except subprocess.TimeoutExpired:
                 print("Timed out", evidence.name)

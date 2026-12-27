@@ -354,18 +354,85 @@ struct ChromeWebStoreAcceptance {
         }
     }
 
+    static func siteDialog(_ manager: [String:Any], stage: String) async throws {
+        guard let pid = testedPID, let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"]
+        else { throw StoreProbeError(message:"Site editor requires the native driver") }
+        let controls = try String(contentsOfFile:"scripts/fixtures/extension-site-controls.js",encoding:.utf8)
+        func read(_ action: String) async throws -> Any {
+            try await evaluate(manager,"(" + controls + ")('" + action + "')")
+        }
+        func click(_ action: String) async throws {
+            for _ in 0..<20 {
+                await pause(0.25)
+                guard let point = try await read(action) as? [String:Any],
+                      let x = point["x"] as? Double, let y = point["y"] as? Double else { continue }
+                if action == "select" && point["mode"] as? String != "ON_CLICK" {
+                    throw StoreProbeError(message:"Unexpected initial site mode")
+                }
+                try await nativePageClick(manager,x:x,y:y)
+                await pause(0.5)
+                return
+            }
+            throw StoreProbeError(message:"No visible site control " + action + " at " + stage)
+        }
+        if stage == "cancel" || stage == "grant" {
+            try await click("select")
+            for key in ["125","36"] {
+                try command(driver,[String(pid),"native-keycode",key])
+                await pause(0.3)
+            }
+        } else {
+            await pause(1)
+            let removing = stage == "revoke"
+            if try await read("usesMenu") as? Bool == true {
+                try await click("more")
+                try await click(removing ? "menuRemove" : "menuEdit")
+            } else {
+                try await click(removing ? "remove" : "edit")
+            }
+        }
+        if stage != "revoke" {
+            try await click("input")
+            func fill(_ text: String) async throws {
+                try command(driver,[String(pid),"native-key","a","command"])
+                _ = try await cdp(manager,"Input.insertText",["text":text])
+                await pause(0.5)
+            }
+            if stage == "cancel" {
+                try await fill("bad host")
+                guard try await read("invalid") as? Bool == true else {
+                    throw StoreProbeError(message:"Malformed host was not rejected")
+                }
+                try capture("site-invalid")
+            }
+            try await fill(stage == "edit" || stage == "cancelEdit" ? "http://127.0.0.1" : "http://localhost")
+            try capture("site-dialog-" + stage)
+            try await click(stage == "cancel" || stage == "cancelEdit" ? "cancel" : "submit")
+        }
+        await pause(1)
+        guard try await read("closed") as? Bool == true else {
+            throw StoreProbeError(message:"Site dialog remained open at " + stage)
+        }
+        try capture("site-result-" + stage)
+        record("site_dialog",["stage":stage])
+    }
+
     static func checkDarkReaderAccess() async throws {
         guard auditStoreLifecycle else { return }
         let probe = try String(contentsOfFile:"scripts/fixtures/extension-site-access.js",encoding:.utf8)
-        for (stage, expected) in [("withhold","ON_CLICK"), ("grant","ON_SPECIFIC_SITES"),
-                                  ("restart","ON_SPECIFIC_SITES"), ("revoke","ON_CLICK"),
+        for (stage, expected) in [("withhold","ON_CLICK"), ("cancel","ON_CLICK"), ("grant","ON_SPECIFIC_SITES"),
+                                  ("restart","ON_SPECIFIC_SITES"), ("cancelEdit","ON_SPECIFIC_SITES"),
+                                  ("edit","ON_SPECIFIC_SITES"), ("revoke","ON_CLICK"),
                                   ("restore","ON_ALL_SITES")] {
             if stage == "restart" { try await restartStoreWindow() }
             let manager = try await open("http://localhost:18743/index.html?permissions=" + stage)
-            _ = try await cdp(manager,"Page.navigate",["url":"chrome://extensions/"])
+            _ = try await cdp(manager,"Page.navigate",["url":"chrome://extensions/?id=" + items[1].id])
             for _ in 0..<30 {
                 if (try? await evaluate(manager,"location.protocol==='chrome:' && !!chrome.developerPrivate")) as? Bool == true { break }
                 await pause(0.25)
+            }
+            if ["cancel","grant","cancelEdit","edit","revoke"].contains(stage) {
+                try await siteDialog(manager,stage:stage)
             }
             let result = try await cdp(manager,"Runtime.evaluate",[
                 "expression":"(" + probe + ")('" + stage + "')", "userGesture":true,
@@ -384,7 +451,8 @@ struct ChromeWebStoreAcceptance {
                 document.title === 'Local extension network test' &&
                 !!document.querySelector('style.darkreader,meta[name=darkreader]')
                 """
-                let allowed = stage == "restore" || (expected == "ON_SPECIFIC_SITES" && host == "localhost")
+                let selectedHost = stage == "edit" ? "127.0.0.1" : "localhost"
+                let allowed = stage == "restore" || (expected == "ON_SPECIFIC_SITES" && host == selectedHost)
                 let loaded = try await evaluate(page, "location.href === '\(url)' && document.readyState === 'complete' && document.title === 'Local extension network test'")
                 let injected = try await evaluate(page,check) as? Bool
                 record("dark_reader_access",["host":host,"stage":stage,"mode":expected,"injected":injected ?? false])
