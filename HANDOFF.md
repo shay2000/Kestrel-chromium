@@ -7,10 +7,17 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 [Runner map](docs/roadmap/RUNNERS.md) covers the open milestones, replay inputs and boundaries. No tag or production release. All 72 Python tests passed.
 
 - CEF 156.0.31 and Chromium 156.0.8078.100 were read from the packaged framework. The upstream 71fcf77 manifest and two version headers matched after two patch applications. [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52141397252) verified missing-file actions, quarantine metadata and five matching hashes after relaunch. A native test then required preserving direct retry metadata for identical interrupted transfers. [Build de10be2](https://github.com/shay2000/Kestrel-chromium/actions/runs/52141937424) passed 719 XCTest cases with five skipped and zero failures plus 11 Swift Testing cases. [DMG checksum and disk verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/52144677958) passed.
-- [Store evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140946678/artifacts/17990350198) shows a recommended USER_POLICY control, Translate DISABLED under ExtensionInstallBlocklist and ENABLED after removal. Check this exact transition going forward. Use Chromium Settings because chrome://policy stayed on the fixture. No mandatory MDM claim.
+- [Store evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140946678/artifacts/17990350198) shows a recommended USER_POLICY control, Translate DISABLED under ExtensionInstallBlocklist and ENABLED after removal. [Strict rerun](https://github.com/shay2000/Kestrel-chromium/actions/runs/52144101776) confirmed both states, Store restart and reference checks. Use Chromium Settings because chrome://policy stayed on the fixture. No mandatory MDM claim.
 - [Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. Workspace dots passed.
-- [Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed cold, warm and paired links, one request per link, profile history, popup blocking, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. Run 52144010351 passed composition, UTF-8 POST, redirect and reload with one submission. Two host candidates were gathered but the WebRTC peers stayed disconnected. Retest with direct candidates only on a fresh, isolated profile.
+- [Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed cold, warm and paired links, one request per link, profile history, popup blocking, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. [Revised replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52145083261) passed composition, UTF-8 POST, redirect and reload with one submission. It decoded ten VP8 frames with track replacement and zero errors. The default WebRTC test gathered two host candidates without connecting. The passing fixture queues early candidates and disables mDNS only for a fresh runner profile. Default discovery, real devices and DRM remain unverified. The run used recent history only.
 - Settings → Manage bookmarks now offers HTML and JSON export, folder search and confirmed bulk removal or move with one undo. Imported populated paths are capped at 16 names of 80 Unicode scalars. JSON retains tags. Global URL deduplication remains. Empty folders and same-name sibling identities remain open.
+
+### Next hosted work
+
+1. Port the CEF patches to the current stable engine on an isolated candidate. Compare the packaged ABI, Incognito lifecycle and extension tests before promotion. The same-major patch does not establish security currency.
+2. Exercise interrupted large transfers across process restart, file drops into pages, Save Page and PDF search/print. Compare original bytes, range requests and quarantine. Keep fixtures local.
+3. Extend the navigation replay to explicit POST resubmission, renderer recovery, certificate errors and external-handler cancellation. Repeat edits and export in two clean profiles with matching folder names, including undo after removal of every bookmark.
+4. Keep the previously deferred narrow/laptop and combined agent cases separate. Check [the map](docs/roadmap/RUNNERS.md) for external dependencies.
 
 ## Runner batch · 27 December 2026
 
@@ -28,7 +35,7 @@ The broad sweep below ran before the focus fix, at `33ebda6` and `9be06f8`.
 - [Privacy](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130082954), [packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130085606), [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/52132453239) and [published 1.2.3 → 1.2.4 rehearsal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130132974) passed. No publishing step ran.
 - [Power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130077688/artifacts/17986062213) confirmed 30 freezes and same-heap resume. At 95 seconds tree CPU measured 4.05% asleep and 9.97% awake with zero and 145 background requests. Battery duration remains unmeasured.
 
-Next check managed extension policies on disposable profiles. Keep narrow layouts paused. Vendor sign-in and physical battery testing remain separate.
+Recommended policy replay is covered above. Keep narrow layouts paused. Vendor sign-in and physical battery testing remain separate.
 
 ## Runner checks · 26 December 2026
 
