@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Runner batch in progress
+
+Track the named desktop runs on main, package checks and the specific-site editor test. Keep narrow layouts paused. No release publication.
+
 ## Extension checks · 27 December 2026
 
 [Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).

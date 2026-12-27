@@ -1,5 +1,7 @@
 name: macOS desktop diagnostics
 
+run-name: macOS · ${{ inputs.cookie_banners && 'Consent' || inputs.adblock_sites && 'Blocking' || inputs.extension_matrix && 'Store' || inputs.workbuddy_desktop && 'Companion' || inputs.audit_clients && 'Clients' || inputs.signed_import && 'Signed' || inputs.migration_only && 'Migration' || inputs.audit_interactions && 'Motion' || inputs.power_only && 'Power' || inputs.everyday_only && 'Everyday' || inputs.shelf_only && 'Shelf' || inputs.panels_only && 'Panels' || inputs.organisation_only && 'Organisation' || inputs.media_only && 'Media' || inputs.windows_only && 'Windows' || inputs.reading_only && 'Reading' || inputs.audit_settings && 'Settings' || inputs.audit_full_menus && 'Menus' || inputs.compare_ardia && 'Benchmark' || 'Desktop' }}
+
 on:
   pull_request:
   workflow_dispatch:
@@ -106,7 +108,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kestrel-desktop-${{ inputs.cookie_banners && 'cookies-' || '' }}${{ inputs.adblock_sites && 'sites-' || '' }}${{ inputs.signed_import && 'signed-' || '' }}${{ inputs.extension_matrix && 'extensions-' || '' }}${{ inputs.workbuddy_desktop && 'workbuddy-' || '' }}${{ inputs.power_only && 'power-' || inputs.everyday_only && 'everyday-' || inputs.audit_settings && 'settings-' || '' }}${{ (inputs.compare_ardia || inputs.audit_interactions || inputs.audit_settings || inputs.extension_matrix || inputs.cookie_banners || inputs.adblock_sites) && github.sha || github.ref }}
+  group: kestrel-desktop-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
