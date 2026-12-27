@@ -19,6 +19,17 @@ const requests = new Map();
 const server = createServer((req, res) => {
   const url = 'http://'+req.headers.host+req.url;
   requests.set(url,(requests.get(url)||0)+1);
+  if (req.url==='/submit' && req.method==='POST') {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data',chunk=>{body+=chunk;});
+    req.on('end',()=>{
+      const valid = new URLSearchParams(body).get('draft')==='東京';
+      res.writeHead(valid?303:400,valid?{Location:'/receipt'}:{});
+      res.end();
+    });
+    return;
+  }
   if (req.url==='/resource') {
     const site = 'http://'+req.headers.host;
     hits.set(site,(hits.get(site)||0)+1);
@@ -248,6 +259,88 @@ async function externalLinks(profile, control) {
   console.log('cold_warm_batched_links_and_profile_routing_passed');
 }
 
+// No microphone, camera, network signalling service or external ICE server.
+// Require decoded moving frames at the remote end, not only codec advertising.
+async function localMeeting({evaluate}) {
+  const result = await evaluate(`(async()=>{
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const paint = canvas.getContext('2d');
+    let frame = 0;
+    const timer = setInterval(()=>{
+      paint.fillStyle = ++frame%2 ? '#bc064a' : '#0568cd';
+      paint.fillRect(0,0,320,180);
+    },75);
+    const stream = canvas.captureStream(12);
+    const sender = new RTCPeerConnection({iceServers:[]});
+    const receiver = new RTCPeerConnection({iceServers:[]});
+    const video = document.createElement('video');
+    video.muted = true;
+    video.autoplay = true;
+    document.body.append(video);
+    const errors = [];
+    try {
+      for (const [from,to] of [[sender,receiver],[receiver,sender]]) {
+        from.onicecandidate = ({candidate})=>{
+          if (candidate) to.addIceCandidate(candidate).catch(e=>errors.push(e.name));
+        };
+      }
+      receiver.ontrack = e => { video.srcObject = e.streams[0]; };
+      const track = stream.getVideoTracks()[0];
+      const outbound = sender.addTrack(track,stream);
+      const offer = await sender.createOffer();
+      await sender.setLocalDescription(offer);
+      await receiver.setRemoteDescription(offer);
+      const answer = await receiver.createAnswer();
+      await receiver.setLocalDescription(answer);
+      await sender.setRemoteDescription(answer);
+      let initial = null;
+      for (let i=0;i<60;i++) {
+        await new Promise(resolve=>setTimeout(resolve,100));
+        const stats = await receiver.getStats();
+        const inbound = [...stats.values()].find(r=>r.type==='inbound-rtp' && r.kind==='video');
+        if (!(inbound?.framesDecoded >= 3 && video.videoWidth===320)) continue;
+        if (initial===null) {
+          initial = inbound.framesDecoded;
+          const replacement = track.clone();
+          stream.addTrack(replacement);
+          await outbound.replaceTrack(replacement);
+          track.stop();
+        } else if (inbound.framesDecoded >= initial+6) {
+          return {codec:stats.get(inbound.codecId)?.mimeType,decoded:inbound.framesDecoded,
+            switched:outbound.track!==track && track.readyState==='ended',errors};
+        }
+      }
+      return {state:receiver.connectionState,errors};
+    } finally {
+      clearInterval(timer);
+      stream.getTracks().forEach(track=>track.stop());
+      sender.close();
+      receiver.close();
+      video.srcObject = null;
+      video.remove();
+    }
+  })()`);
+  console.log('loopback_call',JSON.stringify(result));
+  assert(result.decoded>=9 && result.switched && result.errors.length===0);
+}
+
+async function inputAndForm({call,evaluate}) {
+  await evaluate(`document.body.innerHTML = '<form method="post" action="/submit"><input name="draft"></form>';
+    document.querySelector('input').focus(); true`);
+  await call('Input.imeSetComposition',{text:'とう',selectionStart:2,selectionEnd:2});
+  assert(await evaluate("document.querySelector('input').value==='とう'"));
+  await call('Input.insertText',{text:'東京'});
+  assert(await evaluate("document.querySelector('input').value==='東京'"));
+  await evaluate("document.querySelector('form').requestSubmit();true");
+  await wait('POST redirect',()=>evaluate("location.pathname==='/receipt' && document.readyState==='complete'").catch(()=>false));
+  await call('Page.reload',{ignoreCache:true});
+  await wait('receipt reload',()=>requests.get(sites[0]+'/receipt')===2);
+  assert.equal(requests.get(sites[0]+'/submit'),1);
+  console.log('ime_commit_and_post_redirect_reload_passed');
+}
+
 async function pageControls({evaluate,call}) {
   const popup = await evaluate("window.open('/unrequested')===null");
   await delay(500);
@@ -304,7 +397,11 @@ try {
   }
   console.log('two_profile_seed_passed');
   await externalLinks(primary,other);
-  await launch(primary.id,pageControls);
+  await launch(primary.id,async client=>{
+    await pageControls(client);
+    await localMeeting(client);
+    await inputAndForm(client);
+  });
   for (const [target,control,tokens,controlTokens,index] of [
     [primary,other,primaryData,otherData,0],
     [other,primary,otherData,primaryData,1],
