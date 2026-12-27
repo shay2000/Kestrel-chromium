@@ -51,7 +51,12 @@ final class DownloadShelfTests: XCTestCase {
         transfer.isCanceled = true
         shelf.update(transfer, tab: tab)
         XCTAssertFalse(try XCTUnwrap(shelf.entries.first).canRestart)
+        var different = transfer
+        different.url = URL(string: "https://example.org/unrelated")
+        shelf.update(different, tab: tab, direct: true)
+        XCTAssertFalse(try XCTUnwrap(shelf.entries.first).canRestart)
         shelf.update(transfer, tab: tab, direct: true)
+        shelf.update(transfer, tab: tab)
         XCTAssertTrue(try XCTUnwrap(shelf.entries.first).canRestart)
         shelf.removeInterrupted(try XCTUnwrap(shelf.entries.first).id)
         XCTAssertTrue(shelf.entries.isEmpty)

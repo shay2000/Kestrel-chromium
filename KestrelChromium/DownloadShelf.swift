@@ -95,7 +95,11 @@ final class DownloadShelf: ObservableObject {
         var next = entries
         if let index = next.firstIndex(where: { $0.id == row.id }) {
             // Keep the first terminal result even if cancellation races completion.
-            guard next[index].active else { return }
+            if !next[index].active {
+                // A repeated interruption can establish direct-link retry eligibility.
+                // Never attach that permission to a different transfer snapshot.
+                guard row.canRestart, !next[index].direct, next[index].transfer == transfer else { return }
+            }
             next[index] = row
         } else {
             next.insert(row, at: 0)
