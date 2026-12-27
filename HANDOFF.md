@@ -2,23 +2,23 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Runner batch in progress
+## Runner batch · 27 December 2026
 
-Clients run 52130090880 crashed reading NSApp before startup. Verify focus fix `a6d40bf` in 52134456566 and 52134459712. New scroll run 52134498716 replaces the Guardian with public pages. Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
+[Client diagnostics](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130090880) exposed a nil NSApp before startup. Focus queries now return no active owner if AppKit is absent. The [isolated regression, 58 selected tests and client acceptance](https://github.com/shay2000/Kestrel-chromium/actions/runs/52134456566) passed at `a6d40bf`. [Fresh build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52134459712) passed on the macOS 26 runner with Xcode 26.6, 716 XCTest cases, five skips and zero failures plus 11 Swift Testing cases. [DMG checksum and disk validation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52138195963) passed. All 71 local Python tests passed. Later changes affect tests and documentation. No release published.
 
-- [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130023441) passed with 715 XCTest cases, five skipped and zero failures, plus 11 Swift Testing cases. All 71 local Python tests passed.
-- [Signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130026399), [Chromium reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130035023) and [consent](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130032126) passed. [Blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130029055) returned HTTP 200 on six pages in each mode. Guardian homepage scrolling remains unverified behind legal terms. The Verge had two broken images only with filtering off.
+[Full-screen scrolling](https://github.com/shay2000/Kestrel-chromium/actions/runs/52134498716) passed on eight sites in both directions and both filtering modes at `f11b557`. Guardian is out of the suite. [Site results and replay](docs/roadmap/133-137.md#c-actions-updates-and-filtering).
+
+The broad sweep below ran before the focus fix, at `33ebda6` and `9be06f8`.
+
+- [Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130265243) passed all four popups and [16 host observations](docs/roadmap/133-137.md#site-access--27-december-2026). The native dialog rejected a malformed site. Add, edit, cancellation, restart and removal passed. Both [Motion action files](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130093749/artifacts/17985798429) passed.
+- [Settings](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130311525) passed eight upgrade stages. [Paired tab runs](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130340320) verified two page loads per launch. [Timing details](OPTIMISATION_LOG.md#hosted-regression-checks--27-december-2026).
+- [Signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130026399), [Chromium reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130035023) and [consent](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130032126) passed.
 - [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130061942), [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130064657) and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130088015) passed.
-
 - [Shelf and full-screen UI](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130067159), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130069666), [Reading](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130072376), [panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130080228) and [organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130075100) passed. [WorkBuddy](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130314538) reached sign-in only.
 - [Privacy](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130082954), [packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130085606), [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/52132453239) and [published 1.2.3 → 1.2.4 rehearsal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130132974) passed. No publishing step ran.
 - [Power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130077688/artifacts/17986062213) confirmed 30 freezes and same-heap resume. At 95 seconds tree CPU measured 4.05% asleep and 9.97% awake with zero and 145 background requests. Battery duration remains unmeasured.
 
-## Extension checks · 27 December 2026
-
-[Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).
-
-[Full-screen editor and foreground return](https://github.com/shay2000/Kestrel-chromium/actions/runs/52094971014) passed at `75edba3` with all four Store popups. Dark Reader styles on existing tabs changed only after reload in both Kestrel and Chromium. The native dropdown and effective permission agreed before reload. All 71 local tests passed. Next exercise the specific-site dialog on disposable profiles. Only tests and documentation changed. The published preview is unchanged.
+Next check managed extension policies on disposable profiles. Keep narrow layouts paused. Vendor sign-in and physical battery testing remain separate.
 
 ## Runner checks · 26 December 2026
 
