@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Extension checks · 26 December 2026
 
-[Full-screen Store and matching Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52023094759) passed at `8cfe7b4`. All four IDs and versions matched. Dark Reader cancellation, retry, disable and removal passed. [Signed, ZIP, bundled, placement and build results](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026). Next check Dark Reader host permissions on two loopback hosts. Changes so far affect tests and documentation only.
+[Full-screen Store and matching Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52023094759) passed at `8cfe7b4`. All four IDs and versions matched. Dark Reader cancellation, retry, disable and removal passed. [Signed, ZIP, bundled, placement and build results](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026). At `a2f4b90`, inspect runs 52043686320 (two-host Dark Reader permission changes) and 52043742667 (signed fixture replay after the menu driver change). Changes so far affect tests and documentation only.
 
 ## Runner checks · 26 December 2026
 
