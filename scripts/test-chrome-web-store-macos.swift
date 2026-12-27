@@ -108,6 +108,7 @@ struct ChromeWebStoreAcceptance {
                 try await checkAccessEditor()
                 try await checkDarkReaderAccess()
                 try await checkDarkReaderLifecycle()
+                try await checkPlatformPolicy()
             }
             await pause(15)
             guard !collectCrashReports() else { throw StoreProbeError(message: "A tested Kestrel process crashed during quit/restart") }
@@ -525,6 +526,71 @@ struct ChromeWebStoreAcceptance {
             try capture("dark-reader-after-" + stage + "-restart")
         }
         try await verifyFiltering(stage:"after-removal")
+    }
+
+    // Ordinary defaults exercise recommended policy only. Mandatory policy needs MDM.
+    static func checkPlatformPolicy() async throws {
+        guard expanded, ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted" else { return }
+        let domain = "com.shayprasad.Kestrel.policy"
+        let defaults = "/usr/bin/defaults"
+        let id = items[0].id
+        guard !FileManager.default.fileExists(atPath: NSHomeDirectory() + "/Library/Preferences/" + domain + ".plist") else {
+            throw StoreProbeError(message: "Policy fixture requires a fresh preferences domain")
+        }
+        var keys: [String] = []
+        defer { for key in keys { try? command(defaults, ["delete", domain, key]) } }
+        for (key, type, value) in [("ShowHomeButton", "-bool", "true"), ("ExtensionInstallBlocklist", "-array", id)] {
+            try command(defaults, ["write", domain, key, type, value])
+            keys.append(key)
+        }
+        for stage in ["seeded", "cleared"] {
+            if stage == "cleared" {
+                for key in keys { try command(defaults, ["delete", domain, key]) }
+                keys.removeAll()
+            }
+            try await restartStoreWindow()
+            let page = try await open("http://localhost:18743/index.html?policy=" + stage)
+            _ = try await cdp(page, "Page.navigate", ["url":"chrome://policy/"])
+            let expression = """
+            (() => {
+              const tables = document.querySelector('policy-app')?.shadowRoot.querySelectorAll('policy-table');
+              if (!tables?.length) return null;
+              return [...tables].flatMap(t => [...t.shadowRoot.querySelectorAll('policy-row')])
+                .map(r => r.policy).filter(p => p && ['ShowHomeButton','ExtensionInstallBlocklist'].includes(p.name)
+                  && p.value !== undefined).map(({name,value,level,ignored,status}) => ({name,value,level,ignored,status}));
+            })()
+            """
+            var policies: [[String: Any]]?
+            for _ in 0..<12 {
+                await pause(1)
+                policies = (try? await evaluate(page, expression)) as? [[String: Any]]
+                if let policies, stage == "cleared" || policies.count >= 2 { break }
+            }
+            record("platform_policy", ["stage": stage, "rows": policies ?? []])
+            try capture("policy-" + stage)
+            guard let policies, stage == "cleared" ? policies.isEmpty :
+                policies.contains(where: { $0["name"] as? String == "ShowHomeButton" && $0["level"] as? String == "recommended" }) else {
+                throw StoreProbeError(message: "Platform policy control failed when " + stage)
+            }
+            _ = try await cdp(page, "Page.navigate", ["url":"chrome://extensions/"])
+            let query = """
+            new Promise(resolve => chrome.developerPrivate.getExtensionsInfo(
+              {includeDisabled:true, includeTerminated:true},
+              items => resolve(items.find(i => i.id === '\(id)')?.state || 'ABSENT')))
+            """
+            var state: String?
+            for _ in 0..<12 {
+                await pause(1)
+                let response = try? await cdp(page, "Runtime.evaluate",
+                    ["expression": query, "awaitPromise": true, "returnByValue": true])
+                state = (response?["result"] as? [String: Any])?["value"] as? String
+                if let state, stage == "seeded" || state == "ENABLED" { break }
+            }
+            record("policy_target", ["stage": stage, "state": state ?? "unknown"])
+            guard let state, stage == "seeded" || state == "ENABLED" else {
+                throw StoreProbeError(message: "Could not verify extension state when " + stage)
+            }
+        }
     }
 
     static func verifyEnabled(_ ids: Set<String>) async throws {

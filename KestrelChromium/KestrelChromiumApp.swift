@@ -25,6 +25,8 @@ struct KestrelChromiumApp: CefSwiftApp {
             configuration.cachePath = root
         }
         configuration.noSandbox = false
+        // Keep enterprise preferences separate from Kestrel UI defaults and Google Chrome.
+        configuration.chromePolicyID = "com.shayprasad.Kestrel.policy"
         if Self.auditLaunch { configuration.safeStorage = .mockKeychain }
         configuration.windowlessRenderingEnabled = false
         configuration.defaultRuntimeStyle = .chrome

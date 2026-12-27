@@ -1,0 +1,33 @@
+diff --git a/Sources/CefKit/CefConfiguration.swift b/Sources/CefKit/CefConfiguration.swift
+index 964e763..13d0551 100644
+--- a/Sources/CefKit/CefConfiguration.swift
++++ b/Sources/CefKit/CefConfiguration.swift
+@@ -80,6 +80,8 @@ public struct CefConfiguration: Sendable {
+ 
+     /// UI locale, e.g. `"en-US"`. Defaults to the system locale.
+     public var locale: String?
++    /// Dedicated macOS preferences domain for Chromium platform policies.
++    public var chromePolicyID: String?
+ 
+     /// Product portion of the User-Agent string, e.g. `"MyApp/1.0"`.
+     public var userAgentProduct: String?
+diff --git a/Sources/CefKit/CefRuntime.swift b/Sources/CefKit/CefRuntime.swift
+index b793569..23e40ee 100644
+--- a/Sources/CefKit/CefRuntime.swift
++++ b/Sources/CefKit/CefRuntime.swift
+@@ -40,6 +40,7 @@ final class MappedCefSettings {
+         CefStringUtil.set((configuration.cachePath ?? rootCache).path, into: &raw.cache_path)
+ 
+         CefStringUtil.set(configuration.locale, into: &raw.locale)
++        CefStringUtil.set(configuration.chromePolicyID, into: &raw.chrome_policy_id)
+         CefStringUtil.set(configuration.userAgentProduct, into: &raw.user_agent_product)
+         CefStringUtil.set(configuration.logFile?.path, into: &raw.log_file)
+         CefStringUtil.set(frameworkDirectory?.path, into: &raw.framework_dir_path)
+@@ -62,6 +63,7 @@ final class MappedCefSettings {
+         ccef_string_clear(&raw.root_cache_path)
+         ccef_string_clear(&raw.cache_path)
+         ccef_string_clear(&raw.locale)
++        ccef_string_clear(&raw.chrome_policy_id)
+         ccef_string_clear(&raw.user_agent_product)
+         ccef_string_clear(&raw.log_file)
+         ccef_string_clear(&raw.framework_dir_path)

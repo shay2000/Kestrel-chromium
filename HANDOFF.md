@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Active runner sweep
+
+First check the isolated Chromium policy domain on the hosted Store matrix. Inspect seeded and cleared rows and Translate state. Recommended preferences cannot establish MDM enforcement. Next cover bookmark transfer, download races, external routing, privacy and packaged verification. Keep narrow layouts paused.
+
 ## Runner batch · 27 December 2026
 
 [Client diagnostics](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130090880) exposed a nil NSApp before startup. Focus queries now return no active owner if AppKit is absent. The [isolated regression, 58 selected tests and client acceptance](https://github.com/shay2000/Kestrel-chromium/actions/runs/52134456566) passed at `a6d40bf`. [Fresh build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52134459712) passed on the macOS 26 runner with Xcode 26.6, 716 XCTest cases, five skips and zero failures plus 11 Swift Testing cases. [DMG checksum and disk validation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52138195963) passed. All 71 local Python tests passed. Later changes affect tests and documentation. No release published.

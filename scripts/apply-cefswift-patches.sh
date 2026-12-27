@@ -61,3 +61,9 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$COMMAND" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$COMMAND"
   git -C "$CHECKOUT" apply "$COMMAND"
 fi
+
+POLICY="$ROOT/patches/cefswift-policy-domain.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$POLICY" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$POLICY"
+  git -C "$CHECKOUT" apply "$POLICY"
+fi
