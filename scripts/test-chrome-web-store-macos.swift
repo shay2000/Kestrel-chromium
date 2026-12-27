@@ -585,10 +585,10 @@ struct ChromeWebStoreAcceptance {
                 let response = try? await cdp(page, "Runtime.evaluate",
                     ["expression": query, "awaitPromise": true, "returnByValue": true])
                 state = (response?["result"] as? [String: Any])?["value"] as? String
-                if let state, stage == "seeded" || state == "ENABLED" { break }
+                if state == (stage == "seeded" ? "DISABLED" : "ENABLED") { break }
             }
             record("policy_target", ["stage": stage, "state": state ?? "unknown"])
-            guard let state, stage == "seeded" || state == "ENABLED" else {
+            guard state == (stage == "seeded" ? "DISABLED" : "ENABLED") else {
                 throw StoreProbeError(message: "Could not verify extension state when " + stage)
             }
         }

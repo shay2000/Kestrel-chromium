@@ -2,33 +2,15 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Active runner sweep
-Everyday 52141397252 passed quarantine and five hashes after restart. Site replay 52142879666 composed Japanese correctly but POST failed. Specify UTF-8 for both response and form.
+## Hosted release sweep · 27 December 2026
 
-[Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. The first WebRTC fixture stayed in new state. Isolate it after privacy and IME with explicit loopback support.
+[Runner map](docs/roadmap/RUNNERS.md) covers the open milestones, replay inputs and boundaries. No tag or production release. All 72 Python tests passed.
 
-Build 52139322944 caught a missed retry metadata update. Identical interrupted snapshots can now gain direct retry eligibility. Different URLs, late progress and contradictory terminal events stay blocked. Check the replacement build before using a DMG.
-
-Everyday 52139931376 failed at a Linux-only Python xattr call after a verified transfer. Use macOS xattr. CI now reads cef_version_info from the packaged framework and rejects stale cache versions.
-
-Store run 52139025540 completed the extension lifecycle but chrome://policy stayed on the fixture. The next probe reads the effective recommended preference from Settings before checking the extension inventory.
-
-[Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed at 62a4be3 including cold, warm and paired links, no duplicate requests, profile history, popup, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139111711) passed at c02428c. Next test a synthetic call, track replacement, IME commit and POST redirect.
-
-Everyday now checks a moved file loses Reveal, verifies its bytes on return and records quarantine presence separately.
-
-[Runner map](docs/roadmap/RUNNERS.md) covers all open milestones. Bulk edits use the current filter, preview every affected item and reject stale selections and stale undo. Run TransferTests and Signed Migration.
-
-Engine candidate uses CEF 156.0.31 with Chromium 156.0.8078.100 from upstream 71fcf77 (20 November 2026). The manifest and two version headers match byte for byte after two patch applications. Recheck packaged startup and Store on this revision.
-
-Privacy replay now requires cold, warm and paired Launch Services delivery, exactly one request and history isolation. Also check popup blocking, captions, codecs, CSS contrast and offline recovery.
-
-Bookmark paths and HTML export are ready for native tests. Use Settings → Manage bookmarks. JSON retains tags. HTML carries folders and links. Paths are capped at 16 names of 80 Unicode scalars each.
-
-Store run 52139025540 started at 61c68e4. Download reservations now check access and resolve directory aliases. The first terminal callback wins. Run Everyday and the full XCTest build.
-
-
-First check the isolated Chromium policy domain on the hosted Store matrix. Inspect seeded and cleared rows and Translate state. Recommended preferences cannot establish MDM enforcement. Next cover bookmark transfer, download races, external routing, privacy and packaged verification. Keep narrow layouts paused.
+- CEF 156.0.31 and Chromium 156.0.8078.100 were read from the packaged framework. The upstream 71fcf77 manifest and two version headers matched after two patch applications. [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52141397252) verified missing-file actions, quarantine metadata and five matching hashes after relaunch. A native test then required preserving direct retry metadata for identical interrupted transfers. Check build 52141937424.
+- [Store evidence](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140946678/artifacts/17990350198) shows a recommended USER_POLICY control, Translate DISABLED under ExtensionInstallBlocklist and ENABLED after removal. Check this exact transition going forward. Use Chromium Settings because chrome://policy stayed on the fixture. No mandatory MDM claim.
+- [Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. Workspace dots passed.
+- [Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed cold, warm and paired links, one request per link, profile history, popup blocking, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. Check run 52144010351 for UTF-8 form submission and loopback video.
+- Settings → Manage bookmarks now offers HTML and JSON export, folder search and confirmed bulk removal or move with one undo. Imported populated paths are capped at 16 names of 80 Unicode scalars. JSON retains tags. Global URL deduplication remains. Empty folders and same-name sibling identities remain open.
 
 ## Runner batch · 27 December 2026
 
