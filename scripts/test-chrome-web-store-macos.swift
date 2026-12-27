@@ -550,26 +550,27 @@ struct ChromeWebStoreAcceptance {
             }
             try await restartStoreWindow()
             let page = try await open("http://localhost:18743/index.html?policy=" + stage)
-            _ = try await cdp(page, "Page.navigate", ["url":"chrome://policy/"])
+            // CEF can reject chrome://policy. Inspect the actual Chrome preference
+            // in Settings, where recommended values are separate from user values.
+            _ = try await cdp(page, "Page.navigate", ["url":"chrome://settings/appearance"])
             let expression = """
-            (() => {
-              const tables = document.querySelector('policy-app')?.shadowRoot.querySelectorAll('policy-table');
-              if (!tables?.length) return null;
-              return [...tables].flatMap(t => [...t.shadowRoot.querySelectorAll('policy-row')])
-                .map(r => r.policy).filter(p => p && ['ShowHomeButton','ExtensionInstallBlocklist'].includes(p.name)
-                  && p.value !== undefined).map(({name,value,level,ignored,status}) => ({name,value,level,ignored,status}));
-            })()
+            new Promise(resolve => chrome.settingsPrivate.getPref('browser.show_home_button', pref =>
+              resolve(pref ? {key:pref.key, value:pref.value, recommended:pref.recommendedValue,
+                enforcement:pref.enforcement, source:pref.controlledBy} : null)))
             """
-            var policies: [[String: Any]]?
+            var control: [String: Any]?
             for _ in 0..<12 {
                 await pause(1)
-                policies = (try? await evaluate(page, expression)) as? [[String: Any]]
-                if let policies, stage == "cleared" || policies.count >= 2 { break }
+                let response = try? await cdp(page, "Runtime.evaluate",
+                    ["expression": expression, "awaitPromise": true, "returnByValue": true])
+                control = (response?["result"] as? [String: Any])?["value"] as? [String: Any]
+                if let control, stage == "cleared" || control["recommended"] as? Bool == true { break }
             }
-            record("platform_policy", ["stage": stage, "rows": policies ?? []])
+            record("platform_policy", ["stage": stage, "control": control ?? [:]])
             try capture("policy-" + stage)
-            guard let policies, stage == "cleared" ? policies.isEmpty :
-                policies.contains(where: { $0["name"] as? String == "ShowHomeButton" && $0["level"] as? String == "recommended" }) else {
+            guard let control, control["key"] as? String == "browser.show_home_button",
+                  stage == "cleared" ? control["recommended"] == nil :
+                    (control["recommended"] as? Bool == true && control["enforcement"] as? String == "RECOMMENDED") else {
                 throw StoreProbeError(message: "Platform policy control failed when " + stage)
             }
             _ = try await cdp(page, "Page.navigate", ["url":"chrome://extensions/"])

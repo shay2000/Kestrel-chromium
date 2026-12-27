@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+Store run 52139025540 completed the extension lifecycle but chrome://policy stayed on the fixture. The next probe reads the effective recommended preference from Settings before checking the extension inventory.
+
 [Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed at 62a4be3 including cold, warm and paired links, no duplicate requests, profile history, popup, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139111711) passed at c02428c. Next test a synthetic call, track replacement, IME commit and POST redirect.
 
 Everyday now checks a moved file loses Reveal, verifies its bytes on return and records quarantine presence separately.
