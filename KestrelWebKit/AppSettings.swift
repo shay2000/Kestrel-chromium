@@ -181,8 +181,14 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(shareRegionWithAssistant, forKey: Self.shareRegionWithAssistantKey) }
     }
 
+    // A receipt is valid only in the issuing profile and until the next edit.
+    // Distinct profiles can have identical contents, particularly after Remove All.
+    private var bookmarkRevision = UUID()
     @Published private(set) var bookmarks: [BrowserBookmark] {
-        didSet { persist(bookmarks, key: Self.bookmarksKey) }
+        didSet {
+            bookmarkRevision = UUID()
+            persist(bookmarks, key: Self.bookmarksKey)
+        }
     }
 
     /// Search terms entered in Kestrel's address fields. This is local app
@@ -388,7 +394,7 @@ final class AppSettings: ObservableObject {
 
     struct BookmarkUndo {
         fileprivate let before: [BrowserBookmark]
-        fileprivate let after: [BrowserBookmark]
+        fileprivate let revision: UUID
         let count: Int
     }
 
@@ -407,19 +413,20 @@ final class AppSettings: ObservableObject {
             let folders = BrowserBookmark.folderPath(path)
             guard (folders ?? []) == path else { return nil }
             after = before.map { original in
-                guard ids.contains(original.id) else { return original }
+                guard ids.contains(original.id), original.folders != folders else { return original }
                 var item = original
                 item.folders = folders
+                item.folderOrdinals = nil
                 return item
             }
         }
         guard before != after else { return nil }
         bookmarks = after
-        return BookmarkUndo(before: before, after: after, count: ids.count)
+        return BookmarkUndo(before: before, revision: bookmarkRevision, count: ids.count)
     }
 
     func undoBookmarkChange(_ receipt: BookmarkUndo) -> Bool {
-        guard bookmarks == receipt.after else { return false }
+        guard bookmarkRevision == receipt.revision else { return false }
         bookmarks = receipt.before
         return true
     }

@@ -62,6 +62,13 @@ final class BrowserStore: ObservableObject {
     private var decorationGeneration = UUID()
     var currentSiteSettings: URL? { engine?.url.flatMap(SiteTools.settingsURL(for:)) }
 
+    func savePage() {
+        guard currentSiteSettings != nil, engine?.kestrelBrowser?.savePage() == true else {
+            NSSound.beep()
+            return
+        }
+    }
+
     func printPage() {
         guard currentSiteSettings != nil else { return }
         engine?.kestrelBrowser?.printPage()

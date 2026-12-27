@@ -7,6 +7,12 @@ test "$(git -C "$CHECKOUT" rev-parse HEAD)" = "$PIN" || {
   echo "error: CefSwift lifecycle patch requires the reviewed pinned revision $PIN" >&2
   exit 1
 }
+# The command mapper touches a lifecycle symbol table hunk. Remove this
+# exact layer before checking the lifecycle base in a cached checkout.
+SAVE_PAGE="$ROOT/patches/cefswift-save-page.patch"
+if git -C "$CHECKOUT" apply --reverse --check "$SAVE_PAGE" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --reverse "$SAVE_PAGE"
+fi
 MEDIA="$ROOT/patches/cefswift-media-policy.patch"
 if git -C "$CHECKOUT" apply --reverse --check "$MEDIA" 2>/dev/null; then
   git -C "$CHECKOUT" apply --reverse "$MEDIA"
@@ -80,3 +86,5 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$ENGINE" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$ENGINE"
   git -C "$CHECKOUT" apply "$ENGINE"
 fi
+
+git -C "$CHECKOUT" apply "$SAVE_PAGE"

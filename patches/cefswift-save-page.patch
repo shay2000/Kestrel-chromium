@@ -1,0 +1,35 @@
+diff --git a/Sources/CCef/include/ccef_symbols.h b/Sources/CCef/include/ccef_symbols.h
+index 47ff9e7..5ac2e1f 100644
+--- a/Sources/CCef/include/ccef_symbols.h
++++ b/Sources/CCef/include/ccef_symbols.h
+@@ -106,6 +106,7 @@ CCEF_SYM(cef_request_context_t*, cef_request_context_create_context,
+ CCEF_SYM(cef_command_line_t*, cef_command_line_create, (void), ())
+ CCEF_SYM(cef_command_line_t*, cef_command_line_get_global, (void), ())
+ CCEF_SYM(cef_resource_bundle_t*, cef_resource_bundle_get_global, (void), ())
++CCEF_SYM(int, cef_id_for_command_id_name, (const char* name), (name))
+ CCEF_SYM(int, cef_id_for_pack_string_name, (const char* name), (name))
+ 
+ // --- Tasks ---------------------------------------------------------------------
+diff --git a/Sources/CefKit/CefBrowser.swift b/Sources/CefKit/CefBrowser.swift
+index 8998f5b..5fcf6cd 100644
+--- a/Sources/CefKit/CefBrowser.swift
++++ b/Sources/CefKit/CefBrowser.swift
+@@ -280,6 +280,18 @@ public final class CefBrowser: Identifiable {
+         body(frame)
+     }
+ 
++    /// Let Chromium own the native save dialog, resource selection and file writes.
++    public func savePage() -> Bool {
++        let command = "IDC_SAVE_PAGE".withCString { cef_id_for_command_id_name($0) }
++        guard command > 0 else { return false }
++        return withHost { host in
++            guard host.pointee.can_execute_chrome_command?(host, command) == 1,
++                  let execute = host.pointee.execute_chrome_command else { return false }
++            execute(host, command, CEF_WOD_CURRENT_TAB)
++            return true
++        } ?? false
++    }
++
+     // State updates from BrowserClient (CEF UI thread == main thread).
+ 
+     func applyTitle(_ title: String) {

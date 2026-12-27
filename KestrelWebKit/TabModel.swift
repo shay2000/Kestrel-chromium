@@ -209,10 +209,14 @@ enum BrowserTabRailItem: Identifiable, Equatable {
 struct BrowserBookmark: Identifiable, Codable, Equatable, Sendable {
     var tags: [String]? = nil
     var folders: [String]?
+    // Zero-based occurrence among same-name siblings at each folder level.
+    // An absent vector means all first occurrences, including older records.
+    var folderOrdinals: [Int]?
+    static let maximumFolderDepth = 16
 
     static func folderPath(_ names: [String]?) -> [String]? {
         // Bound repeated metadata from a deeply nested third-party export.
-        let parts = (names ?? []).prefix(16).map {
+        let parts = (names ?? []).prefix(maximumFolderDepth).map {
             String($0.unicodeScalars.prefix(80)).trimmingCharacters(in: .whitespacesAndNewlines)
         }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts
@@ -319,10 +323,12 @@ enum BrowserBookmarkImporter {
         case unsupportedFormat
         case unsupportedVersion
         case malformedFile
+        case folderDepth
 
         var errorDescription: String? {
             switch self {
-            case .fileTooLarge: "That bookmark file is larger than the 10 MB import limit."
+            case .fileTooLarge: "Bookmark files can contain up to 10,000 links and 10 MB."
+            case .folderDepth: "Bookmarks can be nested up to 16 folders deep. Choose a shallower export."
             case .unsupportedFormat: "Choose a Safari Bookmarks.plist file, Chrome Bookmarks JSON file, or exported bookmarks HTML file."
             case .unsupportedVersion: "This bookmark export was made by a newer version of Kestrel. Update Kestrel before importing it."
             case .malformedFile: "The selected browser bookmark file could not be read."
@@ -349,77 +355,97 @@ enum BrowserBookmarkImporter {
         if ext == "json" || trimmed.hasPrefix("{") {
             return try parseChromiumJSON(data)
         }
-        if ext == "html" || trimmed.contains("<html") || trimmed.contains("<a ") || trimmed.contains("<a\n") {
+        if ext == "html" || ext == "htm" || trimmed.contains("<!doctype netscape-bookmark-file-1>")
+            || trimmed.contains("<html") || trimmed.contains("<a ") || trimmed.contains("<a\n") {
             guard let html = String(data: data, encoding: .utf8) else { throw ImportError.malformedFile }
-            return parseNetscapeHTML(html)
+            return try parseNetscapeHTML(html)
         }
         throw ImportError.unsupportedFormat
+    }
+
+    private struct Folder {
+        let name: String
+        let ordinal: Int
+    }
+
+    private struct Siblings {
+        private var counts = [String: Int]()
+
+        mutating func folder(_ title: String?) -> Folder? {
+            guard let title, let name = BrowserBookmark.folderPath([title])?.first else { return nil }
+            let ordinal = counts[name, default: 0]
+            counts[name] = ordinal + 1
+            return Folder(name: name, ordinal: ordinal)
+        }
+    }
+
+    private static func bookmark(_ title: String, _ url: URL, path: [Folder]) -> BrowserBookmark {
+        var result = BrowserBookmark(title: title, urlString: url.absoluteString, folders: path.map(\.name))
+        if path.contains(where: { $0.ordinal != 0 }) { result.folderOrdinals = path.map(\.ordinal) }
+        return result
     }
 
     private static func parseChromiumJSON(_ data: Data) throws -> [BrowserBookmark] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let roots = root["roots"] as? [String: Any] else { throw ImportError.malformedFile }
-        var result: [BrowserBookmark] = []
-        for key in ["bookmark_bar", "other", "synced"] {
-            if let node = roots[key] as? [String: Any] { appendChromiumNode(node, to: &result) }
-        }
-        return result
-    }
-
-    private static func appendChromiumNode(_ node: [String: Any], to result: inout [BrowserBookmark], depth: Int = 0, path: [String] = []) {
-        guard result.count < maximumBookmarks, depth < 64 else { return }
-        if node["type"] as? String == "url",
-           let address = node["url"] as? String,
-           let valid = validBookmarkURL(address) {
-            result.append(BrowserBookmark(
-                title: node["name"] as? String ?? valid.host ?? address,
-                urlString: valid.absoluteString, folders: path
-            ))
-            return
-        }
-        let next = depth == 0 ? path : BrowserBookmark.folderPath(path + [node["name"] as? String ?? ""]) ?? []
-        for child in node["children"] as? [[String: Any]] ?? [] {
-            appendChromiumNode(child, to: &result, depth: depth + 1, path: next)
-            if result.count >= maximumBookmarks { return }
-        }
+        let nodes = ["bookmark_bar", "other", "synced"].compactMap { roots[$0] as? [String: Any] }
+        return try parseTree(nodes, safari: false)
     }
 
     private static func parseSafariPropertyList(_ data: Data) throws -> [BrowserBookmark] {
         guard let root = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
             throw ImportError.malformedFile
         }
+        return try parseTree([root], safari: true)
+    }
+
+    private static func parseTree(_ roots: [[String: Any]], safari: Bool) throws -> [BrowserBookmark] {
         var result: [BrowserBookmark] = []
-        func walk(_ node: [String: Any], depth: Int, path: [String] = []) {
-            guard result.count < maximumBookmarks, depth < 64 else { return }
-            if node["WebBookmarkType"] as? String == "WebBookmarkTypeLeaf",
-               let address = node["URLString"] as? String,
-               let valid = validBookmarkURL(address) {
-                result.append(BrowserBookmark(
-                    title: (node["URIDictionary"] as? [String: Any])?["title"] as? String ?? node["Title"] as? String ?? valid.host ?? address,
-                    urlString: valid.absoluteString, folders: path
-                ))
-                return
-            }
-            let next = depth == 0 ? path : BrowserBookmark.folderPath(path + [node["Title"] as? String ?? ""]) ?? []
-            for child in node["Children"] as? [[String: Any]] ?? [] {
-                walk(child, depth: depth + 1, path: next)
-                if result.count >= maximumBookmarks { return }
+        let titleKey = safari ? "Title" : "name"
+        let childrenKey = safari ? "Children" : "children"
+        func walk(_ nodes: [[String: Any]], path: [Folder], depth: Int) throws {
+            var siblings = Siblings()
+            for node in nodes {
+                let leaf = safari ? node["WebBookmarkType"] as? String == "WebBookmarkTypeLeaf" :
+                    node["type"] as? String == "url"
+                if leaf {
+                    guard let address = node[safari ? "URLString" : "url"] as? String,
+                          let url = validBookmarkURL(address) else { continue }
+                    guard result.count < maximumBookmarks else { throw ImportError.fileTooLarge }
+                    let safariTitle = safari ? (node["URIDictionary"] as? [String: Any])?["title"] as? String : nil
+                    let title = safariTitle ?? node[titleKey] as? String ?? url.host ?? address
+                    result.append(bookmark(title, url, path: path))
+                } else if let children = node[childrenKey] as? [[String: Any]] {
+                    guard depth < 64 else { throw ImportError.folderDepth }
+                    var next = path
+                    if let folder = siblings.folder(node[titleKey] as? String) { next.append(folder) }
+                    guard next.count <= BrowserBookmark.maximumFolderDepth else { throw ImportError.folderDepth }
+                    try walk(children, path: next, depth: depth + 1)
+                }
             }
         }
-        walk(root, depth: 0)
+        // Chromium's root containers and Safari's top-level list have no
+        // portable names. Count their children together in traversal order.
+        let children = roots.flatMap { ($0[childrenKey] as? [[String: Any]]) ?? [$0] }
+        try walk(children, path: [], depth: 0)
         return result
     }
 
-    private static func parseNetscapeHTML(_ html: String) -> [BrowserBookmark] {
-        let pattern = #"(?is)<a\b[^<>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>((?:(?!<a\b).)*?)</a\s*>|<h3\b[^<>]*>([^<]*)</h3\s*>|<(/?)dl\b[^<>]*>"#
+    private static func parseNetscapeHTML(_ html: String) throws -> [BrowserBookmark] {
+        // Match whole quoted attributes before looking for href. A title
+        // containing " href=…" is not the destination of the bookmark.
+        let pattern = #"(?is)<!--.*?-->|<a\b(?:"[^"]*"|'[^']*'|[^<>"'\s]++|\s(?!href\s*=))*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))(?:"[^"]*"|'[^']*'|[^<>"']++)*>((?:(?!<a\b).)*?)</a\s*>|<h3\b[^<>]*>([^<]*)</h3\s*>|<(/?)dl\b[^<>]*>"#
         guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
         let fullRange = NSRange(html.startIndex..., in: html)
         var result: [BrowserBookmark] = []
         var pending: String?
-        var stack: [String?] = []
-        var overflow = 0
+        var stack: [Folder?] = []
+        var levels = [Siblings()]
+        var failure: ImportError?
         expression.enumerateMatches(in: html, range: fullRange) { match, _, stop in
-            guard let match, result.count < maximumBookmarks else { stop.pointee = true; return }
+            guard let match else { return }
+            if match.range(at: 4).location == NSNotFound && match.range(at: 5).location == NSNotFound
+                && match.range(at: 6).location == NSNotFound { return } // HTML comment
             if let heading = Range(match.range(at: 5), in: html) {
                 pending = decodeHTMLEntities(String(html[heading]))
                 return
@@ -427,11 +453,20 @@ enum BrowserBookmarkImporter {
             defer { pending = nil }
             if let close = Range(match.range(at: 6), in: html) {
                 if close.isEmpty {
-                    if stack.count < 64 { stack.append(pending) } else { overflow += 1 }
-                } else if overflow > 0 { overflow -= 1 } else { _ = stack.popLast() }
+                    let folder = levels[stack.count].folder(pending)
+                    stack.append(folder)
+                    if stack.count > 64 || stack.compactMap({ $0 }).count > BrowserBookmark.maximumFolderDepth {
+                        failure = .folderDepth
+                        stop.pointee = true
+                        return
+                    }
+                    levels.append(Siblings())
+                } else if !stack.isEmpty {
+                    stack.removeLast()
+                    levels.removeLast()
+                }
                 return
             }
-            guard overflow == 0 else { return }
             let addressValue = (1...3).compactMap { index -> String? in
                 guard let range = Range(match.range(at: index), in: html) else { return nil }
                 return String(html[range])
@@ -444,11 +479,15 @@ enum BrowserBookmarkImporter {
                 with: " ",
                 options: .regularExpression
             )
-            result.append(BrowserBookmark(
-                title: decodeHTMLEntities(plainTitle).trimmingCharacters(in: .whitespacesAndNewlines),
-                urlString: address.absoluteString, folders: stack.compactMap { $0 }
-            ))
+            guard result.count < maximumBookmarks else {
+                failure = .fileTooLarge
+                stop.pointee = true
+                return
+            }
+            let title = decodeHTMLEntities(plainTitle).trimmingCharacters(in: .whitespacesAndNewlines)
+            result.append(bookmark(title, address, path: stack.compactMap { $0 }))
         }
+        if let failure { throw failure }
         return result
     }
 

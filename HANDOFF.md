@@ -4,6 +4,10 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+File → Save Page As… uses the native Chrome command by name on ordinary webpages. Verify Command-S, cancel, file contents and offline reopen in Documents.
+
+Bookmark undo is revision-bound and matching folder siblings now have distinct ordinals. Oversized trees fail as a unit. Check paired profiles and repeated import in TransferTests.
+
 CEF 158.0.7 with Chromium 158.0.8127.108 is staged on candidate/cef158 at d2eade3. It keeps CefSwift ABI 14800. Check builds 52190413101, 52190415391, 52190417747 and 52190419785 before promotion. Navigation now probes certificate rejection, resubmission cancellation, renderer recovery and default WebRTC before isolated fallback. Everyday checks a 16 MiB transfer interrupted before relaunch. Verify the actual Range response and SHA-256.
 
 ## Hosted release sweep · 27 December 2026

@@ -1772,7 +1772,7 @@ private extension BrowserCommand {
             "Tabs"
         case .splitLeft, .splitRight, .separateSplit, .equalSplit:
             "Split view"
-        case .focusAddress, .find, .reload, .back, .forward, .zoomIn, .zoomOut, .actualSize, .printPage, .openDefaultBrowser:
+        case .focusAddress, .find, .reload, .back, .forward, .zoomIn, .zoomOut, .actualSize, .savePage, .printPage, .openDefaultBrowser:
             "Navigation"
         case .assistant, .assistantPage, .clearConversation:
             "Assistant"
