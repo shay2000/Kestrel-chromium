@@ -514,6 +514,21 @@ async function pageControls({evaluate,call}) {
   console.log('contrast_and_network_recovery_passed');
 }
 
+async function documentChecks() {
+  const {savePageCheck} = await import('./save-page-check.mjs');
+  const {dropCheck} = await import('./drop-check.mjs');
+  const {pdfCheck} = await import('./pdf-check.mjs');
+  const errors = [];
+  for (const test of [dropCheck, savePageCheck, pdfCheck]) {
+    try { await launch(fixtureProfile(root).id,test); }
+    catch (error) {
+      console.error(test.name,error.message);
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors,'Document checks failed');
+}
+
 const primary = fixtureProfile(root);
 const other = fixtureProfile(root);
 const primaryData = sites.map(()=>randomUUID());
@@ -524,7 +539,7 @@ async function verify(client, tokens) {
     await checkSite(client,site,tokens[i],hits,true);
   }
 }
-try {
+async function siteChecks() {
   for (const [profile,tokens] of [[other,otherData],[primary,primaryData]]) {
     await launch(profile.id,async client=>{
       for (const [i,site] of sites.entries()) {
@@ -617,4 +632,9 @@ try {
     }
   }
   if (errors.length) throw new AggregateError(errors,'One or more isolated site checks failed');
+}
+
+try {
+  if (process.env.DOCUMENTS_ONLY==='true') await documentChecks();
+  else await siteChecks();
 } finally {server.close();}
