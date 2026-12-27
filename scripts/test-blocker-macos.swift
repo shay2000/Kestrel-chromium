@@ -6,11 +6,13 @@ import Foundation
 @main @MainActor
 struct BlockerAcceptance {
     typealias Probe = ChromeWebStoreAcceptance
-    static var blockedScrollChecks: [String] = []
     static let sites = [
         ("wikipedia", "https://en.wikipedia.org/wiki/Web_browser"),
         ("ars", "https://arstechnica.com/"),
-        ("guardian", "https://www.theguardian.com/international"),
+        ("nasa", "https://science.nasa.gov/solar-system/planets/"),
+        ("python", "https://docs.python.org/3/tutorial/introduction.html"),
+        ("http", "https://www.rfc-editor.org/rfc/rfc9110.html"),
+        ("wcag", "https://www.w3.org/TR/WCAG22/"),
         ("verge", "https://www.theverge.com/"),
         ("mdn", "https://developer.mozilla.org/en-US/docs/Web/CSS")
     ]
@@ -49,7 +51,11 @@ struct BlockerAcceptance {
         Probe.observeNetwork = nil
         Probe.record("site", ["mode":mode,"site":site,"requests":requests,"finished":finished,
             "failed":failed,"blocked":blocked,"bytes":bytes,"status":status,"page":state])
-        let capture = try Probe.capture(mode + "-" + site)
+        try Probe.capture(mode + "-" + site)
+        guard let host = URL(string:url)?.host,
+              try await Probe.evaluate(page,"location.origin") as? String == "https://" + host else {
+            throw StoreProbeError(message:"Unexpected origin for " + site)
+        }
         if mode == "exception" {
             // Verify filtering independently from navigation. An exempt site
             // may present a consent wall. Never accept terms in the audit.
@@ -72,24 +78,16 @@ struct BlockerAcceptance {
             throw StoreProbeError(message: "Inspect the rendered page for " + site)
         }
         guard let endY = scroll as? Double, endY > startY else {
-            // Record only this visibly identified legal wall as untested.
-            // Other immobile pages remain failures, including ordinary Guardian pages.
-            let text = capture.map(\.text).joined(separator: " ")
-            guard site == "guardian", text.contains("Legal Terms and Privacy"), text.contains("Continue") else {
-                throw StoreProbeError(message: "Wheel did not move the main document")
-            }
-            blockedScrollChecks.append(mode + "/" + site)
-            Probe.record("scroll_unverified", ["mode":mode,"site":site,"reason":"legal terms dialog"])
-            print("::warning::Guardian homepage blocked by terms in " + mode + ". Checking its public privacy page separately.")
-            try await visit("guardian-privacy", "https://www.theguardian.com/help/privacy-policy", mode)
-            return
+            throw StoreProbeError(message: "Wheel did not move the main document")
         }
-        if site.hasPrefix("guardian") {
-            guard try await Probe.evaluate(page, "location.origin === 'https://www.theguardian.com'") as? Bool == true else {
-                throw StoreProbeError(message:"Guardian navigation left the expected origin")
-            }
-            try Probe.capture(mode + "-" + site + "-scrolled")
+        try Probe.capture(mode + "-" + site + "-scrolled")
+        _ = try await Probe.cdp(page, "Input.dispatchMouseEvent",
+            ["type":"mouseWheel","x":wheelX,"y":310,"deltaX":0,"deltaY":-275])
+        await Probe.pause(1)
+        guard let back = try await Probe.evaluate(page, "scrollY") as? Double, back < endY else {
+            throw StoreProbeError(message: "Reverse wheel did not move the main document")
         }
+        Probe.record("scroll_passed", ["mode":mode,"site":site,"start":startY,"down":endY,"up":back])
         guard ["wikipedia","ars","mdn"].contains(site) else { return }
         // Resolve relative and rewritten links as the browser does. Restrict
         // clicks to visible same-origin article links, excluding account UI.
@@ -313,7 +311,7 @@ struct BlockerAcceptance {
             }
             return value
         }
-        for host in ["localhost", "www.theguardian.com"] {
+        for host in ["localhost", "arstechnica.com"] {
             let original = try await level(host)
             func change(_ desired: Int) async throws -> Int {
                 if host != "localhost" { return try await level(host, set: desired) }
@@ -327,7 +325,7 @@ struct BlockerAcceptance {
             var failure: Error?
             do {
                 try await Probe.verifyFiltering(stage: host == "localhost" ? "exempt" : "other-origin")
-                if host != "localhost" { try await visit("guardian", "https://www.theguardian.com/international", "exception") }
+                if host != "localhost" { try await visit("ars", "https://arstechnica.com/", "exception") }
             } catch { failure = error }
             guard try await change(original) == original else {
                 throw StoreProbeError(message: "Failed to restore " + host)
@@ -393,7 +391,7 @@ struct BlockerAcceptance {
                 await Probe.pause(1)
             }
             guard !Probe.collectCrashReports() else { throw StoreProbeError(message:"Kestrel crashed") }
-            try Probe.save("result.json", ["blockerPassed":true,"siteIssues":issues,"unverifiedScroll":blockedScrollChecks])
+            try Probe.save("result.json", ["blockerPassed":true,"siteIssues":issues,"scrollSites":sites.map { $0.0 }])
             if !issues.isEmpty { exit(1) }
         } catch {
             try? Probe.capture("failure")
