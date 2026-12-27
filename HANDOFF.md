@@ -2,9 +2,9 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## Extension comparison in progress
+## Extension checks · 26 December 2026
 
-[Chromium 156](https://github.com/shay2000/Kestrel-chromium/actions/runs/52019801366) passed both checksum-pinned bundles and the unsigned local MV3 fixture on loopback. [Store and signed extension evidence](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026) passed at `cc1a954`. The Mac build and Motion passed, including both Store result files. Check full-screen Store lifecycle and reference run 52022486641. The first disable test expected an obsolete public heading. Later runs use the shared local fixture, reveal the menu bar and bound each reference profile separately.
+[Full-screen Store and matching Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52023094759) passed at `8cfe7b4`. All four IDs and versions matched. Dark Reader cancellation, retry, disable and removal passed. [Signed, ZIP, bundled, placement and build results](docs/roadmap/133-137.md#compatibility-evidence--26-december-2026). Next check Dark Reader host permissions on two loopback hosts. Changes so far affect tests and documentation only.
 
 ## Runner checks · 26 December 2026
 
