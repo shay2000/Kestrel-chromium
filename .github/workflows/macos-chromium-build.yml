@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cef
-          key: kestrel-cef-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift') }}
+          key: kestrel-cef-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'patches/cefswift-engine.patch') }}
           save-always: true
 
       - name: Restore Swift build cache

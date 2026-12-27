@@ -67,3 +67,11 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$POLICY" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$POLICY"
   git -C "$CHECKOUT" apply "$POLICY"
 fi
+
+# Distribution and generated headers from CefSwift 71fcf772f5b949bca66a8ededf2cb41d0ae4e0da.
+# No changes to API hashes or the Swift wrapper on this patch line.
+ENGINE="$ROOT/patches/cefswift-engine.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$ENGINE" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$ENGINE"
+  git -C "$CHECKOUT" apply "$ENGINE"
+fi
