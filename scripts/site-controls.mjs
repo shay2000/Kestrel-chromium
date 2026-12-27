@@ -282,12 +282,15 @@ async function localMeeting({evaluate}) {
     document.body.append(video);
     const errors = [];
     const candidates = [];
+    const pending = [];
     try {
       for (const [from,to] of [[sender,receiver],[receiver,sender]]) {
         from.onicecandidate = ({candidate})=>{
           if (!candidate) return;
-          candidates.push(candidate.type);
-          to.addIceCandidate(candidate).catch(e=>errors.push(e.name));
+          candidates.push({type:candidate.type,mdns:candidate.address?.endsWith('.local')});
+          const add = ()=>to.addIceCandidate(candidate).catch(e=>errors.push(e.name));
+          if (to.remoteDescription) add();
+          else pending.push(add);
         };
       }
       receiver.ontrack = e => { video.srcObject = e.streams[0]; };
@@ -299,6 +302,7 @@ async function localMeeting({evaluate}) {
       const answer = await receiver.createAnswer();
       await receiver.setLocalDescription(answer);
       await sender.setRemoteDescription(answer);
+      await Promise.all(pending.map(add=>add()));
       let initial = null;
       for (let i=0;i<60;i++) {
         await new Promise(resolve=>setTimeout(resolve,100));
@@ -467,7 +471,10 @@ try {
   other.verifyBookmark();
   for (const site of sites) other.history(site,true);
   console.log('all_time_and_untouched_profile_passed');
-  // Hosted Macs can lack a usable non-loopback ICE interface. Enable loopback
-  // only for this fixture process with no external signalling or STUN servers.
-  await launch(primary.id,localMeeting,['--allow-loopback-in-peer-connection']);
+  // The hosted VM gathers host candidates but cannot reliably resolve its
+  // own multicast names. Scope direct candidates strictly to this synthetic
+  // call on a separate disposable profile. Never print candidate addresses.
+  await launch(fixtureProfile(root).id,localMeeting,[
+    '--allow-loopback-in-peer-connection','--disable-features=WebRtcHideLocalIpsWithMdns'
+  ]);
 } finally {server.close();}
