@@ -173,6 +173,27 @@ def actions(engine, root, temp):
     assert Fixture.control_requests == 4 and Fixture.blocked_requests == 0
 
 
+def dark_reader_access(context):
+    probe = (ROOT / "fixtures/extension-site-access.js").read_text()
+    for stage, expected in (("withhold", "ON_CLICK"), ("grant", "ON_SPECIFIC_SITES"),
+                            ("revoke", "ON_CLICK"), ("restore", "ON_ALL_SITES")):
+        manager = context.new_page()
+        manager.goto("chrome://extensions/")
+        mode = manager.evaluate(probe, stage)
+        print("Access", stage, mode)
+        assert mode == expected
+        manager.close()
+        for host in ("localhost", "127.0.0.1"):
+            page = context.new_page()
+            page.goto(f"http://{host}:18743/index.html?scope={stage}")
+            page.wait_for_timeout(4000)
+            assert page.title() == "Local extension network test"
+            injected = page.locator("style.darkreader,meta[name=darkreader]").count() > 0
+            print("Injection", host, injected)
+            assert injected == (stage == "restore" or (stage == "grant" and host == "localhost"))
+            page.close()
+
+
 def store_item(engine, evidence, temp):
     if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         sys.exit("Store replay requires an isolated GitHub runner")
@@ -204,6 +225,8 @@ def store_item(engine, evidence, temp):
         assert worker.evaluate("""async () => (await chrome.runtime.getContexts({
             contextTypes:['POPUP']})).length === 1"""), "missing popup context"
         print("PASS popup context", name)
+        if name == "dark-reader":
+            dark_reader_access(context)
 
 
 def store(root):
@@ -217,7 +240,7 @@ def store(root):
             child = subprocess.Popen([sys.executable, "-u", __file__, "--item", str(evidence), directory],
                                      start_new_session=True)
             try:
-                if child.wait(timeout=65):
+                if child.wait(timeout=95 if evidence.name == "dark-reader-installed.json" else 65):
                     failed.append(evidence.name)
             except subprocess.TimeoutExpired:
                 print("Timed out", evidence.name)

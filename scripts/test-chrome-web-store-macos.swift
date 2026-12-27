@@ -104,7 +104,10 @@ struct ChromeWebStoreAcceptance {
                 try await verifyFiltering(stage: "restart")
             }
             if !failures.isEmpty { throw StoreProbeError(message: failures.joined(separator: "; ")) }
-            if auditStoreLifecycle { try await checkDarkReaderLifecycle() }
+            if auditStoreLifecycle {
+                try await checkDarkReaderAccess()
+                try await checkDarkReaderLifecycle()
+            }
             await pause(15)
             guard !collectCrashReports() else { throw StoreProbeError(message: "A tested Kestrel process crashed during quit/restart") }
             collectLifecycleLog()
@@ -241,6 +244,48 @@ struct ChromeWebStoreAcceptance {
             }
         }
         throw StoreProbeError(message: "No unique Dark Reader prompt action for " + label)
+    }
+
+    static func checkDarkReaderAccess() async throws {
+        guard auditStoreLifecycle else { return }
+        let probe = try String(contentsOfFile:"scripts/fixtures/extension-site-access.js",encoding:.utf8)
+        for (stage, expected) in [("withhold","ON_CLICK"), ("grant","ON_SPECIFIC_SITES"),
+                                  ("restart","ON_SPECIFIC_SITES"), ("revoke","ON_CLICK"),
+                                  ("restore","ON_ALL_SITES")] {
+            if stage == "restart" { try await restartStoreWindow() }
+            let manager = try await open("http://localhost:18743/index.html?permissions=" + stage)
+            _ = try await cdp(manager,"Page.navigate",["url":"chrome://extensions/"])
+            for _ in 0..<30 {
+                if (try? await evaluate(manager,"location.protocol==='chrome:' && !!chrome.developerPrivate")) as? Bool == true { break }
+                await pause(0.25)
+            }
+            let result = try await cdp(manager,"Runtime.evaluate",[
+                "expression":"(" + probe + ")('" + stage + "')", "userGesture":true,
+                "awaitPromise":true, "returnByValue":true])
+            let state = (result["result"] as? [String:Any])?["value"] as? String
+            guard state == expected else {
+                record("access_error",["stage":stage, "details":result])
+                throw StoreProbeError(message:"Unexpected host permission at " + stage)
+            }
+            for host in ["localhost","127.0.0.1"] {
+                let url = "http://" + host + ":18743/index.html?scope=" + stage
+                let page = try await open(url)
+                await pause(4)
+                let check = """
+                location.href === '\(url)' && document.readyState === 'complete' &&
+                document.title === 'Local extension network test' &&
+                !!document.querySelector('style.darkreader,meta[name=darkreader]')
+                """
+                let allowed = stage == "restore" || (expected == "ON_SPECIFIC_SITES" && host == "localhost")
+                let loaded = try await evaluate(page, "location.href === '\(url)' && document.readyState === 'complete' && document.title === 'Local extension network test'")
+                let injected = try await evaluate(page,check) as? Bool
+                record("dark_reader_access",["host":host,"stage":stage,"mode":expected,"injected":injected ?? false])
+                try capture("access-" + stage + "-" + host)
+                guard loaded as? Bool == true, injected == allowed else {
+                    throw StoreProbeError(message:"Dark Reader access mismatch on " + host + " at " + stage)
+                }
+            }
+        }
     }
 
     static func checkDarkReaderLifecycle() async throws {
