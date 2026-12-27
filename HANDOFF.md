@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+External app links require a direct user gesture, a selected ordinary page and a native approval sheet. Check Escape, programmatic clicks and unchanged draft in the privacy workflow.
+
 Run macos-privacy.yml with documents_only=true for native save, offline article, drag uploads, print ranges, PDF zoom and search.
 
 File → Save Page As… uses the native Chrome command by name on ordinary webpages. Verify Command-S, cancel, file contents and offline reopen in Documents.

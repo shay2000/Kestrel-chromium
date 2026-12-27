@@ -15,7 +15,7 @@ final class EverydayTests: XCTestCase {
             XCTAssertTrue(tabs.openExternalNavigation(link, userGesture: true, isRedirect: false))
             XCTAssertEqual(calls.last, link)
         }
-        for address in ["https://example.org", "file:///tmp/example", "custom://open"] {
+        for address in ["https://example.org", "file:///tmp/example", "custom://open", "maps://user:secret@example.org"] {
             let link = try XCTUnwrap(URL(string: address))
             XCTAssertFalse(tabs.openExternalNavigation(link, userGesture: true, isRedirect: false))
         }

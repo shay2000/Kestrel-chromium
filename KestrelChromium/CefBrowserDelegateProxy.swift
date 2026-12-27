@@ -62,8 +62,37 @@ final class CefBrowserDelegateProxy: CefBrowserDelegate {
         if ["http", "https"].contains(scheme) { return url.host == nil ? .cancel : .allow }
         if URLNormalisation.chromiumInternalURL(from: url.absoluteString) != nil { return .allow }
         if URLNormalisation.chromiumExtensionURL(from: url.absoluteString) != nil { return .allow }
-        tabs?.openExternalNavigation(url, userGesture: userGesture, isRedirect: isRedirect)
+        if let scheme = TabStore.externalLinkScheme(url, userGesture: userGesture, isRedirect: isRedirect) {
+            confirmExternalLink(url, scheme: scheme, browser: browser)
+        }
         return .cancel
+    }
+
+    private func confirmExternalLink(_ url: URL, scheme: String, browser: CefBrowser) {
+        guard let source = browser.url, let origin = SiteTools.origin(for: source),
+              let store, tabs?.selectedBrowser === store, !BrowserWindowFocus.privateWindowActive,
+              let window = browser.nativeView?.window, window.isVisible, window.attachedSheet == nil else { return }
+        let document = store.documentID
+
+        // Leave Chromium's navigation callback before presenting a native sheet.
+        DispatchQueue.main.async { [weak self, weak window, weak browser, weak store] in
+            guard let self, let window, window.isVisible, window.attachedSheet == nil,
+                  let browser, browser.nativeView?.window === window,
+                  let store, self.tabs?.selectedBrowser === store, store.documentID == document,
+                  !BrowserWindowFocus.privateWindowActive else { return }
+            let alert = NSAlert()
+            alert.messageText = "Open link in another app?"
+            alert.informativeText = "\(origin) wants to send a \(scheme) link to an app on this Mac."
+            alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+            alert.addButton(withTitle: "Open Link").keyEquivalent = ""
+            alert.beginSheetModal(for: window) { [weak self, weak window, weak browser, weak store] response in
+                guard response == .alertSecondButtonReturn, !BrowserWindowFocus.privateWindowActive,
+                      let window, window.isVisible, browser?.nativeView?.window === window,
+                      let store, let tabs = self?.tabs, tabs.selectedBrowser === store,
+                      store.documentID == document else { return }
+                tabs.openExternalNavigation(url, userGesture: true, isRedirect: false)
+            }
+        }
     }
 
     func browserDidClose(_ browser: CefBrowser) {
