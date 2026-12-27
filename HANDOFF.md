@@ -6,7 +6,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).
 
-Next test the site access editor and previously loaded tabs. Keep the reference profiles disposable. Only test and documentation files changed. The published preview is unchanged.
+In progress — compare the Dark Reader site access dropdown and already-open documents with Chromium. Inspect editor_document events in the Store matrix and Editor document lines in the reference step. Keep the reference profiles disposable. Only test and documentation files changed. The published preview is unchanged.
 
 ## Runner checks · 26 December 2026
 

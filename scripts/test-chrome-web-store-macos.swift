@@ -105,6 +105,7 @@ struct ChromeWebStoreAcceptance {
             }
             if !failures.isEmpty { throw StoreProbeError(message: failures.joined(separator: "; ")) }
             if auditStoreLifecycle {
+                try await checkAccessEditor()
                 try await checkDarkReaderAccess()
                 try await checkDarkReaderLifecycle()
             }
@@ -244,6 +245,95 @@ struct ChromeWebStoreAcceptance {
             }
         }
         throw StoreProbeError(message: "No unique Dark Reader prompt action for " + label)
+    }
+
+    // Change site access through Chromium's actual select. Read back both the
+    // effective mode and existing document separately from fresh navigations.
+    static func checkAccessEditor() async throws {
+        guard auditStoreLifecycle else { return }
+        let id = items[1].id
+        let url = "http://localhost:18743/index.html?editor=existing"
+        let existing = try await open(url)
+        let snapshot = """
+        (() => ({ready:location.href==='\(url)' && document.readyState==='complete' &&
+          document.title==='Local extension network test', documentID:performance.timeOrigin,
+          injected:!!document.querySelector('style.darkreader,meta[name=darkreader]'),
+          visibility:document.visibilityState}))()
+        """
+        func observe(_ stage: String, expected: Bool? = nil) async throws -> Double {
+            await pause(4)
+            guard var state = try await evaluate(existing,snapshot) as? [String:Any],
+                  state["ready"] as? Bool == true, let stamp = state["documentID"] as? Double,
+                  let injected = state["injected"] as? Bool else {
+                throw StoreProbeError(message:"Lost the original site access tab at " + stage)
+            }
+            state["stage"] = stage
+            record("editor_document",state)
+            if let expected, expected != injected {
+                throw StoreProbeError(message:"Unexpected injection after " + stage)
+            }
+            return stamp
+        }
+        var stamp = try await observe("initial",expected:true)
+        for (mode, arrow) in [("ON_CLICK",CGKeyCode(126)), ("ON_ALL_SITES",CGKeyCode(125))] {
+            let manager = try await open("http://localhost:18743/index.html?editor=" + mode)
+            _ = try await cdp(manager,"Page.navigate",["url":"chrome://extensions/?id=" + id])
+            let control = """
+            (() => {
+              const view = document.querySelector('extensions-manager')?.shadowRoot
+                ?.querySelector('extensions-detail-view')?.shadowRoot;
+              const editor = view?.querySelector('extensions-runtime-host-permissions');
+              if (editor?.itemId !== '\(id)') return null;
+              const select = editor.shadowRoot.querySelector('#hostAccess,#newHostAccess');
+              if (!select || select.disabled || Array.from(select.options,o=>o.value).join() !==
+                   'ON_CLICK,ON_SPECIFIC_SITES,ON_ALL_SITES') return null;
+              select.scrollIntoView({block:'center',behavior:'instant'});
+              const r = select.getBoundingClientRect();
+              const x=r.x+r.width/2,y=r.y+r.height/2;
+              return editor.shadowRoot.elementFromPoint(x,y)===select ? {x,y,value:select.value} : null;
+            })()
+            """
+            var point: [String:Any]?
+            for _ in 0..<30 {
+                await pause(0.3)
+                if let found = try? await evaluate(manager,control) as? [String:Any] {
+                    point = found
+                    break
+                }
+            }
+            let prior = mode == "ON_CLICK" ? "ON_ALL_SITES" : "ON_CLICK"
+            guard point?["value"] as? String == prior, let x = point?["x"] as? Double,
+                  let y = point?["y"] as? Double else {
+                throw StoreProbeError(message:"Missing Dark Reader site access control at " + mode)
+            }
+            try capture("editor-before-" + mode)
+            try await nativePageClick(manager,x:x,y:y)
+            await pause(0.6)
+            for key in [arrow,arrow,CGKeyCode(36)] {
+                for down in [true,false] {
+                    let event = CGEvent(keyboardEventSource:nil,virtualKey:key,keyDown:down)
+                    event?.flags = []
+                    event?.post(tap:.cghidEventTap)
+                }
+                await pause(0.25)
+            }
+            await pause(1)
+            try capture("editor-after-" + mode)
+            let status = try await cdp(manager,"Runtime.evaluate",[
+                "expression":"chrome.developerPrivate.getExtensionInfo('\(id)').then(i=>i.permissions.runtimeHostPermissions.hostAccess)",
+                "returnByValue":true,"awaitPromise":true])
+            guard (status["result"] as? [String:Any])?["value"] as? String == mode,
+                  (try await evaluate(manager,control) as? [String:Any])?["value"] as? String == mode else {
+                throw StoreProbeError(message:"Site access editor did not commit " + mode)
+            }
+            guard try await observe(mode + "-existing") == stamp else {
+                throw StoreProbeError(message:"Changing site access reloaded the existing tab")
+            }
+            _ = try await cdp(existing,"Page.reload",["ignoreCache":true])
+            let next = try await observe(mode + "-reload",expected:mode == "ON_ALL_SITES")
+            guard next != stamp else { throw StoreProbeError(message:"Site access reload did not navigate") }
+            stamp = next
+        }
     }
 
     static func checkDarkReaderAccess() async throws {

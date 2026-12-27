@@ -173,6 +173,38 @@ def actions(engine, root, temp):
     assert Fixture.control_requests == 4 and Fixture.blocked_requests == 0
 
 
+def access_editor(context, extension_id):
+    page = context.new_page()
+    page.goto("http://localhost:18743/index.html?editor=existing")
+
+    def observe(stage, expected=None):
+        page.wait_for_timeout(4000)
+        assert page.title() == "Local extension network test"
+        state = page.evaluate("""() => ({documentID:performance.timeOrigin, visibility:document.visibilityState,
+            injected:!!document.querySelector('style.darkreader,meta[name=darkreader]')})""")
+        print("Editor document", stage, state)
+        if expected is not None:
+            assert state["injected"] == expected
+        return state["documentID"]
+
+    stamp = observe("initial", True)
+    for mode in ("ON_CLICK", "ON_ALL_SITES"):
+        manager = context.new_page()
+        manager.goto("chrome://extensions/?id=" + extension_id)
+        control = manager.locator("extensions-runtime-host-permissions select:visible")
+        control.select_option(mode)
+        manager.wait_for_function("""async ([id,mode]) => (await chrome.developerPrivate
+            .getExtensionInfo(id)).permissions.runtimeHostPermissions.hostAccess === mode""",
+            arg=[extension_id, mode])
+        assert observe(mode + "-existing") == stamp
+        page.reload()
+        updated = observe(mode + "-reload", mode == "ON_ALL_SITES")
+        assert updated != stamp
+        stamp = updated
+        manager.close()
+    page.close()
+
+
 def dark_reader_access(context):
     probe = (ROOT / "fixtures/extension-site-access.js").read_text()
     for stage, expected in (("withhold", "ON_CLICK"), ("grant", "ON_SPECIFIC_SITES"),
@@ -226,6 +258,7 @@ def store_item(engine, evidence, temp):
             contextTypes:['POPUP']})).length === 1"""), "missing popup context"
         print("PASS popup context", name)
         if name == "dark-reader":
+            access_editor(context, entry["id"])
             dark_reader_access(context)
 
 
@@ -240,7 +273,7 @@ def store(root):
             child = subprocess.Popen([sys.executable, "-u", __file__, "--item", str(evidence), directory],
                                      start_new_session=True)
             try:
-                if child.wait(timeout=95 if evidence.name == "dark-reader-installed.json" else 65):
+                if child.wait(timeout=140 if evidence.name == "dark-reader-installed.json" else 65):
                     failed.append(evidence.name)
             except subprocess.TimeoutExpired:
                 print("Timed out", evidence.name)
