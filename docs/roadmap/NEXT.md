@@ -1,5 +1,6 @@
 # Start here for the next Kestrel task
 
+See the [hosted test map](RUNNERS.md) for runner inputs, assertions and gaps by milestone.
 **Published preview** — [1.2.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1) uses `6a972db`. See [release evidence](../../HANDOFF.md#124-preview-1). For a future release, pin a fresh passing build and compare it against 1.2.4 in the read-only rehearsal. Keep publication separate from testing.
 
 **Performance and UI priority** — [First-selection and active sleep measurements](../../OPTIMISATION_LOG.md#first-selection-and-active-background-pages--26-december-2026) include three 100-tab launches per build, renderer and GPU-process CPU and 30 confirmed freezes. Both trial orders passed. Next, investigate time before the first page request on a physical Mac. Keep two lazy loads and six warm switches per launch. Preserve background tab menus, groups and workspace dots.

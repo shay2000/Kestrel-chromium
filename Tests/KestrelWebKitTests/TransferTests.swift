@@ -44,6 +44,32 @@ final class TransferTests: XCTestCase {
         XCTAssertEqual(BrowserBookmark.folderPath(Array(repeating: "A", count: 100))?.count, 16)
     }
 
+    @MainActor
+    func testBatchMoveRemovalUndoAndConcurrentEdit() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        let pages = (1...3).map { BrowserBookmark(title: "B", urlString: "https://example.org/\($0)") }
+        XCTAssertEqual(settings.importBookmarks(pages), 3)
+        let original = settings.bookmarks
+        let pair = [original[0], original[2]]
+        XCTAssertNil(settings.changeBookmarks(pair, change: .move(Array(repeating: "A", count: 17))))
+        let move = try XCTUnwrap(settings.changeBookmarks(pair, change: .move(["Travel", "Rail"])))
+        XCTAssertEqual(settings.bookmarks.map(\.folders), [["Travel", "Rail"], nil, ["Travel", "Rail"]])
+        XCTAssertEqual(AppSettings(defaults: defaults).bookmarks, settings.bookmarks)
+        XCTAssertNil(settings.changeBookmarks(pair, change: .remove))
+        XCTAssertTrue(settings.undoBookmarkChange(move))
+        let remove = try XCTUnwrap(settings.changeBookmarks(pair, change: .remove))
+        XCTAssertEqual(settings.bookmarks, [original[1]])
+        XCTAssertTrue(settings.undoBookmarkChange(remove))
+        XCTAssertEqual(settings.bookmarks, original)
+        let second = try XCTUnwrap(settings.changeBookmarks(pair, change: .remove))
+        settings.tagBookmark(original[1].id, text: "keep")
+        XCTAssertFalse(settings.undoBookmarkChange(second))
+        XCTAssertEqual(settings.bookmarks.first?.tags, ["keep"])
+    }
+
     func testLocalBookmarkExportRoundTrip() throws {
         var page = BrowserBookmark(title: "Station", urlString: "https://example.org/route", faviconURL: "https://example.org/private")
         page.tags = ["Rail", "Maps"]

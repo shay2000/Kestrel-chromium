@@ -381,6 +381,49 @@ final class AppSettings: ObservableObject {
         return tags.isEmpty ? nil : Array(tags.prefix(10))
     }
 
+    enum BookmarkChange {
+        case move([String])
+        case remove
+    }
+
+    struct BookmarkUndo {
+        fileprivate let before: [BrowserBookmark]
+        fileprivate let after: [BrowserBookmark]
+        let count: Int
+    }
+
+    // Check the original records again at confirmation. Another scene may
+    // have edited one of the selected links while the sheet was visible.
+    func changeBookmarks(_ selection: [BrowserBookmark], change: BookmarkChange) -> BookmarkUndo? {
+        let ids = Set(selection.map(\.id))
+        guard !selection.isEmpty, ids.count == selection.count,
+              bookmarks.filter({ ids.contains($0.id) }) == selection else { return nil }
+        let before = bookmarks
+        let after: [BrowserBookmark]
+        switch change {
+        case .remove:
+            after = before.filter { !ids.contains($0.id) }
+        case .move(let path):
+            let folders = BrowserBookmark.folderPath(path)
+            guard (folders ?? []) == path else { return nil }
+            after = before.map { original in
+                guard ids.contains(original.id) else { return original }
+                var item = original
+                item.folders = folders
+                return item
+            }
+        }
+        guard before != after else { return nil }
+        bookmarks = after
+        return BookmarkUndo(before: before, after: after, count: ids.count)
+    }
+
+    func undoBookmarkChange(_ receipt: BookmarkUndo) -> Bool {
+        guard bookmarks == receipt.after else { return false }
+        bookmarks = receipt.before
+        return true
+    }
+
     func removeBookmark(id: UUID) {
         bookmarks.removeAll { $0.id == id }
     }

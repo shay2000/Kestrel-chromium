@@ -63,6 +63,8 @@ struct SettingsView: View {
     @State private var filter = ""
     @State private var bookmarkFilter = ""
     @State private var tagging: BrowserBookmark?
+    @State private var batch: BookmarkBatch?
+    @State private var bookmarkUndo: AppSettings.BookmarkUndo?
     @State private var bookmarkLimit = 30
 
     private var filteredPages: [Page] {
@@ -497,6 +499,14 @@ struct SettingsView: View {
                 }
                 .help("Choose an exported bookmarks file to add safe HTTP or HTTPS links to Kestrel")
             }
+            if let undo = bookmarkUndo {
+                Button("Undo edit of \(undo.count) bookmarks") {
+                    if !settings.undoBookmarkChange(undo) {
+                        browserBookmarkMessage = "Bookmarks changed since this edit. Undo is unavailable."
+                    }
+                    bookmarkUndo = nil
+                }
+            }
             if !settings.bookmarks.isEmpty {
                 DisclosureGroup("Manage bookmarks") {
                     Button("Export bookmarks…") { exportBookmarks() }
@@ -510,6 +520,14 @@ struct SettingsView: View {
                             ((item.tags ?? []) + (item.folders ?? [])).joined(separator: " ")).localizedCaseInsensitiveContains(bookmarkFilter)
                     }
                     if matches.isEmpty { Text("No matching bookmarks") }
+                    else {
+                        Button("Edit all \(matches.count) matching bookmarks…") {
+                            batch = BookmarkBatch(items: matches)
+                        }
+                        .sheet(item: $batch) { selection in
+                            BookmarkBatchEditor(settings: settings, batch: selection, undo: $bookmarkUndo)
+                        }
+                    }
                     ForEach(matches.prefix(bookmarkLimit)) { item in
                         HStack {
                             VStack(alignment: .leading) {
@@ -2000,6 +2018,60 @@ final class ShortcutRecorderButton: NSButton {
         }
 
         onKeyDown?(characters, event.modifierFlags)
+    }
+}
+
+private struct BookmarkBatch: Identifiable {
+    let id = UUID()
+    let items: [BrowserBookmark]
+}
+
+private struct BookmarkBatchEditor: View {
+    @ObservedObject var settings: AppSettings
+    let batch: BookmarkBatch
+    @Binding var undo: AppSettings.BookmarkUndo?
+    @Environment(\.dismiss) private var dismiss
+    @State private var destination = ""
+    @State private var confirming = false
+    @State private var stale = false
+
+    private var path: [String] {
+        destination.split(separator: "/").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func apply(_ change: AppSettings.BookmarkChange) {
+        guard let receipt = settings.changeBookmarks(batch.items, change: change) else {
+            stale = true
+            return
+        }
+        undo = receipt
+        dismiss()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Edit all \(batch.items.count) matching bookmarks").font(.headline)
+            List(batch.items) { item in
+                Text(item.displayTitle).lineLimit(1)
+                Text(item.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }.frame(height: 180)
+            TextField("Folder, for example Travel / Rail", text: $destination)
+            Text(path.isEmpty ? "Destination is the top level" : path.joined(separator: " › ")).lineLimit(2)
+            if stale { Text("Bookmarks changed. Close and review the selection again.").foregroundStyle(.red) }
+            HStack {
+                Button("Remove…", role: .destructive) { confirming = true }
+                    .confirmationDialog("Remove \(batch.items.count) bookmarks?", isPresented: $confirming,
+                                        titleVisibility: .visible) {
+                        Button("Remove all \(batch.items.count)", role: .destructive) { apply(.remove) }
+                    }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Move \(batch.items.count)") { apply(.move(path)) }
+                    .disabled((BrowserBookmark.folderPath(path) ?? []) != path ||
+                              batch.items.allSatisfy { ($0.folders ?? []) == path })
+            }
+        }.padding(20).frame(width: 480)
     }
 }
 
