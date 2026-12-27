@@ -6,7 +6,7 @@ enum BrowserCommand: String, CaseIterable, Identifiable {
     case newTab, closeTab, reopenTab, nextTab, previousTab, toggleSidebar
     case splitLeft, splitRight, separateSplit, equalSplit
     case focusAddress, find, reload, back, forward, zoomIn, zoomOut, actualSize
-    case searchTabs, printPage, openDefaultBrowser, assistant, assistantPage, clearConversation
+    case searchTabs, savePage, printPage, openDefaultBrowser, assistant, assistantPage, clearConversation
     case tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9
 
     var id: String { rawValue }
@@ -24,6 +24,7 @@ enum BrowserCommand: String, CaseIterable, Identifiable {
         case .equalSplit: "Equal split widths"
         case .focusAddress: "Focus address bar"
         case .searchTabs: "Search tabs"
+        case .savePage: "Save page as"
         case .printPage: "Print page"
         case .find: "Find on page"
         case .reload: "Reload page"
@@ -55,6 +56,7 @@ enum BrowserCommand: String, CaseIterable, Identifiable {
         case .splitRight: key = "\u{f703}"; modifiers = ["command"]
         case .focusAddress: key = "l"
         case .searchTabs: key = "a"; modifiers = ["command", "shift"]
+        case .savePage: key = "s"; modifiers = ["command"]
         case .printPage: key = "p"; modifiers = ["command"]
         case .find: key = "f"
         case .reload: key = "r"

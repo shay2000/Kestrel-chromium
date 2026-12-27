@@ -35,6 +35,9 @@ struct KestrelCommands: Commands {
         }
 
         CommandGroup(replacing: .printItem) {
+            Button("Save Page As…") { tabs.selectedBrowser.savePage() }
+                .kestrelShortcut(.savePage, settings: settings)
+                .disabled(tabs.selectedBrowser.currentSiteSettings == nil)
             Button("Print…") { tabs.selectedBrowser.printPage() }
                 .kestrelShortcut(.printPage, settings: settings)
                 .disabled(tabs.selectedBrowser.currentSiteSettings == nil)
