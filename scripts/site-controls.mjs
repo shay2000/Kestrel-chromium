@@ -1,6 +1,7 @@
 // Hosted runner only. Exercise the embedded browser's own WebUI controls.
 // No recording devices, real profiles or raw site content in diagnostics.
 import assert from 'node:assert/strict';
+import {realpathSync} from 'node:fs';
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
@@ -14,7 +15,10 @@ assert.equal(root, process.env.RUNNER_TEMP + '/package');
 const app = root + '/Kestrel.app';
 const binary = execFileSync('plutil', ['-extract','CFBundleExecutable','raw',app+'/Contents/Info.plist'], {encoding:'utf8'}).trim();
 const hits = new Map();
+const requests = new Map();
 const server = createServer((req, res) => {
+  const url = 'http://'+req.headers.host+req.url;
+  requests.set(url,(requests.get(url)||0)+1);
   if (req.url==='/resource') {
     const site = 'http://'+req.headers.host;
     hits.set(site,(hits.get(site)||0)+1);
@@ -72,7 +76,7 @@ async function connect(port) {
     await delay(800);
     await wait('navigation',()=>evaluate('location.href==='+JSON.stringify(url)+' && document.readyState==="complete"'));
   }
-  return {evaluate,navigate,close:()=>ws.close()};
+  return {evaluate,navigate,call,close:()=>ws.close()};
 }
 
 async function launch(profile, test) {
@@ -199,6 +203,83 @@ async function verifyBlockedMedia(client) {
   }
 }
 
+// Exercise the same Launch Services event sent by a link in another app.
+// -W keeps a handle on this launch, and the debugger listener identifies its PID.
+async function externalLinks(profile, control) {
+  const port = 28000 + Math.floor(Math.random()*8000);
+  const urls = ['/cold?q=one%20two','/warm','/pair-a','/pair-b'].map(path=>sites[0]+path);
+  const child = spawn('/usr/bin/open',['-n','-W','-a',app,urls[0],'--args',
+    '--kestrel-profile='+profile.id,'--kestrel-desktop-audit','--use-mock-keychain',
+    '--remote-debugging-port='+port],{stdio:'inherit'});
+  const exited = once(child,'exit');
+  let pid;
+  try {
+    await wait('cold launch',async()=>{
+      assert.equal(child.exitCode,null);
+      return fetch('http://127.0.0.1:'+port+'/json/list').catch(()=>false);
+    });
+    pid = execFileSync('/usr/sbin/lsof',['-nP','-t','-iTCP:'+port,'-sTCP:LISTEN'],{encoding:'utf8'}).trim();
+    assert.match(pid,/^\d+$/);
+    assert.equal(execFileSync(root+'/ax',[pid,'benchmark-identity'],{encoding:'utf8'}).trim(),realpathSync(app));
+    const targets = async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json())
+      .filter(p=>p.type==='page').map(p=>p.url);
+    for (const [first,end] of [[0,1],[1,2],[2,4]]) {
+      if (first) execFileSync('open',['-a',app,...urls.slice(first,end)]);
+      await wait('external links '+end,async()=>{
+        const pages = await targets();
+        return urls.slice(0,end).every(url=>pages.includes(url));
+      });
+    }
+    await delay(1500);
+    const pages = await targets();
+    for (const url of urls) {
+      assert.equal(pages.filter(page=>page===url).length,1,'Duplicate tab');
+      assert.equal(requests.get(url),1,'Duplicate or missing request for '+url);
+    }
+  } finally {
+    if (/^\d+$/.test(pid)) execFileSync(root+'/ax',[pid,'native-keycode','12','command']);
+    const timeout = setTimeout(()=>child.kill(),15000);
+    try { assert.equal((await exited)[0],0); } finally { clearTimeout(timeout); }
+  }
+  for (const url of urls) {
+    profile.history(sites[0],true,url);
+    control.history(sites[0],false,url);
+  }
+  console.log('cold_warm_batched_links_and_profile_routing_passed');
+}
+
+async function pageControls({evaluate,call}) {
+  const popup = await evaluate("window.open('/unrequested')===null");
+  await delay(500);
+  assert(popup && !requests.has(sites[0]+'/unrequested'),'Unexpected script popup');
+  const media = await evaluate(`(async()=>{
+    const video = document.createElement('video');
+    const track = video.addTextTrack('captions','Fixture','en');
+    track.mode = 'showing';
+    track.addCue(new VTTCue(0,1,'Fixture'));
+    const codecs = RTCRtpSender.getCapabilities('video').codecs.map(c=>c.mimeType);
+    const player = ['video/webm; codecs="vp8"', 'video/mp4; codecs="avc1.42E01E"'].map(t=>video.canPlayType(t));
+    const available = !!navigator.requestMediaKeySystemAccess;
+    return {captions:track.cues[0].text==='Fixture',codecs,player,emeAPI:available};
+  })()`);
+  assert(media.captions && media.codecs.includes('video/VP8') && media.player[0]);
+  console.log('popup_and_media_capabilities_passed',JSON.stringify(media));
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-contrast',value:'more'}]});
+  assert(await evaluate("matchMedia('(prefers-contrast: more)').matches"));
+  await call('Emulation.setEmulatedMedia',{features:[]});
+  await call('Network.enable',{});
+  const network = offline=>call('Network.emulateNetworkConditions',
+    {offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+  await network(true);
+  try {
+    assert(await evaluate("fetch('/offline').then(()=>false,()=>true)"));
+    assert(!requests.has(sites[0]+'/offline'));
+  } finally { await network(false); }
+  assert(await evaluate("fetch('/offline').then(r=>r.ok)"));
+  assert.equal(requests.get(sites[0]+'/offline'),1);
+  console.log('contrast_and_network_recovery_passed');
+}
+
 const primary = fixtureProfile(root);
 const other = fixtureProfile(root);
 const primaryData = sites.map(()=>randomUUID());
@@ -222,6 +303,8 @@ try {
     for (const site of sites) profile.history(site,true);
   }
   console.log('two_profile_seed_passed');
+  await externalLinks(primary,other);
+  await launch(primary.id,pageControls);
   for (const [target,control,tokens,controlTokens,index] of [
     [primary,other,primaryData,otherData,0],
     [other,primary,otherData,primaryData,1],

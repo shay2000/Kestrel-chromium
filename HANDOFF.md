@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+Privacy replay now requires cold, warm and paired Launch Services delivery, exactly one request and history isolation. Also check popup blocking, captions, codecs, CSS contrast and offline recovery.
+
 Bookmark paths and HTML export are ready for native tests. Use Settings → Manage bookmarks. JSON retains tags. HTML carries folders and links. Paths are capped at 16 names of 80 Unicode scalars each.
 
 Store run 52139025540 started at 61c68e4. Download reservations now check access and resolve directory aliases. The first terminal callback wins. Run Everyday and the full XCTest build.
