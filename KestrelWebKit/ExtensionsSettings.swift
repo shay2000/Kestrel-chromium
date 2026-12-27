@@ -120,16 +120,18 @@ enum ExtensionSupport {
     static var supportsUnpackedWebExtensionDirectories: Bool {
         #if canImport(CefKit)
         return true
-        #endif
+        #else
         return false
+        #endif
     }
 
     /// CEF's Chrome runtime can load packages extracted from a standard ZIP.
     static var supportsZIPArchiveImport: Bool {
         #if canImport(CefKit)
         return true
-        #endif
+        #else
         return false
+        #endif
     }
 
     static var supportsChromiumCRXImport: Bool {

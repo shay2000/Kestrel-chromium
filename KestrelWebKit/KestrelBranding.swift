@@ -32,7 +32,11 @@ final class KestrelBranding: ObservableObject {
     @Published private(set) var colorScheme: ColorScheme = .light
     private var appearanceSubscription: AnyCancellable?
 
-    init(settings: AppSettings, application: NSApplication = .shared) {
+    convenience init(settings: AppSettings) {
+        self.init(settings: settings, application: .shared)
+    }
+
+    init(settings: AppSettings, application: NSApplication) {
         appearanceSubscription = settings.$appearanceMode
             .combineLatest(application.publisher(for: \.effectiveAppearance))
             .map { mode, appearance in

@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+Site run 52190525724 exited by signal after site deletion. Preserve the signal in subsequent failures and rerun. Compiler cleanup uses a noninteractive LAContext only for passive Keychain queries. Passive MCP startup remains paused.
+
 External app links require a direct user gesture, a selected ordinary page and a native approval sheet. Check Escape, programmatic clicks and unchanged draft in the privacy workflow.
 
 Run macos-privacy.yml with documents_only=true for native save, offline article, drag uploads, print ranges, PDF zoom and search.

@@ -1891,7 +1891,6 @@ final class TabStore: ObservableObject {
     }
 
     /// Opens Chromium's built-in manager for the installed extensions.
-    @discardableResult
     func openChromiumExtensions() {
         openChromiumPage("chrome://extensions")
     }

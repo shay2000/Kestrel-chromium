@@ -141,12 +141,15 @@ async function launch(profile, test, extraArgs=[]) {
       throw error;
     } finally { client.close(); }
   } finally {
-    const timeout = setTimeout(()=>child.kill('SIGKILL'),15000);
+    const timeout = setTimeout(()=>{
+      console.error('Timed out waiting for browser to quit after',test.name || 'profile check');
+      child.kill('SIGKILL');
+    },15000);
     try {
       if (child.exitCode===null && child.signalCode===null)
         execFileSync(root+'/ax',[String(child.pid),'native-keycode','12','command']);
-      const [code] = await exited;
-      assert.equal(code,0,'Expected clean browser shutdown');
+      const [code,signal] = await exited;
+      assert.equal(code,0,'Expected clean browser shutdown, signal '+(signal || 'none'));
     } finally { clearTimeout(timeout); }
   }
 }
