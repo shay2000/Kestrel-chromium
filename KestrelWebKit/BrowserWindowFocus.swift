@@ -15,14 +15,14 @@ enum BrowserWindowFocus {
     }
 
     static var privateWindowActive: Bool {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return false }
+        guard let app = NSApp, let window = app.keyWindow ?? app.mainWindow else { return false }
         return privateWindows.contains(window.sheetParent ?? window.parent ?? window)
     }
 
     static func register(_ window: NSWindow) { browserWindows.add(window) }
 
     static var keyboardOwner: NSWindow? {
-        guard NSApp.isActive, NSApp.modalWindow == nil, let key = NSApp.keyWindow,
+        guard let app = NSApp, app.isActive, app.modalWindow == nil, let key = app.keyWindow,
               key.attachedSheet == nil, key.sheetParent == nil, !(key is NSPanel),
               let owner = browserWindows.contains(key) ? key : key.parent,
               browserWindows.contains(owner), owner.isVisible, !owner.isMiniaturized,
@@ -33,9 +33,9 @@ enum BrowserWindowFocus {
     }
 
     static func isActive(_ owner: NSWindow) -> Bool {
-        guard NSApp.isActive else { return false }
+        guard let app = NSApp, app.isActive else { return false }
         if owner.isMainWindow || owner.isKeyWindow { return true }
-        var candidate = NSApp.keyWindow
+        var candidate = app.keyWindow
         while let window = candidate {
             if window === owner { return true }
             candidate = window.parent ?? window.sheetParent

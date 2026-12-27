@@ -4,6 +4,13 @@ import XCTest
 
 final class BrowserWindowsTests: XCTestCase {
     @MainActor
+    func testFocusWithoutBrowserWindows() {
+        // The isolated client suite starts before AppKit has created NSApp.
+        XCTAssertFalse(BrowserWindowFocus.privateWindowActive)
+        XCTAssertNil(BrowserWindowFocus.keyboardOwner)
+    }
+
+    @MainActor
     func testIncognitoSessionIsPerWindowAndNeverReopensClosedTabs() throws {
         let first = IncognitoSession()
         let other = IncognitoSession()

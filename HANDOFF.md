@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Runner batch in progress
 
-Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
+Clients run 52130090880 crashed reading NSApp before startup. Verify the guarded focus queries in isolation and rerun the build. Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
 
 - [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130023441) passed with 715 XCTest cases, five skipped and zero failures, plus 11 Swift Testing cases. All 71 local Python tests passed.
 - [Signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130026399), [Chromium reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130035023) and [consent](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130032126) passed. [Blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130029055) returned HTTP 200 on six pages in each mode. Guardian homepage scrolling remains unverified behind legal terms. The Verge had two broken images only with filtering off.
