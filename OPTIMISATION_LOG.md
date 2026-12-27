@@ -1,5 +1,11 @@
 # Application cleanup and optimisation
 
+### Hosted regression checks · 27 December 2026
+
+[Paired tab switches](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130340320) compared `9be06f8` with build 51877311690. All ten launches loaded exactly two pages. At 100 tabs, first switches took 914, 1341 and 870 ms on the candidate against 926, 878 and 1295 ms on the baseline. Medians of six warm switches per trial were 434, 582 and 430 ms against 505, 518 and 618 ms. Only one pair ran at 50 and 200 tabs. First switches were slower at 50 and faster at 200, so timing remains variable.
+
+[Power at `33ebda6`](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130077688/artifacts/17986062213) had 30 frozen background tabs, zero settled requests, 4.05% process tree CPU and 94.44 wakeups per second against 145 requests, 9.97% and 100.70 awake. Animation tree CPU measured 28.15% plugged in, 25.09% on battery and 17.65% on Ultra. These are synthetic workloads on a hosted Mac. No battery duration was measured.
+
 ### First selection and active background pages · 26 December 2026
 
 [Initial order reversal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52009920373/artifacts/17936272187) retested the earlier sidebar row reuse against build 51853831552. First selection at 100 tabs took 1332 ms on the candidate and 1288 ms on the baseline (medians across three launches per build). The previous improvement in warm medians did not extend consistently to 50 and 200 tabs. Most of the first-switch time elapsed before the local server received the request.
