@@ -177,14 +177,15 @@ def access_editor(context, extension_id):
     page = context.new_page()
     page.goto("http://localhost:18743/index.html?editor=existing")
 
-    def observe(stage, expected=None):
+    def observe(stage, expected, foreground=True):
         page.wait_for_timeout(4000)
         assert page.title() == "Local extension network test"
         state = page.evaluate("""() => ({documentID:performance.timeOrigin, visibility:document.visibilityState,
             injected:!!document.querySelector('style.darkreader,meta[name=darkreader]')})""")
         print("Editor document", stage, state)
-        if expected is not None:
-            assert state["injected"] == expected
+        if foreground:
+            assert state["visibility"] == "visible"
+        assert state["injected"] == expected
         return state["documentID"]
 
     stamp = observe("initial", True)
@@ -196,12 +197,14 @@ def access_editor(context, extension_id):
         manager.wait_for_function("""async ([id,mode]) => (await chrome.developerPrivate
             .getExtensionInfo(id)).permissions.runtimeHostPermissions.hostAccess === mode""",
             arg=[extension_id, mode])
-        assert observe(mode + "-existing") == stamp
+        assert observe(mode + "-existing", mode == "ON_CLICK", foreground=False) == stamp
+        manager.close()
+        page.bring_to_front()
+        assert observe(mode + "-returned", mode == "ON_CLICK") == stamp
         page.reload()
         updated = observe(mode + "-reload", mode == "ON_ALL_SITES")
         assert updated != stamp
         stamp = updated
-        manager.close()
     page.close()
 
 

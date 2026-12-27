@@ -250,7 +250,10 @@ struct ChromeWebStoreAcceptance {
     // Change site access through Chromium's actual select. Read back both the
     // effective mode and existing document separately from fresh navigations.
     static func checkAccessEditor() async throws {
-        guard auditStoreLifecycle else { return }
+        guard auditStoreLifecycle, let pid = testedPID,
+              let driver = ProcessInfo.processInfo.environment["KESTREL_STORE_MENU_DRIVER"] else {
+            throw StoreProbeError(message:"Missing Store editor driver")
+        }
         let id = items[1].id
         let url = "http://localhost:18743/index.html?editor=existing"
         let existing = try await open(url)
@@ -260,7 +263,7 @@ struct ChromeWebStoreAcceptance {
           injected:!!document.querySelector('style.darkreader,meta[name=darkreader]'),
           visibility:document.visibilityState}))()
         """
-        func observe(_ stage: String, expected: Bool? = nil) async throws -> Double {
+        func observe(_ stage: String, expected: Bool, foreground: Bool = true) async throws -> Double {
             await pause(4)
             guard var state = try await evaluate(existing,snapshot) as? [String:Any],
                   state["ready"] as? Bool == true, let stamp = state["documentID"] as? Double,
@@ -269,7 +272,13 @@ struct ChromeWebStoreAcceptance {
             }
             state["stage"] = stage
             record("editor_document",state)
-            if let expected, expected != injected {
+            if foreground {
+                try capture("editor-tab-" + stage)
+                guard state["visibility"] as? String == "visible" else {
+                    throw StoreProbeError(message:"Original tab was not visible at " + stage)
+                }
+            }
+            if expected != injected {
                 throw StoreProbeError(message:"Unexpected injection after " + stage)
             }
             return stamp
@@ -326,8 +335,17 @@ struct ChromeWebStoreAcceptance {
                   (try await evaluate(manager,control) as? [String:Any])?["value"] as? String == mode else {
                 throw StoreProbeError(message:"Site access editor did not commit " + mode)
             }
-            guard try await observe(mode + "-existing") == stamp else {
+            let wasInjected = prior == "ON_ALL_SITES"
+            guard try await observe(mode + "-existing",expected:wasInjected,foreground:false) == stamp else {
                 throw StoreProbeError(message:"Changing site access reloaded the existing tab")
+            }
+            // Closing just the manager returns to the original tab without navigating.
+            guard try await evaluate(manager, "document.visibilityState === 'visible' && location.protocol === 'chrome:' && location.hostname === 'extensions'") as? Bool == true else {
+                throw StoreProbeError(message:"Lost focus on the extensions editor")
+            }
+            try command(driver,[String(pid),"native-key","w","command"])
+            guard try await observe(mode + "-returned",expected:wasInjected) == stamp else {
+                throw StoreProbeError(message:"Returning to the existing tab replaced its document")
             }
             _ = try await cdp(existing,"Page.reload",["ignoreCache":true])
             let next = try await observe(mode + "-reload",expected:mode == "ON_ALL_SITES")
