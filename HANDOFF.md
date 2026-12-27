@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+Everyday 52141397252 passed quarantine and five hashes after restart. Site replay 52142879666 composed Japanese correctly but POST failed. Specify UTF-8 for both response and form.
+
 [Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. The first WebRTC fixture stayed in new state. Isolate it after privacy and IME with explicit loopback support.
 
 Build 52139322944 caught a missed retry metadata update. Identical interrupted snapshots can now gain direct retry eligibility. Different URLs, late progress and contradictory terminal events stay blocked. Check the replacement build before using a DMG.

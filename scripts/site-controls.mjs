@@ -25,6 +25,7 @@ const server = createServer((req, res) => {
     req.on('data',chunk=>{body+=chunk;});
     req.on('end',()=>{
       const valid = new URLSearchParams(body).get('draft')==='東京';
+      console.log('fixture_post_utf8_valid',valid);
       res.writeHead(valid?303:400,valid?{Location:'/receipt'}:{});
       res.end();
     });
@@ -37,7 +38,7 @@ const server = createServer((req, res) => {
     res.end('fixture');
     return;
   }
-  res.setHeader('Content-Type','text/html');
+  res.setHeader('Content-Type','text/html; charset=utf-8');
   res.setHeader('Cache-Control','no-store');
   res.end('<title>Site test</title>Fixture');
 });
@@ -330,7 +331,7 @@ async function localMeeting({evaluate}) {
 }
 
 async function inputAndForm({call,evaluate}) {
-  await evaluate(`document.body.innerHTML = '<form method="post" action="/submit"><input name="draft"></form>';
+  await evaluate(`document.body.innerHTML = '<form accept-charset="UTF-8" method="post" action="/submit"><input name="draft"></form>';
     document.querySelector('input').focus(); true`);
   await call('Input.imeSetComposition',{text:'とう',selectionStart:2,selectionEnd:2});
   assert(await evaluate("document.querySelector('input').value==='とう'"));
