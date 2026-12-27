@@ -6,6 +6,10 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
 
+- [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130023441) passed with 715 XCTest cases, five skipped and zero failures, plus 11 Swift Testing cases. All 71 local Python tests passed.
+- [Signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130026399), [Chromium reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130035023) and [consent](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130032126) passed. [Blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130029055) returned HTTP 200 on six pages in each mode. Guardian homepage scrolling remains unverified behind legal terms. The Verge had two broken images only with filtering off.
+- [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130061942), [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130064657) and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130088015) passed.
+
 ## Extension checks · 27 December 2026
 
 [Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).
