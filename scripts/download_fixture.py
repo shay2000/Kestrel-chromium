@@ -5,26 +5,33 @@ import re
 import time
 
 
+LARGE_PATH = "/large.txt"
+LARGE_SIZE = 16 * 1024 * 1024
+INTERRUPT_AT = 3 * 1024 * 1024
+
+
 def payload(path):
     # Each block is different, so a duplicated prefix cannot pass the digest check.
-    return hashlib.shake_256(path.encode()).digest(1024 * 1024)
+    return hashlib.shake_256(path.encode()).digest(LARGE_SIZE if path == LARGE_PATH else 1024 * 1024)
 
 
 class DownloadFixture(http.server.BaseHTTPRequestHandler):
     names = {"/sample.txt": "shelf", "/duplicate.txt": "shelf", "/parallel.txt": "parallel",
-             "/cancel.txt": "cancel", "/retry.txt": "retry", "/changed.txt": "changed"}
+             "/cancel.txt": "cancel", "/retry.txt": "retry", "/changed.txt": "changed",
+             LARGE_PATH: "large"}
 
     def do_GET(self):
         if self.path not in self.names:
             return self.send_error(404)
-        interrupted = self.path in ("/retry.txt", "/changed.txt") and not self.server.allow_retry.is_set()
+        interrupted = self.path in ("/retry.txt", "/changed.txt", LARGE_PATH) and not self.server.allow_retry.is_set()
         changed = self.path == "/changed.txt"
         data = payload("/old.txt" if changed and interrupted else self.path)
         requested = self.headers.get("Range", "")
-        supports_range = self.path in ("/sample.txt", "/retry.txt")
+        supports_range = self.path in ("/sample.txt", "/retry.txt", LARGE_PATH)
         start, end = 0, len(data) - 1
         status = 200
-        if supports_range and requested:
+        # A stale validator requires a complete new representation.
+        if supports_range and requested and self.headers.get("If-Range", '"stable-v1"') == '"stable-v1"':
             match = re.fullmatch(r"bytes=(\d+)-(\d*)", requested)
             if match:
                 start = int(match[1])
@@ -35,8 +42,9 @@ class DownloadFixture(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             status = 206
-        self.server.requests.append(dict(path=self.path, requested=requested, status=status,
-                                         start=start, interrupted=interrupted))
+        row = dict(path=self.path, requested=requested, status=status, start=start,
+                   end=end, interrupted=interrupted, written=0)
+        self.server.requests.append(row)
         self.send_response(status)
         if changed:
             self.send_header("ETag", '"old"' if interrupted else '"new"')
@@ -52,11 +60,17 @@ class DownloadFixture(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
         try:
+            # Stop at one absolute offset even when Chromium automatically retries.
+            limit = end + 1
             if interrupted:
-                self.wfile.write(data[start:min(start + 8192, end + 1)])
-                return
-            for offset in range(start, end + 1, 8192):
-                self.wfile.write(data[offset:min(offset + 8192, end + 1)])
-                time.sleep(self.server.delay if self.path in ("/sample.txt", "/cancel.txt") else 0.01)
+                limit = min(limit, INTERRUPT_AT if self.path == LARGE_PATH else start + 8192)
+            block = 65536 if self.path == LARGE_PATH else 8192
+            delay = self.server.delay if self.path in ("/sample.txt", "/cancel.txt") else 0.01
+            for offset in range(start, limit, block):
+                chunk = data[offset:min(offset + block, limit)]
+                self.wfile.write(chunk)
+                row["written"] += len(chunk)
+                if not interrupted or self.path == LARGE_PATH:
+                    time.sleep(delay)
         except OSError:
             pass  # Browser cancelled the response.

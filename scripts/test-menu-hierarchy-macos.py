@@ -1345,7 +1345,7 @@ class MenuAudit:
 
     def download_checks(self):
         from loopback_fixture import LoopbackServer
-        from download_fixture import DownloadFixture, payload
+        from download_fixture import DownloadFixture, payload, LARGE_PATH, LARGE_SIZE, INTERRUPT_AT
         import hashlib
         import threading
 
@@ -1357,8 +1357,9 @@ class MenuAudit:
             files = [f for f in folder.glob(stem + "*.txt") if f not in existing
                      and not f.is_symlink() and f.is_file()]
             count = 2 if stage == "relaunch" and stem == "kestrel-shelf" else 1
-            expected = hashlib.sha256(payload(path)).hexdigest()
-            matches = [f for f in files if f.stat().st_size == 1048576
+            data = payload(path)
+            expected = hashlib.sha256(data).hexdigest()
+            matches = [f for f in files if f.stat().st_size == len(data)
                        and hashlib.sha256(f.read_bytes()).hexdigest() == expected]
             if len(files) != count or len(matches) != 1:
                 raise RuntimeError(f"{stage}: {len(files)} files and {len(matches)} exact matches for {path}")
@@ -1375,6 +1376,78 @@ class MenuAudit:
                     row.get("AXValue"), row.get("AXTitle"), row.get("AXDescription")) for row in rows):
                 run([str(self.ocr_helper), str(image), expected], timeout=30)
 
+        def recover_large(server):
+            # Start before the other transfers, so no earlier retry control
+            # can be mistaken for this fixture in Chromium's download manager.
+            url = f"http://127.0.0.1:{server.server_port}" + LARGE_PATH
+            run(["open", "-a", str(self.app), url])
+            self.wait(lambda: any(row["path"] == LARGE_PATH and row["interrupted"] and
+                                  row["written"] == INTERRUPT_AT for row in server.requests),
+                      "large transfer interrupted after known prefix")
+            time.sleep(4)
+            helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+            capture("large-interrupted", "Retry")
+            self.key(53)
+            self.key(12, "command")
+            self.wait(lambda: process_id(self.executable) is None, "quit with interrupted transfer")
+            boundary = len(server.requests)
+            if any(row["start"] + row["written"] > INTERRUPT_AT for row in server.requests[:boundary]):
+                raise RuntimeError("Large transfer advanced past the cutoff before restart")
+
+            server.allow_retry.set()
+            self.start(extra_args=("--force-renderer-accessibility",))
+            helper_call(self.helper, self.pid, "menu_click_path", "Navigate|Downloads…")
+            time.sleep(2.5)
+            image = self.out / "screens/kestrel-settings-transfer-large-history.jpg"
+            capture_screenshot(image, quality=92)
+            action = "automatic"
+            if not server.requests[boundary:]:
+                rows = helper_call(self.helper, self.pid, "layout")
+                visible = [row for row in rows if row.get("onscreen")]
+                known = any("kestrel-large.txt" in row.get(field, "")
+                            for row in visible for field in ("AXValue", "AXTitle", "AXDescription"))
+                buttons = [label for label in ("Resume", "Retry")
+                           if any(row.get("AXRole") == "AXButton" and row.get("AXEnabled") == "1"
+                                  and label in (row.get("AXTitle"), row.get("AXDescription"))
+                                  for row in visible)]
+                if known and len(buttons) == 1:
+                    action = buttons[0]
+                    helper_call(self.helper, self.pid, "pointer", action)
+                elif not server.requests[boundary:]:
+                    # Chromium can discard an interrupted transfer on quit.
+                    # Only repeat this explicit loopback GET, never arbitrary history.
+                    action = "fresh-GET"
+                    run(["open", "-a", str(self.app), url])
+
+            def completed():
+                return any(f not in existing and not f.is_symlink() and f.is_file()
+                           and f.stat().st_size == LARGE_SIZE for f in folder.glob("kestrel-large*.txt"))
+
+            self.wait(completed, "large transfer recovered after restart", timeout=40)
+            time.sleep(0.8)
+            file = verify(LARGE_PATH, "recovered")
+            rows = [row for row in server.requests[boundary:] if row["path"] == LARGE_PATH]
+            if not rows or any(row["interrupted"] for row in rows):
+                raise RuntimeError("No successful large transfer after restart")
+            first = rows[0]
+            if first["status"] == 206 and first["start"] > 0:
+                if first["start"] > INTERRUPT_AT or not first["requested"]:
+                    raise RuntimeError("Invalid range after restart")
+                mode = "range-resume" if all(row["start"] > 0 for row in rows) else "range-then-retry"
+            elif first["start"] == 0:
+                mode = "retry-from-zero"
+            else:
+                raise RuntimeError("Unexpected transfer after restart")
+            if "com.apple.quarantine" not in run(["/usr/bin/xattr", str(file)]).splitlines():
+                raise RuntimeError("Recovered file lacks the quarantine marker")
+            record(self.out, self.events, "download_restart_passed", cutoff=INTERRUPT_AT,
+                   size=LARGE_SIZE, action=action, mode=mode, requests=rows, quarantine=True)
+            server.allow_retry.clear()
+            # Keep the ordinary shelf and picker tests on their original launch flags.
+            self.key(12, "command")
+            self.wait(lambda: process_id(self.executable) is None, "quit after recovery")
+            self.start()
+
         with LoopbackServer(("127.0.0.1", 0), DownloadFixture) as server:
             server.delay = 0.09
             server.allow_retry = threading.Event()
@@ -1382,6 +1455,8 @@ class MenuAudit:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 self.activate()
+                if os.getenv("KESTREL_EVERYDAY_ONLY") == "true":
+                    recover_large(server)
                 run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/sample.txt"])
                 time.sleep(2)
                 helper_call(self.helper, self.pid, "pointer", "Recent downloads")

@@ -1,10 +1,11 @@
 // Hosted runner only. Exercise the embedded browser's own WebUI controls.
 // No recording devices, real profiles or raw site content in diagnostics.
 import assert from 'node:assert/strict';
-import {realpathSync} from 'node:fs';
+import {mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
+import {createServer as createSecureServer} from 'node:https';
 import {setTimeout as delay} from 'node:timers/promises';
 import {randomUUID} from 'node:crypto';
 import {fixtureProfile,checkPermissions,seedSite,checkSite} from './site-state.mjs';
@@ -19,6 +20,13 @@ const requests = new Map();
 const server = createServer((req, res) => {
   const url = 'http://'+req.headers.host+req.url;
   requests.set(url,(requests.get(url)||0)+1);
+  if (req.url==='/post-once') {
+    req.resume();
+    res.setHeader('Content-Type','text/html; charset=utf-8');
+    res.setHeader('Cache-Control','no-store');
+    res.end(req.method==='POST'?'<title>Submitted once</title>':'<title>Unexpected GET</title>');
+    return;
+  }
   if (req.url==='/submit' && req.method==='POST') {
     let body = '';
     req.setEncoding('utf8');
@@ -55,10 +63,10 @@ async function wait(label, test) {
   throw Error('Timeout checking '+label);
 }
 
-async function connect(port) {
+async function connect(port, target=sites[0]+'/start') {
   const page = await wait('fixture page', async () => {
     const response = await fetch('http://127.0.0.1:'+port+'/json/list').catch(()=>null);
-    return response && (await response.json()).find(p=>p.type==='page' && p.url.startsWith(sites[0]+'/'));
+    return response && (await response.json()).find(p=>p.type==='page' && p.url===target);
   });
   const url = new URL(page.webSocketDebuggerUrl);
   assert.equal(url.host,'127.0.0.1:'+port);
@@ -88,7 +96,20 @@ async function connect(port) {
     await delay(800);
     await wait('navigation',()=>evaluate('location.href==='+JSON.stringify(url)+' && document.readyState==="complete"'));
   }
-  return {evaluate,navigate,call,close:()=>ws.close()};
+  async function crashFixture() {
+    assert.equal(target,sites[1]+'/renderer-test');
+    assert(await evaluate('location.href==='+JSON.stringify(target)));
+    await call('Inspector.enable',{});
+    let crashed = false;
+    const observe = event=>{ if (JSON.parse(event.data).method==='Inspector.targetCrashed') crashed=true; };
+    ws.addEventListener('message',observe);
+    try {
+      // A renderer cannot reply to its own termination command.
+      ws.send(JSON.stringify({id:++id,method:'Page.crash',params:{}}));
+      await wait('renderer exit notification',()=>crashed);
+    } finally { ws.removeEventListener('message',observe); }
+  }
+  return {evaluate,navigate,call,crashFixture,close:()=>ws.close()};
 }
 
 async function launch(profile, test, extraArgs=[]) {
@@ -105,7 +126,14 @@ async function launch(profile, test, extraArgs=[]) {
     execFileSync('open',['-a',app,sites[0]+'/start']);
     const client = await connect(port);
     try {
-      await test(client);
+      const ax = (...args)=>JSON.parse(execFileSync(root+'/ax',[String(child.pid),...args],
+        {encoding:'utf8',timeout:10000,maxBuffer:8*1024*1024}));
+      const openPage = url=>{
+        assert.equal(url,sites[1]+'/renderer-test');
+        execFileSync('open',['-a',app,url]);
+        return connect(port,url);
+      };
+      await test({...client,ax,openPage});
     } catch (error) {
       // Keep the first failure visible even if a modal prompt prevents quit.
       console.error('Site check failed:',error.message);
@@ -331,7 +359,112 @@ async function localMeeting({evaluate}) {
     }
   })()`);
   console.log('loopback_call',JSON.stringify(result));
-  assert(result.decoded>=9 && result.switched && result.errors.length===0);
+  return result;
+}
+
+// Use an untrusted, one-day certificate confined to this process. Never
+// install a root, alter the keychain or override Chromium's certificate checks.
+async function certificateDenial({call,navigate}) {
+  const dir = mkdtempSync(root+'/loopback-tls-');
+  let server;
+  try {
+    writeFileSync(dir+'/req.cnf', [
+      '[req]', 'distinguished_name=subject', 'prompt=no', 'x509_extensions=local',
+      '[subject]', 'CN=127.0.0.1', '[local]', 'subjectAltName=IP:127.0.0.1'
+    ].join('\n')+'\n');
+    execFileSync('/usr/bin/openssl',['req','-config',dir+'/req.cnf','-x509','-newkey','rsa:2048',
+      '-nodes','-days','1','-keyout',dir+'/key','-out',dir+'/cert'],{stdio:'ignore'});
+    let hits = 0;
+    server = createSecureServer({key:readFileSync(dir+'/key'),cert:readFileSync(dir+'/cert')},
+      (_,res)=>{ hits++; res.end('untrusted'); });
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const url = 'https://127.0.0.1:'+server.address().port+'/untrusted';
+    const result = await call('Page.navigate',{url});
+    console.log('untrusted_navigation',result.errorText);
+    assert.equal(result.errorText,'net::ERR_CERT_AUTHORITY_INVALID');
+    await delay(1200);
+    assert.equal(hits,0,'Untrusted HTTPS content received a request');
+    await navigate(sites[0]+'/after-tls');
+    assert.equal(requests.get(sites[0]+'/after-tls'),1);
+    console.log('certificate_denial_and_safe_navigation_passed');
+  } finally {
+    server?.close();
+    server?.closeAllConnections();
+    rmSync(dir,{recursive:true,force:true});
+  }
+}
+
+async function cancelRepost({evaluate,navigate,ax}) {
+  // Drive Kestrel's real shortcut. DevTools reload has different POST rules.
+  const reload = ()=>ax('native-keycode','15','command');
+  const get = sites[0]+'/get-control';
+  const post = sites[0]+'/post-once';
+  await navigate(get);
+  reload();
+  await wait('reload shortcut on GET',()=>requests.get(get)===2);
+  await wait('reloaded form',()=>evaluate('document.readyState==="complete"').catch(()=>false));
+  await evaluate(`document.body.innerHTML='<form action="/post-once" method="post"><input name="test" value="once"></form>';
+    document.querySelector('form').requestSubmit(); true`);
+  await wait('POST response',()=>evaluate('document.title==="Submitted once"').catch(()=>false));
+  await evaluate('window.unsavedDraft="keep"; true');
+  reload();
+  await delay(1200);
+  const modal = ax('dump').some(row=>[row.AXTitle,row.AXValue,row.AXDescription]
+    .some(text=>/resubmit|resend|send again|form resubmission/i.test(text)));
+  ax('native-keycode','53');
+  await delay(1000);
+  console.log('post_reload_result',JSON.stringify({observedPrompt:modal,requests:requests.get(post)}));
+  assert.equal(requests.get(post),1,'Reload repeated or replaced a POST without consent');
+  assert(await evaluate('location.pathname==="/post-once" && window.unsavedDraft==="keep"'));
+  await navigate(sites[0]+'/after-cancel');
+  assert.equal(requests.get(post),1);
+  console.log('post_reload_escape_no_duplicate_passed');
+}
+
+async function rendererRecovery({evaluate,ax,openPage}) {
+  // Two sites in two tabs. Only the foreground loopback fixture is stopped.
+  const url = sites[1]+'/renderer-test';
+  await evaluate('window.survivingDraft="keep"; true');
+  const victim = await openPage(url);
+  try {
+    await wait('foreground fixture',()=>victim.evaluate(
+      'document.visibilityState==="visible" && document.readyState==="complete" && document.title==="Site test"'));
+    await victim.crashFixture();
+    assert(await evaluate('window.survivingDraft==="keep"'));
+    await delay(1000);
+    assert.equal(requests.get(url),1,'Crashed page reloaded without user action');
+    ax('native-keycode','15','command');
+    await wait('recover renderer on explicit reload',()=>requests.get(url)===2);
+    await wait('recovered document',()=>victim.evaluate(
+      'document.readyState==="complete" && document.title==="Site test"').catch(()=>false));
+    assert(await evaluate('window.survivingDraft==="keep"'));
+    assert.equal(requests.get(url),2);
+    console.log('isolated_renderer_reload_and_surviving_tab_passed');
+  } finally { victim.close(); }
+}
+
+async function meetingReplay() {
+  let fallback = false;
+  await launch(fixtureProfile(root).id,async client=>{
+    const result = await localMeeting(client);
+    // Preserve evidence for the normal configuration. Only an isolated
+    // discovery failure may use direct ICE. Decode and switch failures fail.
+    fallback = result.state==='new' && result.ice==='complete' && result.errors.length===0 &&
+      result.candidates.length>0 && result.candidates.every(c=>c.type==='host' && c.mdns);
+    if (!fallback) {
+      assert(result.decoded>=9 && result.switched && result.errors.length===0);
+      console.log('default_discovery_video_passed');
+    }
+  });
+  if (fallback) {
+    console.log('default_discovery_unavailable_mdns');
+    await launch(fixtureProfile(root).id,async client=>{
+      const result = await localMeeting(client);
+      assert(result.decoded>=9 && result.switched && result.errors.length===0);
+      console.log('isolated_direct_candidates_video_passed');
+    },['--allow-loopback-in-peer-connection','--disable-features=WebRtcHideLocalIpsWithMdns']);
+  }
 }
 
 async function inputAndForm({call,evaluate}) {
@@ -471,10 +604,17 @@ try {
   other.verifyBookmark();
   for (const site of sites) other.history(site,true);
   console.log('all_time_and_untouched_profile_passed');
-  // The hosted VM gathers host candidates but cannot reliably resolve its
-  // own multicast names. Scope direct candidates strictly to this synthetic
-  // call on a separate disposable profile. Never print candidate addresses.
-  await launch(fixtureProfile(root).id,localMeeting,[
-    '--allow-loopback-in-peer-connection','--disable-features=WebRtcHideLocalIpsWithMdns'
-  ]);
+  // Collect independent failures on separate profiles, so e.g. a renderer
+  // regression cannot mask a second POST or TLS regression.
+  const errors = [];
+  for (const test of [meetingReplay,certificateDenial,cancelRepost,rendererRecovery]) {
+    try {
+      if (test===meetingReplay) await meetingReplay();
+      else await launch(fixtureProfile(root).id,test);
+    } catch (error) {
+      console.error(test.name,error.message);
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors,'One or more isolated site checks failed');
 } finally {server.close();}
