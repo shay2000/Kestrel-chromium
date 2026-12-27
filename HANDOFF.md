@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+Run macos-privacy.yml with documents_only=true for native save, offline article, drag uploads, print ranges, PDF zoom and search.
+
 File → Save Page As… uses the native Chrome command by name on ordinary webpages. Verify Command-S, cancel, file contents and offline reopen in Documents.
 
 Bookmark undo is revision-bound and matching folder siblings now have distinct ordinals. Oversized trees fail as a unit. Check paired profiles and repeated import in TransferTests.
