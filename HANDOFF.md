@@ -3,6 +3,8 @@
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
 ## Active runner sweep
+Store run 52139025540 started at 61c68e4. Download reservations now check access and resolve directory aliases. The first terminal callback wins. Run Everyday and the full XCTest build.
+
 
 First check the isolated Chromium policy domain on the hosted Store matrix. Inspect seeded and cleared rows and Translate state. Recommended preferences cannot establish MDM enforcement. Next cover bookmark transfer, download races, external routing, privacy and packaged verification. Keep narrow layouts paused.
 

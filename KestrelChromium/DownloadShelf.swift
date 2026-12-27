@@ -18,6 +18,10 @@ final class DownloadDestinations {
     func reserve(_ name: String, in directory: URL, owner: AnyObject, id: UInt32) -> URL? {
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0"),
               directory.isFileURL else { return nil }
+        let directory = directory.resolvingSymlinksInPath()
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory),
+              isDirectory.boolValue, access(directory.path, W_OK | X_OK) == 0 else { return nil }
         let pending = owners.object(forKey: owner) ?? Pending()
         if let existing = pending.paths[id] { return existing }
         let occupied = Set((owners.objectEnumerator()?.allObjects as? [Pending] ?? [])
@@ -90,8 +94,8 @@ final class DownloadShelf: ObservableObject {
         let row = Entry(tabID: tab, transfer: transfer, direct: direct)
         var next = entries
         if let index = next.firstIndex(where: { $0.id == row.id }) {
-            // A late progress callback must not reopen a terminal row.
-            guard next[index].active || !row.active else { return }
+            // Keep the first terminal result even if cancellation races completion.
+            guard next[index].active else { return }
             next[index] = row
         } else {
             next.insert(row, at: 0)

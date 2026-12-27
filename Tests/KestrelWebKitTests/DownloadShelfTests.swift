@@ -16,7 +16,17 @@ final class DownloadShelfTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("Café (1).txt"),
                                                    withDestinationURL: folder.appendingPathComponent("missing"))
         XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: first, id: 1)?.lastPathComponent, "Café (2).txt")
-        XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: second, id: 1)?.lastPathComponent, "Café (3).txt")
+        let alias = folder.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: folder)
+        XCTAssertNil(pool.reserve("file", in: folder.appendingPathComponent("absent"), owner: second, id: 1))
+        XCTAssertNil(pool.reserve("file", in: existing, owner: second, id: 1))
+        let locked = folder.appendingPathComponent("locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false,
+                                               attributes: [.posixPermissions: 0o555])
+        if getuid() != 0 {
+            XCTAssertNil(pool.reserve("file", in: locked, owner: second, id: 1))
+        }
+        XCTAssertEqual(pool.reserve("Café.txt", in: alias, owner: second, id: 1)?.lastPathComponent, "Café (3).txt")
         pool.release(owner: first, id: 1)
         XCTAssertEqual(pool.reserve("Café.txt", in: folder, owner: second, id: 2)?.lastPathComponent, "Café (2).txt")
         XCTAssertEqual(try Data(contentsOf: existing), Data([42]))
@@ -80,6 +90,9 @@ final class DownloadShelfTests: XCTestCase {
         update.isComplete = false
         shelf.update(update, tab: first)
         XCTAssertEqual(shelf.protectedTabs, [second])
+        update.isCanceled = true
+        shelf.update(update, tab: first)
+        XCTAssertEqual(shelf.entries.first { $0.tabID == first }?.transfer.isComplete, true)
         shelf.clearFinished()
         XCTAssertEqual(shelf.entries.map(\.tabID), [second])
     }
