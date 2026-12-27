@@ -4,11 +4,15 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Runner batch in progress
 
-Clients run 52130090880 crashed reading NSApp before startup. Verify the guarded focus queries in isolation and rerun the build. Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
+Clients run 52130090880 crashed reading NSApp before startup. Verify focus fix `a6d40bf` in 52134456566 and 52134459712. New scroll run 52134498716 replaces the Guardian with public pages. Core diagnostics and build run at `33ebda6`. Check the Store run for site_dialog and 16 dark_reader_access events including cancel, restart, edit and revoke. Keep narrow layouts paused. No release publication.
 
 - [Build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130023441) passed with 715 XCTest cases, five skipped and zero failures, plus 11 Swift Testing cases. All 71 local Python tests passed.
 - [Signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130026399), [Chromium reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130035023) and [consent](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130032126) passed. [Blocking](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130029055) returned HTTP 200 on six pages in each mode. Guardian homepage scrolling remains unverified behind legal terms. The Verge had two broken images only with filtering off.
 - [Everyday](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130061942), [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130064657) and [disposable updater](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130088015) passed.
+
+- [Shelf and full-screen UI](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130067159), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130069666), [Reading](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130072376), [panels](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130080228) and [organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130075100) passed. [WorkBuddy](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130314538) reached sign-in only.
+- [Privacy](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130082954), [packaged recovery](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130085606), [development DMG](https://github.com/shay2000/Kestrel-chromium/actions/runs/52132453239) and [published 1.2.3 → 1.2.4 rehearsal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130132974) passed. No publishing step ran.
+- [Power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130077688/artifacts/17986062213) confirmed 30 freezes and same-heap resume. At 95 seconds tree CPU measured 4.05% asleep and 9.97% awake with zero and 145 background requests. Battery duration remains unmeasured.
 
 ## Extension checks · 27 December 2026
 
