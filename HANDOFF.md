@@ -6,7 +6,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 [Full-screen Store and Chromium](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043686320) and [Signed Migration](https://github.com/shay2000/Kestrel-chromium/actions/runs/52043742667) passed at `a2f4b90`. The four Store versions and IDs matched. All ten Dark Reader host checks passed, including the single-host grant after restart and revocation. Cancellation, disable and removal passed. All 71 local Python tests passed. [Results and scope](docs/roadmap/133-137.md#site-access--27-december-2026).
 
-[Editor replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52093040864) passed. Both engines preserved existing styles until reload. In progress — close the manager and check the selected tab before reload. Inspect editor_document events in the Store matrix and Editor document lines in the reference step. Keep the reference profiles disposable. Only test and documentation files changed. The published preview is unchanged.
+[Full-screen editor and foreground return](https://github.com/shay2000/Kestrel-chromium/actions/runs/52094971014) passed at `75edba3` with all four Store popups. Dark Reader styles on existing tabs changed only after reload in both Kestrel and Chromium. The native dropdown and effective permission agreed before reload. All 71 local tests passed. Next exercise the specific-site dialog on disposable profiles. Only tests and documentation changed. The published preview is unchanged.
 
 ## Runner checks · 26 December 2026
 
