@@ -501,17 +501,22 @@ struct SettingsView: View {
                 DisclosureGroup("Manage bookmarks") {
                     Button("Export bookmarks…") { exportBookmarks() }
                         .help("Save eligible names, links and tags in an unencrypted JSON file")
+                    Button("Export bookmarks as HTML…") { exportBookmarks(html: true) }
+                        .help("Save names, links and folders for another browser. Tags require JSON.")
                     TextField("Filter bookmarks", text: $bookmarkFilter)
                         .onChange(of: bookmarkFilter) { bookmarkLimit = 30 }
                     let matches = settings.bookmarks.filter { item in
                         bookmarkFilter.isEmpty || (item.displayTitle + " " + item.urlString + " " +
-                            (item.tags ?? []).joined(separator: " ")).localizedCaseInsensitiveContains(bookmarkFilter)
+                            ((item.tags ?? []) + (item.folders ?? [])).joined(separator: " ")).localizedCaseInsensitiveContains(bookmarkFilter)
                     }
                     if matches.isEmpty { Text("No matching bookmarks") }
                     ForEach(matches.prefix(bookmarkLimit)) { item in
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(item.displayTitle).lineLimit(1)
+                                if let folders = item.folders {
+                                    Text(folders.joined(separator: " › ")).font(.caption).lineLimit(1)
+                                }
                                 Text(item.urlString).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -1176,19 +1181,20 @@ struct SettingsView: View {
         }
     }
 
-    private func exportBookmarks() {
+    private func exportBookmarks(html: Bool = false) {
         do {
             let items = settings.bookmarks
-            let export = try BrowserTransfer.exportBookmarks(items)
+            let export = try BrowserTransfer.exportBookmarks(items, html: html)
             let count = items.count - export.skipped
             guard count > 0 else {
                 browserBookmarkMessage = "No eligible links. Links with credentials, queries, fragments or MCP paths are excluded."
                 return
             }
             let panel = NSSavePanel()
-            panel.allowedContentTypes = [.json]
-            panel.nameFieldStringValue = "Kestrel Bookmarks.json"
-            panel.message = "Save \(count) bookmarks with names, links and tags as unencrypted JSON. Skipped \(export.skipped) links with queries, fragments, credentials, MCP paths or unsupported addresses."
+            panel.allowedContentTypes = html ? [.html] : [.json]
+            panel.nameFieldStringValue = html ? "Kestrel Bookmarks.html" : "Kestrel Bookmarks.json"
+            let format = html ? "HTML without tags" : "JSON with tags"
+            panel.message = "Save \(count) bookmarks with names, links and folders as unencrypted \(format). Skipped \(export.skipped) links with queries, fragments, credentials, MCP paths or unsupported addresses."
             guard let window = NSApp.keyWindow else { return }
             panel.beginSheetModal(for: window) { response in
                 guard response == .OK, let url = panel.url else { return }

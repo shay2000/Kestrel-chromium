@@ -3,6 +3,47 @@ import XCTest
 @testable import KestrelWebKit
 
 final class TransferTests: XCTestCase {
+    func testPortableFoldersAndEscapedText() throws {
+        let root = "A & <B> &#65;"
+        var items = [BrowserBookmark]()
+        for (index, path) in [[root], [root, "鉄道"], [root], ["Other"], []].enumerated() {
+            items.append(BrowserBookmark(title: "<script>'\"&#65; &amp;", urlString: "https://example.org/\(index)&x", folders: path))
+        }
+        items[0].tags = ["JSON only"]
+        let hidden = BrowserBookmark(title: "secret", urlString: "https://example.org/?secret", folders: ["private"])
+        for html in [false, true] {
+            let file = try BrowserTransfer.exportBookmarks(items + [hidden], html: html)
+            XCTAssertEqual(file.skipped, 1)
+            let text = String(decoding: file.data, as: UTF8.self)
+            XCTAssertFalse(text.contains("private"))
+            if html {
+                XCTAssertTrue(text.hasPrefix("<!DOCTYPE NETSCAPE-Bookmark-file-1>"))
+                XCTAssertFalse(text.contains("<script>"))
+                XCTAssertFalse(text.contains("JSON only"))
+            }
+            let parsed = try BrowserTransfer.parse(file.data, filename: html ? "export.html" : "export.json")
+            let pages = try XCTUnwrap(parsed.pages[.bookmarks])
+            XCTAssertEqual(pages.map(\.folders), items.map(\.folders))
+            XCTAssertEqual(pages.map(\.title), items.map(\.title))
+            XCTAssertEqual(pages.map(\.urlString), items.map(\.urlString))
+            XCTAssertEqual(pages.first?.tags, html ? nil : ["JSON only"])
+        }
+    }
+
+    func testThirdPartyFolderImport() throws {
+        let chrome = #"{"roots":{"bookmark_bar":{"children":[{"name":"Rail","children":[{"type":"url","name":"Trip","url":"https://example.org/"}]}]}}}"#
+        let safari: [String: Any] = ["Children": [["Title": "Rail", "Children": [
+            ["WebBookmarkType": "WebBookmarkTypeLeaf", "URIDictionary": ["title": "Trip"], "URLString": "https://example.org/"]
+        ]]]]
+        let plist = try PropertyListSerialization.data(fromPropertyList: safari, format: .binary, options: 0)
+        for (data, name) in [(Data(chrome.utf8), "Bookmarks"), (plist, "Bookmarks.plist")] {
+            let parsed = try BrowserTransfer.parse(data, filename: name)
+            XCTAssertEqual(parsed.pages[.bookmarks]?.first?.folders, ["Rail"])
+            XCTAssertEqual(parsed.pages[.bookmarks]?.first?.title, "Trip")
+        }
+        XCTAssertEqual(BrowserBookmark.folderPath(Array(repeating: "A", count: 100))?.count, 16)
+    }
+
     func testLocalBookmarkExportRoundTrip() throws {
         var page = BrowserBookmark(title: "Station", urlString: "https://example.org/route", faviconURL: "https://example.org/private")
         page.tags = ["Rail", "Maps"]

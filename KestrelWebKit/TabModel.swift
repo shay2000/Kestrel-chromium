@@ -208,12 +208,22 @@ enum BrowserTabRailItem: Identifiable, Equatable {
 
 struct BrowserBookmark: Identifiable, Codable, Equatable, Sendable {
     var tags: [String]? = nil
+    var folders: [String]?
+
+    static func folderPath(_ names: [String]?) -> [String]? {
+        // Bound repeated metadata from a deeply nested third-party export.
+        let parts = (names ?? []).prefix(16).map {
+            String($0.unicodeScalars.prefix(80)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts
+    }
     let id: UUID
     var title: String
     var urlString: String
     var faviconURL: String?
 
-    init(id: UUID = UUID(), title: String, urlString: String, faviconURL: String? = nil) {
+    init(id: UUID = UUID(), title: String, urlString: String, faviconURL: String? = nil, folders: [String]? = nil) {
+        self.folders = Self.folderPath(folders)
         self.id = id
         self.title = title
         self.urlString = urlString
@@ -356,19 +366,20 @@ enum BrowserBookmarkImporter {
         return result
     }
 
-    private static func appendChromiumNode(_ node: [String: Any], to result: inout [BrowserBookmark], depth: Int = 0) {
+    private static func appendChromiumNode(_ node: [String: Any], to result: inout [BrowserBookmark], depth: Int = 0, path: [String] = []) {
         guard result.count < maximumBookmarks, depth < 64 else { return }
         if node["type"] as? String == "url",
            let address = node["url"] as? String,
            let valid = validBookmarkURL(address) {
             result.append(BrowserBookmark(
                 title: node["name"] as? String ?? valid.host ?? address,
-                urlString: valid.absoluteString
+                urlString: valid.absoluteString, folders: path
             ))
             return
         }
+        let next = depth == 0 ? path : BrowserBookmark.folderPath(path + [node["name"] as? String ?? ""]) ?? []
         for child in node["children"] as? [[String: Any]] ?? [] {
-            appendChromiumNode(child, to: &result, depth: depth + 1)
+            appendChromiumNode(child, to: &result, depth: depth + 1, path: next)
             if result.count >= maximumBookmarks { return }
         }
     }
@@ -378,19 +389,20 @@ enum BrowserBookmarkImporter {
             throw ImportError.malformedFile
         }
         var result: [BrowserBookmark] = []
-        func walk(_ node: [String: Any], depth: Int) {
+        func walk(_ node: [String: Any], depth: Int, path: [String] = []) {
             guard result.count < maximumBookmarks, depth < 64 else { return }
             if node["WebBookmarkType"] as? String == "WebBookmarkTypeLeaf",
                let address = node["URLString"] as? String,
                let valid = validBookmarkURL(address) {
                 result.append(BrowserBookmark(
-                    title: node["Title"] as? String ?? valid.host ?? address,
-                    urlString: valid.absoluteString
+                    title: (node["URIDictionary"] as? [String: Any])?["title"] as? String ?? node["Title"] as? String ?? valid.host ?? address,
+                    urlString: valid.absoluteString, folders: path
                 ))
                 return
             }
+            let next = depth == 0 ? path : BrowserBookmark.folderPath(path + [node["Title"] as? String ?? ""]) ?? []
             for child in node["Children"] as? [[String: Any]] ?? [] {
-                walk(child, depth: depth + 1)
+                walk(child, depth: depth + 1, path: next)
                 if result.count >= maximumBookmarks { return }
             }
         }
@@ -399,17 +411,33 @@ enum BrowserBookmarkImporter {
     }
 
     private static func parseNetscapeHTML(_ html: String) -> [BrowserBookmark] {
-        let pattern = #"(?is)<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>(.*?)</a\s*>"#
+        let pattern = #"(?is)<a\b[^<>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>((?:(?!<a\b).)*?)</a\s*>|<h3\b[^<>]*>([^<]*)</h3\s*>|<(/?)dl\b[^<>]*>"#
         guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
         let fullRange = NSRange(html.startIndex..., in: html)
         var result: [BrowserBookmark] = []
-        for match in expression.matches(in: html, range: fullRange).prefix(maximumBookmarks) {
+        var pending: String?
+        var stack: [String?] = []
+        var overflow = 0
+        expression.enumerateMatches(in: html, range: fullRange) { match, _, stop in
+            guard let match, result.count < maximumBookmarks else { stop.pointee = true; return }
+            if let heading = Range(match.range(at: 5), in: html) {
+                pending = decodeHTMLEntities(String(html[heading]))
+                return
+            }
+            defer { pending = nil }
+            if let close = Range(match.range(at: 6), in: html) {
+                if close.isEmpty {
+                    if stack.count < 64 { stack.append(pending) } else { overflow += 1 }
+                } else if overflow > 0 { overflow -= 1 } else { _ = stack.popLast() }
+                return
+            }
+            guard overflow == 0 else { return }
             let addressValue = (1...3).compactMap { index -> String? in
                 guard let range = Range(match.range(at: index), in: html) else { return nil }
                 return String(html[range])
             }.first
             guard let addressValue, let address = validBookmarkURL(decodeHTMLEntities(addressValue)),
-                  let titleRange = Range(match.range(at: 4), in: html) else { continue }
+                  let titleRange = Range(match.range(at: 4), in: html) else { return }
             let rawTitle = String(html[titleRange])
             let plainTitle = rawTitle.replacingOccurrences(
                 of: #"(?is)<[^>]*>"#,
@@ -418,7 +446,7 @@ enum BrowserBookmarkImporter {
             )
             result.append(BrowserBookmark(
                 title: decodeHTMLEntities(plainTitle).trimmingCharacters(in: .whitespacesAndNewlines),
-                urlString: address.absoluteString
+                urlString: address.absoluteString, folders: stack.compactMap { $0 }
             ))
         }
         return result
@@ -440,29 +468,23 @@ enum BrowserBookmarkImporter {
     }
 
     private static func decodeHTMLEntities(_ source: String) -> String {
-        var value = source
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&apos;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&amp;", with: "&")
-
-        guard let expression = try? NSRegularExpression(pattern: #"&#(?:x([0-9a-fA-F]+)|([0-9]+));"#) else { return value }
-        for match in expression.matches(in: value, range: NSRange(value.startIndex..., in: value)).reversed() {
-            let number: UInt32?
-            if let range = Range(match.range(at: 1), in: value) {
-                number = UInt32(value[range], radix: 16)
-            } else if let range = Range(match.range(at: 2), in: value) {
-                number = UInt32(value[range], radix: 10)
-            } else {
-                number = nil
-            }
-            guard let number, let scalar = UnicodeScalar(number), let range = Range(match.range, in: value) else { continue }
-            value.replaceSubrange(range, with: String(scalar))
+        let named = ["&quot;": "\"", "&apos;": "'", "&lt;": "<", "&gt;": ">", "&nbsp;": " ", "&amp;": "&"]
+        let pattern = #"&(?:quot|apos|lt|gt|nbsp|amp|#[xX][0-9a-fA-F]+|#[0-9]+);"#
+        guard source.contains("&"), let regex = try? NSRegularExpression(pattern: pattern) else { return source }
+        var output = ""
+        var cursor = source.startIndex
+        regex.enumerateMatches(in: source, range: NSRange(source.startIndex..., in: source)) { match, _, _ in
+            guard let match, let range = Range(match.range, in: source) else { return }
+            output += source[cursor..<range.lowerBound]
+            let token = String(source[range])
+            let hex = token.hasPrefix("&#x") || token.hasPrefix("&#X")
+            if let text = named[token] { output += text }
+            else if let n = UInt32(token.dropFirst(hex ? 3 : 2).dropLast(), radix: hex ? 16 : 10),
+                    let scalar = UnicodeScalar(n) { output.unicodeScalars.append(scalar) }
+            else { output += token }
+            cursor = range.upperBound
         }
-        return value
+        return output + String(source[cursor...])
     }
 }
 
