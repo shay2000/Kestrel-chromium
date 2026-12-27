@@ -1393,7 +1393,7 @@ class MenuAudit:
                           "completed shelf row", timeout=35)
                 capture("completed", "Reveal")
                 original = verify("/sample.txt", "pause-resume")
-                quarantine = "com.apple.quarantine" in os.listxattr(original)
+                quarantine = "com.apple.quarantine" in run(["/usr/bin/xattr", str(original)]).splitlines()
                 record(self.out, self.events, "download_quarantine", present=quarantine)
                 self.key(53)
                 receiver = self.out / "file-receiver"
@@ -1437,7 +1437,7 @@ class MenuAudit:
                 finally:
                     os.link(parked, original)
                     parked.unlink()
-                if ("com.apple.quarantine" in os.listxattr(original)) != quarantine:
+                if ("com.apple.quarantine" in run(["/usr/bin/xattr", str(original)]).splitlines()) != quarantine:
                     raise RuntimeError("Quarantine state changed during shelf actions")
                 verify("/sample.txt", "returned")
                 run(["open", "-a", str(self.app), f"http://127.0.0.1:{server.server_port}/cancel.txt"])

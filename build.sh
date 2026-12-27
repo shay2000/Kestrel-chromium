@@ -35,6 +35,9 @@ bash "$ROOT/scripts/cef-bundle.sh" \
   --output "$BUILD_DIR" \
   --bundle-id com.shayprasad.Kestrel \
   --sign -
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  python3 scripts/check-bundled-engine.py "$APP" .build/checkouts/CefSwift/CEF_VERSION.json
+fi
 
 # CefSwift assembles and signs the CEF framework and helper apps. Add Kestrel's
 # app resources, Sparkle's dynamic framework and browser permission
