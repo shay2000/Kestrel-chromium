@@ -24,7 +24,14 @@ struct KestrelCommands: Commands {
                 .help("Browse in a separate, temporary session")
         }
         // Private windows opt out of every command targeting the last ordinary document.
-        if browserFocus != false { documentCommands }
+        if browserFocus != false {
+            documentCommands
+            CommandMenu("Debug") {
+                Button("Mac Diagnostics…") { MacDiagnostics.shared.show(from: tabs.documentWindow) }
+                    .disabled(BrowserWindowFocus.hasPrivateWindow)
+                    .help("Run local performance and power checks with all private windows closed")
+            }
+        }
     }
 
     @CommandsBuilder private var documentCommands: some Commands {

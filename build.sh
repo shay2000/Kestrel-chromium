@@ -95,6 +95,11 @@ set_plist_string CFBundleDisplayName "Kestrel Chromium"
 set_plist_string CFBundleIconFile Kestrel.icns
 set_plist_string CFBundleShortVersionString "$VERSION"
 set_plist_string CFBundleVersion "$VERSION"
+# Distinguish development builds sharing a display version without embedding a checkout path.
+revision="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || true)"
+if [[ "$revision" =~ ^[0-9a-f]{12,40}$ ]]; then set_plist_string KestrelRevision "$revision"; fi
+chromium_version="$(python3 -c 'import json; print(json.load(open(".build/checkouts/CefSwift/CEF_VERSION.json"))["chromium"])')"
+set_plist_string KestrelChromiumVersion "$chromium_version"
 set_plist_string LSApplicationCategoryType public.app-category.utilities
 set_plist_string NSCameraUsageDescription "Websites you visit may ask to use your camera."
 set_plist_string NSMicrophoneUsageDescription "Websites you visit may ask to use your microphone."

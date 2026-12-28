@@ -12,6 +12,13 @@ enum BrowserWindowFocus {
     static func registerPrivate(_ window: NSWindow) {
         window.isRestorable = false
         privateWindows.add(window)
+        #if canImport(CefSwiftUI)
+        MacDiagnostics.shared.cancelForPrivacy()
+        #endif
+    }
+
+    static var hasPrivateWindow: Bool {
+        privateWindows.allObjects.contains { $0.isVisible || $0.isMiniaturized }
     }
 
     static var privateWindowActive: Bool {

@@ -1,0 +1,86 @@
+name: Mac Diagnostics
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mac-diagnostics.yml'
+      - 'KestrelChromium/*Diagnostic*.swift'
+      - 'KestrelWebKit/*Diagnostic*.swift'
+      - 'KestrelChromium/KestrelChromiumApp.swift'
+      - 'KestrelChromium/ChromiumTabStore.swift'
+      - 'KestrelChromium/PanelMotion.swift'
+      - 'KestrelChromium/PowerMode.swift'
+      - 'KestrelWebKit/ContentView.swift'
+      - 'KestrelWebKit/KestrelCommands.swift'
+      - 'Tests/KestrelWebKitTests/*Diagnostic*.swift'
+      - 'scripts/macos-accessibility.swift'
+      - 'scripts/test-mac-diagnostics.py'
+      - 'scripts/tests/test_mac_diagnostics.py'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode and report the runner
+        run: |
+          XCODE="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -print | sort | tail -1)"
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          sw_vers
+          xcodebuild -version
+          swift --version
+          uname -m
+      - name: Restore pinned CEF distribution
+        uses: actions/cache/restore@v4
+        with:
+          path: .cef
+          key: kestrel-cef-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'patches/cefswift-engine.patch') }}
+      - name: Restore pinned build dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          restore-keys: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-
+          key: kestrel-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('patches/**', 'scripts/apply-cefswift-patches.sh') }}-${{ hashFiles('Package.swift', 'KestrelChromium/**/*.swift', 'KestrelWebKit/**/*.swift', 'build.sh', 'patches/**') }}
+      - name: Build the release bundle and accessibility helper
+        run: |
+          set -euo pipefail
+          ./build.sh release
+          root="$RUNNER_TEMP/package"
+          mkdir "$root"
+          ditto build/Kestrel.app "$root/Kestrel.app"
+          codesign --verify --deep --strict "$root/Kestrel.app"
+          swiftc scripts/macos-accessibility.swift -o "$root/ax"
+      - name: Test diagnostic power, trace and report validation
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts/tests -p test_mac_diagnostics.py
+          swift test --filter Diagnostic 2>&1 | tee "$RUNNER_TEMP/diagnostic-tests.log"
+          grep -F "Test Suite 'DiagnosticPowerTests' passed" "$RUNNER_TEMP/diagnostic-tests.log"
+          grep -F "Test Suite 'DiagnosticTraceTests' passed" "$RUNNER_TEMP/diagnostic-tests.log"
+      - name: Run Quick and Stop from the Debug menu
+        run: |
+          root="$RUNNER_TEMP/package"
+          python3 scripts/test-mac-diagnostics.py \
+            --app "$root/Kestrel.app" --helper "$root/ax" --out "$RUNNER_TEMP/mac-diagnostics"
+      - name: Upload only the runner summary and diagnostics window captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kestrel-Mac-Diagnostics
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/mac-diagnostics/result.json
+            ${{ runner.temp }}/mac-diagnostics/ready.png
+            ${{ runner.temp }}/mac-diagnostics/completed.png
+            ${{ runner.temp }}/mac-diagnostics/stopped.png

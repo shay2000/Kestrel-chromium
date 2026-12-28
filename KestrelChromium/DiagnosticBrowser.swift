@@ -1,0 +1,173 @@
+#if canImport(CefSwiftUI)
+import CefKit
+import CefSwiftUI
+import SwiftUI
+
+/// Two temporary, blank Alloy views. These probes never select, navigate,
+/// inject scripts into, or inspect an ordinary tab or a private window.
+@MainActor
+final class DiagnosticBrowser: ObservableObject {
+    struct Results: Codable {
+        var creationMS: [Double] = []
+        var switchMS: [Double] = []
+        var attemptedSwitches = 0
+        var pageFPS: Double?
+        var webM: Bool?
+        var mp4: Bool?
+        var rtc: Connection?
+        var rejectedContext = false
+
+        enum Connection: String, Codable { case connected, timedOut, unavailable }
+    }
+
+    @Published private(set) var pages: [IncognitoSession.Page] = []
+    @Published private(set) var selected = 0
+    private var profile: CefProfile?
+    private var startTimes: [TimeInterval] = []
+    private var started = Set<Int>()
+    private var ready = Set<Int>()
+    private var switchStart: TimeInterval?
+    private(set) var results = Results()
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    func begin() {
+        profile = CefProfile.incognito()
+        addPage()
+    }
+
+    private func addPage() {
+        guard let profile else { return }
+        let index = pages.count
+        let page = IncognitoSession.Page(profile: profile)
+        page.model.onConsoleMessage = { [weak self] message in
+            self?.receive(message, from: index)
+        }
+        startTimes.append(now)
+        pages.append(page)
+    }
+
+    func advance(elapsed: Double, reduceMotion: Bool) {
+        guard let profile else { return }
+        for (index, page) in pages.enumerated() where !started.contains(index) {
+            guard let browser = page.model.browser, !page.model.isLoading,
+                  now - startTimes[index] >= 0.15 else { continue }
+            guard browser.usesPrivateProfile(profile) else {
+                results.rejectedContext = true
+                continue
+            }
+            started.insert(index)
+            browser.onBeforeMainFrameNavigation = { _, _ in true }
+            browser.nativeView?.isHidden = index != selected
+            browser.executeJavaScript(Self.probe(first: index == 0, reduceMotion: reduceMotion))
+        }
+        if elapsed >= 3, pages.count == 1 { addPage() }
+        // Let the first page complete its frame and connection probes before
+        // switching. The elapsed times cover visibility changes and two rAFs.
+        guard elapsed >= 11 + Double(results.attemptedSwitches) * 1.5,
+              results.attemptedSwitches < 6, ready.count == 2 else { return }
+        let next = 1 - selected
+        switchStart = now
+        results.attemptedSwitches += 1
+        pages[selected].model.browser?.nativeView?.isHidden = true
+        selected = next
+        pages[next].model.browser?.nativeView?.isHidden = false
+        let sequence = results.attemptedSwitches
+        pages[next].model.executeJavaScript("""
+            requestAnimationFrame(() => requestAnimationFrame(() => console.log('kd:switch:\(sequence)')))
+            """)
+    }
+
+    func end() {
+        for page in pages {
+            page.model.onConsoleMessage = nil
+            // An attached Alloy view would forward performClose: to the
+            // diagnostics window. Let CefWebView dismantle the detached view.
+            page.model.browser?.nativeView?.removeFromSuperview()
+        }
+        pages = []
+        profile = nil
+    }
+
+    private func receive(_ value: String, from index: Int) {
+        guard pages.indices.contains(index), started.contains(index), value.utf8.count < 64 else { return }
+        switch value {
+        case "kd:ready":
+            if ready.insert(index).inserted {
+                results.creationMS.append(milliseconds(since: startTimes[index]))
+            }
+        case "kd:webm:1", "kd:webm:0": results.webM = value.hasSuffix("1")
+        case "kd:mp4:1", "kd:mp4:0": results.mp4 = value.hasSuffix("1")
+        case "kd:rtc:ok": results.rtc = .connected
+        case "kd:rtc:timeout": results.rtc = .timedOut
+        case "kd:rtc:unavailable": results.rtc = .unavailable
+        default:
+            if value == "kd:switch:\(results.attemptedSwitches)", index == selected, let start = switchStart {
+                results.switchMS.append(milliseconds(since: start))
+                switchStart = nil
+            } else if value.hasPrefix("kd:fps:"), let fps = Double(value.dropFirst(7)), (0...500).contains(fps) {
+                results.pageFPS = fps
+            }
+        }
+    }
+
+    private func milliseconds(since start: Double) -> Double { ((now - start) * 100_000).rounded() / 100 }
+
+    // The two peers are created in this one document. No device, signalling
+    // service, STUN server or ICE candidate strings are exposed to the report.
+    static func probe(first: Bool, reduceMotion: Bool) -> String {
+        let label = first ? "A" : "B"
+        return #"""
+        (async () => {
+          const send = text => console.log('kd:' + text);
+          document.body.style = 'margin:0;background:#191932;color:#efedff;font:15px -apple-system';
+          document.body.innerHTML = '<main style="display:grid;place-content:center;gap:12px;text-align:center;height:100vh"><b>Local test page \#(label)</b><div style="width:170px;height:6px;border-radius:3px;background:#464665"><div id="dot" style="background:#a99cfa;width:28px;height:6px;border-radius:3px"></div></div></main>';
+          send('ready');
+          if (!\#(reduceMotion)) {
+            const bar = document.getElementById('dot');
+            let start, frames = 0;
+            function step(t) {
+              start ??= t;
+              const elapsed = t - start;
+              bar.style.transform = 'translateX(' + (71 - 71 * Math.cos(elapsed / 340)) + 'px)';
+              if (elapsed >= 2400 && \#(first)) send('fps:' + Math.round(10000 * frames / elapsed) / 10);
+              else if (elapsed < 2400) { frames++; requestAnimationFrame(step); }
+            }
+            requestAnimationFrame(step);
+          }
+          if (!\#(first)) return;
+          const v = document.createElement('video');
+          send('webm:' + Number(!!v.canPlayType('video/webm; codecs="vp8"')));
+          send('mp4:' + Number(!!v.canPlayType('video/mp4; codecs="avc1.42E01E"')));
+          let a, b, done = false;
+          const finish = outcome => {
+            if (done) return;
+            done = true;
+            send('rtc:' + outcome);
+            a?.close(); b?.close();
+          };
+          try {
+            a = new RTCPeerConnection({iceServers:[]});
+            b = new RTCPeerConnection({iceServers:[]});
+            const queued = [];
+            for (const [local,remote] of [[a,b],[b,a]]) {
+              local.onicecandidate = ({candidate}) => {
+                if (!candidate || done) return;
+                if (remote.remoteDescription) remote.addIceCandidate(candidate).catch(()=>{});
+                else queued.push([remote,candidate]);
+              };
+            }
+            const channel = a.createDataChannel('loop');
+            channel.onopen = () => channel.send('ready');
+            b.ondatachannel = e => { e.channel.onmessage = m => { if (m.data === 'ready') finish('ok'); }; };
+            setTimeout(() => finish('timeout'), 8000);
+            await a.setLocalDescription(await a.createOffer());
+            await b.setRemoteDescription(a.localDescription);
+            await b.setLocalDescription(await b.createAnswer());
+            await a.setRemoteDescription(b.localDescription);
+            for (const [peer,candidate] of queued) if (!done) await peer.addIceCandidate(candidate);
+          } catch { finish('unavailable'); }
+        })()
+        """#
+    }
+}
+#endif
