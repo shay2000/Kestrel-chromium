@@ -21,7 +21,7 @@ class MacDiagnosticsTests(unittest.TestCase):
             "display": {"reduceMotion": False}, "trace": {}, "powerSummary": {"sampleCount": 2},
             "powerSamples": [{"elapsed": 0}, {"elapsed": 20}],
             "checks": [{"id": name, "status": "recorded", "detail": "private fixture text"}
-                       for name in ("display", "power", "panels", "tabs", "battery", "browser", "other")]
+                       for name in ("display", "power", "panels", "tabs", "battery", "browser", "webRTC", "other")]
         }
 
     def check_report(self, expected="completed"):
@@ -31,7 +31,7 @@ class MacDiagnosticsTests(unittest.TestCase):
     def test_summary_only_returns_safe_fields(self):
         self.report["checks"][4]["status"] = "unavailable"
         result = self.check_report()
-        self.assertEqual(result["checks"], 7)
+        self.assertEqual(result["checks"], 8)
         self.assertEqual(result["status"]["battery"], "unavailable")
         self.assertNotIn("private fixture text", json.dumps(result))
         self.assertNotIn("other", json.dumps(result))
@@ -41,6 +41,21 @@ class MacDiagnosticsTests(unittest.TestCase):
         self.assertEqual(self.check_report("stopped")["powerSamples"], 0)
         with self.assertRaises(RuntimeError):
             self.check_report()
+
+    def test_full_must_reach_battery_phase_and_withhold_short_estimates(self):
+        self.report.update(mode="full", outcome="stopped", durationSeconds=125, batteryStartSeconds=120)
+        self.report["checks"].append({"id": "transitions", "detail": "no changes", "status": "incomplete"})
+        self.report["checks"][4]["status"] = "incomplete"
+        self.path.write_text(json.dumps(self.report))
+        with self.assertRaisesRegex(RuntimeError, "guided"):
+            validate(self.path, "stopped", mode="full")
+        self.report["powerSamples"][-1]["elapsed"] = 124
+        self.path.write_text(json.dumps(self.report))
+        self.assertEqual(validate(self.path, "stopped", mode="full")["mode"], "full")
+        self.report["powerSummary"]["battery"] = {"averageWatts": 42}
+        self.path.write_text(json.dumps(self.report))
+        with self.assertRaisesRegex(RuntimeError, "insufficient data"):
+            validate(self.path, "stopped", mode="full")
 
     def test_reduce_motion_exempts_only_panels(self):
         self.report["checks"][2]["status"] = "unavailable"

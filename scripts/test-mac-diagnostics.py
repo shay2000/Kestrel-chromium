@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Quick, Stop, Cancel and Incognito through the packaged app on a disposable hosted Mac."""
+"""Exercise Quick, Stop, Cancel, Incognito and Full in the packaged app on a disposable hosted Mac."""
 import argparse
 import json
 import math
@@ -29,7 +29,7 @@ def verify_discard(folder, before, saved):
         require(not path.is_symlink() and path.read_bytes() == data, "Discard changed a saved report")
 
 
-def validate(path, expected, *, tab_sample=False):
+def validate(path, expected, *, mode="quick", tab_sample=False):
     """Do not copy the report, its path, or any diagnostic text into CI evidence."""
     name = re.fullmatch(r"Kestrel-Diagnostics-([0-9a-fA-F-]{36})\.json", path.name)
     require(name and str(uuid.UUID(name[1])) == name[1].lower(), "Invalid report filename")
@@ -39,8 +39,7 @@ def validate(path, expected, *, tab_sample=False):
     data = json.loads(path.read_bytes())
     require(isinstance(data, dict) and type(data.get("schemaVersion")) is int
             and data["schemaVersion"] == 1, "Unexpected report version")
-    require(data.get("mode") == "quick" and data.get("outcome") == expected,
-            "Unexpected Quick outcome")
+    require(data.get("mode") == mode and data.get("outcome") == expected, "Unexpected run outcome")
     duration = data.get("durationSeconds")
     require(type(duration) in (float, int) and math.isfinite(duration) and duration >= 0,
             "Invalid report duration")
@@ -64,7 +63,15 @@ def validate(path, expected, *, tab_sample=False):
         require(check["status"] in {"recorded", "unavailable", "incomplete", "attention"},
                 "Unexpected check status")
         statuses[check["id"]] = check["status"]
-    known = ("display", "power", "panels", "tabs", "battery", "browser")
+    known = ("display", "power", "panels", "tabs", "battery", "browser", "webRTC")
+    if mode == "full":
+        require(120 <= duration < 900 and data.get("batteryStartSeconds") == 120,
+                "Did not reach the separate battery phase")
+        require(any(s["elapsed"] >= 120 for s in samples) and any(s["elapsed"] < 120 for s in samples)
+                and "transitions" in statuses, "Missing guided power readings")
+        require(data["powerSummary"].get("battery") is None and statuses.get("battery") == "incomplete",
+                "Power estimate from insufficient data")
+        require(statuses.get("browser") == "recorded", "Missing Full browser timings")
     if expected == "completed":
         require(duration > 0 and samples and checks, "Empty completed diagnostics")
         require(all(key in statuses for key in known), "Missing Quick check")
@@ -86,7 +93,7 @@ def validate(path, expected, *, tab_sample=False):
         require(statuses.get("tabs") == "recorded" and any(
             ("createEndMS" if sample["kind"] == "cold" else "reuseMS") in sample for sample in selections),
             "Missing ordinary tab timing")
-    return {"outcome": expected, "checks": len(checks), "powerSamples": len(samples),
+    return {"mode": mode, "outcome": expected, "checks": len(checks), "powerSamples": len(samples),
             "tabSelections": len(selections),
             "status": {key: statuses[key] for key in known if key in statuses}}
 
@@ -158,14 +165,23 @@ def exercise(app, helper, out, result):
         ax("native-keycode", "50", "command")
         wait_for(in_front, "front browser window", 5)
 
-    def run_case(expected, label):
-        result["stage"] = expected
+    def run_case(expected, label, mode="quick"):
+        stage = "full" if mode == "full" else expected
+        result["stage"] = stage
         before = reports(downloads)
         start(label)
         if expected == "completed":
             time.sleep(5)
             screenshot("running")
-        if expected == "stopped":
+        if mode == "full":
+            time.sleep(29)
+            require(ready("Stop"), "Full stopped at the end of Quick")
+            screenshot("guide")
+            time.sleep(95)
+            require(ready("Stop"), "Full stopped at the end of the guide")
+            screenshot("battery")
+            ax("pointer", "Stop")
+        elif expected == "stopped":
             # Downloads creates a new ordinary tab, without contacting a site.
             ordinary_window()
             menu("Navigate|Downloads…")
@@ -179,11 +195,18 @@ def exercise(app, helper, out, result):
         require(len(added) == 1, "Expected one new report per run")
         path = added.pop()
         generated.append(path)
-        screenshot(expected)
-        probe = json.loads(path.read_bytes())["browser"]
-        result[expected + "Probe"] = {key: len(probe[key]) for key in ("creationMS", "probeReadyMS", "switchMS")}
+        screenshot(stage)
+        require(stat.S_IMODE(path.lstat().st_mode) == 0o600, "Report permissions are too broad")
+        payload = json.loads(path.read_bytes())
+        require(payload.get("revision") and payload["revision"] == info.get("KestrelRevision")
+                and payload.get("chromium") and payload["chromium"] == info.get("KestrelChromiumVersion"),
+                "Missing build identity")
+        if mode == "full":
+            require(payload["display"].get("browserFullScreen") is True, "Full lost its source display context")
+        probe = payload["browser"]
+        result[stage + "Probe"] = {key: len(probe[key]) for key in ("creationMS", "probeReadyMS", "switchMS")}
         try:
-            result["runs"].append(validate(path, expected))
+            result["runs"].append(validate(path, expected, mode=mode))
         except RuntimeError as error:
             # Still check Cancel and Incognito when a timing assertion fails.
             result.setdefault("validationErrors", []).append(str(error))
@@ -235,14 +258,29 @@ def exercise(app, helper, out, result):
         # Do not take screenshots or read any content in the private window.
         ax("native-keycode", "13", "command")
         wait_for(lambda: ax("count", "New Incognito Tab")["count"] == 0, "private window closure")
-        menu("Debug|Mac Diagnostics…")
+        result["stage"] = "full screen"
+        ax("set-document-fullscreen", "on")
+        wait_for(lambda: ax("document-fullscreen-state")["coversDisplay"], "full-screen document")
+        time.sleep(1)
+        full_windows = set(ax("benchmark-window"))
+        # menu_select reveals an autohiding macOS menu bar in a full-screen Space.
+        action = ax("menu_select", "Debug|Mac Diagnostics…")
+        require(action.get("method") == "nativePointer", "Cannot open diagnostics in full screen")
         wait_for(lambda: ready("Run") and not ready("Show in Finder") and not ready("Save As…"),
                  "clean panel after Incognito")
+        reopened = set(ax("benchmark-window")) - full_windows
+        require(len(reopened) == 1, "Expected one new panel over the full-screen browser")
+        window_id = reopened.pop()
+        result["fullScreen"] = True
         while time.monotonic() < deadline:
             require(reports(downloads) == before, "Delayed report after discard")
             time.sleep(0.5)
         verify_discard(downloads, before, saved)
         result["incognitoDiscarded"] = True
+        result["stage"] = "select full"
+        ax("pointer", "Full · 32 min")
+        run_case("stopped", "Run", mode="full")
+        result["fullBatteryPhase"] = True
         # Check this independently after the privacy cases, even if a timing was missing.
         result["stage"] = "tab timing"
         validate(stopped, "stopped", tab_sample=True)

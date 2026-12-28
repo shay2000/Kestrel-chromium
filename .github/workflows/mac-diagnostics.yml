@@ -70,7 +70,7 @@ jobs:
           grep -F "Test Suite 'DiagnosticPowerTests' passed" "$RUNNER_TEMP/diagnostic-tests.log"
           grep -F "Test Suite 'DiagnosticReportTests' passed" "$RUNNER_TEMP/diagnostic-tests.log"
           grep -F "Test Suite 'DiagnosticTraceTests' passed" "$RUNNER_TEMP/diagnostic-tests.log"
-      - name: Run Quick and Stop from the Debug menu
+      - name: Run Quick, Stop, Cancel, Incognito and the guided Full stages from the Debug menu
         run: |
           root="$RUNNER_TEMP/package"
           python3 scripts/test-mac-diagnostics.py \
@@ -87,3 +87,6 @@ jobs:
             ${{ runner.temp }}/mac-diagnostics/running.png
             ${{ runner.temp }}/mac-diagnostics/completed.png
             ${{ runner.temp }}/mac-diagnostics/stopped.png
+            ${{ runner.temp }}/mac-diagnostics/guide.png
+            ${{ runner.temp }}/mac-diagnostics/battery.png
+            ${{ runner.temp }}/mac-diagnostics/full.png
