@@ -54,7 +54,11 @@ final class BrowserStore: ObservableObject {
     private var navigationTimeoutTask: Task<Void, Never>?
     private var retryURL: URL?
     private(set) var documentID = UUID()
-    func invalidateDocument() { documentID = UUID() }
+    private var lastFindQuery = ""
+    func invalidateDocument() {
+        documentID = UUID()
+        lastFindQuery = ""
+    }
     private var navigationDidStart = false
     private var navigationStartWaiterID: UUID?
     private var passkeyWatcherGeneration = 0
@@ -132,8 +136,9 @@ final class BrowserStore: ObservableObject {
 
     func find(_ text: String, backwards: Bool = false) {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-        engine?.kestrelBrowser?.find(query, forward: !backwards, matchCase: false)
+        guard let browser = engine?.kestrelBrowser else { return }
+        browser.searchPage(query, forward: !backwards, next: lastFindQuery == query)
+        lastFindQuery = query
     }
 
     func changePageZoom(by amount: Double) {

@@ -78,6 +78,12 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$PINS" 2>/dev/null; then
   git -C "$CHECKOUT" apply "$PINS"
 fi
 
+FIND="$ROOT/patches/cefswift-find.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$FIND" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$FIND"
+  git -C "$CHECKOUT" apply "$FIND"
+fi
+
 POLICY="$ROOT/patches/cefswift-policy-domain.patch"
 if ! git -C "$CHECKOUT" apply --reverse --check "$POLICY" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$POLICY"

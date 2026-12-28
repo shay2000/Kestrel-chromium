@@ -142,6 +142,12 @@ struct ContentView: View {
     @State private var activeAddressField: BrowserAddressFocus?
     @FocusState private var findFieldFocused: Bool
     @State private var isFindBarPresented = false
+    private func closeFindBar() {
+        findQuery = ""
+        isFindBarPresented = false
+        tabs.focusSelectedPage()
+    }
+
     @State private var findQuery = ""
     @State private var groupName = ""
     @State private var profileName = ""
@@ -247,6 +253,60 @@ struct ContentView: View {
                         }
                     }
 
+                    // Chromium hosts a child NSWindow above the SwiftUI content.
+                    // Reserve a row so the Find controls stay visible and clickable.
+                    if isFindBarPresented {
+                        HStack(spacing: 8) {
+                            TextField("Find on page", text: $findQuery)
+                                .textFieldStyle(.plain)
+                                .font(KestrelTypography.chromeLabel)
+                                .frame(width: 220)
+                                .focused($findFieldFocused)
+                                .onAppear { findFieldFocused = true }
+                                .onSubmit { tabs.findInSelectedPage(findQuery) }
+                                .onKeyPress(.escape) {
+                                    closeFindBar()
+                                    return .handled
+                                }
+
+                            Button {
+                                tabs.findInSelectedPage(findQuery, backwards: true)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .frame(width: 26, height: 26)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Previous match")
+                            .accessibilityLabel("Previous match")
+
+                            Button {
+                                tabs.findInSelectedPage(findQuery)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .frame(width: 26, height: 26)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Next match")
+                            .accessibilityLabel("Next match")
+
+                            Button {
+                                closeFindBar()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .frame(width: 26, height: 26)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Close Find")
+                            .accessibilityLabel("Close Find")
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .background(.regularMaterial)
+                        .transition(.opacity)
+                    }
+
                     ZStack(alignment: .top) {
                         if let split = tabs.split {
                             splitLayout(split)
@@ -283,61 +343,7 @@ struct ContentView: View {
                         if let id = tabs.previewID, !needsNativeHeader(tabs.selectedID) {
                             WebpagePreview(tabs: tabs, id: id)
                         }
-                        if isFindBarPresented {
-                            HStack(spacing: 8) {
-                                TextField("Find on page", text: $findQuery)
-                                    .textFieldStyle(.plain)
-                                    .font(KestrelTypography.chromeLabel)
-                                    .frame(width: 220)
-                                    .focused($findFieldFocused)
-                                    .onSubmit { tabs.findInSelectedPage(findQuery) }
-                                    .onKeyPress(.escape) {
-                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { isFindBarPresented = false }
-                                        return .handled
-                                    }
 
-                                Button {
-                                    tabs.findInSelectedPage(findQuery, backwards: true)
-                                } label: {
-                                    Image(systemName: "chevron.up")
-                                        .frame(width: 26, height: 26)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Previous match")
-                                .accessibilityLabel("Previous match")
-
-                                Button {
-                                    tabs.findInSelectedPage(findQuery)
-                                } label: {
-                                    Image(systemName: "chevron.down")
-                                        .frame(width: 26, height: 26)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Next match")
-                                .accessibilityLabel("Next match")
-
-                                Button {
-                                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { isFindBarPresented = false }
-                                    findQuery = ""
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .frame(width: 26, height: 26)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Close Find")
-                                .accessibilityLabel("Close Find")
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                            .padding(.top, 12)
-                            .padding(.trailing, 18)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                            .transition(reduceMotion ? .identity : .move(edge: .top).combined(with: .opacity))
-                            .zIndex(5)
-                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background {
@@ -474,8 +480,11 @@ struct ContentView: View {
             }
         }
         .onChange(of: tabs.findInPageRequest) { _, _ in
+            tabs.documentWindow?.makeKey()
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { isFindBarPresented = true }
-            DispatchQueue.main.async { findFieldFocused = true }
+            DispatchQueue.main.async {
+                if isFindBarPresented { findFieldFocused = true }
+            }
         }
         .onChange(of: findQuery) { _, query in
             tabs.findInSelectedPage(query)
