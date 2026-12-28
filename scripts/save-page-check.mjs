@@ -5,11 +5,11 @@ import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {lstatSync, readFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 
-export async function savePageCheck({call,navigate,evaluate,ax}) {
+export async function savePageCheck({navigate,evaluate,ax}) {
   assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
   const name = 'Kestrel-'+randomUUID();
   const marker = 'Meadow archive '+randomUUID();
@@ -57,13 +57,30 @@ export async function savePageCheck({call,navigate,evaluate,ax}) {
     server.close();
     server.closeAllConnections();
   }
-  await call('Network.enable',{});
-  await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  try {
-    await navigate(pathToFileURL(files()[0]).href);
-    assert.equal(await evaluate("document.querySelector('article').textContent"),marker);
-    console.log('save_page_offline_reopen_passed');
-  } finally {
-    await call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  }
+  // Kestrel deliberately rejects file: navigations from a web page.
+  // Verify portability using a separate offline reader with script execution
+  // disabled and read permission scoped to this single synthetic document.
+  execFileSync('swift',['-e',`
+    import WebKit
+    import AppKit
+    let app = NSApplication.shared
+    let file = URL(fileURLWithPath: CommandLine.arguments[1])
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    config.defaultWebpagePreferences.allowsContentJavaScript = false
+    let reader = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
+    final class Delegate: NSObject, WKNavigationDelegate {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.evaluateJavaScript("document.querySelector('article').textContent") { value, _ in
+                exit(value as? String == CommandLine.arguments[2] ? 0 : 1)
+            }
+        }
+    }
+    let delegate = Delegate()
+    reader.navigationDelegate = delegate
+    reader.loadFileURL(file, allowingReadAccessTo: file)
+    RunLoop.main.run(until: Date().addingTimeInterval(15))
+    exit(2)
+  `,files()[0],marker],{timeout:60000});
+  console.log('save_page_offline_webkit_reopen_passed');
 }

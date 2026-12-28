@@ -1,0 +1,21 @@
+diff --git a/Sources/CefKit/CefPageFind.swift b/Sources/CefKit/CefPageFind.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/CefKit/CefPageFind.swift
+@@ -0,0 +1,16 @@
++import CCef
++
++extension CefBrowser {
++    /// Keep an incremental search separate from advancing to the next match.
++    @MainActor public func searchPage(_ text: String, forward: Bool, next: Bool) {
++        withHostInternal { host in
++            if text.isEmpty {
++                host.pointee.stop_finding?(host, 1)
++            } else {
++                CefStringUtil.withCefString(text) { key in
++                    host.pointee.find?(host, key, forward ? 1 : 0, 0, next ? 1 : 0)
++                }
++            }
++        }
++    }
++}

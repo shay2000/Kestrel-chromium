@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+Documents at 303e5ea passed native Save cancellation and verified the saved article. Kestrel blocks file navigation from web content. Verify reopening offline in a separate WebKit viewer. Find now has its own row above the Chromium child window with explicit focus and next-match handling.
+
 Run 52191803475 passed external link cancellation, TLS denial and private deletion. Route Command-R through the same document monitor for direct GET, POST and renderer recovery. The 16 MiB payload and quarantine checks succeeded but its diagnostic action field collided with the event name. Renamed to recovery_action.
 
 Documents passed Unicode drop cancellation and real PDFKit range checks. Save was disabled and PDF Find did not move. Use the tab URL for menu availability and route Command-F/S through the app. Cross-check live pin IDs before publishing toolbar actions.
