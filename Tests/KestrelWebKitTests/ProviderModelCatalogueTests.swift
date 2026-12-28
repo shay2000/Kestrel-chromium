@@ -40,12 +40,15 @@ private final class RecordingTransport: ProviderModelTransport, @unchecked Senda
     }
 
     func data(for request: URLRequest) async throws -> (data: Data, statusCode: Int) {
-        lock.lock(); self.request = request; lock.unlock()
+        lock.withLock { self.request = request }
         return response
     }
 
     func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> (stdout: Data, status: Int32) {
-        lock.lock(); self.executable = executable; self.arguments = arguments; lock.unlock()
+        lock.withLock {
+            self.executable = executable
+            self.arguments = arguments
+        }
         return cliResult
     }
 }

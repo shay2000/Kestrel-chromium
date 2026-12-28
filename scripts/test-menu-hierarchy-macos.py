@@ -1366,6 +1366,20 @@ class MenuAudit:
             record(self.out, self.events, "download_verified", path=path, stage=stage, sha256=expected)
             return matches[0]
 
+        def check_retry(path, expected_count):
+            len_expected = len(payload(path))
+            self.wait(lambda: any(row["path"] == path and not row["interrupted"]
+                                  and row["written"] == len_expected for row in server.requests),
+                      "retry delivered the full response", timeout=20)
+            # Retiring the temporary download tab can dismiss its toolbar popover.
+            # Reopen only the shelf, never issue a second retry.
+            time.sleep(1)
+            if not helper_call(self.helper, self.pid, "count", "Clear finished")["count"]:
+                helper_call(self.helper, self.pid, "pointer", "Recent downloads")
+            self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"] >= expected_count,
+                      "completed downloads after retry")
+            verify(path, "after-retry")
+
         def capture(stage, expected):
             time.sleep(0.7)
             image = capture_screenshot(self.out / f"screens/kestrel-settings-transfer-{stage}.jpg", quality=88)
@@ -1536,10 +1550,8 @@ class MenuAudit:
                 capture("interruption", "Retry")
                 server.allow_retry.set()
                 helper_call(self.helper, self.pid, "pointer", "Retry")
-                time.sleep(4)
+                check_retry("/retry.txt", 2)
                 capture("retried", "Reveal")
-                if helper_call(self.helper, self.pid, "count", "Reveal")["count"] < 2:
-                    raise RuntimeError("Expected two completed downloads after retry")
                 self.key(53)
                 # Change the representation while the transfer is interrupted.
                 # This server ignores Range and must replace every old byte.
@@ -1550,9 +1562,7 @@ class MenuAudit:
                 capture("changed-interrupted", "Retry")
                 server.allow_retry.set()
                 helper_call(self.helper, self.pid, "pointer", "Retry")
-                self.wait(lambda: helper_call(self.helper, self.pid, "count", "Reveal")["count"] >= 3,
-                          "replacement completed after retry")
-                verify("/changed.txt", "replacement")
+                check_retry("/changed.txt", 3)
                 versions = [row for row in server.requests if row["path"] == "/changed.txt"]
                 if (not any(r["interrupted"] for r in versions) or versions[-1]["interrupted"]
                         or versions[-1]["status"] != 200 or versions[-1]["start"] != 0):

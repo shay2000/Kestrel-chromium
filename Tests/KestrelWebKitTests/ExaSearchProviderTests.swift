@@ -286,6 +286,8 @@ final class ExaSearchProviderTests: XCTestCase {
         var request = URLRequest(url: URL(string: "https://evil.example.com/search")!)
         request.setValue("exa-secret", forHTTPHeaderField: "x-api-key")
 
+        let task = URLSession.shared.dataTask(with: URL(string: "https://api.exa.ai/search")!)
+        defer { task.cancel() }
         let response = HTTPURLResponse(
             url: URL(string: "https://api.exa.ai/search")!,
             statusCode: 302,
@@ -294,7 +296,7 @@ final class ExaSearchProviderTests: XCTestCase {
         )!
         let result = await guardDelegate.urlSession(
             URLSession.shared,
-            task: URLSessionDataTask(),
+            task: task,
             willPerformHTTPRedirection: response,
             newRequest: request
         )
@@ -303,6 +305,8 @@ final class ExaSearchProviderTests: XCTestCase {
 
     func testRedirectGuardKeepsKeyOnSameHostAndRefusesHTTPDowngrade() async {
         let guardDelegate = ExaRedirectGuard(allowedHost: "api.exa.ai", headerName: "x-api-key")
+        let task = URLSession.shared.dataTask(with: URL(string: "https://api.exa.ai/search")!)
+        defer { task.cancel() }
         let response = HTTPURLResponse(
             url: URL(string: "https://api.exa.ai/search")!,
             statusCode: 302,
@@ -313,7 +317,7 @@ final class ExaSearchProviderTests: XCTestCase {
         var sameHost = URLRequest(url: URL(string: "https://api.exa.ai/search/v2")!)
         sameHost.setValue("exa-secret", forHTTPHeaderField: "x-api-key")
         let kept = await guardDelegate.urlSession(
-            URLSession.shared, task: URLSessionDataTask(),
+            URLSession.shared, task: task,
             willPerformHTTPRedirection: response, newRequest: sameHost
         )
         XCTAssertEqual(kept?.value(forHTTPHeaderField: "x-api-key"), "exa-secret")
@@ -321,7 +325,7 @@ final class ExaSearchProviderTests: XCTestCase {
         var downgraded = URLRequest(url: URL(string: "http://api.exa.ai/search")!)
         downgraded.setValue("exa-secret", forHTTPHeaderField: "x-api-key")
         let refused = await guardDelegate.urlSession(
-            URLSession.shared, task: URLSessionDataTask(),
+            URLSession.shared, task: task,
             willPerformHTTPRedirection: response, newRequest: downgraded
         )
         XCTAssertNil(refused)
