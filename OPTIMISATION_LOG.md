@@ -1,5 +1,19 @@
 # Application cleanup and optimisation
 
+### Chromium 158 power and tab checks · 28 December 2026
+
+[Power replay at `0365b47`](https://github.com/shay2000/Kestrel-chromium/actions/runs/52196176136) used a 1920 × 1200 hosted display. Median animation cadence over five samples was 60 fps in Plugged In and Battery and 30 fps in Ultra, including after restart and in full screen. Returning to Automatic restored 60 fps. Process tree CPU during animation averaged 25.51%, 26.68% and 14.43% respectively over two samples per mode. This run shows the Ultra cap. It cannot distinguish the battery cost of the two adaptive modes.
+
+Settled background sleep averaged 3.73% process tree CPU against 12.83% awake. The six workload means were 1.42% idle, 2.27% with Assistant open, 1.55% after closing it, 24.73% scrolling, 16.68% playing video and 1.79% paused. The host returned no energy or power readings. Keep battery duration and physical unplug tests separate.
+
+| Tabs | First switch | Median of six warm switches | Process tree footprint |
+| --- | --- | --- | --- |
+| 50 | 865 ms | 368 ms | 477.8 MiB |
+| 100 | 1,199 ms | 650 ms | 509.5 MiB |
+| 200 | 1,136 ms | 532 ms | 518.7 MiB |
+
+Each launch loaded two pages. These are single launches at each size. At 100 tabs, 998 ms elapsed before the first request. Profile that interval before deciding where to optimise.
+
 ### Hosted regression checks · 27 December 2026
 
 [Paired tab switches](https://github.com/shay2000/Kestrel-chromium/actions/runs/52130340320) compared `9be06f8` with build 51877311690. All ten launches loaded exactly two pages. At 100 tabs, first switches took 914, 1341 and 870 ms on the candidate against 926, 878 and 1295 ms on the baseline. Medians of six warm switches per trial were 434, 582 and 430 ms against 505, 518 and 618 ms. Only one pair ran at 50 and 200 tabs. First switches were slower at 50 and faster at 200, so timing remains variable.
