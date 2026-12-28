@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+Candidate 154d0be passed the four Store actions, signed migration, Incognito, 722 XCTest cases (five skipped) and 11 Swift Testing cases. Build 52191835937 still reported an unpinned action, retest after live pin check. Large download recovered via a fresh GET at byte zero. After Retry, verify bytes and reopen the shelf only if the temporary tab dismissed it.
+
 Documents at 303e5ea passed native Save cancellation and verified the saved article. Kestrel blocks file navigation from web content. Verify reopening offline in a separate WebKit viewer. Find now has its own row above the Chromium child window with explicit focus and next-match handling.
 
 Run 52191803475 passed external link cancellation, TLS denial and private deletion. Route Command-R through the same document monitor for direct GET, POST and renderer recovery. The 16 MiB payload and quarantine checks succeeded but its diagnostic action field collided with the event name. Renamed to recovery_action.

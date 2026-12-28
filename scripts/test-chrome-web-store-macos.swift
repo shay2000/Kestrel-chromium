@@ -83,7 +83,7 @@ struct ChromeWebStoreAcceptance {
                 catch {
                     failures.append("\(item.name): \(error.localizedDescription)")
                     record("item_failed", ["name": item.name, "error": error.localizedDescription])
-                    try? capture("\(item.slug)-failure")
+                    _ = try? capture("\(item.slug)-failure")
                 }
             }
             if installed.contains(items[1].id) { try await verifyDarkReader(stage: "before-restart") }
@@ -117,7 +117,7 @@ struct ChromeWebStoreAcceptance {
                                      "installedIDs": items.map(\.id), "restartRuntimePassed": true])
             print("Chrome Web Store native install and restart acceptance passed. User-agent probe: \(uaProbe)")
         } catch {
-            try? capture("failure")
+            _ = try? capture("failure")
             try? dumpAX("failure-ax.json")
             collectLifecycleLog()
             collectCrashReports()
@@ -676,7 +676,7 @@ struct ChromeWebStoreAcceptance {
             } catch {
                 failures.append(name)
                 record("action_failed", ["name": name, "error": error.localizedDescription])
-                try? capture("failed-" + item.slug)
+                _ = try? capture("failed-" + item.slug)
             }
         }
         try await inspectWindowSurfaces(stage: "after-actions")
@@ -804,7 +804,7 @@ struct ChromeWebStoreAcceptance {
         if reuse, let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.shayprasad.Kestrel").first(where: { $0.bundleURL?.standardizedFileURL.path == app.path }),
            (try? await targets()) != nil {
             testedPID = running.processIdentifier; testedPIDs.insert(Int(running.processIdentifier))
-            running.activate(options: [.activateIgnoringOtherApps])
+            running.activate(options: [])
             record("reused_running_app", ["pid": running.processIdentifier, "bundle": app.path])
             return
         }
@@ -849,7 +849,7 @@ struct ChromeWebStoreAcceptance {
         testedPID = running.processIdentifier; testedPIDs.insert(Int(running.processIdentifier))
         for _ in 0..<30 {
             if !running.isTerminated {
-                running.activate(options: [.activateIgnoringOtherApps])
+                running.activate(options: [])
                 if (try? await targets()) != nil {
                     record("launched", ["pid": running.processIdentifier, "bundle": running.bundleURL?.path ?? "unknown"])
                     return

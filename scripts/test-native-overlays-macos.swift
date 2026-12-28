@@ -28,7 +28,7 @@ struct NativeOverlayRegression {
                      "CEF's native hierarchy and window ownership must remain unchanged")
         precondition(root.isKind(of: ViewsRoot.self), "CEF's original class must remain in the inheritance chain")
         precondition(untouched.hitTest(headerPoint) === untouched, "other instances must remain unchanged")
-        let installedClass = object_getClass(root)
+        let installedClass: AnyClass? = object_getClass(root)
         precondition(ChromiumNativeOverlays.update(root: root, header: nil, pageOverlay: nil))
         precondition(root.hitTest(headerPoint) === root, "detaching overlays must restore original hit behaviour")
         precondition(object_getClass(root) === installedClass, "rebinding must not build subclass chains")
@@ -47,7 +47,7 @@ struct NativeOverlayRegression {
         live.isReleasedWhenClosed = false
         let nativeControls = NSView(frame: root.bounds)
         live.contentView?.addSubview(nativeControls)
-        let originalClass = object_getClass(live)
+        let originalClass: AnyClass? = object_getClass(live)
         precondition(ChromiumWindowAccessibility.update(window: live, header: nativeControls))
         precondition(live.accessibilityChildren()?.contains { ($0 as AnyObject) === nativeControls } == true)
         let newerRoot = NSView(frame: root.bounds)
