@@ -142,10 +142,12 @@ struct ContentView: View {
     @State private var activeAddressField: BrowserAddressFocus?
     @FocusState private var findFieldFocused: Bool
     @State private var isFindBarPresented = false
-    private func closeFindBar() {
-        findQuery = ""
+    private func closeFindBar(previousTab: UUID? = nil) {
+        tabs.stopFinding(in: previousTab ?? tabs.selectedID)
+        findFieldFocused = false
         isFindBarPresented = false
-        tabs.focusSelectedPage()
+        findQuery = ""
+        if previousTab == nil { tabs.focusSelectedPage() }
     }
 
     @State private var findQuery = ""
@@ -441,7 +443,8 @@ struct ContentView: View {
         })) {
             if let anchor = tabs.cleanupAnchor { TabCleanupReview(tabs: tabs, anchor: anchor) }
         }
-        .onChange(of: tabs.selectedID) { _, id in
+        .onChange(of: tabs.selectedID) { previous, id in
+            if isFindBarPresented { closeFindBar(previousTab: previous) }
             if activeAddressField == .toolbar { activeAddressField = nil }
             chat.browserTabChanged(to: id)
         }
@@ -487,7 +490,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: findQuery) { _, query in
-            tabs.findInSelectedPage(query)
+            if isFindBarPresented { tabs.findInSelectedPage(query) }
         }
     }
 

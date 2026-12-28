@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+52194474321 reopened the saved article offline in WebKit. The PDF probe preceded the shortcut correction. 52193098007 showed both installed Store actions present on first launch. Establish the initial state with the native Unpin command, then verify absence, Pin, restart, Unpin and menu-only popup. Renderer exits invalidate pending approvals and changing tabs ends Find on its original tab.
+
 52193543537 exposed a default modifier mismatch for Find and Reload. Verify plain Command-F and Command-R, including PDF search, POST cancellation and renderer recovery. Control-Command-F belongs to macOS full screen.
 
 Candidate 154d0be passed the four Store actions, signed migration, Incognito, 722 XCTest cases (five skipped) and 11 Swift Testing cases. Build 52191835937 still reported an unpinned action, retest after live pin check. Large download recovered via a fresh GET at byte zero. After Retry, verify bytes and reopen the shelf only if the temporary tab dismissed it.

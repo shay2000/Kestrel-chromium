@@ -21,6 +21,7 @@ final class BrowserShortcutTests: XCTestCase {
         withSettings { settings, defaults in
             XCTAssertEqual(settings.shortcut(for: .find), AssistantSidebarShortcut(key: "f", modifiers: ["command"]))
             XCTAssertEqual(settings.shortcut(for: .reload), AssistantSidebarShortcut(key: "r", modifiers: ["command"]))
+            XCTAssertNotNil(settings.setShortcut(.init(key: "f", modifiers: ["command", "control"]), for: .find))
             let custom = AssistantSidebarShortcut(key: "r", modifiers: ["command", "control"])
             XCTAssertNil(settings.setShortcut(custom, for: .reload))
             XCTAssertEqual(AppSettings(defaults: defaults).shortcut(for: .reload), custom)

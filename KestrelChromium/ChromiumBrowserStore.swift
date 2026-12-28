@@ -168,6 +168,7 @@ final class BrowserStore: ObservableObject {
     }
 
     func reportRendererTermination() {
+        invalidateDocument()
         navigationFailure = .contentProcessStopped
         isLoading = false
         pageTitle = "Kestrel"

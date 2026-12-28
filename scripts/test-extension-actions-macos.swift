@@ -161,6 +161,19 @@ struct NativeExtensionActionAcceptance {
             await ActionProbe.pause(0.5)
             describeButtons("before-menu")
             try preview("native-action-before")
+            // A Store install can start pinned on newer Chromium versions.
+            // Only accept a visible Kestrel button when Chromium independently
+            // offers Unpin. Establish an unpinned baseline through the real UI.
+            if ActionProbe.axNodes().contains(where: { text($0,"AXDescription") == "Open Google Translate toolbar extension" }) {
+                _ = try await menuAction("Extensions", item: "Show Extensions")
+                await ActionProbe.pause(1)
+                describeButtons("initial-pins")
+                try await click("Unpin Google Translate")
+                await ActionProbe.pause(3)
+                key(53)
+                await ActionProbe.pause(0.5)
+                ActionProbe.record("initial_native_pin_removed", ["extension":item.id])
+            }
             guard !ActionProbe.axNodes().contains(where: {
                 ["Show extensions", "Open Google Translate toolbar extension"].contains(text($0, "AXDescription"))
             }) else { throw StoreProbeError(message: "Unpinned extension controls leaked into the toolbar") }
@@ -168,9 +181,7 @@ struct NativeExtensionActionAcceptance {
             await ActionProbe.pause(1)
             describeButtons("menu-open");try preview("native-action-menu")
             try ActionProbe.dumpAX("native-action-menu.json")
-            if ActionProbe.axNodes().contains(where: { text($0, "AXDescription") == "Pin Google Translate" }) {
-                try await click("Pin Google Translate")
-            }
+            try await click("Pin Google Translate")
             await ActionProbe.pause(3)
             let pins=ActionProbe.axNodes().filter {text($0,"AXDescription")=="Open Google Translate toolbar extension"}
             guard let pin = pins.first, let button = rect(pin) else {throw StoreProbeError(message:"Pinning did not expose the extension in Kestrel's own toolbar")}
