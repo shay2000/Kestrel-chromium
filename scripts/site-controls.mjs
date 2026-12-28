@@ -412,10 +412,14 @@ async function cancelRepost({evaluate,navigate,ax}) {
   await wait('POST response',()=>evaluate('document.title==="Submitted once"').catch(()=>false));
   await evaluate('window.unsavedDraft="keep"; true');
   reload();
-  await delay(1200);
-  const modal = ax('dump').some(row=>[row.AXTitle,row.AXValue,row.AXDescription]
+  const promptVisible = ()=>ax('dump').some(row=>[row.AXTitle,row.AXValue,row.AXDescription]
     .some(text=>/resubmit|resend|send again|form resubmission/i.test(text)));
+  const modal = await wait('form resubmission prompt',()=>{
+    assert.equal(requests.get(post),1,'Reload repeated or replaced a POST without consent');
+    return promptVisible();
+  });
   ax('native-keycode','53');
+  await wait('form resubmission prompt to close',()=>!promptVisible());
   await delay(1000);
   console.log('post_reload_result',JSON.stringify({observedPrompt:modal,requests:requests.get(post)}));
   assert.equal(requests.get(post),1,'Reload repeated or replaced a POST without consent');
