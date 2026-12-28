@@ -4,11 +4,13 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next release · Mac Diagnostics in progress
 
-Debug → Mac Diagnostics… is in the release bundle. Full combines Quick, power prompts and ordinary tab timings with a separate 30-minute discharge window. Early packaged checks found that off-record contexts suppress console messages. Keep that protection. Only the two isolated test documents now return typed snapshots via their own titles. The Mac Diagnostics workflow must confirm both pages and all six switches, Stop with a real selection, Cancel and Incognito discard. Inspect the scoped captures. Check the full build and DMG before handing off. A physical battery run is still needed.
+[Use the release Debug menu](README.md#mac-diagnostics-in-the-next-release) in an ordinary window. Full combines Quick, power prompts and ordinary tab timings with a separate 30-minute discharge window. The first two attempts exposed off-record console suppression. Keep it intact. Only the two isolated local documents return typed snapshots via their own titles.
+
+[Packaged replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52404335408) passed on macOS 26.7.3 with Xcode 26.6. Checked the four window captures, both local pages, six switches, one ordinary selection before Stop, separate files, Cancel and Incognito with no delayed write. Reduce Motion was on. WebRTC timed out and the report flagged it. All 84 Python tests passed. Follow [Full in native full screen](https://github.com/shay2000/Kestrel-chromium/actions/runs/52405455874) and [build ba512ac](https://github.com/shay2000/Kestrel-chromium/actions/runs/52404656825), then verify the development DMG. Physical battery, power-source changes and first-request measurements still need a MacBook.
 
 ## Runner verification · 28 December 2026
 
-The last app change is `0365b47` on main. Later commits only change tests, workflows and documentation. The development build still reports 1.2.4. No tag or release was published.
+This sweep tested app revision `0365b47` before Mac Diagnostics. The development build still reports 1.2.4. No tag or release was published.
 
 [macOS build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52196137035) verified CEF 158.0.7, Chromium 158.0.8127.108 and the stable 14800 API after the shutdown fix. XCTest reported 724 cases, five provider or runtime skips and zero failures. All 11 Swift Testing lifecycle tests and 76 local Python tests passed. [DMG verification](https://github.com/shay2000/Kestrel-chromium/actions/runs/52199885875) matched SHA-256 `6357c20cb6026db78e448e137e4bc7ebcc48d6201fd6600ba6ce6acdb069a2cf` and passed hdiutil.
 

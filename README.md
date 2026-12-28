@@ -18,18 +18,6 @@ Requires macOS 14 or later. This preview is ad-hoc signed and has no Apple notar
 
 On displays above 60 Hz, brisk scrolling requests the display’s peak rate. Battery waits for faster movement and releases the request sooner. macOS and Chromium determine the delivered cadence. Active Assistant requests continue in every mode. The frame limit applies inside Kestrel and leaves the Mac’s display settings alone. Under **Inactive tabs**, a fixed timer or **Never** overrides the mode. Choose **Follow power mode** to use the defaults above.
 
-### Mac Diagnostics in the next release
-
-Close all Incognito windows and choose **Debug → Mac Diagnostics…**. For one report covering all stages, select **Full · 32 min** and click **Run**. Start plugged in with **Tabs → Power Mode → Automatic** and macOS Low Power Mode off. Leave two restored tabs unopened since launch.
-
-1. Keep the diagnostics window visible for the first 25 seconds. Kestrel tests two temporary local pages, switching, display timing, panel motion, video format support and a local WebRTC data channel.
-2. Follow the prompts to unplug, turn Low Power Mode on and off, reconnect, then unplug again. Open the two restored tabs, switch between loaded tabs six times and toggle both sidebars. Kestrel leaves your power settings and tabs under your control.
-3. Browse on battery for 30 minutes. Keep the Mac awake with steady brightness. Restore any settings you changed afterwards. The estimate covers the whole Mac and needs at least 15 minutes of valid readings and 2% discharge.
-
-**Quick** runs just the 25-second checks. **Live** allows two minutes for interactions. **Battery** runs for 30 minutes and starts unplugged. **Stop** saves a partial report. **Cancel**, closing the window during a run or opening Incognito discards the recording.
-
-Use **Show in Finder** to locate `Kestrel-Diagnostics-<UUID>.json` in Downloads, or **Save As…** to choose a location. Review it before sharing. It contains build and system details, timings, power readings and main-process resource use. It excludes page text, addresses, screenshots and account details. Kestrel never uploads the report.
-
 **Settings → Privacy** — Review camera, microphone, location and notifications for the current profile. Use Manage site data to clear one site or Delete browsing data to choose a time range and data types. Clearing cookies can sign you out. macOS controls device access separately.
 
 **Incognito** — Press Shift-Command-N or choose File → New Private Window. The dark window has Kestrel’s tab sidebar and an Incognito button in place of Assistant. Command-T opens a private tab, Command-L focuses the address, Control-Tab switches tabs and Command-W closes the selected tab. Control-Command-F toggles native full screen. Close the last tab or the entire window to end its session.
@@ -51,6 +39,18 @@ CRX3 imports verify RSA/SHA-256 or ECDSA/P-256 signatures and preserve the signe
 The Chromium build keeps its own browser profile. Cookies and history from a WebKit build are not migrated. Saved chats are imported from the older WebKit sandbox only when the current archive is absent; existing or deliberately empty archives are preserved. Other current settings and Keychain stores retain their values.
 
 On first launch, **Import bookmarks** opens the browser data controls. YouTube, Gmail, Google Drive, X, Reddit and OneDrive start as sidebar tiles. New Tab hides their matching starter bookmarks while the tiles are visible. Hide the sidebar or unpin a site to see its bookmark. Choose **Tabs → Pin Tab** or **Unpin Tab** for the current site. Existing saved bookmarks and pins are preserved.
+
+## Mac Diagnostics in the next release
+
+Close all Incognito windows and choose **Debug → Mac Diagnostics…**. For one report covering all stages, select **Full · 32 min** and click **Run**. Start plugged in with **Tabs → Power Mode → Automatic** and macOS Low Power Mode off. Leave two restored tabs unopened since launch.
+
+1. Keep the diagnostics window visible for the first 25 seconds. Kestrel tests two temporary local pages, switching, display timing, panel motion, video format support and a local WebRTC data channel.
+2. Follow the prompts to unplug, turn Low Power Mode on and off, reconnect, then unplug again. Open the two restored tabs, switch between loaded tabs six times and toggle both sidebars. Kestrel leaves your power settings and tabs under your control.
+3. Browse on battery for 30 minutes. Keep the Mac awake with steady brightness. Restore any settings you changed afterwards. The estimate covers the whole Mac and needs at least 15 minutes of valid readings and 2% discharge.
+
+**Quick** runs just the 25-second checks. **Live** allows two minutes for interactions. **Battery** runs for 30 minutes and starts unplugged. **Stop** saves a partial report. **Cancel**, closing the window during a run or opening Incognito discards the recording.
+
+Use **Show in Finder** to locate `Kestrel-Diagnostics-<UUID>.json` in Downloads, or **Save As…** to choose a location. Review it before sharing. It contains build and system details, timings, power readings and main-process resource use. It excludes page text, addresses, screenshots and account details. Kestrel never uploads the report.
 
 ## Public preview history
 
