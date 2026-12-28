@@ -1,6 +1,6 @@
 name: macOS desktop diagnostics
 
-run-name: macOS · ${{ inputs.cookie_banners && 'Consent' || inputs.adblock_sites && 'Blocking' || inputs.extension_matrix && 'Store' || inputs.workbuddy_desktop && 'Companion' || inputs.audit_clients && 'Clients' || inputs.signed_import && 'Signed' || inputs.migration_only && 'Migration' || inputs.audit_interactions && 'Motion' || inputs.power_only && 'Power' || inputs.everyday_only && 'Everyday' || inputs.shelf_only && 'Shelf' || inputs.panels_only && 'Panels' || inputs.organisation_only && 'Organisation' || inputs.media_only && 'Media' || inputs.windows_only && 'Windows' || inputs.reading_only && 'Reading' || inputs.audit_settings && 'Settings' || inputs.audit_full_menus && 'Menus' || inputs.compare_ardia && 'Benchmark' || 'Desktop' }}
+run-name: macOS · ${{ inputs.cookie_banners && 'Consent' || inputs.adblock_sites && 'Blocking' || inputs.extension_matrix && 'Store' || inputs.workbuddy_desktop && 'Companion' || inputs.audit_clients && 'Clients' || inputs.signed_import && 'Signed' || inputs.migration_only && 'Migration' || inputs.audit_interactions && 'Motion' || inputs.power_only && 'Power' || inputs.upgrade_only && 'Upgrade' || inputs.everyday_only && 'Everyday' || inputs.shelf_only && 'Shelf' || inputs.panels_only && 'Panels' || inputs.organisation_only && 'Organisation' || inputs.media_only && 'Media' || inputs.windows_only && 'Windows' || inputs.reading_only && 'Reading' || inputs.audit_settings && 'Settings' || inputs.audit_full_menus && 'Menus' || inputs.compare_ardia && 'Benchmark' || 'Desktop' }}
 
 on:
   pull_request:
@@ -52,6 +52,10 @@ on:
         default: false
       audit_settings:
         description: Check Settings categories, menus and the local server without the full browser comparison
+        type: boolean
+        default: false
+      upgrade_only:
+        description: With audit_settings, check the published 1.2.4 preview, upgrade, rollback and return
         type: boolean
         default: false
       everyday_only:
@@ -569,7 +573,7 @@ jobs:
           codesign --verify --deep --strict "$MOUNT/Ardia.app"
           ditto "$MOUNT/Ardia.app" "$RUNNER_TEMP/Ardia.app"
 
-      - name: Verify the published 1.0.4 preview for the upgrade and rollback test
+      - name: Verify the published preview for the upgrade and rollback test
         if: inputs.audit_settings && !inputs.everyday_only && !inputs.shelf_only && !inputs.panels_only && !inputs.organisation_only && !inputs.reading_only && !inputs.windows_only && !inputs.media_only && !inputs.power_only
         shell: bash
         env:
@@ -577,9 +581,16 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          DMG=Kestrel-Chromium-1.0.4-arm64.dmg
-          gh release download v1.0.4-chromium-preview.1 -R "$GITHUB_REPOSITORY" -p "$DMG"
-          echo "3111b765f96de897f1f6bcd150a40b580a900d369d18fdd1200c5d12f35d5f64  $DMG" | shasum -a 256 -c -
+          # Preserve long-gap compatibility coverage in the complete audit.
+          version=1.0.4
+          checksum=3111b765f96de897f1f6bcd150a40b580a900d369d18fdd1200c5d12f35d5f64
+          if [[ "${{ inputs.upgrade_only }}" == true ]]; then
+            version=1.2.4
+            checksum=67a8487a34fd0445bc35d95c2a14f2c421ceb0a7c040ea42234ca19f3b99c8a9
+          fi
+          DMG="Kestrel-Chromium-$version-arm64.dmg"
+          gh release download "v$version-chromium-preview.1" -R "$GITHUB_REPOSITORY" -p "$DMG"
+          echo "$checksum  $DMG" | shasum -a 256 -c -
           mkdir previous-preview previous-mount
           hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/previous-mount" "$DMG"
           trap 'hdiutil detach "$RUNNER_TEMP/previous-mount"' EXIT
@@ -650,6 +661,7 @@ jobs:
       - name: Capture layouts and click every safe menu item in Kestrel
         id: full-menu-audit
         env:
+          KESTREL_UPGRADE_ONLY: ${{ inputs.upgrade_only }}
           KESTREL_EVERYDAY_ONLY: ${{ inputs.everyday_only }}
           KESTREL_SHELF_ONLY: ${{ inputs.shelf_only }}
           KESTREL_PANELS_ONLY: ${{ inputs.panels_only }}

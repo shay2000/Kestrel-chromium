@@ -61,7 +61,7 @@ Add a separate replay so R1 remains a control. Build it in two steps. Run the or
 
 **Verified 18 December 2026** at `6074aa0` in [run 50336900313](https://github.com/shay2000/Kestrel-chromium/actions/runs/50336900313): eight `upgrade_stage_passed` events cover previous → candidate → previous → candidate twice. `upgrade_restore_passed`, `upgrade_optout_passed` and `upgrade_rehearsal_passed` are present, all eight stage screenshots are 1920 × 1200, and `result.json` is clean.
 
-Run **Full settings**. Only that settings path supplies the checksum-verified 1.0.4 preview via `KESTREL_UPGRADE_FROM`. The existing `upgrade_checks` returns early when the variable is missing. A green job alone cannot close this task.
+Run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f upgrade_only=true` for the checksum-verified 1.2.4 preview. Full settings keeps the 1.0.4 baseline. Require the two named bundles, eight `upgrade_stage_passed` events and `upgrade_rehearsal_passed`. The focused job fails if the verified preview is unavailable.
 
 | Stage | Launch | Verify before moving on |
 |---|---|---|

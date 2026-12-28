@@ -2,33 +2,14 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
-## In progress · 27 December (second sweep)
+## Runner verification · 28 December 2026
 
-52194474321 reopened the saved article offline in WebKit. The PDF probe preceded the shortcut correction. 52193098007 showed both installed Store actions present on first launch. Establish the initial state with the native Unpin command, then verify absence, Pin, restart, Unpin and menu-only popup. Renderer exits invalidate pending approvals and changing tabs ends Find on its original tab.
+Main `0365b47` now uses CEF 158.0.7 and Chromium 158.0.8127.108. Monitor [build 52196137035](https://github.com/shay2000/Kestrel-chromium/actions/runs/52196137035) and verify its DMG on success. No release or version change. All 74 local tests passed.
 
-52193543537 exposed a default modifier mismatch for Find and Reload. Verify plain Command-F and Command-R, including PDF search, POST cancellation and renderer recovery. Control-Command-F belongs to macOS full screen.
-
-Candidate 154d0be passed the four Store actions, signed migration, Incognito, 722 XCTest cases (five skipped) and 11 Swift Testing cases. Build 52191835937 still reported an unpinned action, retest after live pin check. Large download recovered via a fresh GET at byte zero. After Retry, verify bytes and reopen the shelf only if the temporary tab dismissed it.
-
-Documents at 303e5ea passed native Save cancellation and verified the saved article. Kestrel blocks file navigation from web content. Verify reopening offline in a separate WebKit viewer. Find now has its own row above the Chromium child window with explicit focus and next-match handling.
-
-Run 52191803475 passed external link cancellation, TLS denial and private deletion. Route Command-R through the same document monitor for direct GET, POST and renderer recovery. The 16 MiB payload and quarantine checks succeeded but its diagnostic action field collided with the event name. Renamed to recovery_action.
-
-Documents passed Unicode drop cancellation and real PDFKit range checks. Save was disabled and PDF Find did not move. Use the tab URL for menu availability and route Command-F/S through the app. Cross-check live pin IDs before publishing toolbar actions.
-
-The first CEF 158 candidate crashed at quit in the delayed Chromium occlusion selector. Candidate a84c71b backports the upstream fix. The first Documents compile timed out type checking the HTML path comparison, now split into a loop. Rerun on the combined SHA.
-
-Site run 52190525724 exited by signal after site deletion. Preserve the signal in subsequent failures and rerun. Compiler cleanup uses a noninteractive LAContext only for passive Keychain queries. Passive MCP startup remains paused.
-
-External app links require a direct user gesture, a selected ordinary page and a native approval sheet. Check Escape, programmatic clicks and unchanged draft in the privacy workflow.
-
-Run macos-privacy.yml with documents_only=true for native save, offline article, drag uploads, print ranges, PDF zoom and search.
-
-File → Save Page As… uses the native Chrome command by name on ordinary webpages. Verify Command-S, cancel, file contents and offline reopen in Documents.
-
-Bookmark undo is revision-bound and matching folder siblings now have distinct ordinals. Oversized trees fail as a unit. Check paired profiles and repeated import in TransferTests.
-
-CEF 158.0.7 with Chromium 158.0.8127.108 is staged on candidate/cef158 at d2eade3. It keeps CefSwift ABI 14800. Check builds 52190413101, 52190415391, 52190417747 and 52190419785 before promotion. Navigation now probes certificate rejection, resubmission cancellation, renderer recovery and default WebRTC before isolated fallback. Everyday checks a 16 MiB transfer interrupted before relaunch. Verify the actual Range response and SHA-256.
+- [Store and reference](https://github.com/shay2000/Kestrel-chromium/actions/runs/52191806267), [Incognito](https://github.com/shay2000/Kestrel-chromium/actions/runs/52191838790), [Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52191841840) and [Clients](https://github.com/shay2000/Kestrel-chromium/actions/runs/52195332901) passed on the 158 candidate after the shutdown fix. Check the initial native pin state on the main build.
+- [Documents](https://github.com/shay2000/Kestrel-chromium/actions/runs/52194474321) passed synthetic Unicode drops, Save cancellation and offline WebKit reopen, PDFKit page ranges and PDF zoom. Rerun Find and Reload with standard Command bindings in 52195849858 and 52195847102. Renderer exits invalidate pending document approvals.
+- Large transfer recovery used a new request at byte zero. Verify SHA-256, quarantine and the separate retry shelf on 52195478269. Bookmark undo is revision-bound. Sibling folders have ordinals when populated. Empty folders remain open.
+- Run the [focused preview upgrade](docs/roadmap/NEXT.md#r3--verify-four-actual-launches) against 1.2.4 and inspect both restore modes.
 
 ## Hosted release sweep · 27 December 2026
 
@@ -39,13 +20,6 @@ CEF 158.0.7 with Chromium 158.0.8127.108 is staged on candidate/cef158 at d2eade
 - [Signed](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139813736), [Windows](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140213618) and [Organisation](https://github.com/shay2000/Kestrel-chromium/actions/runs/52140216389) passed. Private scan checked 1,445 files. Workspace dots passed.
 - [Site replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52139449492) passed cold, warm and paired links, one request per link, profile history, popup blocking, contrast, offline recovery and captions. VP8 was playable. AVC MP4 returned an empty canPlayType. [Revised replay](https://github.com/shay2000/Kestrel-chromium/actions/runs/52145083261) passed composition, UTF-8 POST, redirect and reload with one submission. It decoded ten VP8 frames with track replacement and zero errors. The default WebRTC test gathered two host candidates without connecting. The passing fixture queues early candidates and disables mDNS only for a fresh runner profile. Default discovery, real devices and DRM remain unverified. The run used recent history only.
 - Settings → Manage bookmarks now offers HTML and JSON export, folder search and confirmed bulk removal or move with one undo. Imported populated paths are capped at 16 names of 80 Unicode scalars. JSON retains tags. Global URL deduplication remains. Empty folders and same-name sibling identities remain open.
-
-### Next hosted work
-
-1. Port the CEF patches to the current stable engine on an isolated candidate. Compare the packaged ABI, Incognito lifecycle and extension tests before promotion. The same-major patch does not establish security currency.
-2. Exercise interrupted large transfers across process restart, file drops into pages, Save Page and PDF search/print. Compare original bytes, range requests and quarantine. Keep fixtures local.
-3. Extend the navigation replay to explicit POST resubmission, renderer recovery, certificate errors and external-handler cancellation. Repeat edits and export in two clean profiles with matching folder names, including undo after removal of every bookmark.
-4. Keep the previously deferred narrow/laptop and combined agent cases separate. Check [the map](docs/roadmap/RUNNERS.md) for external dependencies.
 
 ## Runner batch · 27 December 2026
 

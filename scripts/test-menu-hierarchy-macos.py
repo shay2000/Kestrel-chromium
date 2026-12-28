@@ -4155,6 +4155,10 @@ class MenuAudit:
                 checks = [self.organisation_checks, self.profile_checks, self.profile_menu_checks, self.crowded_rail_checks]
                 if os.getenv("KESTREL_RAIL_ONLY") == "true":
                     checks = [self.crowded_rail_checks]
+                elif os.getenv("KESTREL_UPGRADE_ONLY") == "true":
+                    if not os.getenv("KESTREL_UPGRADE_FROM"):
+                        raise RuntimeError("Upgrade replay requires a verified preview")
+                    checks = [self.upgrade_checks]
                 elif os.getenv("KESTREL_POWER_ONLY") == "true":
                     # macOS can reopen in full screen and hide the manual sleep menu.
                     checks = [self.sleep_checks, self.power_mode_checks, self.power_checks, self.crowded_rail_checks]
