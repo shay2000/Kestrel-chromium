@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+52193543537 exposed a default modifier mismatch for Find and Reload. Verify plain Command-F and Command-R, including PDF search, POST cancellation and renderer recovery. Control-Command-F belongs to macOS full screen.
+
 Candidate 154d0be passed the four Store actions, signed migration, Incognito, 722 XCTest cases (five skipped) and 11 Swift Testing cases. Build 52191835937 still reported an unpinned action, retest after live pin check. Large download recovered via a fresh GET at byte zero. After Retry, verify bytes and reopen the shelf only if the temporary tab dismissed it.
 
 Documents at 303e5ea passed native Save cancellation and verified the saved article. Kestrel blocks file navigation from web content. Verify reopening offline in a separate WebKit viewer. Find now has its own row above the Chromium child window with explicit focus and next-match handling.
