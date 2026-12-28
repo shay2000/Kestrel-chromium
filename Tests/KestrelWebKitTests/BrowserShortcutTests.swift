@@ -17,6 +17,16 @@ final class BrowserShortcutTests: XCTestCase {
         }
     }
 
+    func testFindAndReloadUseStandardBindingsUnlessCustomized() {
+        withSettings { settings, defaults in
+            XCTAssertEqual(settings.shortcut(for: .find), AssistantSidebarShortcut(key: "f", modifiers: ["command"]))
+            XCTAssertEqual(settings.shortcut(for: .reload), AssistantSidebarShortcut(key: "r", modifiers: ["command"]))
+            let custom = AssistantSidebarShortcut(key: "r", modifiers: ["command", "control"])
+            XCTAssertNil(settings.setShortcut(custom, for: .reload))
+            XCTAssertEqual(AppSettings(defaults: defaults).shortcut(for: .reload), custom)
+        }
+    }
+
     func testHistoryUsesStandardBracketsAndKeepsCustomBindings() {
         withSettings { settings, defaults in
             XCTAssertEqual(settings.shortcut(for: .back), AssistantSidebarShortcut(key: "[", modifiers: ["command"]))

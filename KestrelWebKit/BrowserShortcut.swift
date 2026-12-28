@@ -58,8 +58,8 @@ enum BrowserCommand: String, CaseIterable, Identifiable {
         case .searchTabs: key = "a"; modifiers = ["command", "shift"]
         case .savePage: key = "s"; modifiers = ["command"]
         case .printPage: key = "p"; modifiers = ["command"]
-        case .find: key = "f"
-        case .reload: key = "r"
+        case .find: key = "f"; modifiers = ["command"]
+        case .reload: key = "r"; modifiers = ["command"]
         case .back: key = "["; modifiers = ["command"]
         case .forward: key = "]"; modifiers = ["command"]
         case .zoomIn: key = "+"
