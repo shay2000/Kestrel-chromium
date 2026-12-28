@@ -33,14 +33,29 @@ struct CookieAcceptance {
         }
     }
 
-    // Read aggregate page state only. A missing regional banner is inconclusive.
-    static func publicCheck(_ mode: String) async throws {
+    // A regional default can differ from the synthetic banner. Keep that
+    // failure visible, but finish testing the local controls independently.
+    static var publicFailures: [String] = []
+
+    static func publicCheck(_ mode: String) async {
+        do {
+            try await inspectPublicPage(mode)
+        } catch {
+            publicFailures.append(mode)
+            Probe.record("public_banner_failed", ["mode":mode,"reason":error.localizedDescription])
+        }
+    }
+
+    static func inspectPublicPage(_ mode: String) async throws {
         let page = try await Probe.open("https://www.cookiebot.com/en/")
         await Probe.pause(8)
         let state = try await Probe.evaluate(page, """
         (() => ({loaded:location.hostname === 'www.cookiebot.com' && document.links.length > 5,
                  banner:!!document.querySelector('#CybotCookiebotDialog')?.getClientRects().length,
                  decision:window.Cookiebot?.hasResponse === true,
+                 explicit:window.Cookiebot?.consent?.method === 'explicit',
+                 implied:window.Cookiebot?.consent?.method === 'implied',
+                 gdpr:window.Cookiebot?.regulations?.gdprApplies === true,
                  optional:['marketing','preferences','statistics'].some(k => window.Cookiebot?.consent?.[k] === true)}))()
         """) as? [String:Any] ?? [:]
         Probe.record("public_banner", ["mode":mode,"state":state])
@@ -90,7 +105,7 @@ struct CookieAcceptance {
                 Probe.record("consent_exception",["host":host,"stage":stage,"choice":expected])
             }
             // Exempt first so a previously saved decision cannot mask a broken exception.
-            try await publicCheck(exempt ? stage : "enabled")
+            await publicCheck(exempt ? stage : "enabled")
         }
     }
 
@@ -139,7 +154,7 @@ struct CookieAcceptance {
                       [...document.querySelectorAll('aside button')].filter(b => b.checkVisibility()).length === 2
                     """) as? Bool == true else { throw StoreProbeError(message:"Unknown banner changed") }
                     Probe.record("unsupported_banner_untouched", ["visible":true])
-                } else { try await publicCheck(mode) }
+                } else { await publicCheck(mode) }
                 if mode == "disabled" { break }
                 try Probe.command(driver,[pid,"menu_select","Extensions|Extension Settings and Imports…"])
                 await Probe.pause(2)
@@ -185,6 +200,10 @@ struct CookieAcceptance {
             try Probe.capture("listing")
             try Probe.save("listing.json", try await Probe.evaluate(listing,Probe.storeState))
             guard !Probe.collectCrashReports() else { throw StoreProbeError(message:"Crash in cookie checks") }
+            Probe.record("local_consent_checks_passed", ["modes":3])
+            guard publicFailures.isEmpty else {
+                throw StoreProbeError(message:"Public consent checks failed at " + publicFailures.joined(separator:", "))
+            }
             try Probe.save("result.json",["passed":true])
         } catch {
             try? Probe.capture("failure")
