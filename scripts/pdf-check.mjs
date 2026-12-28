@@ -15,6 +15,7 @@ const fixture = `<!DOCTYPE html>
   body { margin: 0; font: bold 40pt Helvetica, sans-serif; text-align: center; color: black }
   section { padding-top: 1.6in }
   section + section { break-before: page }
+  section:last-of-type { font-size: 28pt }
 </style>
 <section>Marigold</section>
 <section>Evergreen</section>
@@ -49,7 +50,10 @@ if url.pathExtension == "pdf" {
     request.recognitionLevel = .accurate
     try VNImageRequestHandler(url: url).perform([request])
     var widths: [String: Double] = [:]
+    // The PDF thumbnail rail is on the left. A multiword thumbnail can
+    // be wider than a single word in the actual page, even before Find.
     for observation in request.results ?? [] {
+        guard observation.boundingBox.midX > 0.26 else { continue }
         guard let text = observation.topCandidates(1).first?.string else { continue }
         for word in markers where text.localizedCaseInsensitiveContains(word) {
             widths[word] = max(widths[word] ?? 0, Double(observation.boundingBox.width))
@@ -105,7 +109,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
       if (!ax('dismiss-local-network',dir+'/discovery.png').dismissed) break;
       await delay(750);
     }
-    const width = async (word,minimum=0.085)=>{
+    const width = async (word,minimum=0.085,absent=[])=>{
       for (let i=0;i<6;i++) {
         await delay(550);
         const {data} = await call('Page.captureScreenshot',{format:'png'});
@@ -113,8 +117,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
         writeFileSync(image,Buffer.from(data,'base64'));
         const sizes = JSON.parse(inspect(image));
         console.log('pdf_viewer_words',JSON.stringify(sizes));
-        // Exclude small thumbnails. Lighthouse never appears in the Find field.
-        if (sizes[word]>minimum) return sizes[word];
+        if (sizes[word]>minimum && absent.every(name=>!sizes[name])) return sizes[word];
       }
       throw Error('PDF viewer did not show '+word+' at the expected scale');
     };
@@ -125,7 +128,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
       const enlarged = await width('Marigold',initial*1.04);
       console.log('pdf_viewer_zoom_passed',enlarged/initial);
     } finally { menu('Actual Size'); }
-    await width('Marigold');
+    await width('Marigold',0.12,['Orchard','Lighthouse']);
     ax('native-keycode','3','command');
     await delay(650);
     ax('native-key','Orchard');
@@ -136,8 +139,8 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     ax('native-keycode','36');
     // Chromium captures only the page surface. Require the last page's
     // distinct marker at reading scale as well as the real match.
-    await width('Orchard');
-    await width('Lighthouse');
+    await width('Orchard',0.12,['Marigold']);
+    await width('Lighthouse',0.12,['Marigold']);
     ax('native-keycode','53');
     console.log('pdf_viewer_find_last_page_passed');
   } finally {
