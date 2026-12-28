@@ -123,7 +123,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
       if (!ax('dismiss-local-network',dir+'/discovery.png').dismissed) break;
       await delay(750);
     }
-    const width = async (word,minimum=0.085)=>{
+    const verifyPage = async (word,minimum=0.085)=>{
       for (let i=0;i<6;i++) {
         await delay(550);
         const {data} = await call('Page.captureScreenshot',{format:'png'});
@@ -132,20 +132,25 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
         const sizes = JSON.parse(inspect(image));
         console.log('pdf_viewer_words',JSON.stringify(sizes));
         const finalPage = word==='Orchard';
-        const marker = finalPage ? sizes.swatchSamples>=16 : sizes.swatchSamples===0;
-        const previousGone = finalPage ? !sizes.Marigold : !sizes.Orchard;
-        if (sizes[word]>minimum && marker && previousGone) return sizes[word];
+        if (finalPage) {
+          // Highlighting the query makes OCR of the selected word unreliable.
+          // The swatch beside it is unique to the PDFKit-verified last page.
+          // The body must change from zero samples to a full-size swatch.
+          if (!sizes.Marigold && sizes.swatchSamples>=64) return sizes.swatchSamples;
+        } else if (sizes[word]>minimum && !sizes.Orchard && sizes.swatchSamples===0) {
+          return sizes[word];
+        }
       }
       throw Error('PDF viewer did not show '+word+' at the expected scale');
     };
-    const initial = await width('Marigold');
+    const initial = await verifyPage('Marigold');
     const menu = title=>assert(ax('menu_click_path','Navigate|'+title).clicked);
     try {
       menu('Zoom In');
-      const enlarged = await width('Marigold',initial*1.04);
+      const enlarged = await verifyPage('Marigold',initial*1.04);
       console.log('pdf_viewer_zoom_passed',enlarged/initial);
     } finally { menu('Actual Size'); }
-    await width('Marigold',0.12);
+    await verifyPage('Marigold',0.12);
     ax('native-keycode','3','command');
     await delay(650);
     ax('native-key','Orchard');
@@ -154,10 +159,11 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     assert(ax('dump').some(row=>row.AXValue==='Orchard'),'Find did not receive the query');
     console.log('pdf_find_field_passed');
     ax('native-keycode','36');
-    // Chromium captures only the page surface. Require the last page's
-    // distinct marker at reading scale as well as the real match.
-    await width('Orchard',0.12);
+    // Page.captureScreenshot excludes Kestrel's Find field.
+    await verifyPage('Orchard');
     ax('native-keycode','53');
+    await delay(500);
+    assert.equal(ax('count','Close Find').count,0,'Escape did not close Find');
     console.log('pdf_viewer_find_last_page_passed');
   } finally {
     server.close();
