@@ -951,7 +951,7 @@ private struct SlidingChrome<Panel: View>: View {
         .environment(\.panelInteractive, open && fraction == 1)
         .background {
             if !reduceMotion {
-                PanelFrameClock(target: target, progress: $progress)
+                PanelFrameClock(target: target, kind: alignment == .trailing ? .tabs : .assistant, progress: $progress)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }

@@ -22,6 +22,7 @@ final class TabStore: ObservableObject {
     // A menu or search result can outlive its document. A new window may
     // reuse both the number and the old store's memory address.
     let windowID = UUID()
+    private var selectionTrace: DiagnosticTrace.Token?
 
     @Published private(set) var collection = TabCollection() {
         didSet {
@@ -29,6 +30,11 @@ final class TabStore: ObservableObject {
             // The floating search belongs to the tab that opened it. Changing
             // tabs or split focus must not carry it over another live page.
             if collection.selectedID != oldValue.selectedID {
+                selectionTrace = nil
+                if DiagnosticTrace.shared.isRecording, let tab = collection.selectedTab,
+                   !tab.isAssistant, !tab.urlString.isEmpty {
+                    selectionTrace = DiagnosticTrace.shared.select(warm: chromeBrowsers[tab.id]?.isWindowAlive == true)
+                }
                 invalidateExtensionAction()
                 // Leaving the source keeps any unfinished preview as a normal tab.
                 if playback != nil { playback = nil }
@@ -530,6 +536,9 @@ final class TabStore: ObservableObject {
 
     func pageDidStartLoading(_ browser: CefBrowser) {
         guard let id = chromeBrowsers.first(where: { $0.value.browser === browser })?.key else { return }
+        if let selectionTrace, collection.selectedID == id {
+            DiagnosticTrace.shared.mark(.loading, for: selectionTrace)
+        }
         observedVideo.remove(id)
         observedDocuments.removeValue(forKey: id)
         installingObservers.removeValue(forKey: id)
@@ -537,6 +546,9 @@ final class TabStore: ObservableObject {
 
     func pageDidFinishLoading(_ browser: CefBrowser) {
         guard let id = chromeBrowsers.first(where: { $0.value.browser === browser })?.key else { return }
+        if let selectionTrace, collection.selectedID == id {
+            DiagnosticTrace.shared.mark(browserStores[id]?.navigationFailure == nil ? .ready : .failed, for: selectionTrace)
+        }
         installMediaObserver(for: id)
     }
 
@@ -1774,7 +1786,11 @@ final class TabStore: ObservableObject {
     /// host may disappear while the user changes tabs; this CEF-owned browser
     /// stays alive so the page, history, forms and extension state survive.
     func chromeBrowser(for id: UUID) -> CefChromeBrowser? {
-        if let existing = chromeBrowsers[id], existing.isWindowAlive { return existing }
+        let sample = collection.selectedID == id ? selectionTrace : nil
+        if let existing = chromeBrowsers[id], existing.isWindowAlive {
+            if let sample { DiagnosticTrace.shared.mark(.reuse, for: sample) }
+            return existing
+        }
         guard CefRuntime.shared.isAcceptingBrowsers,
               collection.tabs.contains(where: { $0.id == id }), pendingPageCloses[id] == nil else { return nil }
         // Native CEF creation can service AppKit/SwiftUI reentrantly before it
@@ -1813,7 +1829,21 @@ final class TabStore: ObservableObject {
         options.chromeToolbarHeight = 40
         options.initialBounds = CGRect(x: -4096, y: -4096, width: 800, height: 600)
         let initialURL = model.url ?? URL(string: "about:blank")!
+        if let sample { DiagnosticTrace.shared.mark(.createStart, for: sample) }
         let chrome = CefChromeBrowser.create(url: initialURL, options: options, delegate: model)
+        if let sample, selectionTrace == sample, DiagnosticTrace.shared.isRecording {
+            DiagnosticTrace.shared.mark(.createEnd, for: sample)
+            // Observe only the first main-frame request. Leave navigation policy
+            // with the normal delegate and never replace an existing handler.
+            let browser = chrome.browser
+            if browser.onBeforeMainFrameNavigation == nil {
+                browser.onBeforeMainFrameNavigation = { [weak self, weak browser] _, _ in
+                    browser?.onBeforeMainFrameNavigation = nil
+                    if self?.selectionTrace == sample { DiagnosticTrace.shared.mark(.request, for: sample) }
+                    return false
+                }
+            }
+        }
         // The user can close the tab or quit in the nested AppKit loop. Do
         // not publish an orphan page into a removed/replaced model.
         guard CefRuntime.shared.isAcceptingBrowsers,

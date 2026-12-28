@@ -23,11 +23,13 @@ import SwiftUI
 /// collapsed panel has zero width. No running link while the panel is idle.
 struct PanelFrameClock: NSViewRepresentable {
     let target: CGFloat
+    let kind: DiagnosticTraceReport.Panel.Kind
     @Binding var progress: CGFloat
 
     func makeNSView(context: Context) -> ClockView { ClockView() }
 
     func updateNSView(_ view: ClockView, context: Context) {
+        view.kind = kind
         view.configure(target: target, progress: $progress)
     }
 
@@ -36,6 +38,8 @@ struct PanelFrameClock: NSViewRepresentable {
     }
 
     final class ClockView: NSView {
+        var kind: DiagnosticTraceReport.Panel.Kind = .tabs
+        private var trace: DiagnosticTrace.Token?
         private var link: CADisplayLink?
         private var progress: Binding<CGFloat>?
         private var motion = PanelMotion(start: 0, end: 0)
@@ -59,6 +63,7 @@ struct PanelFrameClock: NSViewRepresentable {
             guard let window, motion.start != target else { return }
             let clock = window.displayLink(target: self, selector: #selector(tick(_:)))
             requestRefreshRate(clock)
+            trace = DiagnosticTrace.shared.beginPanel(kind, opening: target > motion.start)
             self.link = clock
             clock.add(to: .main, forMode: .common)
         }
@@ -80,6 +85,7 @@ struct PanelFrameClock: NSViewRepresentable {
             let start = began ?? clock.timestamp
             began = start
             let value = motion.position(after: clock.targetTimestamp - start)
+            if let trace { DiagnosticTrace.shared.tick(trace, completed: value == motion.end) }
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) { progress.wrappedValue = value }
@@ -87,6 +93,7 @@ struct PanelFrameClock: NSViewRepresentable {
         }
 
         func stop() {
+            trace = nil
             link?.invalidate()
             link = nil
             began = nil
