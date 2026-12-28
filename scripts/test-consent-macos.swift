@@ -36,6 +36,7 @@ struct CookieAcceptance {
     // A regional default can differ from the synthetic banner. Keep that
     // failure visible, but finish testing the local controls independently.
     static var publicFailures: [String] = []
+    static var impliedModes: [String] = []
 
     static func publicCheck(_ mode: String) async {
         do {
@@ -60,6 +61,12 @@ struct CookieAcceptance {
         """) as? [String:Any] ?? [:]
         Probe.record("public_banner", ["mode":mode,"state":state])
         try Probe.capture("public-" + mode)
+        // Never count an implicit regional decision as a passing opt-in
+        // banner. Require an independent stock browser comparison instead.
+        if state["implied"] as? Bool == true, state["optional"] as? Bool == true {
+            impliedModes.append(mode)
+            return
+        }
         guard state["loaded"] as? Bool == true,
               state["optional"] as? Bool == false else {
             throw StoreProbeError(message:"Missing public page or unexpected opt-in at " + mode)
@@ -204,7 +211,14 @@ struct CookieAcceptance {
             guard publicFailures.isEmpty else {
                 throw StoreProbeError(message:"Public consent checks failed at " + publicFailures.joined(separator:", "))
             }
-            try Probe.save("result.json",["passed":true])
+            if impliedModes.isEmpty {
+                try Probe.save("result.json", ["passed":true, "local":true, "public":"passed"])
+            } else {
+                guard impliedModes == ["initial","exempt","enabled","disabled"] else {
+                    throw StoreProbeError(message:"Regional consent state changed during testing")
+                }
+                try Probe.save("result.json", ["local":true, "public":"pending-reference"])
+            }
         } catch {
             try? Probe.capture("failure")
             try? Probe.save("result.json", ["passed":false,"error":error.localizedDescription])

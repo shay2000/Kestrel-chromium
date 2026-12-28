@@ -226,33 +226,20 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           "$RUNNER_TEMP/store" "$GITHUB_WORKSPACE/build/Kestrel.app" "$RUNNER_TEMP/matrix"
-      - name: Compare public banner defaults on a clean Chromium profile
-        if: ${{ !cancelled() && inputs.cookie_banners }}
+      - name: Check regional defaults when the public site offered no banner
+        if: inputs.cookie_banners
         shell: bash
         run: |
           set -euo pipefail
+          if jq -e '.passed == true' "$RUNNER_TEMP/matrix/result.json" >/dev/null; then
+            echo "Public banner exercised in the native test"
+            exit 0
+          fi
           python3 -m venv "$RUNNER_TEMP/banner-reference"
           source "$RUNNER_TEMP/banner-reference/bin/activate"
           python -m pip install playwright==1.64.0
           python -m playwright install chromium --no-shell
-          python -u - <<'PYTHON'
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as playwright:
-              browser = playwright.chromium.launch(headless=False)
-              page = browser.new_page()
-              page.goto("https://www.cookiebot.com/en/", wait_until="domcontentloaded")
-              page.wait_for_timeout(8000)
-              print("Stock Chromium", browser.version, page.evaluate("""() => ({
-                  loaded: location.hostname === 'www.cookiebot.com' && document.links.length > 5,
-                  banner: !!document.querySelector('#CybotCookiebotDialog')?.getClientRects().length,
-                  decision: window.Cookiebot?.hasResponse === true,
-                  explicit: window.Cookiebot?.consent?.method === 'explicit',
-                  implied: window.Cookiebot?.consent?.method === 'implied',
-                  gdpr: window.Cookiebot?.regulations?.gdprApplies === true,
-                  optional: ['marketing','preferences','statistics'].some(k=>window.Cookiebot?.consent?.[k] === true)
-              })"""))
-              browser.close()
-          PYTHON
+          python -u scripts/consent_reference.py "$RUNNER_TEMP/matrix"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
