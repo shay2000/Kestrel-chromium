@@ -81,7 +81,7 @@ class MacDiagnosticsTests(unittest.TestCase):
 
     def test_ordinary_timing_evidence_excludes_tab_data(self):
         self.report["outcome"] = "stopped"
-        for timing in ({"kind": "cold", "createEndMS": 9.1}, {"kind": "warm", "reuseMS": 1.5}):
+        for timing in ({"offsetMS": 300, "kind": "cold", "createEndMS": 9.1}, {"offsetMS": 300, "kind": "warm", "reuseMS": 1.5}):
             self.report["trace"]["selections"] = [timing]
             self.path.write_text(json.dumps(self.report))
             result = validate(self.path, "stopped", tab_sample=True)

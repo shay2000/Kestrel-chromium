@@ -39,11 +39,7 @@ final class DiagnosticBrowser: ObservableObject {
 
     private func addPage() {
         guard let profile else { return }
-        let index = pages.count
         let page = IncognitoSession.Page(profile: profile)
-        page.model.onConsoleMessage = { [weak self] message in
-            self?.receive(message, from: index)
-        }
         startTimes.append(now)
         pages.append(page)
     }
@@ -82,13 +78,12 @@ final class DiagnosticBrowser: ObservableObject {
         pages[next].model.browser?.nativeView?.isHidden = false
         let sequence = results.attemptedSwitches
         pages[next].model.executeJavaScript("""
-            requestAnimationFrame(() => requestAnimationFrame(() => console.log('kd:switch:\(sequence)')))
+            requestAnimationFrame(() => requestAnimationFrame(() => window.publishProbe({sequence: \(sequence)})))
             """)
     }
 
     func end() {
         for page in pages {
-            page.model.onConsoleMessage = nil
             // An attached Alloy view would forward performClose: to the
             // diagnostics window. Let CefWebView dismantle the detached view.
             page.model.browser?.nativeView?.removeFromSuperview()
@@ -97,25 +92,40 @@ final class DiagnosticBrowser: ObservableObject {
         profile = nil
     }
 
-    private func receive(_ value: String, from index: Int) {
-        guard pages.indices.contains(index), started.contains(index), value.utf8.count < 64 else { return }
-        switch value {
-        case "kd:ready":
-            if ready.insert(index).inserted {
-                results.probeReadyMS.append(milliseconds(since: startTimes[index]))
-            }
-        case "kd:webm:1", "kd:webm:0": results.webM = value.hasSuffix("1")
-        case "kd:mp4:1", "kd:mp4:0": results.mp4 = value.hasSuffix("1")
-        case "kd:rtc:ok": results.rtc = .connected
-        case "kd:rtc:timeout": results.rtc = .timedOut
-        case "kd:rtc:unavailable": results.rtc = .unavailable
-        default:
-            if value == "kd:switch:\(results.attemptedSwitches)", index == selected, let start = switchStart {
-                results.switchMS.append(milliseconds(since: start))
-                switchStart = nil
-            } else if value.hasPrefix("kd:fps:"), let fps = Double(value.dropFirst(7)), (0...500).contains(fps) {
-                results.pageFPS = fps
-            }
+    // Off-record contexts intentionally drop console traffic. Only the two
+    // local documents publish these bounded snapshots. Coalesced title
+    // changes are safe because each one includes all the previous results.
+    struct Snapshot: Decodable {
+        let ready: Bool
+        let webM: Bool?
+        let mp4: Bool?
+        let fps: Double?
+        let rtc: Results.Connection?
+        let sequence: Int?
+
+        static func parse(_ value: String) -> Self? {
+            guard value.utf8.count <= 256, value.hasPrefix("kd:"),
+                  let snapshot = try? JSONDecoder().decode(Self.self, from: Data(value.dropFirst(3).utf8)),
+                  snapshot.ready else { return nil }
+            return snapshot
+        }
+    }
+
+    func receive(_ value: String, from index: Int) {
+        guard pages.indices.contains(index), started.contains(index),
+              let snapshot = Snapshot.parse(value) else { return }
+        if ready.insert(index).inserted {
+            results.probeReadyMS.append(milliseconds(since: startTimes[index]))
+        }
+        if index == 0 {
+            results.webM = snapshot.webM
+            results.mp4 = snapshot.mp4
+            results.rtc = snapshot.rtc
+            if let fps = snapshot.fps, (0...500).contains(fps) { results.pageFPS = fps }
+        }
+        if index == selected, snapshot.sequence == results.attemptedSwitches, let start = switchStart {
+            results.switchMS.append(milliseconds(since: start))
+            switchStart = nil
         }
     }
 
@@ -127,10 +137,13 @@ final class DiagnosticBrowser: ObservableObject {
         let label = first ? "A" : "B"
         return #"""
         (async () => {
-          const send = text => console.log('kd:' + text);
+          const snapshot = {};
+          const publish = window.publishProbe = fields => {
+            document.title = 'kd:' + JSON.stringify(Object.assign(snapshot, fields));
+          };
           document.body.style = 'margin:0;background:#191932;color:#efedff;font:15px -apple-system';
           document.body.innerHTML = '<main style="display:grid;place-content:center;gap:12px;text-align:center;height:100vh"><b>Local test page \#(label)</b><div style="width:170px;height:6px;border-radius:3px;background:#464665"><div id="dot" style="background:#a99cfa;width:28px;height:6px;border-radius:3px"></div></div></main>';
-          send('ready');
+          publish({ready:true});
           if (!\#(reduceMotion)) {
             const bar = document.getElementById('dot');
             let start, frames = 0;
@@ -138,20 +151,22 @@ final class DiagnosticBrowser: ObservableObject {
               start ??= t;
               const elapsed = t - start;
               bar.style.transform = 'translateX(' + (71 - 71 * Math.cos(elapsed / 340)) + 'px)';
-              if (elapsed >= 2400 && \#(first)) send('fps:' + Math.round(10000 * frames / elapsed) / 10);
+              if (elapsed >= 2400 && \#(first)) publish({fps:Math.round(10000 * frames / elapsed) / 10});
               else if (elapsed < 2400) { frames++; requestAnimationFrame(step); }
             }
             requestAnimationFrame(step);
           }
           if (!\#(first)) return;
           const v = document.createElement('video');
-          send('webm:' + Number(!!v.canPlayType('video/webm; codecs="vp8"')));
-          send('mp4:' + Number(!!v.canPlayType('video/mp4; codecs="avc1.42E01E"')));
+          publish({
+            webM:!!v.canPlayType('video/webm; codecs="vp8"'),
+            mp4:!!v.canPlayType('video/mp4; codecs="avc1.42E01E"')
+          });
           let a, b, done = false;
           const finish = outcome => {
             if (done) return;
             done = true;
-            send('rtc:' + outcome);
+            publish({rtc:outcome});
             a?.close(); b?.close();
           };
           try {
@@ -167,8 +182,8 @@ final class DiagnosticBrowser: ObservableObject {
             }
             const channel = a.createDataChannel('loop');
             channel.onopen = () => channel.send('ready');
-            b.ondatachannel = e => { e.channel.onmessage = m => { if (m.data === 'ready') finish('ok'); }; };
-            setTimeout(() => finish('timeout'), 8000);
+            b.ondatachannel = e => { e.channel.onmessage = m => { if (m.data === 'ready') finish('connected'); }; };
+            setTimeout(() => finish('timedOut'), 8000);
             await a.setLocalDescription(await a.createOffer());
             await b.setRemoteDescription(a.localDescription);
             await b.setLocalDescription(await b.createAnswer());

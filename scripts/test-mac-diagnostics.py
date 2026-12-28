@@ -74,7 +74,7 @@ def validate(path, expected, *, tab_sample=False):
             require(statuses[key] == "recorded", "Quick did not record " + key)
     selections = data["trace"].get("selections", [])
     require(isinstance(selections, list), "Invalid tab timing list")
-    fields = {"kind", "createStartMS", "createEndMS", "requestMS", "loadingMS", "readyMS", "failedMS", "reuseMS"}
+    fields = {"kind", "offsetMS", "createStartMS", "createEndMS", "requestMS", "loadingMS", "readyMS", "failedMS", "reuseMS"}
     for sample in selections:
         require(isinstance(sample, dict) and sample.keys() <= fields and sample.get("kind") in ("cold", "warm"),
                 "Unexpected tab timing fields")
@@ -162,6 +162,9 @@ def exercise(app, helper, out, result):
         result["stage"] = expected
         before = reports(downloads)
         start(label)
+        if expected == "completed":
+            time.sleep(5)
+            screenshot("running")
         if expected == "stopped":
             # Downloads creates a new ordinary tab, without contacting a site.
             ordinary_window()
@@ -177,7 +180,13 @@ def exercise(app, helper, out, result):
         path = added.pop()
         generated.append(path)
         screenshot(expected)
-        result["runs"].append(validate(path, expected))
+        probe = json.loads(path.read_bytes())["browser"]
+        result[expected + "Probe"] = {key: len(probe[key]) for key in ("creationMS", "probeReadyMS", "switchMS")}
+        try:
+            result["runs"].append(validate(path, expected))
+        except RuntimeError as error:
+            # Still check Cancel and Incognito when a timing assertion fails.
+            result.setdefault("validationErrors", []).append(str(error))
         return path
 
     try:
@@ -238,6 +247,8 @@ def exercise(app, helper, out, result):
         result["stage"] = "tab timing"
         validate(stopped, "stopped", tab_sample=True)
         require(process.poll() is None, "Kestrel quit before the audit finished")
+        result["stage"] = "report validation"
+        require(not result.get("validationErrors"), "Report validation failed")
         result["stage"] = "quit"
     finally:
         try:

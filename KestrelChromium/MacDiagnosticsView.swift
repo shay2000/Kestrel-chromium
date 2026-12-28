@@ -160,6 +160,7 @@ private struct DiagnosticSurface: View {
                 ForEach(Array(browser.pages.enumerated()), id: \.element.id) { index, page in
                     CefWebView(model: page.model)
                         .onChange(of: page.model.browser?.id, initial: true) { browser.didAttach(at: index) }
+                        .onChange(of: page.model.title) { _, value in browser.receive(value, from: index) }
                         .opacity(index == browser.selected ? 1 : 0)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }

@@ -82,5 +82,6 @@ jobs:
           path: |
             ${{ runner.temp }}/mac-diagnostics/result.json
             ${{ runner.temp }}/mac-diagnostics/ready.png
+            ${{ runner.temp }}/mac-diagnostics/running.png
             ${{ runner.temp }}/mac-diagnostics/completed.png
             ${{ runner.temp }}/mac-diagnostics/stopped.png
