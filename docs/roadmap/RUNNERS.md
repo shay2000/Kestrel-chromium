@@ -2,6 +2,8 @@
 
 Use the [handoff](../../HANDOFF.md) for actual run IDs and results. A row here describes work, not a passing result. Record the SHA and separate failed, skipped and untested cases. Run macOS desktop diagnostics on main with the listed inputs set to true. Use clean profiles and native full screen for browsing. Never grant access to real profiles, personal devices or credentials.
 
+Run `gh workflow run mac-diagnostics.yml --ref main` for the release Debug menu. Inspect the **Kestrel-Mac-Diagnostics** summary and scoped window captures. Check both local pages, six switches, the Reduce Motion exemption, Stop after an ordinary tab selection, Cancel and Incognito with no delayed save, then the Full guide, battery phase and partial report. The runner deletes its test JSON files. Only a short summary and scoped diagnostics window images belong in CI evidence. Follow the [physical instructions](../../README.md#mac-diagnostics-in-the-next-release) for real charger changes and discharge.
+
 | Target | Runner and checks | Remaining boundary |
 | --- | --- | --- |
 | 1.2.4 performance | organisation_only with audit_settings, compare_tabs with baseline_run, power_only with audit_settings. Check two lazy loads, six warm switches, first request, 50/100/200 tabs, process tree CPU, freeze and same-document resume. | Physical first-selection trace, adaptive ProMotion, heat and battery duration. Narrow and laptop checks paused. |

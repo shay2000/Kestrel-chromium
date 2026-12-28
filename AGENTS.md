@@ -4,6 +4,8 @@ For continuing roadmap work, read [the next task](docs/roadmap/NEXT.md) first. F
 
 Use `audit_settings` and `windows_only` for private browsing. CEF consumes the +1 comparison argument to is_same. Never release that argument a second time. Verify concurrent sessions, history and navigation shortcuts. Test live transfers with one request and an intact draft. Keep the signed native companion fixture on disposable hosted runners. Never register it on user systems.
 
+For Debug → Mac Diagnostics… keep collection opt-in and local. Never instrument private windows, export raw page or device data, or relax off-record console suppression. Only the two disposable documents may publish bounded probe results. Keep ordinary cold requests, warm reuse, sample panels and real sidebars distinct. Use `mac-diagnostics.yml` on a hosted Mac, inspect each window capture and confirm cancellation, Incognito and the Full battery boundary. Physical discharge and power-source changes need a MacBook. Keep eligibility in step with `scripts/measure-battery-macos.py`.
+
 For full-screen performance, keep the rail.test mapping confined to the Organisation runner. Keep loopback exclusions in session restore. Check two page loads at each size and compare six warm switches separately from the first. For extension updates, verify worker grants after cancelling and approving. Compare IDs before treating an import as an update.
 
 For workspace switching, keep horizontal gestures inside the tab sidebar and give each page dot its own accessibility target. Test the Organisation workflow in native full screen. Check workspace_dots_passed and the 50, 100 and 200 tab results.

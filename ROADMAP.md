@@ -19,7 +19,7 @@ Start with the [setup, command list and completion checklist](docs/roadmap/READM
 
 **Next hosted assignment** — See the [28 December verification](HANDOFF.md#runner-verification--28-december-2026) before repeating checks. Investigate cross-restart transfer continuation and default WebRTC discovery without changing privacy defaults. The packaged private-window agent replay is deferred. Keep narrow and laptop checks paused.
 
-**Physical Mac assignment** — Profile cold and warm tab sidebar transitions using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
+**Physical Mac assignment** — Start with [Mac Diagnostics → Full](README.md#mac-diagnostics-in-the-next-release) for one local timing and power report. Profile cold and warm tab sidebar transitions using [1.2.4 B](docs/roadmap/124.md). The [hosted timing comparison](OPTIMISATION_LOG.md#124-b--hosted-sidebar-timings--18-december-2026) covers ten warm cycles per panel and two rejected layout experiments.
 
 ### Known gaps and release checks
 
