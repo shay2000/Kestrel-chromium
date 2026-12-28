@@ -15,18 +15,19 @@ const fixture = `<!DOCTYPE html>
   body { margin: 0; font: bold 40pt Helvetica, sans-serif; text-align: center; color: black }
   section { padding-top: 1.6in }
   section + section { break-before: page }
-  section:last-of-type { font-size: 28pt }
+  .marker { display: inline-block; width: .42in; height: .42in; margin-right: .3in;
+    background: #e300bb; print-color-adjust: exact; -webkit-print-color-adjust: exact }
 </style>
 <section>Marigold</section>
 <section>Evergreen</section>
-<!-- Keep the independent marker beside the match. The PDF viewer may
-     scroll the matched line to the lower edge of a zoomed viewport. -->
-<section>Orchard Lighthouse</section>`;
+<!-- A page-specific swatch remains visible beside the highlighted match
+     even when Chromium scrolls the line to the bottom of the viewport. -->
+<section><span class="marker"></span>Orchard<p>Lighthouse</p></section>`;
 
 // PDFKit inspects the saved bytes. Vision independently checks what the
-// Chromium PDF viewer paints. Only dimensions of known fixture words leave it.
+// Chromium PDF viewer paints. Only fixture measurements leave it.
 const inspector = `
-import Foundation
+import AppKit
 import PDFKit
 import Vision
 let arguments = CommandLine.arguments
@@ -59,6 +60,19 @@ if url.pathExtension == "pdf" {
             widths[word] = max(widths[word] ?? 0, Double(observation.boundingBox.width))
         }
     }
+    // Check a second, non-text marker independent of OCR and the query.
+    // Sampling the document body also excludes the thumbnail swatch.
+    let bitmap = NSBitmapImageRep(data: try Data(contentsOf: url))!
+    var hits = 0
+    for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+        for x in stride(from: bitmap.pixelsWide * 3 / 10, to: bitmap.pixelsWide, by: 4) {
+            if let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+               c.redComponent > 0.7, c.greenComponent < 0.25, c.blueComponent > 0.5 {
+                hits += 1
+            }
+        }
+    }
+    widths["swatchSamples"] = Double(hits)
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: widths))
 }
 `;
@@ -90,7 +104,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     await navigate(origin+'/article');
     assert(await evaluate('document.querySelectorAll("section").length===3'));
     async function print(pageRanges,...expected) {
-      const response = await call('Page.printToPDF',{pageRanges,preferCSSPageSize:true,displayHeaderFooter:false});
+      const response = await call('Page.printToPDF',{pageRanges,printBackground:true,preferCSSPageSize:true,displayHeaderFooter:false});
       const data = Buffer.from(response.data,'base64');
       assert.equal(data.subarray(0,5).toString(),'%PDF-');
       const file = dir+'/'+(pageRanges||'all')+'.pdf';
@@ -109,7 +123,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
       if (!ax('dismiss-local-network',dir+'/discovery.png').dismissed) break;
       await delay(750);
     }
-    const width = async (word,minimum=0.085,absent=[])=>{
+    const width = async (word,minimum=0.085)=>{
       for (let i=0;i<6;i++) {
         await delay(550);
         const {data} = await call('Page.captureScreenshot',{format:'png'});
@@ -117,7 +131,10 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
         writeFileSync(image,Buffer.from(data,'base64'));
         const sizes = JSON.parse(inspect(image));
         console.log('pdf_viewer_words',JSON.stringify(sizes));
-        if (sizes[word]>minimum && absent.every(name=>!sizes[name])) return sizes[word];
+        const finalPage = word==='Orchard';
+        const marker = finalPage ? sizes.swatchSamples>=16 : sizes.swatchSamples===0;
+        const previousGone = finalPage ? !sizes.Marigold : !sizes.Orchard;
+        if (sizes[word]>minimum && marker && previousGone) return sizes[word];
       }
       throw Error('PDF viewer did not show '+word+' at the expected scale');
     };
@@ -128,7 +145,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
       const enlarged = await width('Marigold',initial*1.04);
       console.log('pdf_viewer_zoom_passed',enlarged/initial);
     } finally { menu('Actual Size'); }
-    await width('Marigold',0.12,['Orchard','Lighthouse']);
+    await width('Marigold',0.12);
     ax('native-keycode','3','command');
     await delay(650);
     ax('native-key','Orchard');
@@ -139,8 +156,7 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     ax('native-keycode','36');
     // Chromium captures only the page surface. Require the last page's
     // distinct marker at reading scale as well as the real match.
-    await width('Orchard',0.12,['Marigold']);
-    await width('Lighthouse',0.12,['Marigold']);
+    await width('Orchard',0.12);
     ax('native-keycode','53');
     console.log('pdf_viewer_find_last_page_passed');
   } finally {
