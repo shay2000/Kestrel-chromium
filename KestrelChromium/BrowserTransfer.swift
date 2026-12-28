@@ -73,9 +73,11 @@ struct BrowserTransfer: Identifiable {
         for link in links {
             let next = link.folders ?? []
             let nextOrdinals = link.folderOrdinals ?? Array(repeating: 0, count: next.count)
-            let shared = (0..<min(path.count, next.count)).prefix {
-                path[$0] == next[$0] && ordinals[$0] == nextOrdinals[$0]
-            }.count
+            var shared = 0
+            while shared < path.count, shared < next.count,
+                  path[shared] == next[shared], ordinals[shared] == nextOrdinals[shared] {
+                shared += 1
+            }
             for _ in path.dropFirst(shared) { output.append(contentsOf: "</DL><p>\n".utf8) }
             for folder in next.dropFirst(shared) {
                 output.append(contentsOf: "<DT><H3>\(escape(folder))</H3>\n<DL><p>\n".utf8)
