@@ -1,0 +1,38 @@
+diff --git a/Sources/CefKit/CefRuntime.swift b/Sources/CefKit/CefRuntime.swift
+index c6690fd..79b6210 100644
+--- a/Sources/CefKit/CefRuntime.swift
++++ b/Sources/CefKit/CefRuntime.swift
+@@ -272,7 +272,7 @@ public final class CefRuntime {
+         }
+     }
+ 
+-    /// Shuts CEF down and unloads the framework. All browsers must already
++    /// Shuts CEF down at process exit. All browsers must already
+     /// be closed. Call once, at process exit.
+     public func shutdown() {
+         guard isInitialized, browsers.isEmpty, pendingBrowsers.isEmpty, activePrompts.isEmpty,
+@@ -282,8 +282,23 @@ public final class CefRuntime {
+         messagePump?.stop()
+         messagePump = nil
+         CEFApplication.setTerminateHandler(nil)
++        // Backport of CefSwift 04379b3, CefRuntime.disableOcclusionChecks.
++        // Chromium 158 can leave a delayed selector in AppKit's termination
++        // loop which reads the destroyed content client. Do not instantiate
++        // the singleton here. Only replace this no-argument instance method
++        // on the specific Chromium class, after all windows have closed.
++        let selector = NSSelectorFromString("performOcclusionStateUpdates")
++        if let checker = NSClassFromString("WebContentsOcclusionCheckerMac"),
++           let method = class_getInstanceMethod(checker, selector),
++           method_getNumberOfArguments(method) == 2,
++           let types = method_getTypeEncoding(method), types.pointee == 118 { // void
++            let ignore: @convention(block) (NSObject) -> Void = { _ in }
++            class_replaceMethod(checker, selector, imp_implementationWithBlock(ignore), types)
++            lifecycleLog("occlusion-callback-retired")
++        }
+         cef_shutdown()
+-        ccef_unload_framework()
++        // AppKit can still dispatch Objective-C callbacks. Keep the framework
++        // mapped until process exit, as in the current upstream loader.
+         appContext = nil
+         settings = nil
+         configuration = nil

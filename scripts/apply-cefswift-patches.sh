@@ -13,6 +13,10 @@ SAVE_PAGE="$ROOT/patches/cefswift-save-page.patch"
 if git -C "$CHECKOUT" apply --reverse --check "$SAVE_PAGE" 2>/dev/null; then
   git -C "$CHECKOUT" apply --reverse "$SAVE_PAGE"
 fi
+SHUTDOWN="$ROOT/patches/cefswift-shutdown.patch"
+if git -C "$CHECKOUT" apply --reverse --check "$SHUTDOWN" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --reverse "$SHUTDOWN"
+fi
 MEDIA="$ROOT/patches/cefswift-media-policy.patch"
 if git -C "$CHECKOUT" apply --reverse --check "$MEDIA" 2>/dev/null; then
   git -C "$CHECKOUT" apply --reverse "$MEDIA"
@@ -88,3 +92,4 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$ENGINE" 2>/dev/null; then
 fi
 
 git -C "$CHECKOUT" apply "$SAVE_PAGE"
+git -C "$CHECKOUT" apply "$SHUTDOWN"
