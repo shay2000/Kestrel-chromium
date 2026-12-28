@@ -15,11 +15,12 @@ const fixture = `<!DOCTYPE html>
   body { margin: 0; font: bold 40pt Helvetica, sans-serif; text-align: center; color: black }
   section { padding-top: 1.6in }
   section + section { break-before: page }
-  p { margin-top: 0.35in }
 </style>
 <section>Marigold</section>
 <section>Evergreen</section>
-<section>Orchard<p>Lighthouse</p></section>`;
+<!-- Keep the independent marker beside the match. The PDF viewer may
+     scroll the matched line to the lower edge of a zoomed viewport. -->
+<section>Orchard Lighthouse</section>`;
 
 // PDFKit inspects the saved bytes. Vision independently checks what the
 // Chromium PDF viewer paints. Only dimensions of known fixture words leave it.
@@ -129,8 +130,13 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     await delay(650);
     ax('native-key','Orchard');
     await delay(350);
-    console.log('pdf_find_field',ax('focused_text').count,ax('dump').some(row=>row.AXValue==='Orchard'));
+    assert.equal(ax('focused_text').count,1,'Find must own keyboard focus');
+    assert(ax('dump').some(row=>row.AXValue==='Orchard'),'Find did not receive the query');
+    console.log('pdf_find_field_passed');
     ax('native-keycode','36');
+    // Chromium captures only the page surface. Require the last page's
+    // distinct marker at reading scale as well as the real match.
+    await width('Orchard');
     await width('Lighthouse');
     ax('native-keycode','53');
     console.log('pdf_viewer_find_last_page_passed');
