@@ -23,10 +23,11 @@ enum ChromiumExtensionActions {
         let controls = Dictionary(grouping: nativeActionControls(in: chrome)) {
             label($0).components(separatedBy: "\n").first ?? ""
         }
+        let pins = chrome.browser.userPinnedExtensionIDs()
         let temporary = ChromiumExtensionPopover.temporaryAction(on: chrome.nsWindow)
         let names = Dictionary(grouping: installed, by: \.name)
         return installed.compactMap { item in
-            guard item.name != temporary, names[item.name]?.count == 1,
+            guard pins?.contains(item.id) != false, item.name != temporary, names[item.name]?.count == 1,
                   let matches = controls[item.name], matches.count == 1 else { return nil }
             let frame = matches[0].accessibilityFrame()
             let centre = CGPoint(x: page.frame.maxX - frame.midX, y: page.frame.maxY - frame.midY)

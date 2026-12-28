@@ -35,7 +35,10 @@ export async function savePageCheck({call,navigate,evaluate,ax}) {
     assert.equal(await evaluate("document.querySelector('article').textContent"),marker);
     assert.equal(files().length,0);
     for (const cancel of [true,false]) {
-      if (cancel) assert(ax('menu_click_path','File|Save Page As…').clicked);
+      if (cancel) {
+        const action = ax('menu_click_path','File|Save Page As…');
+        if (!action.clicked) { key(53); throw Error('Save Page disabled on article'); }
+      }
       else key(1,'command');
       await wait('Save sheet absent',()=>ax('enabled','Save').enabled);
       key(0,'command');
