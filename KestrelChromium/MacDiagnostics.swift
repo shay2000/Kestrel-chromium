@@ -31,13 +31,18 @@ final class MacDiagnostics: NSObject, ObservableObject, NSWindowDelegate {
     var instructions: String {
         guard mode == .full else { return mode.guide }
         switch elapsed {
-        case ..<45: return "Unplug the charger. Switch to a tab you haven’t opened since launch, then back to a loaded tab."
-        case ..<65: return "On battery, turn on Low Power Mode in macOS Battery settings. Try opening and closing the tab sidebar."
-        case ..<85: return "Restore your usual Low Power Mode setting. Toggle the Assistant sidebar and switch tabs again."
+        case ..<45: return "Unplug the charger. Open two restored tabs you haven’t visited since launch. Switch between loaded tabs six times."
+        case ..<65: return "Turn on Low Power Mode in macOS Battery settings. Try opening and closing the tab sidebar."
+        case ..<85: return "Turn Low Power Mode back off. Toggle the Assistant sidebar and finish switching between loaded tabs."
         case ..<105: return "Reconnect the charger and leave it connected until the next prompt. Check the live power reading below."
         case ..<120: return "Unplug the charger again. Leave it disconnected for the rest of this run."
         default: return "Battery measurement is running. Use Kestrel normally and keep the Mac awake, unplugged and at a steady brightness."
         }
+    }
+
+    var nextPrompt: Int? {
+        guard mode == .full else { return nil }
+        return [25, 45, 65, 85, 105, 120].first { $0 > elapsed }.map { $0 - elapsed }
     }
     private var browserResults = DiagnosticBrowser.Results()
     private var display: DiagnosticDisplay?
@@ -212,7 +217,7 @@ final class MacDiagnostics: NSObject, ObservableObject, NSWindowDelegate {
             guard response == .OK, let target = panel.url, let self, self.report != nil,
                   !BrowserWindowFocus.hasPrivateWindow else { return }
             do {
-                try report.encoded().write(to: target, options: .atomic)
+                try report.saveCopy(to: target)
                 self.file = target
                 self.saveFailed = false
             } catch { self.saveFailed = true }

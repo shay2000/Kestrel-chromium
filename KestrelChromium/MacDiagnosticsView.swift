@@ -75,6 +75,9 @@ struct MacDiagnosticsView: View {
     private var running: some View {
         VStack(alignment: .leading, spacing: 14) {
             ProgressView(value: Double(model.elapsed), total: Double(model.mode.seconds))
+            if let remaining = model.nextPrompt {
+                Text("Next step in \(remaining) sec").monospacedDigit().fontWeight(.medium)
+            }
             if let browser = model.browser {
                 DiagnosticSurface(browser: browser, step: model.motionStep)
                 Text("Keep this window visible. Your tabs and power settings stay as they are.")
@@ -82,6 +85,10 @@ struct MacDiagnosticsView: View {
             } else {
                 Text(model.instructions).font(.body).fixedSize(horizontal: false, vertical: true)
                 Label(model.observedPower, systemImage: "bolt.fill").foregroundStyle(.secondary)
+                if model.mode == .live || model.mode == .full {
+                    Label(DiagnosticTrace.shared.snapshot().tabProgress, systemImage: "square.on.square")
+                        .foregroundStyle(.secondary).monospacedDigit()
+                }
                 Spacer()
                 Label("Use Kestrel normally. Keep this window open while recording.", systemImage: "timer")
                     .foregroundStyle(.secondary)

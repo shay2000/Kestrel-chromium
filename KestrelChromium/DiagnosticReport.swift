@@ -24,8 +24,8 @@ enum DiagnosticMode: String, Codable, CaseIterable {
     var guide: String {
         switch self {
         case .quick: "Keep this window visible. Two temporary local pages test switching, panel motion, video formats and a local WebRTC connection."
-        case .live: "After the quick checks, switch between new and loaded tabs and toggle both sidebars. In Automatic mode, try unplugging, changing macOS Low Power Mode and reconnecting. Leave 15 seconds between changes."
-        case .full: "Start plugged in with Tabs → Power Mode → Automatic. Follow the prompts for two minutes, then browse on battery for 30 minutes. One file covers all stages. You can skip manual steps."
+        case .live: "After the quick checks, open two restored tabs you haven’t visited since launch. Switch between loaded tabs six times and toggle both sidebars. Leave 15 seconds between power changes."
+        case .full: "Start plugged in with Tabs → Power Mode → Automatic and macOS Low Power Mode off. Keep two restored tabs unopened. Follow the prompts for two minutes, then browse on battery for 30 minutes. One file covers all stages."
         case .battery: "Unplug before Run. Keep brightness and workload steady and the Mac awake. Use one power mode per run. Estimating whole-Mac power requires at least 15 minutes and 2% discharge."
         }
     }
@@ -143,18 +143,21 @@ struct DiagnosticReport: Encodable {
         case .timedOut: rows.append(.init("webRTC", .attention, "Local data channel timed out"))
         default: rows.append(.init("webRTC", missing, "No local data channel result"))
         }
-        let cold = trace.selections.filter { $0.kind == .cold }.count
-        rows.append(.init("tabs", trace.selections.isEmpty ? missing : .recorded,
-                          trace.selections.isEmpty ? "Use Live and switch tabs to record" :
-                           "\(cold) cold · \(trace.selections.count - cold) warm selections"))
+        let guided = mode == .full || mode == .live
+        let created = trace.selections.filter { $0.kind == .cold && $0.createEndMS != nil }.count
+        let enough = guided ? trace.coldRequests >= 2 && trace.warmSwitches >= 6 : created + trace.warmSwitches > 0
+        let tabStatus: DiagnosticCheck.Status = trace.selections.isEmpty ? missing : enough ? .recorded : .incomplete
+        let counts = guided ? trace.tabProgress : "\(created) created · \(trace.warmSwitches) warm switches"
+        rows.append(.init("tabs", tabStatus, trace.selections.isEmpty ? "Use Live or Full and switch tabs to record" : counts))
         let powerStatus: DiagnosticCheck.Status = hasMismatch ? .attention : (power.checkedSamples > 0 ? .recorded : missing)
         rows.append(.init("power", powerStatus, hasMismatch ? "Power mode or saver mismatch" :
             "\(power.checkedSamples) settled checks · \(power.sourceChanges) source changes"))
-        if mode == .full || mode == .live {
+        if guided {
             let observed = power.automaticStates
             let complete = Set(observed).isSuperset(of: ["pluggedIn", "battery", "ultra"]) && power.sourceChanges >= 2
-            let detail = observed.isEmpty ? "No settled Automatic readings" : "Automatic · " + observed.joined(separator: ", ")
-            rows.append(.init("transitions", complete ? .recorded : .incomplete, detail))
+            let modes = observed.compactMap { PowerMode(rawValue: $0)?.title }.joined(separator: ", ")
+            let detail = observed.isEmpty ? "No settled Automatic readings" : "Automatic · " + modes
+            rows.append(.init("transitions", hasMismatch ? .attention : complete ? .recorded : .incomplete, detail))
         }
         if let estimate = power.battery {
             rows.append(.init("battery", .recorded, String(format: "%.2f W average for the whole Mac", estimate.averageWatts)))
@@ -168,6 +171,16 @@ struct DiagnosticReport: Encodable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
+    }
+
+    /// Only after the system save panel has confirmed the destination.
+    /// Replace the directory entry atomically, preserving owner-only access.
+    func saveCopy(to target: URL) throws {
+        let temporary = try saveNew(in: target.deletingLastPathComponent())
+        guard rename(temporary.path, target.path) == 0 else {
+            try? FileManager.default.removeItem(at: temporary)
+            throw CocoaError(.fileWriteUnknown)
+        }
     }
 
     /// No overwrites or following a pre-existing symlink. Do not retain a

@@ -33,6 +33,49 @@ final class DiagnosticReportTests: XCTestCase {
         let linkedID = try XCTUnwrap(UUID(uuidString: String(link.deletingPathExtension().lastPathComponent.suffix(36))))
         XCTAssertThrowsError(try report.saveNew(in: directory, id: linkedID))
         XCTAssertEqual(bytes, try Data(contentsOf: file))
+        try report.saveCopy(to: link)
+        XCTAssertEqual(try Data(contentsOf: link), bytes)
+        let copy = try fm.attributesOfItem(atPath: link.path)
+        XCTAssertEqual(copy[.type] as? FileAttributeType, .typeRegular)
+        XCTAssertEqual((copy[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+        let folder = directory.appendingPathComponent("existing")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try report.saveCopy(to: folder))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: directory.path).count, 3)
+    }
+
+    @MainActor
+    func testGuidedLoadsRequireRequestAndReuseEvidence() {
+        let display = DiagnosticDisplay(screen: nil, browserFullScreen: false)
+        var trace = DiagnosticTraceReport()
+        func status() -> DiagnosticCheck.Status? {
+            DiagnosticReport(mode: .full, outcome: .completed, duration: 1920,
+                             display: display, samples: [], trace: trace, browser: .init())
+                .checks.first { $0.id == "tabs" }?.status
+        }
+        trace.selections = Array(repeating: .init(kind: .cold, offsetMS: 100, createEndMS: 2), count: 2)
+        trace.selections += Array(repeating: .init(kind: .warm, offsetMS: 800, reuseMS: 3), count: 6)
+        XCTAssertEqual(status(), .incomplete)
+        trace.selections[0].requestMS = 12
+        trace.selections[1].requestMS = 12
+        XCTAssertEqual(status(), .recorded)
+        trace.selections[2].reuseMS = nil
+        XCTAssertEqual(status(), .incomplete)
+    }
+
+    @MainActor
+    func testLocalProbeSnapshotUsesOnlyTypedBoundedValues() throws {
+        let state = try XCTUnwrap(DiagnosticBrowser.Snapshot.parse(
+            #"kd:{"ready":true,"rtc":"timedOut","fps":112.5,"webM":true,"mp4":false,"sequence":2}"#))
+        XCTAssertEqual(state.sequence, 2)
+        XCTAssertEqual(state.rtc, .timedOut)
+        XCTAssertEqual(state.webM, true)
+        XCTAssertEqual(state.mp4, false)
+        XCTAssertEqual(state.fps, 112.5)
+        for value in [#"{"ready":true}"#, #"kd:{"ready":false}"#, #"kd:{"ready":true,"rtc":"arbitrary"}"#,
+                      #"kd:{"ready":true,"fps":"59"}"#, #"kd:{"ready":true}"# + String(repeating: " ", count: 256)] {
+            XCTAssertNil(DiagnosticBrowser.Snapshot.parse(value))
+        }
     }
 
     @MainActor

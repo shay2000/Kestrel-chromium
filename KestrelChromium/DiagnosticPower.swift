@@ -178,8 +178,9 @@ struct DiagnosticPower: Codable {
                   selection != .automatic || sample.onBattery != nil else { continue }
             checked += 1
             let expected = selection.resolved(onBattery: sample.onBattery ?? false, lowPower: sample.lowPower)
-            if selection == .automatic, !automatic.contains(expected.rawValue) {
-                automatic.append(expected.rawValue)
+            if selection == .automatic, effective == expected, sample.saverApplied == (effective == .ultra),
+               !automatic.contains(effective.rawValue) {
+                automatic.append(effective.rawValue)
             }
             if effective != expected { mismatches += 1 }
             if sample.saverApplied != (effective == .ultra) { saver += 1 }

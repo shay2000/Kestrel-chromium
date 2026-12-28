@@ -32,6 +32,16 @@ struct DiagnosticTraceReport: Codable {
     var panels: [Panel] = []
     var dropped = 0
 
+    var coldRequests: Int {
+        selections.filter { $0.kind == .cold && $0.createEndMS != nil && $0.requestMS != nil }.count
+    }
+    var warmSwitches: Int {
+        selections.filter { $0.kind == .warm && $0.reuseMS != nil }.count
+    }
+    var tabProgress: String {
+        "\(coldRequests) of 2 first requests · \(warmSwitches) of 6 warm switches"
+    }
+
     var message: String {
         let cold = selections.filter { $0.kind == .cold }
         let warm = selections.count - cold.count

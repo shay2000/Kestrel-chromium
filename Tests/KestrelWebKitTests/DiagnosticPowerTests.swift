@@ -74,6 +74,7 @@ final class DiagnosticPowerTests: XCTestCase {
         ]
         let summary = DiagnosticPower.summary(samples)
         XCTAssertEqual(summary.observedModes, ["pluggedIn", "battery", "ultra"])
+        XCTAssertEqual(summary.automaticStates, ["pluggedIn", "battery", "ultra"])
         XCTAssertEqual(summary.effectiveModeChanges, 3)
         XCTAssertEqual(summary.sourceChanges, 1)
         XCTAssertEqual(summary.lowPowerChanges, 1)
@@ -107,5 +108,17 @@ final class DiagnosticPowerTests: XCTestCase {
         XCTAssertEqual(summary.checkedSamples, 2)
         XCTAssertEqual(summary.modeMismatchCount, 1)
         XCTAssertEqual(summary.saverMismatchCount, 1)
+        XCTAssertTrue(summary.automaticStates.isEmpty)
+    }
+
+    func testStuckPluggedInCannotCountTheRequestedBatteryStates() {
+        let samples = [sample(0, mode: .pluggedIn, battery: false), sample(10, mode: .pluggedIn, battery: false),
+                       sample(15, mode: .pluggedIn), sample(25, mode: .pluggedIn),
+                       sample(30, mode: .pluggedIn, low: true), sample(40, mode: .pluggedIn, low: true),
+                       sample(45, mode: .pluggedIn, battery: false)]
+        let result = DiagnosticPower.summary(samples)
+        XCTAssertEqual(result.modeMismatchCount, 2)
+        XCTAssertEqual(result.sourceChanges, 2)
+        XCTAssertEqual(result.automaticStates, ["pluggedIn"])
     }
 }
