@@ -1498,6 +1498,11 @@ final class TabStore: ObservableObject {
         findInPageRequest = UUID()
     }
 
+    func stopFinding(in id: UUID) {
+        // Never recreate a store when its tab has just closed.
+        browserStores[id]?.find("")
+    }
+
     func findInSelectedPage(_ query: String, backwards: Bool = false) {
         guard !isAssistantTab(selectedID), !selectedTabHasNoPage else { return }
         selectedBrowser.find(query, backwards: backwards)

@@ -98,7 +98,8 @@ extension AppSettings {
         if flags == ["command"], ["q", "h", "m", "n", ",", "x", "c", "v", "a", "z", "b", "i", "u", "\r"].contains(shortcut.key.lowercased()) {
             return "That shortcut is used by a standard macOS or text-editing command."
         }
-        if (flags == ["command", "shift"] && ["z", "n", "v"].contains(shortcut.key.lowercased()))
+        if (flags == ["command", "control"] && shortcut.key.lowercased() == "f")
+            || (flags == ["command", "shift"] && ["z", "n", "v"].contains(shortcut.key.lowercased()))
             || (flags == ["command", "option"] && ["h", "m", "c", "v"].contains(shortcut.key.lowercased()))
             || (flags == ["command", "option", "shift"] && shortcut.key.lowercased() == "v") {
             return "That shortcut is used by a standard macOS or text-editing command."

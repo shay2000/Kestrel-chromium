@@ -5,6 +5,15 @@ import XCTest
 
 final class EverydayTests: XCTestCase {
     @MainActor
+    func testRendererTerminationInvalidatesPendingDocumentApprovals() {
+        let browser = BrowserStore()
+        let original = browser.documentID
+        browser.reportRendererTermination()
+        XCTAssertNotEqual(original, browser.documentID)
+        XCTAssertNotNil(browser.navigationFailure)
+    }
+
+    @MainActor
     func testOnlyDirectUserActionsOpenOtherApps() throws {
         var calls = [URL]()
         let tabs = TabStore(openExternalURL: { calls.append($0); return true })
