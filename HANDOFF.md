@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## Next release · Mac Diagnostics in progress
+
+Add a release-visible Debug → Mac Diagnostics… window. A quick run should exercise a disposable local Chromium surface and display motion, with optional longer recordings for real tab switches, power transitions and a 30-minute unplugged workload. Keep this opt-in, local and disabled around Incognito. Use the same battery validity thresholds as `scripts/measure-battery-macos.py`. First checkpoint adds the native sampler and tests. Verify the complete release UI and report on a hosted Mac before marking it ready.
+
 ## Runner verification · 28 December 2026
 
 The last app change is `0365b47` on main. Later commits only change tests, workflows and documentation. The development build still reports 1.2.4. No tag or release was published.
