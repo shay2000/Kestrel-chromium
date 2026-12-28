@@ -1441,7 +1441,7 @@ class MenuAudit:
             if "com.apple.quarantine" not in run(["/usr/bin/xattr", str(file)]).splitlines():
                 raise RuntimeError("Recovered file lacks the quarantine marker")
             record(self.out, self.events, "download_restart_passed", cutoff=INTERRUPT_AT,
-                   size=LARGE_SIZE, action=action, mode=mode, requests=rows, quarantine=True)
+                   size=LARGE_SIZE, recovery_action=action, mode=mode, requests=rows, quarantine=True)
             server.allow_retry.clear()
             # Keep the ordinary shelf and picker tests on their original launch flags.
             self.key(12, "command")

@@ -189,7 +189,7 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
     final class ShortcutView: NSView {
         #if canImport(CefSwiftUI)
         private static let commands: [BrowserCommand] = [
-            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage, .back, .forward, .find, .savePage
+            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage, .back, .forward, .find, .reload, .savePage
         ]
         #else
         private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
@@ -276,6 +276,9 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                 case .focusAddress: self.tabs.requestAddressFieldFocus()
                 #if canImport(CefSwiftUI)
                 case .find: self.tabs.requestFindInPage()
+                case .reload:
+                    guard !self.tabs.isAssistantTab(self.tabs.selectedID), !self.tabs.selectedTabHasNoPage else { return event }
+                    if !event.isARepeat { self.tabs.selectedBrowser.reload() }
                 case .savePage:
                     guard self.tabs.pageURL(for: self.tabs.selectedID) != nil else { return event }
                     if !event.isARepeat { self.tabs.selectedBrowser.savePage() }
