@@ -1,0 +1,35 @@
+diff --git a/Sources/CefKit/CefExtensionPins.swift b/Sources/CefKit/CefExtensionPins.swift
+new file mode 100644
+--- /dev/null
++++ b/Sources/CefKit/CefExtensionPins.swift
+@@ -0,0 +1,30 @@
++import CCef
++
++extension CefBrowser {
++    /// Only the ordinary profile's live user-pinned extension IDs. A native
++    /// control alone can also be a temporary popup or the built-in translator.
++    @MainActor public func userPinnedExtensionIDs() -> Set<String>? {
++        var result: Set<String>?
++        withHostInternal { host in
++            guard let context = host.pointee.get_request_context?(host) else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(context)) }
++            guard context.pointee.is_global?(context) == 1 else { return }
++            let prefs = UnsafeMutableRawPointer(context).assumingMemoryBound(to: cef_preference_manager_t.self)
++            let value = CefStringUtil.withCefString("extensions.pinned_extensions") { key in
++                prefs.pointee.get_preference?(prefs, key)
++            }
++            guard let value else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(value)) }
++            guard let list = value.pointee.get_list?(value) else { return }
++            defer { cefRelease(UnsafeMutableRawPointer(list)) }
++            var ids = Set<String>()
++            for index in 0..<(list.pointee.get_size?(list) ?? 0) {
++                if let id = CefStringUtil.takingUserFree(list.pointee.get_string?(list, index)) {
++                    ids.insert(id)
++                }
++            }
++            result = ids
++        }
++        return result
++    }
++}

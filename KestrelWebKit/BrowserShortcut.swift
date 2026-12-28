@@ -189,7 +189,7 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
     final class ShortcutView: NSView {
         #if canImport(CefSwiftUI)
         private static let commands: [BrowserCommand] = [
-            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage, .back, .forward
+            .closeTab, .splitLeft, .splitRight, .focusAddress, .assistant, .assistantPage, .back, .forward, .find, .savePage
         ]
         #else
         private static let commands: [BrowserCommand] = [.closeTab, .splitLeft, .splitRight, .focusAddress]
@@ -274,6 +274,12 @@ struct BrowserWindowShortcuts: NSViewRepresentable {
                 case .splitLeft: self.tabs.performSplitCommand(on: .left, settings: self.settings)
                 case .splitRight: self.tabs.performSplitCommand(on: .right, settings: self.settings)
                 case .focusAddress: self.tabs.requestAddressFieldFocus()
+                #if canImport(CefSwiftUI)
+                case .find: self.tabs.requestFindInPage()
+                case .savePage:
+                    guard self.tabs.pageURL(for: self.tabs.selectedID) != nil else { return event }
+                    if !event.isARepeat { self.tabs.selectedBrowser.savePage() }
+                #endif
                 case .assistant:
                     // The renderer can keep keyboard focus when a file
                     // picker closes over the Assistant sidebar.

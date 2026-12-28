@@ -128,6 +128,9 @@ export async function pdfCheck({evaluate,call,navigate,ax}) {
     ax('native-keycode','3','command');
     await delay(650);
     ax('native-key','Orchard');
+    await delay(350);
+    console.log('pdf_find_field',ax('focused_text').count,ax('dump').some(row=>row.AXValue==='Orchard'));
+    ax('native-keycode','36');
     await width('Lighthouse');
     ax('native-keycode','53');
     console.log('pdf_viewer_find_last_page_passed');

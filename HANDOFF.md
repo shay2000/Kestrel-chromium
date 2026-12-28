@@ -4,6 +4,8 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## In progress · 27 December (second sweep)
 
+Documents passed Unicode drop cancellation and real PDFKit range checks. Save was disabled and PDF Find did not move. Use the tab URL for menu availability and route Command-F/S through the app. Cross-check live pin IDs before publishing toolbar actions.
+
 The first CEF 158 candidate crashed at quit in the delayed Chromium occlusion selector. Candidate a84c71b backports the upstream fix. The first Documents compile timed out type checking the HTML path comparison, now split into a loop. Rerun on the combined SHA.
 
 Site run 52190525724 exited by signal after site deletion. Preserve the signal in subsequent failures and rerun. Compiler cleanup uses a noninteractive LAContext only for passive Keychain queries. Passive MCP startup remains paused.

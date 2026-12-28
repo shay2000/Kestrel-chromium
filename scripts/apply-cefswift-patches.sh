@@ -72,6 +72,12 @@ if ! git -C "$CHECKOUT" apply --reverse --check "$COMMAND" 2>/dev/null; then
   git -C "$CHECKOUT" apply "$COMMAND"
 fi
 
+PINS="$ROOT/patches/cefswift-extension-pins.patch"
+if ! git -C "$CHECKOUT" apply --reverse --check "$PINS" 2>/dev/null; then
+  git -C "$CHECKOUT" apply --check "$PINS"
+  git -C "$CHECKOUT" apply "$PINS"
+fi
+
 POLICY="$ROOT/patches/cefswift-policy-domain.patch"
 if ! git -C "$CHECKOUT" apply --reverse --check "$POLICY" 2>/dev/null; then
   git -C "$CHECKOUT" apply --check "$POLICY"
