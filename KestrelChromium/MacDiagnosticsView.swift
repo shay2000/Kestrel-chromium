@@ -80,7 +80,8 @@ struct MacDiagnosticsView: View {
                 Text("Keep this window visible. Your tabs and power settings stay as they are.")
                     .foregroundStyle(.secondary)
             } else {
-                Text(model.mode.guide).fixedSize(horizontal: false, vertical: true)
+                Text(model.instructions).font(.body).fixedSize(horizontal: false, vertical: true)
+                Label(model.observedPower, systemImage: "bolt.fill").foregroundStyle(.secondary)
                 Spacer()
                 Label("Use Kestrel normally. Keep this window open while recording.", systemImage: "timer")
                     .foregroundStyle(.secondary)
@@ -158,6 +159,7 @@ private struct DiagnosticSurface: View {
                 Color(nsColor: .underPageBackgroundColor)
                 ForEach(Array(browser.pages.enumerated()), id: \.element.id) { index, page in
                     CefWebView(model: page.model)
+                        .onChange(of: page.model.browser?.id, initial: true) { browser.didAttach(at: index) }
                         .opacity(index == browser.selected ? 1 : 0)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }

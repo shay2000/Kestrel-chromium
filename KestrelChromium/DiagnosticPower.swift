@@ -8,6 +8,7 @@ import IOKit.ps
 struct DiagnosticBatteryEstimate: Codable {
     let scope: String
     let energyWh: Double
+    let durationSeconds: Double
     let averageWatts: Double
     let chargePercentPerHour: Double
     let remainingHoursAtThisRate: Double
@@ -17,6 +18,7 @@ struct DiagnosticPowerSummary: Codable {
     let sampleCount: Int
     let durationSeconds: Double
     let observedModes: [String]
+    let automaticStates: [String]
     let sourceChanges: Int
     let lowPowerChanges: Int
     let effectiveModeChanges: Int
@@ -148,7 +150,8 @@ struct DiagnosticPower: Codable {
     }
     #endif
 
-    static func summary(_ samples: [DiagnosticPower]) -> DiagnosticPowerSummary {
+    static func summary(_ samples: [DiagnosticPower], batteryStart: Double = 0) -> DiagnosticPowerSummary {
+        var automatic = [String]()
         var modes: [String] = []
         var sources = 0, lowPower = 0, transitions = 0, checked = 0, mismatches = 0, saver = 0
         var previous: DiagnosticPower?
@@ -175,6 +178,9 @@ struct DiagnosticPower: Codable {
                   selection != .automatic || sample.onBattery != nil else { continue }
             checked += 1
             let expected = selection.resolved(onBattery: sample.onBattery ?? false, lowPower: sample.lowPower)
+            if selection == .automatic, !automatic.contains(expected.rawValue) {
+                automatic.append(expected.rawValue)
+            }
             if effective != expected { mismatches += 1 }
             if sample.saverApplied != (effective == .ultra) { saver += 1 }
         }
@@ -184,8 +190,10 @@ struct DiagnosticPower: Codable {
            end >= start {
             cpu = (end - start) / duration * 100
         }
-        let result = discharge(samples)
-        return DiagnosticPowerSummary(sampleCount: samples.count, durationSeconds: duration, observedModes: modes,
+        // Full includes an explicit AC/battery transition exercise. Only the
+        // independent final phase is eligible for the discharge estimate.
+        let result = discharge(samples.filter { $0.elapsed >= batteryStart })
+        return DiagnosticPowerSummary(sampleCount: samples.count, durationSeconds: duration, observedModes: modes, automaticStates: automatic,
                                       sourceChanges: sources, lowPowerChanges: lowPower, effectiveModeChanges: transitions,
                                       checkedSamples: checked, modeMismatchCount: mismatches, saverMismatchCount: saver,
                                       averageAppCPUPercent: cpu, peakResidentBytes: samples.compactMap(\.residentBytes).max(),
@@ -229,7 +237,7 @@ struct DiagnosticPower: Codable {
         }
         let hours = duration / 3600
         return (DiagnosticBatteryEstimate(scope: "Whole Mac including the display and other apps",
-                                          energyWh: energyWh, averageWatts: energyWh / hours,
+                                          energyWh: energyWh, durationSeconds: duration, averageWatts: energyWh / hours,
                                           chargePercentPerHour: Double(used) * 100 / Double(baseline) / hours,
                                           remainingHoursAtThisRate: hours * Double(remaining) / Double(used)), nil)
     }

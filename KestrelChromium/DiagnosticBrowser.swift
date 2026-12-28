@@ -9,6 +9,7 @@ import SwiftUI
 final class DiagnosticBrowser: ObservableObject {
     struct Results: Codable {
         var creationMS: [Double] = []
+        var probeReadyMS: [Double] = []
         var switchMS: [Double] = []
         var attemptedSwitches = 0
         var pageFPS: Double?
@@ -24,6 +25,7 @@ final class DiagnosticBrowser: ObservableObject {
     @Published private(set) var selected = 0
     private var profile: CefProfile?
     private var startTimes: [TimeInterval] = []
+    private var attached = Set<Int>()
     private var started = Set<Int>()
     private var ready = Set<Int>()
     private var switchStart: TimeInterval?
@@ -46,6 +48,12 @@ final class DiagnosticBrowser: ObservableObject {
         pages.append(page)
     }
 
+    func didAttach(at index: Int) {
+        guard pages.indices.contains(index), pages[index].model.browser != nil,
+              attached.insert(index).inserted else { return }
+        results.creationMS.append(milliseconds(since: startTimes[index]))
+    }
+
     func advance(elapsed: Double, reduceMotion: Bool) {
         guard let profile else { return }
         for (index, page) in pages.enumerated() where !started.contains(index) {
@@ -55,6 +63,7 @@ final class DiagnosticBrowser: ObservableObject {
                 results.rejectedContext = true
                 continue
             }
+            didAttach(at: index)
             started.insert(index)
             browser.onBeforeMainFrameNavigation = { _, _ in true }
             browser.nativeView?.isHidden = index != selected
@@ -93,7 +102,7 @@ final class DiagnosticBrowser: ObservableObject {
         switch value {
         case "kd:ready":
             if ready.insert(index).inserted {
-                results.creationMS.append(milliseconds(since: startTimes[index]))
+                results.probeReadyMS.append(milliseconds(since: startTimes[index]))
             }
         case "kd:webm:1", "kd:webm:0": results.webM = value.hasSuffix("1")
         case "kd:mp4:1", "kd:mp4:0": results.mp4 = value.hasSuffix("1")

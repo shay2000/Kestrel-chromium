@@ -6,7 +6,9 @@ import unittest
 import uuid
 
 
-validate = runpy.run_path(str(Path(__file__).parents[1] / "test-mac-diagnostics.py"))["validate"]
+driver = runpy.run_path(str(Path(__file__).parents[1] / "test-mac-diagnostics.py"))
+validate = driver["validate"]
+verify_discard = driver["verify_discard"]
 
 
 class MacDiagnosticsTests(unittest.TestCase):
@@ -62,6 +64,35 @@ class MacDiagnosticsTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     self.check_report()
                 self.report[key] = valid
+
+    def test_discard_rejects_new_or_overwritten_reports(self):
+        self.path.write_bytes(b"existing")
+        saved = {self.path: self.path.read_bytes()}
+        before = {self.path}
+        verify_discard(self.path.parent, before, saved)
+        extra = self.path.parent / f"Kestrel-Diagnostics-{uuid.uuid4()}.json"
+        extra.touch()
+        with self.assertRaisesRegex(RuntimeError, "set of reports"):
+            verify_discard(self.path.parent, before, saved)
+        extra.unlink()
+        self.path.write_bytes(b"other")
+        with self.assertRaisesRegex(RuntimeError, "changed a saved report"):
+            verify_discard(self.path.parent, before, saved)
+
+    def test_ordinary_timing_evidence_excludes_tab_data(self):
+        self.report["outcome"] = "stopped"
+        for timing in ({"kind": "cold", "createEndMS": 9.1}, {"kind": "warm", "reuseMS": 1.5}):
+            self.report["trace"]["selections"] = [timing]
+            self.path.write_text(json.dumps(self.report))
+            result = validate(self.path, "stopped", tab_sample=True)
+            self.assertEqual(result["tabSelections"], 1)
+        for samples in ([], [{"kind": "cold"}], [{"kind": "warm", "reuseMS": -1}],
+                        [{"kind": "warm", "reuseMS": 1, "url": "private fixture text"}]):
+            self.report["trace"]["selections"] = samples
+            self.path.write_text(json.dumps(self.report))
+            with self.assertRaisesRegex(RuntimeError, "tab timing") as caught:
+                validate(self.path, "stopped", tab_sample=True)
+            self.assertNotIn("private fixture text", str(caught.exception))
 
     def test_report_symlink_rejected(self):
         self.path.symlink_to(self.path.parent / "missing")

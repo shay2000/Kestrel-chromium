@@ -6,6 +6,7 @@ struct DiagnosticTraceReport: Codable {
     struct Selection: Codable {
         enum Kind: String, Codable { case cold, warm }
         let kind: Kind
+        let offsetMS: Double
         var createStartMS: Double?
         var createEndMS: Double?
         var requestMS: Double?
@@ -18,6 +19,7 @@ struct DiagnosticTraceReport: Codable {
     struct Panel: Codable {
         enum Kind: String, Codable { case tabs, assistant, sampleLeft, sampleRight }
         let kind: Kind
+        let offsetMS: Double
         let opening: Bool
         var ticks = 0
         var durationMS = 0.0
@@ -55,6 +57,7 @@ final class DiagnosticTrace {
     static let shared = DiagnosticTrace()
     static let limit = 64
     private(set) var isRecording = false
+    private var origin: TimeInterval = 0
     private var generation: UInt64 = 0
     private var report = DiagnosticTraceReport()
     private let now: () -> TimeInterval
@@ -77,6 +80,7 @@ final class DiagnosticTrace {
 
     func start() {
         reset()
+        origin = now()
         isRecording = true
     }
 
@@ -102,9 +106,13 @@ final class DiagnosticTrace {
         (max(0, now() - token.start) * 100_000).rounded() / 100
     }
 
+    private func offset(_ token: Token) -> Double {
+        (max(0, token.start - origin) * 100_000).rounded() / 100
+    }
+
     func select(warm: Bool) -> Token? {
         guard let token = begin(report.selections.count) else { return nil }
-        report.selections.append(.init(kind: warm ? .warm : .cold))
+        report.selections.append(.init(kind: warm ? .warm : .cold, offsetMS: offset(token)))
         return token
     }
 
@@ -135,7 +143,7 @@ final class DiagnosticTrace {
 
     func beginPanel(_ kind: DiagnosticTraceReport.Panel.Kind, opening: Bool) -> Token? {
         guard let token = begin(report.panels.count) else { return nil }
-        report.panels.append(.init(kind: kind, opening: opening))
+        report.panels.append(.init(kind: kind, offsetMS: offset(token), opening: opening))
         return token
     }
 

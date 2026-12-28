@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Quick and Stop through the packaged app on a disposable hosted Mac."""
+"""Exercise Quick, Stop, Cancel and Incognito through the packaged app on a disposable hosted Mac."""
 import argparse
 import json
 import math
@@ -23,7 +23,13 @@ def reports(folder):
     return set(folder.glob("Kestrel-Diagnostics-*.json"))
 
 
-def validate(path, expected):
+def verify_discard(folder, before, saved):
+    require(reports(folder) == before, "Discard changed the set of reports")
+    for path, data in saved.items():
+        require(not path.is_symlink() and path.read_bytes() == data, "Discard changed a saved report")
+
+
+def validate(path, expected, *, tab_sample=False):
     """Do not copy the report, its path, or any diagnostic text into CI evidence."""
     name = re.fullmatch(r"Kestrel-Diagnostics-([0-9a-fA-F-]{36})\.json", path.name)
     require(name and str(uuid.UUID(name[1])) == name[1].lower(), "Invalid report filename")
@@ -66,7 +72,22 @@ def validate(path, expected):
             if key == "panels" and data["display"].get("reduceMotion") is True:
                 continue
             require(statuses[key] == "recorded", "Quick did not record " + key)
+    selections = data["trace"].get("selections", [])
+    require(isinstance(selections, list), "Invalid tab timing list")
+    fields = {"kind", "createStartMS", "createEndMS", "requestMS", "loadingMS", "readyMS", "failedMS", "reuseMS"}
+    for sample in selections:
+        require(isinstance(sample, dict) and sample.keys() <= fields and sample.get("kind") in ("cold", "warm"),
+                "Unexpected tab timing fields")
+        for field, value in sample.items():
+            if field != "kind":
+                require(type(value) in (int, float) and math.isfinite(value) and value >= 0,
+                        "Invalid tab timing")
+    if tab_sample:
+        require(statuses.get("tabs") == "recorded" and any(
+            ("createEndMS" if sample["kind"] == "cold" else "reuseMS") in sample for sample in selections),
+            "Missing ordinary tab timing")
     return {"outcome": expected, "checks": len(checks), "powerSamples": len(samples),
+            "tabSelections": len(selections),
             "status": {key: statuses[key] for key in known if key in statuses}}
 
 
@@ -117,13 +138,37 @@ def exercise(app, helper, out, result):
     def ready(label):
         return ax("enabled", label)["enabled"]
 
+    def menu(path):
+        action = ax("menu_click_path", path)
+        require(action.get("clicked") and action.get("method") == "nativePointer",
+                "Native menu item was unavailable: " + path)
+
+    def start(label):
+        wait_for(lambda: ready(label), label)
+        ax("pointer", label)
+        wait_for(lambda: ready("Stop") and ready("Cancel"), "running diagnostics")
+
+    def ordinary_window():
+        # Command-grave cycles the app's two windows. Confirm the original
+        # browser is in front before sending an ordinary document command.
+        def in_front():
+            # A CEF page can also have its own new child window in front.
+            windows = ax("benchmark-window")
+            return window_id in windows and windows[0] != window_id and initial.intersection(windows)
+        ax("native-keycode", "50", "command")
+        wait_for(in_front, "front browser window", 5)
+
     def run_case(expected, label):
         result["stage"] = expected
         before = reports(downloads)
-        wait_for(lambda: ready(label), label)
-        ax("pointer", label)
-        wait_for(lambda: ready("Stop"), "running diagnostics")
+        start(label)
         if expected == "stopped":
+            # Downloads creates a new ordinary tab, without contacting a site.
+            ordinary_window()
+            menu("Navigate|Downloads…")
+            time.sleep(1)
+            menu("Debug|Mac Diagnostics…")
+            wait_for(lambda: ready("Stop"), "return to active run")
             ax("pointer", "Stop")
         wait_for(lambda: ready("Run Again") and ready("Show in Finder") and reports(downloads) - before,
                  "local report", 100)
@@ -142,9 +187,7 @@ def exercise(app, helper, out, result):
         require(Path(identity).resolve() == app, "Unexpected browser process")
         initial = set(ax("benchmark-window"))
         result["stage"] = "menu"
-        action = ax("menu_click_path", "Debug|Mac Diagnostics…")
-        require(action.get("clicked") and action.get("method") == "nativePointer",
-                "Native diagnostics menu was unavailable")
+        menu("Debug|Mac Diagnostics…")
         wait_for(lambda: ready("Run"), "default Run button")
         windows = set(ax("benchmark-window")) - initial
         require(len(windows) == 1 and any(row.get("AXRole") == "AXWindow"
@@ -152,12 +195,48 @@ def exercise(app, helper, out, result):
                 "Expected a separate Mac Diagnostics window")
         window_id = windows.pop()
         screenshot("ready")
+        require(any("Full · 32 min" in (row.get("AXTitle"), row.get("AXDescription"), row.get("AXValue"))
+                    for row in ax("dump")), "Missing Full duration option")
+        result["fullOption"] = True
         require(reports(downloads) == original, "Opening diagnostics saved a report before Run")
         completed = run_case("completed", "Run")
         previous = completed.read_bytes()
         stopped = run_case("stopped", "Run Again")
         require(reports(downloads) - original == {completed, stopped}
                 and completed.read_bytes() == previous, "Stop changed the first report")
+        saved = {completed: previous, stopped: stopped.read_bytes()}
+        before = reports(downloads)
+        result["stage"] = "cancel"
+        start("Run Again")
+        ax("pointer", "Cancel")
+        wait_for(lambda: ready("Run") and not ready("Show in Finder") and not ready("Save As…"),
+                 "clean panel after Cancel")
+        verify_discard(downloads, before, saved)
+        result["cancelDiscarded"] = True
+
+        result["stage"] = "incognito"
+        start("Run")
+        deadline = time.monotonic() + 27  # Wait past the original 25-second Quick deadline.
+        ordinary_window()
+        require(window_id in ax("benchmark-window"), "Panel closed before Incognito")
+        menu("File|New Private Window")
+        wait_for(lambda: ax("count", "New Incognito Tab")["count"] > 0, "new private window")
+        wait_for(lambda: window_id not in ax("benchmark-window"), "privacy cancellation")
+        verify_discard(downloads, before, saved)
+        # Do not take screenshots or read any content in the private window.
+        ax("native-keycode", "13", "command")
+        wait_for(lambda: ax("count", "New Incognito Tab")["count"] == 0, "private window closure")
+        menu("Debug|Mac Diagnostics…")
+        wait_for(lambda: ready("Run") and not ready("Show in Finder") and not ready("Save As…"),
+                 "clean panel after Incognito")
+        while time.monotonic() < deadline:
+            require(reports(downloads) == before, "Delayed report after discard")
+            time.sleep(0.5)
+        verify_discard(downloads, before, saved)
+        result["incognitoDiscarded"] = True
+        # Check this independently after the privacy cases, even if a timing was missing.
+        result["stage"] = "tab timing"
+        validate(stopped, "stopped", tab_sample=True)
         require(process.poll() is None, "Kestrel quit before the audit finished")
         result["stage"] = "quit"
     finally:

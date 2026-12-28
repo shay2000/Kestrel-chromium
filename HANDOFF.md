@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## Next release · Mac Diagnostics in progress
 
-Add a release-visible Debug → Mac Diagnostics… window. A quick run should exercise a disposable local Chromium surface and display motion, with optional longer recordings for real tab switches, power transitions and a 30-minute unplugged workload. Keep this opt-in, local and disabled around Incognito. Use the same battery validity thresholds as `scripts/measure-battery-macos.py`. The sampler, ordinary tab timing hooks, two off-record Chromium probes and release UI are in place. Verify the Quick and Stop paths with mac-diagnostics.yml and inspect the scoped screenshots. A physical battery run is still needed.
+Add a release-visible Debug → Mac Diagnostics… window. A quick run should exercise a disposable local Chromium surface and display motion, with Live, Battery and a Full combined 32-minute option. Full excludes the first two minutes of guided power transitions from the battery estimate. Keep this opt-in, local and disabled around Incognito. Use the same battery validity thresholds as `scripts/measure-battery-macos.py`. The sampler, ordinary tab timing hooks, two off-record Chromium probes and release UI are in place. Verify the Quick and Stop paths with mac-diagnostics.yml and inspect the scoped screenshots. A physical battery run is still needed.
 
 ## Runner verification · 28 December 2026
 

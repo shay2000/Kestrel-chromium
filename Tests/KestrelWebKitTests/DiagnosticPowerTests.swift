@@ -83,6 +83,19 @@ final class DiagnosticPowerTests: XCTestCase {
         XCTAssertNil(summary.battery)
     }
 
+    func testFullRunDischargeExcludesOnlyTheScheduledTransitionPhase() throws {
+        let prefix = [sample(0, mode: .pluggedIn, battery: false, external: true),
+                      sample(30), sample(60, mode: .pluggedIn, battery: false, external: true)]
+        var workload = (0...60).map { sample(120 + Double($0) * 30, charge: 5000 - 5 * $0) }
+        XCTAssertNil(DiagnosticPower.summary(prefix + workload).battery)
+        let result = DiagnosticPower.summary(prefix + workload, batteryStart: 120)
+        XCTAssertEqual(try XCTUnwrap(result.battery).durationSeconds, 1800)
+        XCTAssertEqual(result.sourceChanges, 3)
+        XCTAssertEqual(result.automaticStates, ["battery"])
+        workload[5] = sample(270, external: true)
+        XCTAssertNil(DiagnosticPower.summary(prefix + workload, batteryStart: 120).battery)
+    }
+
     func testSettledFailuresAndUnknownPowerSource() {
         let samples = [
             sample(0, low: true), sample(5, low: true), sample(10, low: true),

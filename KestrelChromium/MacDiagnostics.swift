@@ -20,6 +20,25 @@ final class MacDiagnostics: NSObject, ObservableObject, NSWindowDelegate {
     private var runTask: Task<Void, Never>?
     private var started: ContinuousClock.Instant?
     private var samples: [DiagnosticPower] = []
+    var observedPower: String {
+        guard let latest = samples.last else { return "Waiting for a power reading" }
+        let source = latest.onBattery.map { $0 ? "Battery" : "External power" } ?? "Unknown source"
+        let system = latest.lowPower ? "Low Power Mode on" : "Low Power Mode off"
+        let active = PowerMode(rawValue: latest.effectiveMode)?.title ?? "Unknown"
+        return "\(source) · \(system) · Kestrel \(active)"
+    }
+
+    var instructions: String {
+        guard mode == .full else { return mode.guide }
+        switch elapsed {
+        case ..<45: return "Unplug the charger. Switch to a tab you haven’t opened since launch, then back to a loaded tab."
+        case ..<65: return "On battery, turn on Low Power Mode in macOS Battery settings. Try opening and closing the tab sidebar."
+        case ..<85: return "Restore your usual Low Power Mode setting. Toggle the Assistant sidebar and switch tabs again."
+        case ..<105: return "Reconnect the charger and leave it connected until the next prompt. Check the live power reading below."
+        case ..<120: return "Unplug the charger again. Leave it disconnected for the rest of this run."
+        default: return "Battery measurement is running. Use Kestrel normally and keep the Mac awake, unplugged and at a steady brightness."
+        }
+    }
     private var browserResults = DiagnosticBrowser.Results()
     private var display: DiagnosticDisplay?
     private var displayLink: CADisplayLink?
@@ -114,7 +133,8 @@ final class MacDiagnostics: NSObject, ObservableObject, NSWindowDelegate {
         let time = seconds
         if time >= Double(mode.seconds) { finish(.completed); return }
         if elapsed != Int(time) { elapsed = Int(time) }
-        if time - (samples.last?.elapsed ?? 0) >= 5 {
+        let previous = samples.last?.elapsed ?? 0
+        if time - previous >= 5 || (previous < mode.batteryStart && time >= mode.batteryStart) {
             samples.append(.capture(elapsed: time))
         }
         guard let browser else { return }

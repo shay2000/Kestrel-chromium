@@ -3,12 +3,14 @@ import AppKit
 import Darwin
 
 enum DiagnosticMode: String, Codable, CaseIterable {
-    case quick, live, battery
+    case quick, live, battery, full
+    var batteryStart: Double { self == .full ? 120 : 0 }
     var seconds: Int {
         switch self {
         case .quick: 25
         case .live: 120
         case .battery: 1800
+        case .full: 1920
         }
     }
     var title: String {
@@ -16,12 +18,14 @@ enum DiagnosticMode: String, Codable, CaseIterable {
         case .quick: "Quick · 25 sec"
         case .live: "Live · 2 min"
         case .battery: "Battery · 30 min"
+        case .full: "Full · 32 min"
         }
     }
     var guide: String {
         switch self {
         case .quick: "Keep this window visible. Two temporary local pages test switching, panel motion, video formats and a local WebRTC connection."
         case .live: "After the quick checks, switch between new and loaded tabs and toggle both sidebars. In Automatic mode, try unplugging, changing macOS Low Power Mode and reconnecting. Leave 15 seconds between changes."
+        case .full: "Start plugged in with Tabs → Power Mode → Automatic. Follow the prompts for two minutes, then browse on battery for 30 minutes. One file covers all stages. You can skip manual steps."
         case .battery: "Unplug before Run. Keep brightness and workload steady and the Mac awake. Use one power mode per run. Estimating whole-Mac power requires at least 15 minutes and 2% discharge."
         }
     }
@@ -88,6 +92,7 @@ struct DiagnosticReport: Encodable {
     let durationSeconds: Double
     let display: DiagnosticDisplay
     let powerSamples: [DiagnosticPower]
+    let batteryStartSeconds: Double
     let powerSummary: DiagnosticPowerSummary
     let trace: DiagnosticTraceReport
     let browser: DiagnosticBrowser.Results
@@ -110,7 +115,8 @@ struct DiagnosticReport: Encodable {
         self.trace = trace
         self.browser = browser
         powerSamples = samples
-        let power = DiagnosticPower.summary(samples)
+        batteryStartSeconds = mode.batteryStart
+        let power = DiagnosticPower.summary(samples, batteryStart: mode.batteryStart)
         powerSummary = power
         let missing: DiagnosticCheck.Status = outcome == .stopped ? .incomplete : .unavailable
         let hasMismatch = power.modeMismatchCount + power.saverMismatchCount > 0
@@ -126,7 +132,7 @@ struct DiagnosticReport: Encodable {
         let motion = display.reduceMotion ? "Reduce Motion is on" : "No complete panel transitions"
         rows.append(.init("panels", timings.isEmpty ? missing : .recorded, timings.isEmpty ? motion :
             String(format: "%d transitions · longest callback gap %.1f ms", timings.count, longest)))
-        let count = browser.creationMS.count
+        let count = browser.probeReadyMS.count
         let complete = count == 2 && browser.switchMS.count == 6
         let browserStatus: DiagnosticCheck.Status = complete ? .recorded :
             (outcome == .stopped && !browser.rejectedContext ? .incomplete : .attention)
@@ -144,6 +150,12 @@ struct DiagnosticReport: Encodable {
         let powerStatus: DiagnosticCheck.Status = hasMismatch ? .attention : (power.checkedSamples > 0 ? .recorded : missing)
         rows.append(.init("power", powerStatus, hasMismatch ? "Power mode or saver mismatch" :
             "\(power.checkedSamples) settled checks · \(power.sourceChanges) source changes"))
+        if mode == .full || mode == .live {
+            let observed = power.automaticStates
+            let complete = Set(observed).isSuperset(of: ["pluggedIn", "battery", "ultra"]) && power.sourceChanges >= 2
+            let detail = observed.isEmpty ? "No settled Automatic readings" : "Automatic · " + observed.joined(separator: ", ")
+            rows.append(.init("transitions", complete ? .recorded : .incomplete, detail))
+        }
         if let estimate = power.battery {
             rows.append(.init("battery", .recorded, String(format: "%.2f W average for the whole Mac", estimate.averageWatts)))
         } else {

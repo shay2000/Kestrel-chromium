@@ -29,6 +29,7 @@ final class DiagnosticTraceTests: XCTestCase {
         trace.mark(.reuse, for: warm)
         let samples = trace.snapshot().selections
         XCTAssertEqual(samples.map(\.kind), [.cold, .warm])
+        XCTAssertEqual(samples.map(\.offsetMS), [0, 159])
         XCTAssertEqual(samples[0].createStartMS, 5)
         XCTAssertEqual(samples[0].createEndMS, 45)
         XCTAssertEqual(samples[0].requestMS, 49)
@@ -41,8 +42,8 @@ final class DiagnosticTraceTests: XCTestCase {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(Set(object.keys), ["selections", "panels", "dropped"])
         let rows = try XCTUnwrap(object["selections"] as? [[String: Any]])
-        XCTAssertEqual(Set(rows[0].keys), ["kind", "createStartMS", "createEndMS", "requestMS", "loadingMS", "readyMS"])
-        XCTAssertEqual(Set(rows[1].keys), ["kind", "reuseMS"])
+        XCTAssertEqual(Set(rows[0].keys), ["kind", "offsetMS", "createStartMS", "createEndMS", "requestMS", "loadingMS", "readyMS"])
+        XCTAssertEqual(Set(rows[1].keys), ["kind", "offsetMS", "reuseMS"])
 
         trace.stop()
         XCTAssertNil(trace.select(warm: true))
