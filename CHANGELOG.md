@@ -6,7 +6,9 @@
 - Read media elements once per playback check. Inspect forms and embedded content when deciding if a tab can sleep.
 - Avoid searching Chromium’s toolbar when no installed extension can have a pinned action.
 - Add **Debug → Mac Diagnostics…** with Quick, Live, Battery and a combined Full run. Save a single local JSON file with performance and power readings. Opening Incognito cancels recording.
-
+- Update Chromium to 158.0.8127.108. Fix document targeting for Find and Reload, add Save Page As and ask before opening a webpage link in another app.
+- Keep populated bookmark folder paths on import and HTML export. Add bulk bookmark review, removal, moves and undo.
+- Preserve retry information on repeated download failure callbacks.
 - Cancel pending tab sleep if you revisit or reload the page during the safety check, including a reload at the same address.
 - Use Chromium’s current extension shortcut when the address bar has focus. Local Command-Shift-letter actions still yield to browser and system commands.
 - Reuse unchanged sidebar rows when switching tabs. Jump directly to the end of a plain list when selecting the last tab.

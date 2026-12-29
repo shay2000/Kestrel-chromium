@@ -1,12 +1,12 @@
 {
   "repository": "shay2000/Kestrel-chromium",
-  "tag": "v1.2.4-chromium-preview.1",
-  "title": "Kestrel Chromium 1.2.4 Preview 1 — New Tab, bookmarks and site pins",
-  "source": "6a972dbbaeec56402252c5e3acbdccef9346e818",
-  "run_id": 51837268023,
-  "artifact_id": 17869338771,
-  "artifact_digest": "sha256:03bf28e7747b16effc0efcaa4bddfb9087af2939caba26a5da0d1f3d40874082",
-  "dmg": "Kestrel-Chromium-1.2.4-arm64.dmg",
-  "dmg_sha256": "67a8487a34fd0445bc35d95c2a14f2c421ceb0a7c040ea42234ca19f3b99c8a9",
-  "notes": "docs/releases/v1.2.4-chromium-preview.1.md"
+  "tag": "v1.2.5-chromium-preview.1",
+  "title": "Kestrel Chromium 1.2.5 Preview 1 — Mac Diagnostics, tabs and power",
+  "source": "53572f9a4e313b55393909ce1997c7e178b3997a",
+  "run_id": 52422265699,
+  "artifact_id": 18104697301,
+  "artifact_digest": "sha256:526872e3dc67eba735f688052f757b42a8672afb77b46e1eef7013a243252e59",
+  "dmg": "Kestrel-Chromium-1.2.5-arm64.dmg",
+  "dmg_sha256": "65ad5f3790ad3792aca1a98a808797483d15d656dd68955f0b52a5457c89daa3",
+  "notes": "docs/releases/v1.2.5-chromium-preview.1.md"
 }
