@@ -659,6 +659,7 @@ jobs:
             python3 scripts/test-menu-hierarchy-macos.py kestrel "$app" \
               "$RUNNER_TEMP/rail-comparison/$build" "$RUNNER_TEMP/macos-accessibility" --settings-only
           done
+          python3 scripts/summarize-tab-comparison.py "$RUNNER_TEMP/rail-comparison" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Retain paired switching measurements
         if: always() && inputs.audit_settings && inputs.organisation_only && inputs.compare_tabs

@@ -4,6 +4,8 @@ Use the [handoff](../../HANDOFF.md) for actual run IDs and results. A row here d
 
 Run `gh workflow run mac-diagnostics.yml --ref main` for the release Debug menu. Inspect the **Kestrel-Mac-Diagnostics** summary and scoped window captures. Check both local pages, six switches, the Reduce Motion exemption, Stop after an ordinary tab selection, Cancel and Incognito with no delayed save, then the Full guide, battery phase and partial report. The runner deletes its test JSON files. Only a short summary and scoped diagnostics window images belong in CI evidence. Follow the [physical instructions](../../README.md#mac-diagnostics-in-the-next-release) for real charger changes and discharge.
 
+For a tab comparison, run `gh workflow run macos-desktop-diagnostics.yml --ref main -f audit_settings=true -f organisation_only=true -f compare_tabs=true -f baseline_run=52426835543` while the 1.2.5 build artifact is available. The job summary shows each size separately. Replay it with `python3 scripts/summarize-tab-comparison.py <extracted-Kestrel-rail-comparison>`. Positive paired times mean slower switches. The helper activates Kestrel and waits 100 ms before posting each shortcut. Do not subtract a constant to infer rendering time.
+
 | Target | Runner and checks | Remaining boundary |
 | --- | --- | --- |
 | 1.2.4 performance | organisation_only with audit_settings, compare_tabs with baseline_run, power_only with audit_settings. Check two lazy loads, six warm switches, first request, 50/100/200 tabs, process tree CPU, freeze and same-document resume. | Physical first-selection trace, adaptive ProMotion, heat and battery duration. Narrow and laptop checks paused. |

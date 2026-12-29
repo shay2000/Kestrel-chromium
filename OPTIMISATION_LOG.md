@@ -14,7 +14,9 @@
 | 100 | 972.9 → 893.5 | 1150.7 → 1080.9 | 524.8 → 624.35 |
 | 200 | 1028.6 → 1025.4 | 1350.2 → 1198.2 | 636.9 → 535.0 |
 
-All three 200-tab pairs improved on first and warm switches. At 100 tabs, first switches improved in all pairs and warm switches slowed in all pairs. At 50 tabs, the median paired difference for the first visible switch was +87.1 ms. Wide variation makes the difference between the two 50-tab column medians a poor estimate for an individual session. The harness times shortcut delivery and waits for two page animation callbacks. These results cannot isolate native presentation time.
+All three 200-tab pairs improved on first and warm switches. At 100 tabs, first switches improved in all pairs and warm switches slowed in all pairs. At 50 tabs, the median paired difference for the first visible switch was +87.1 ms. Wide variation makes the difference between the two 50-tab column medians a poor estimate for an individual session. The harness starts timing before helper launch, app activation and a 100 ms delay. It then posts the shortcut and waits for two page animation callbacks. These results cannot isolate native presentation time.
+
+[Replaying the saved trials](docs/roadmap/RUNNERS.md) separates the first return to an open tab from the next five switches. At 100 tabs, both groups slowed in all three pairs. The median paired changes were +146.4 ms for the first return and +81.8 ms for the next five. At 50 tabs, the interval between first request and visibility increased in all three pairs. This size always ran first. Rotate the order in the next comparison to check for startup effects.
 
 The [first trial](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422269235) and [reversed order](https://github.com/shay2000/Kestrel-chromium/actions/runs/52424063520) at `53572f9` had slower first switches in four of four 50-tab pairs and five of six 100-tab pairs. That prompted the first-pass presentation change and repeat above. Next, separate shortcut delivery, browser reuse and page callbacks for 50 and 100 tabs. Keep the 200-tab comparison as a regression check.
 
