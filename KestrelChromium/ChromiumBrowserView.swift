@@ -42,6 +42,7 @@ struct BrowserView: View {
     let browserGeneration: Int
     let makeChromeBrowser: @MainActor () -> CefChromeBrowser?
     let pageOverlay: AnyView
+    var preparedBrowser: CefChromeBrowser? = nil
     var header: AnyView? = nil
     var headerHeight: CGFloat = 0
     var showsWindowControls = false
@@ -53,15 +54,27 @@ struct BrowserView: View {
     var onFocus: (() -> Void)? = nil
     var isHidden = false
     var isVisible = true
-    @State private var chromeBrowser: CefChromeBrowser?
-    @State private var hostedBrowserID: UUID?
-    @State private var hostedBrowserGeneration: Int?
+    private struct Host {
+        let id: UUID
+        let generation: Int
+        let browser: CefChromeBrowser
+    }
+    @State private var deferredHost: Host?
     @State private var lifecycleEpoch = 0
+
+    // A selection usually materialises the page before SwiftUI needs it.
+    // Present that window on the first pass. Only the task may create CEF
+    // windows, including when restoring a session or retrying after quit.
+    private var mountedBrowser: CefChromeBrowser? {
+        if let preparedBrowser, preparedBrowser.isWindowAlive { return preparedBrowser }
+        guard let host = deferredHost, host.id == browserID,
+              host.generation == browserGeneration, host.browser.isWindowAlive else { return nil }
+        return host.browser
+    }
 
     var body: some View {
         Group {
-            if let chromeBrowser, hostedBrowserID == browserID,
-               hostedBrowserGeneration == browserGeneration, !isHidden {
+            if !isHidden, let chromeBrowser = mountedBrowser {
                 PersistentChromeHost(browser: chromeBrowser, pageOverlay: pageOverlay,
                                      header: header, headerHeight: headerHeight,
                                      showsWindowControls: showsWindowControls, isSelectedPane: isSelectedPane,
@@ -70,6 +83,7 @@ struct BrowserView: View {
                                      interactiveOverlayHeight: interactiveOverlayHeight,
                                      overlayCoversPage: overlayCoversPage, overlayLabel: overlayLabel,
                                      onFocus: onFocus)
+                    .id(ObjectIdentifier(chromeBrowser))
             } else {
                 Color.clear
             }
@@ -77,14 +91,15 @@ struct BrowserView: View {
         .task(id: "\(browserID.uuidString):\(browserGeneration):\(isHidden):\(lifecycleEpoch)") {
             // Existing tabs may be revealed for an unload choice during quit;
             // TabStore's factory admits no new native browser in that state.
-            guard !isHidden,
-                  chromeBrowser?.isWindowAlive != true || hostedBrowserID != browserID || hostedBrowserGeneration != browserGeneration else { return }
-            chromeBrowser = nil
-            hostedBrowserID = nil
-            hostedBrowserGeneration = nil
-            chromeBrowser = makeChromeBrowser()
-            hostedBrowserID = browserID
-            hostedBrowserGeneration = browserGeneration
+            guard !isHidden, !Task.isCancelled else { return }
+            if preparedBrowser?.isWindowAlive == true {
+                if deferredHost != nil { deferredHost = nil }
+                return
+            }
+            guard mountedBrowser == nil else { return }
+            let browser = makeChromeBrowser()
+            guard !Task.isCancelled else { return }
+            deferredHost = browser.map { Host(id: browserID, generation: browserGeneration, browser: $0) }
         }
         .onReceive(NotificationCenter.default.publisher(for: CefRuntime.terminationCancelled)) { _ in
             lifecycleEpoch &+= 1

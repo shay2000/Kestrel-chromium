@@ -880,6 +880,7 @@ struct ContentView: View {
             BrowserView(browserID: tabID, browserGeneration: tabs.pageGeneration(for: tabID),
                         makeChromeBrowser: { tabs.chromeBrowser(for: tabID) },
                         pageOverlay: pageOverlay,
+                        preparedBrowser: hasNoPage ? nil : tabs.preparedBrowser(for: tabID),
                         header: hasNoPage ? nil : AnyView(pageToolbar(tabID: tabID, side: side, paneWidth: paneWidth,
                             compact: compact, useRailAddress: useRailAddress, trafficLightsInset: trafficLightsInset)),
                         headerHeight: hasNoPage ? 0 : BrowserChromeLayout.toolbarHeight,

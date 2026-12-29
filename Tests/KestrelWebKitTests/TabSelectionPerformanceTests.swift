@@ -11,6 +11,8 @@ final class TabSelectionPerformanceTests: XCTestCase {
         let id = try XCTUnwrap(tabs.tabs.first(where: { $0.isPinned })?.id)
         let blank = tabs.selectedID
         XCTAssertNotEqual(blank, id)
+        XCTAssertNil(tabs.preparedBrowser(for: id))
+        XCTAssertNil(tabs.preparedBrowser(for: blank))
         tabs.dismissNewTabSearch()
         var updates = 0
         let observation = tabs.objectWillChange.sink { updates += 1 }

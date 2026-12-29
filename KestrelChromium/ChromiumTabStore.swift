@@ -1781,12 +1781,18 @@ final class TabStore: ObservableObject {
         }
     }
 
+    /// Read-only lookup for SwiftUI. Never create a window during rendering.
+    func preparedBrowser(for id: UUID) -> CefChromeBrowser? {
+        guard let browser = chromeBrowsers[id], browser.isWindowAlive else { return nil }
+        return browser
+    }
+
     /// Returns the persistent Chrome-runtime browser for a tab. The SwiftUI
     /// host may disappear while the user changes tabs; this CEF-owned browser
     /// stays alive so the page, history, forms and extension state survive.
     func chromeBrowser(for id: UUID) -> CefChromeBrowser? {
         let sample = collection.selectedID == id ? selectionTrace : nil
-        if let existing = chromeBrowsers[id], existing.isWindowAlive {
+        if let existing = preparedBrowser(for: id) {
             if let sample { DiagnosticTrace.shared.mark(.reuse, for: sample) }
             return existing
         }
