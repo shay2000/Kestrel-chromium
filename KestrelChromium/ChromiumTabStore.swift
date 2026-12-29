@@ -40,7 +40,7 @@ final class TabStore: ObservableObject {
                 if playback != nil { playback = nil }
                 onSelectionChange?()
                 selectionChanged(from: oldValue.selectedID)
-                previewID = nil
+                if previewID != nil { previewID = nil }
                 dismissNewTabSearch()
             }
         }
@@ -400,9 +400,10 @@ final class TabStore: ObservableObject {
         if wasActive { MediaTrace.log("stopAutomaticVideo", result: "stopped") }
     }
 
-    private func mediaState(_ id: UUID, _ model: CefWebViewModel) async -> [String: Bool]? {
+    private func mediaState(_ id: UUID, _ model: CefWebViewModel,
+                            script: String = TabMediaProbe.script) async -> [String: Bool]? {
         guard let scheme = model.url?.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return nil }
-        return await CefScriptRunner.shared.evaluate(TabMediaProbe.script, in: model, tabID: id,
+        return await CefScriptRunner.shared.evaluate(script, in: model, tabID: id,
                                                      timeoutNanoseconds: 900_000_000) as? [String: Bool]
     }
 
@@ -591,7 +592,7 @@ final class TabStore: ObservableObject {
                 model.url == url && snapshot.isCurrent(document: browserStores[id]?.documentID,
                                                         lastUsed: lastUsed[id], delay: sleepDelay)
         }
-        guard stillEligible(), let state = await mediaState(id, model),
+        guard stillEligible(), let state = await mediaState(id, model, script: TabMediaProbe.sleepScript),
               state["safe"] == true, stillEligible() else { return }
         if await browser.setPageFrozen(true) {
             if stillEligible() {
@@ -1156,8 +1157,8 @@ final class TabStore: ObservableObject {
 
     func presentNewTabSearch() {
         if previewID != nil { promotePreview() }
-        newTabSearchQuery = ""
-        isNewTabSearchPresented = true
+        if !newTabSearchQuery.isEmpty { newTabSearchQuery = "" }
+        if !isNewTabSearchPresented { isNewTabSearchPresented = true }
     }
 
     func toggleNewTabSearch() {
@@ -1227,8 +1228,8 @@ final class TabStore: ObservableObject {
     }
 
     func dismissNewTabSearch() {
-        isNewTabSearchPresented = false
-        newTabSearchQuery = ""
+        if isNewTabSearchPresented { isNewTabSearchPresented = false }
+        if !newTabSearchQuery.isEmpty { newTabSearchQuery = "" }
     }
 
     @discardableResult
@@ -1474,18 +1475,18 @@ final class TabStore: ObservableObject {
 
     func select(id: UUID) {
         guard collection.tabs.contains(where: { $0.id == id }) else { return }
-        collection.select(id: id)
+        if collection.selectedID != id { collection.select(id: id) }
         // Touch the page so selection is never blank.
         materialisePage(for: id)
     }
 
     func selectNext() {
-        collection.selectNext()
+        if collection.tabs.count > 1 { collection.selectNext() }
         materialisePage(for: selectedID)
     }
 
     func selectPrevious() {
-        collection.selectPrevious()
+        if collection.tabs.count > 1 { collection.selectPrevious() }
         materialisePage(for: selectedID)
     }
 
@@ -1728,10 +1729,8 @@ final class TabStore: ObservableObject {
 
     func browser(for id: UUID) -> BrowserStore {
         if let existing = browserStores[id] { return existing }
-        let store = BrowserStore()
+        let store = BrowserStore(tab: collection.tabs.first { $0.id == id })
         store.searchEngine = searchEngine
-        let tab = collection.tabs.first { $0.id == id }
-        store.addressText = tab?.urlString ?? ""
         browserStores[id] = store
         // An assistant tab has no page, so nothing may write back to it: the
         // observer copies a page's title and address onto the tab, and an empty
@@ -2254,14 +2253,16 @@ final class TabStore: ObservableObject {
                 previous.0 == next.0 && previous.1 == next.1 && previous.2 == next.2
             }
             .sink { [weak self] title, address, faviconURL in
-                if let self, !self.tabs.contains(where: { $0.id == id }),
-                   let key = self.parked.first(where: { $0.value.collection.tabs.contains { $0.id == id } })?.key {
+                guard let self else { return }
+                guard let tab = self.tabs.first(where: { $0.id == id }) else {
+                    guard let key = self.parked.first(where: { $0.value.collection.tabs.contains { $0.id == id } })?.key,
+                          let old = self.parked[key]?.collection.tabs.first(where: { $0.id == id }) else { return }
                     self.parked[key]?.collection.update(id: id, title: title, urlString: address, faviconURL: faviconURL)
-                    self.scheduleSessionSave()
+                    // Parked sessions persist destinations, never live titles or icons.
+                    if old.urlString != address { self.scheduleSessionSave() }
                     return
                 }
-                guard let self, let tab = self.tabs.first(where: { $0.id == id }),
-                      tab.title != title || tab.urlString != address || tab.faviconURL != faviconURL else { return }
+                guard tab.title != title || tab.urlString != address || tab.faviconURL != faviconURL else { return }
                 self.collection.update(
                     id: id,
                     title: title,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Avoid redundant tab and search updates, keep restored labels while pages start and skip duplicate workspace writes.
+- Read media elements once per playback check. Inspect forms and embedded content when deciding if a tab can sleep.
+- Avoid searching Chromium’s toolbar when no installed extension can have a pinned action.
 - Add **Debug → Mac Diagnostics…** with Quick, Live, Battery and a combined Full run. Save a single local JSON file with performance and power readings. Opening Incognito cancels recording.
 
 - Cancel pending tab sleep if you revisit or reload the page during the safety check, including a reload at the same address.

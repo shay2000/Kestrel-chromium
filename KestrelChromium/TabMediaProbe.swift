@@ -79,8 +79,8 @@ enum TabMediaProbe {
 
     // Never guess between several idle players or operate on a video call.
     private static let target = """
-    const media = Array.from(document.querySelectorAll('video,audio'))
-      .filter(m => m.readyState >= 2 && !m.srcObject);
+    const elements = Array.from(document.querySelectorAll('video,audio'));
+    const media = elements.filter(m => m.readyState >= 2 && !m.srcObject);
     const active = media.filter(m => !m.paused && !m.ended);
     const player = document.pictureInPictureElement ||
       (active.length === 1 ? active[0] : media.length === 1 ? media[0] : null);
@@ -99,20 +99,29 @@ enum TabMediaProbe {
         return "(() => { \(target) if (available) { \(action) } })()"
     }
 
-    // Return flags only. Cross-origin frames and editors are conservative
-    // exclusions. Never read form values, text or media addresses.
+    // Share one DOM lookup with playback controls. A live stream can still
+    // be audible even though it is never a target for playback commands.
     static let script = """
     (() => {
-      const playing = Array.from(document.querySelectorAll('video,audio'))
-        .filter(m => !m.paused && !m.ended && m.readyState >= 2);
+      \(target)
+      const playing = elements.filter(m => !m.paused && !m.ended && m.readyState >= 2);
       const pip = !!document.pictureInPictureElement || !!window.documentPictureInPicture?.window;
       const video = playing.some(m => m.tagName === 'VIDEO' && m.videoWidth &&
         m.clientWidth >= 120 && m.clientHeight >= 68 && !m.srcObject && !m.disablePictureInPicture);
       const sound = playing.some(m => !m.muted && m.volume > 0);
-      const safe = !playing.length && !pip && !document.fullscreenElement &&
+      return {video, sound, pip, controls: !!available, seekable};
+    })()
+    """
+
+    // Check editors and embedded frames only when attempting sleep. Every
+    // audio or video element prevents sleep, including paused and live media.
+    // Never read form values, text or media addresses.
+    static let sleepScript = """
+    (() => {
+      const safe = !document.pictureInPictureElement && !window.documentPictureInPicture?.window &&
+        !document.fullscreenElement &&
         !document.querySelector('iframe,frame,object,embed,form,input,textarea,select,[contenteditable],video,audio');
-      \(target)
-      return {video, sound, pip, safe, controls: !!available, seekable};
+      return {safe};
     })()
     """
 }

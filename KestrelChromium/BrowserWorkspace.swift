@@ -69,7 +69,10 @@ struct WorkspaceArchive: Codable {
             return Entry(workspace: workspace, pins: pins, session: session)
         }
         let archive = Self(selected: selected, entries: entries)
-        guard let data = try? JSONEncoder().encode(archive), data.count <= limit else { return nil }
+        // flushSession compares encoded bytes before writing to UserDefaults.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        guard let data = try? encoder.encode(archive), data.count <= limit else { return nil }
         return data
     }
 

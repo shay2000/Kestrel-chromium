@@ -40,6 +40,15 @@ final class WorkspaceTests: XCTestCase {
         for enabled in [true, false] {
             let data = try XCTUnwrap(WorkspaceArchive.encode([.primary, other], selected: other.id,
                 pages: [other.id: pages], restore: enabled))
+            XCTAssertEqual(WorkspaceArchive.encode([.primary, other], selected: other.id,
+                pages: [other.id: pages], restore: enabled), data)
+            XCTAssertNotEqual(WorkspaceArchive.encode([.primary, other], selected: BrowserWorkspace.primary.id,
+                pages: [other.id: pages], restore: enabled), data)
+            var changed = pages
+            changed.sidebar.toggle()
+            let toggled = try XCTUnwrap(WorkspaceArchive.encode([.primary, other], selected: other.id,
+                pages: [other.id: changed], restore: enabled))
+            XCTAssertEqual(data == toggled, !enabled)
             let decoded = try XCTUnwrap(WorkspaceArchive.decode(data, home: home, restore: enabled))
             XCTAssertEqual(decoded.0, [.primary, other])
             XCTAssertEqual(decoded.1, other.id)

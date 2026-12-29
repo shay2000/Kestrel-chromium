@@ -66,6 +66,15 @@ final class BrowserStore: ObservableObject {
     private var decorationGeneration = UUID()
     var currentSiteSettings: URL? { engine?.url.flatMap(SiteTools.settingsURL(for:)) }
 
+    // Combine publishes its initial values synchronously. Preserve the rail
+    // label and icon until the live browser supplies fresh metadata.
+    init(tab: BrowserTab? = nil) {
+        guard let tab else { return }
+        addressText = tab.urlString
+        pageTitle = tab.title
+        faviconURL = tab.faviconURL
+    }
+
     func savePage() {
         guard currentSiteSettings != nil, engine?.kestrelBrowser?.savePage() == true else {
             NSSound.beep()

@@ -164,6 +164,53 @@ const movie = () => ({
   paused: false, ended: false, readyState: 4, currentTime: 4, duration: 12, seekable: {length: 1},
   pause() { this.paused = true }, async play() { this.paused = false }
 })
+const pollScript = probe.split('static let script = """')[1].split('"""')[0].replace('\\(target)', target)
+const sleepScript = probe.split('static let sleepScript = """')[1].split('"""')[0]
+
+test('regular polling shares a single media lookup and never scans editors or frames', () => {
+  const video = {...movie(), tagName: 'VIDEO', volume: 1, clientWidth: 640, clientHeight: 360, videoWidth: 640}
+  function poll(players, pip = null) {
+    let scans = 0
+    const document = {
+      pictureInPictureElement: pip,
+      querySelectorAll(selector) {
+        assert.equal(selector, 'video,audio')
+        scans++
+        return players
+      },
+      querySelector() { assert.fail('unexpected sleep safety query') }
+    }
+    const result = runInContext(pollScript, createContext({document, window: {}}))
+    assert.equal(scans, 1)
+    return {...result}
+  }
+  const idle = {video: false, sound: false, pip: false, controls: false, seekable: false}
+  assert.deepEqual(poll([]), idle)
+  assert.deepEqual(poll([video]), {...idle, video: true, sound: true, controls: true, seekable: true})
+  assert.deepEqual(poll([{...video, srcObject: {}}]), {...idle, sound: true})
+  assert.deepEqual(poll([{...video, paused: true}]), {...idle, controls: true, seekable: true})
+  assert.deepEqual(poll([video, movie()], video), {...idle, video: true, sound: true, pip: true, controls: true, seekable: true})
+})
+
+test('dedicated sleep probe preserves every exclusion without reading media or editor state', () => {
+  function safe(element, state = {}, window = {}) {
+    const document = {
+      ...state,
+      querySelector(selector) { return selector.split(',').includes(element) ? {} : null },
+      querySelectorAll() { assert.fail('unexpected playback scan') }
+    }
+    return runInContext(sleepScript, createContext({document, window})).safe
+  }
+  assert.equal(safe('article'), true)
+  for (const element of ['iframe', 'frame', 'object', 'embed', 'form', 'input', 'textarea', 'select',
+                         '[contenteditable]', 'video', 'audio']) {
+    assert.equal(safe(element), false, element)
+  }
+  assert.equal(safe(null, {pictureInPictureElement: {}}), false)
+  assert.equal(safe(null, {fullscreenElement: {}}), false)
+  assert.equal(safe(null, {}, {documentPictureInPicture: {window: {}}}), false)
+})
+
 test('playback ignores multiple players unless a single playing or PiP target is clear', () => {
   const a = movie(), b = movie()
   control([a, b], toggle)
