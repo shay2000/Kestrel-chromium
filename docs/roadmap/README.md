@@ -24,7 +24,7 @@ For the bundled extension and local MV3 comparison, run `gh workflow run extensi
    git rev-parse origin/main
    cat VERSION
    ```
-2. The starting app version is 1.2.2. Window work planned for 1.2.3 was already verified. Check CHANGELOG.md before changing VERSION. Bump once when implementation of the next app milestone starts. A documentation or test-only change does not need a version bump. Preserve main as the integration branch.
+2. Use `VERSION` and the current handoff for the tested app version. Check CHANGELOG.md before changing VERSION. Bump once when implementation of the next app milestone starts. A documentation or test-only change does not need a version bump. Preserve main as the integration branch.
 3. `KestrelChromium/` contains the shipping CEF implementation. `KestrelWebKit/` contains shared SwiftUI views and historical code. Check `Package.swift` for target membership before editing a similarly named file. Never edit generated files under `.build` as the permanent fix. Keep CEF changes in reviewed patches and test on a clean checkout.
 4. Use only disposable profiles and synthetic data. The desktop scripts can terminate running Kestrel processes, modify settings or replace fixtures. Run them on isolated macOS runners. No live credentials, personal browsing data or production signing keys in fixtures or logs. Keep password work deferred.
 
@@ -49,7 +49,7 @@ swift test
 swift test --package-path .build/checkouts/CefSwift --filter KestrelLifecycleTests
 ```
 
-Linux cannot validate the Mac UI. After the change is committed and on main, check the push-triggered build and run the focused diagnostics below. Replace the example flags with **one row** from the table. Run separate jobs sequentially for the same revision to avoid workflow concurrency cancellations. If another commit arrives, match by head SHA before attributing results.
+Linux cannot validate the Mac UI. After the change is committed and on main, check the push-triggered build and run the focused diagnostics below. Replace the example flags with **one row** from the table. Each manually dispatched desktop check has its own concurrency group. Match the run ID and revision when several checks overlap. If another commit arrives, match by head SHA before attributing results.
 
 ```bash
 sha=$(git rev-parse HEAD)

@@ -4,7 +4,9 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.5 Preview 1 candidate · 29 December 2026
 
-Compare full-screen switching against build 52404656825. Check power and media, pinned and unpinned actions, Release Mac Diagnostics, full Swift tests and DMG verification. Use the previous 1.2.4 preview for the read-only upgrade and rollback rehearsal. Pin the passing build and keep the existing release intact.
+Candidate `53572f9` reduces tab notifications, skips toolbar discovery for unmatched extension pins and separates ordinary playback polling from tab sleep safety checks. All 85 local Python tests and 16 Node media tests passed. See [release notes in preparation](docs/releases/v1.2.5-chromium-preview.1.md).
+
+Check [build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422265699), [full-screen comparison with 52404656825](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422269235), [power](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422272360), [media](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422276054), [signed extensions](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422279349), [Mac Diagnostics](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422282506) and [upgrade](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422390284). Pin the verified DMG before running the read-only rehearsal against 1.2.4. Preserve all existing releases.
 
 ## Mac Diagnostics for the next release · 28 December 2026
 
