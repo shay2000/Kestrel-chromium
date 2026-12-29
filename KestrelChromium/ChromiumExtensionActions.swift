@@ -1,3 +1,17 @@
+extension ChromiumExtensionDescriptor {
+    /// A missing preference still requires native discovery. An empty list
+    /// means Chromium has no user pins, even if a popup has a toolbar button.
+    static func toolbarCandidates(_ installed: [Self], pins: Set<String>?, temporary: String?) -> [Self] {
+        guard pins?.isEmpty != true else { return [] }
+        let candidates = pins.map { ids in installed.filter { ids.contains($0.id) } } ?? installed
+        guard !candidates.isEmpty else { return [] }
+        // Native controls identify themselves by name. An unpinned namesake
+        // still makes matching a pinned control ambiguous.
+        let names = Dictionary(grouping: installed, by: \.name)
+        return candidates.filter { $0.name != temporary && names[$0.name]?.count == 1 }
+    }
+}
+
 #if canImport(AppKit) && canImport(CefKit)
 import AppKit
 import CefKit
@@ -20,15 +34,15 @@ enum ChromiumExtensionActions {
     static func pinnedActions(in chrome: CefChromeBrowser, tabID: UUID,
                               installed: [ChromiumExtensionDescriptor]) -> [PinnedExtensionAction] {
         guard chrome.isWindowAlive, let page = chrome.nsWindow, page.isVisible else { return [] }
+        let candidates = ChromiumExtensionDescriptor.toolbarCandidates(
+            installed, pins: chrome.browser.userPinnedExtensionIDs(),
+            temporary: ChromiumExtensionPopover.temporaryAction(on: page))
+        guard !candidates.isEmpty else { return [] }
         let controls = Dictionary(grouping: nativeActionControls(in: chrome)) {
             label($0).components(separatedBy: "\n").first ?? ""
         }
-        let pins = chrome.browser.userPinnedExtensionIDs()
-        let temporary = ChromiumExtensionPopover.temporaryAction(on: chrome.nsWindow)
-        let names = Dictionary(grouping: installed, by: \.name)
-        return installed.compactMap { item in
-            guard pins?.contains(item.id) != false, item.name != temporary, names[item.name]?.count == 1,
-                  let matches = controls[item.name], matches.count == 1 else { return nil }
+        return candidates.compactMap { item in
+            guard let matches = controls[item.name], matches.count == 1 else { return nil }
             let frame = matches[0].accessibilityFrame()
             let centre = CGPoint(x: page.frame.maxX - frame.midX, y: page.frame.maxY - frame.midY)
             let valid = matches[0].accessibilityWindow() as AnyObject? === page &&
@@ -121,8 +135,10 @@ enum ChromiumExtensionActions {
 
     private static func nodes(in roots: [Any]) -> [NSAccessibilityProtocol] {
         var pending = roots, seen = Set<ObjectIdentifier>(), result: [NSAccessibilityProtocol] = []
-        while !pending.isEmpty && seen.count < 4096 {
-            let next = pending.removeFirst() as AnyObject
+        var head = 0
+        while head < pending.count && seen.count < 4096 {
+            let next = pending[head] as AnyObject
+            head += 1
             guard seen.insert(ObjectIdentifier(next)).inserted,
                   let element = next as? NSAccessibilityProtocol else { continue }
             guard element.accessibilityRole()?.rawValue != "AXWebArea",
