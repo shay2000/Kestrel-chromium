@@ -1,8 +1,8 @@
 # Kestrel Chromium
 
-**[1.2.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1)** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
+**[1.2.5 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.5-chromium-preview.1)** · [Remaining browser work](ROADMAP.md#what-remains-on-main) · [Next task](docs/roadmap/NEXT.md) · [Current status](HANDOFF.md) · [Changelog](CHANGELOG.md) · [Performance](OPTIMISATION_LOG.md)
 
-[Download for Apple Silicon](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.4-chromium-preview.1/Kestrel-Chromium-1.2.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.4-chromium-preview.1/Kestrel-Chromium-1.2.4-arm64.dmg.sha256) · [Release notes](docs/releases/v1.2.4-chromium-preview.1.md)
+[Download for Apple Silicon](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.5-chromium-preview.1/Kestrel-Chromium-1.2.5-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.2.5-chromium-preview.1/Kestrel-Chromium-1.2.5-arm64.dmg.sha256) · [Release notes](docs/releases/v1.2.5-chromium-preview.1.md)
 
 Requires macOS 14 or later. This preview is ad-hoc signed and has no Apple notarisation. Gatekeeper may block it. Updates are manual.
 
@@ -40,7 +40,7 @@ The Chromium build keeps its own browser profile. Cookies and history from a Web
 
 On first launch, **Import bookmarks** opens the browser data controls. YouTube, Gmail, Google Drive, X, Reddit and OneDrive start as sidebar tiles. New Tab hides their matching starter bookmarks while the tiles are visible. Hide the sidebar or unpin a site to see its bookmark. Choose **Tabs → Pin Tab** or **Unpin Tab** for the current site. Existing saved bookmarks and pins are preserved.
 
-## Mac Diagnostics in the next release
+## Mac Diagnostics
 
 Close all Incognito windows and choose **Debug → Mac Diagnostics…**. For one report covering all stages, select **Full · 32 min** and click **Run**. Start plugged in with **Tabs → Power Mode → Automatic** and macOS Low Power Mode off. Leave two restored tabs unopened since launch.
 
@@ -53,6 +53,8 @@ Close all Incognito windows and choose **Debug → Mac Diagnostics…**. For one
 Use **Show in Finder** to locate `Kestrel-Diagnostics-<UUID>.json` in Downloads, or **Save As…** to choose a location. Review it before sharing. It contains build and system details, timings, power readings and main-process resource use. It excludes page text, addresses, screenshots and account details. Kestrel never uploads the report.
 
 ## Public preview history
+
+[1.2.4 Preview 1](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.4-chromium-preview.1) · [Release notes](docs/releases/v1.2.4-chromium-preview.1.md)
 
 [Download the older 1.0.4 public preview](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg) · [SHA-256 checksum](https://github.com/shay2000/Kestrel-chromium/releases/download/v1.0.4-chromium-preview.1/Kestrel-Chromium-1.0.4-arm64.dmg.sha256) · [Release notes](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.0.4-chromium-preview.1)
 

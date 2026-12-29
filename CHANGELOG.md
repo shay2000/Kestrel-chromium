@@ -1,8 +1,10 @@
 # Kestrel Chromium changelog
 
-## Unreleased
+## [1.2.5 Preview 1](docs/releases/v1.2.5-chromium-preview.1.md)
 
-- Avoid redundant tab and search updates, keep restored labels while pages start and skip duplicate workspace writes.
+[Published 29 December 2026](https://github.com/shay2000/Kestrel-chromium/releases/tag/v1.2.5-chromium-preview.1).
+
+- Show prepared Chromium tabs on the first display update. Avoid redundant tab and search updates, keep restored labels while pages start and skip duplicate workspace writes.
 - Read media elements once per playback check. Inspect forms and embedded content when deciding if a tab can sleep.
 - Avoid searching Chromium’s toolbar when no installed extension can have a pinned action.
 - Add **Debug → Mac Diagnostics…** with Quick, Live, Battery and a combined Full run. Save a single local JSON file with performance and power readings. Opening Incognito cancels recording.

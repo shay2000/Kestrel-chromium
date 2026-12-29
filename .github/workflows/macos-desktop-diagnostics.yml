@@ -55,7 +55,7 @@ on:
         type: boolean
         default: false
       upgrade_only:
-        description: With audit_settings, check the published 1.2.4 preview, upgrade, rollback and return
+        description: With audit_settings, check the published 1.2.5 preview, upgrade, rollback and return
         type: boolean
         default: false
       everyday_only:
@@ -599,8 +599,8 @@ jobs:
           version=1.0.4
           checksum=3111b765f96de897f1f6bcd150a40b580a900d369d18fdd1200c5d12f35d5f64
           if [[ "${{ inputs.upgrade_only }}" == true ]]; then
-            version=1.2.4
-            checksum=67a8487a34fd0445bc35d95c2a14f2c421ceb0a7c040ea42234ca19f3b99c8a9
+            version=1.2.5
+            checksum=af31acfff5ee1add6ad21474839e95b61a33ebd25c23a2674d1ace663456779a
           fi
           DMG="Kestrel-Chromium-$version-arm64.dmg"
           gh release download "v$version-chromium-preview.1" -R "$GITHUB_REPOSITORY" -p "$DMG"
