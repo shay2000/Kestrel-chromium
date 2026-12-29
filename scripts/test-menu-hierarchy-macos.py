@@ -3602,8 +3602,7 @@ class MenuAudit:
         import runpy
         idle = runpy.run_path(str(Path(__file__).with_name("benchmark-browsers-macos.py")))["idle"]
         measurements = {}
-        sizes = (100,) if os.getenv("KESTREL_REPEAT_100") == "true" else (50, 100, 200)
-        for count in sizes:
+        for count in (50, 100, 200):
             timings = self.crowded_rail(count, server)
             def probe(operation, *args):
                 return run([str(self.helper), str(self.pid), operation, *args])
