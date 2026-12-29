@@ -2,6 +2,10 @@
 
 Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what-remains-on-main) and [runner guide](docs/roadmap/README.md).
 
+## 1.2.5 Preview 1 candidate · 29 December 2026
+
+Compare full-screen switching against build 52404656825. Check power and media, pinned and unpinned actions, Release Mac Diagnostics, full Swift tests and DMG verification. Use the previous 1.2.4 preview for the read-only upgrade and rollback rehearsal. Pin the passing build and keep the existing release intact.
+
 ## Mac Diagnostics for the next release · 28 December 2026
 
 [Debug → Mac Diagnostics…](README.md#mac-diagnostics-in-the-next-release) is available in ordinary windows on main. Choose **Full · 32 min** for one local JSON file. Opening Incognito cancels the recording. The first two packaged attempts exposed deliberate off-record console suppression. Keep it intact. Only the two disposable local documents return typed snapshots through their own titles.

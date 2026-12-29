@@ -12,8 +12,9 @@ import uuid
 publisher = runpy.run_path(str(Path(__file__).with_name("publish-chromium-preview.py")))
 require = publisher["require"]
 command = publisher["command"]
-OLD = "v1.2.3-chromium-preview.1"
-OLD_HASH = "dc2b0b1f6cd7cffef46b9dafc2d7fe2fea7ec405b6e8551e182f288fbe757a3c"
+OLD_VERSION = "1.2.4"
+OLD = f"v{OLD_VERSION}-chromium-preview.1"
+OLD_HASH = "67a8487a34fd0445bc35d95c2a14f2c421ceb0a7c040ea42234ca19f3b99c8a9"
 BUNDLE = "com.shayprasad.Kestrel"
 
 
@@ -84,9 +85,9 @@ def main():
         print(json.dumps(report))
         image = root / "previous.dmg"
         command("gh", "release", "download", OLD, "--repo", publisher["REPOSITORY"],
-                "--pattern", "Kestrel-Chromium-1.2.3-arm64.dmg", "--output", image)
+                "--pattern", f"Kestrel-Chromium-{OLD_VERSION}-arm64.dmg", "--output", image)
         require(publisher["digest"](image) == OLD_HASH, "Previous preview checksum mismatch")
-        publisher["verify_mounted_app"](image, "1.2.3", old)
+        publisher["verify_mounted_app"](image, OLD_VERSION, old)
         report["stages"] = rehearse(root, evidence, [
             ("previous", old), ("upgrade", new), ("rollback", old), ("return", new)])
         (evidence / "result.json").write_text(json.dumps(report, indent=2))

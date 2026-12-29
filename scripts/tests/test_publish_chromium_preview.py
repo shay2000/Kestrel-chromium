@@ -112,7 +112,7 @@ class PublicationGuards(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed checksum"):
             self.check_archive(pin="a" * 64)
 
-    def test_preflight_stops_before_tag_or_release_creation(self):
+    def verify_candidate_for_version(self, version):
         manifest = ROOT / ".github/releases/chromium-preview.json"
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(publisher.os.environ, {
             "GITHUB_REPOSITORY": publisher.REPOSITORY, "GITHUB_REF": "refs/heads/main",
@@ -122,16 +122,34 @@ class PublicationGuards(unittest.TestCase):
                 mock.patch.object(publisher, "unpack_verified", return_value=self.request["dmg_sha256"]), \
                 mock.patch.object(publisher, "verify_mounted_app"), \
                 mock.patch.object(publisher, "api", side_effect=[self.run, self.artifact, []]) as api:
-            result = publisher.verify_candidate(manifest, folder)
-            self.assertFalse(result[-1])
-            self.assertEqual(api.call_args_list, [
-                mock.call(f"actions/runs/{self.request['run_id']}"),
-                mock.call(f"actions/artifacts/{self.request['artifact_id']}"),
-                mock.call(f"git/matching-refs/tags/{self.request['tag']}"),
-            ])
-            command.assert_called_once()
-            self.assertEqual(command.call_args.args, ("gh", "api",
-                f"repos/{publisher.REPOSITORY}/actions/artifacts/{self.request['artifact_id']}/zip"))
+            # The working tree may already target the next preview. Use an
+            # isolated VERSION while checking the real manifest and notes.
+            version_file = Path(folder) / "VERSION"
+            version_file.write_text(version + "\n")
+
+            def candidate_path(name):
+                return version_file if name == "VERSION" else ROOT / name
+
+            with mock.patch.object(publisher, "Path", side_effect=candidate_path):
+                result = publisher.verify_candidate(manifest, folder)
+            return result, api, command
+
+    def test_preflight_stops_before_tag_or_release_creation(self):
+        version = self.request["tag"].split("-", 1)[0][1:]
+        result, api, command = self.verify_candidate_for_version(version)
+        self.assertFalse(result[-1])
+        self.assertEqual(api.call_args_list, [
+            mock.call(f"actions/runs/{self.request['run_id']}"),
+            mock.call(f"actions/artifacts/{self.request['artifact_id']}"),
+            mock.call(f"git/matching-refs/tags/{self.request['tag']}"),
+        ])
+        command.assert_called_once()
+        self.assertEqual(command.call_args.args, ("gh", "api",
+            f"repos/{publisher.REPOSITORY}/actions/artifacts/{self.request['artifact_id']}/zip"))
+
+    def test_preflight_rejects_mismatched_version_file(self):
+        with self.assertRaisesRegex(ValueError, "Version file mismatch"):
+            self.verify_candidate_for_version("0.0.0")
 
     def test_verified_bytes_and_exact_sidecar_pass(self):
         self.assertEqual(self.check_archive(), hashlib.sha256(b"fixture DMG").hexdigest())
