@@ -2,11 +2,11 @@
   "repository": "shay2000/Kestrel-chromium",
   "tag": "v1.2.5-chromium-preview.1",
   "title": "Kestrel Chromium 1.2.5 Preview 1 — Mac Diagnostics, tabs and power",
-  "source": "53572f9a4e313b55393909ce1997c7e178b3997a",
-  "run_id": 52422265699,
-  "artifact_id": 18104697301,
-  "artifact_digest": "sha256:526872e3dc67eba735f688052f757b42a8672afb77b46e1eef7013a243252e59",
+  "source": "3587afa7ae0f4e6bf1723dc67b4bc424d87270da",
+  "run_id": 52426835543,
+  "artifact_id": 18106412316,
+  "artifact_digest": "sha256:0c08135440aacb91d1a6d0c3f2c04852085946bdf5d00d601bd866a742d555e2",
   "dmg": "Kestrel-Chromium-1.2.5-arm64.dmg",
-  "dmg_sha256": "65ad5f3790ad3792aca1a98a808797483d15d656dd68955f0b52a5457c89daa3",
+  "dmg_sha256": "af31acfff5ee1add6ad21474839e95b61a33ebd25c23a2674d1ace663456779a",
   "notes": "docs/releases/v1.2.5-chromium-preview.1.md"
 }
