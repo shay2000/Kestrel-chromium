@@ -1,5 +1,42 @@
 # Application cleanup and optimisation
 
+### 1.2.5 Preview 1 · 29 December 2026
+
+[Build `3587afa`](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426835543) can mount an existing Chromium tab on the first SwiftUI pass. Lazy creation stays outside rendering. Switching prepared tabs with search closed now emits one TabStore update and reselecting the same tab emits none in the unit test. Restored titles and icons survive startup. Workspace archives use stable key order to avoid writing unchanged data.
+
+#### Full-screen tab comparison
+
+[Three pairs per size](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426832162/artifacts/18105389419) compared [development build `ba512ac`](https://github.com/shay2000/Kestrel-chromium/actions/runs/52404656825) with `3587afa` on one hosted Mac. Both builds loaded two pages per launch. Each cell shows the medians for the earlier and later builds in milliseconds. The warm result takes the median of six switches in each launch before comparing launches.
+
+| Tabs | First request | First visible switch | Warm switch |
+| ---: | ---: | ---: | ---: |
+| 50 | 718.5 → 1123.2 | 849.5 → 1428.6 | 452.25 → 482.6 |
+| 100 | 972.9 → 893.5 | 1150.7 → 1080.9 | 524.8 → 624.35 |
+| 200 | 1028.6 → 1025.4 | 1350.2 → 1198.2 | 636.9 → 535.0 |
+
+All three 200-tab pairs improved on first and warm switches. At 100 tabs, first switches improved in all pairs and warm switches slowed in all pairs. At 50 tabs, the median paired difference for the first visible switch was +87.1 ms. Wide variation makes the difference between the two 50-tab column medians a poor estimate for an individual session. The harness times shortcut delivery and waits for two page animation callbacks. These results cannot isolate native presentation time.
+
+The [first trial](https://github.com/shay2000/Kestrel-chromium/actions/runs/52422269235) and [reversed order](https://github.com/shay2000/Kestrel-chromium/actions/runs/52424063520) at `53572f9` had slower first switches in four of four 50-tab pairs and five of six 100-tab pairs. That prompted the first-pass presentation change and repeat above. Next, separate shortcut delivery, browser reuse and page callbacks for 50 and 100 tabs. Keep the 200-tab comparison as a regression check.
+
+#### Power, media and extensions
+
+[Power and sleep](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426852741/artifacts/18107360375) compared two workloads on the same build. CPU and wakeups cover Kestrel and its child processes over two ten-second samples per stage. All 30 background pages froze. The selected page resumed in the same document.
+
+| Settled workload | Background requests | Process tree CPU | Wakeups per second |
+| --- | ---: | ---: | ---: |
+| 30 tabs awake | 150 | 8.28% | 127.03 |
+| 30 tabs frozen | 0 | 3.49% | 71.38 |
+
+| Animation mode | Median of five samples | Process tree CPU |
+| --- | ---: | ---: |
+| Plugged In | 60 fps | 23.83% |
+| Battery | 60 fps | 21.90% |
+| Ultra Low Power | 30 fps | 13.54% |
+
+Ultra held 30 fps after restart and in full screen. Automatic restored 60 fps. Mean CPU was 1.32% idle, 1.95% with Assistant open, 1.29% after closing it, 19.37% scrolling, 12.40% playing local video and 1.30% paused. The runner returned no energy or power readings. Battery life still needs a physical discharge run.
+
+[Media checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426845553) passed with one audio and video query per playback poll. Sleep eligibility still checks forms, editors, frames, embedded content, playback, full screen and picture-in-picture. The toolbar skips native control discovery when no installed extension can match a pin. [Signed extension checks](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426842161) showed the A → B → A badge changes beside Assistant, full-screen placement and menu activation after unpinning and restarting.
+
 ### Chromium 158 power and tab checks · 28 December 2026
 
 [Power replay at `0365b47`](https://github.com/shay2000/Kestrel-chromium/actions/runs/52196176136) used a 1920 × 1200 hosted display. Median animation cadence over five samples was 60 fps in Plugged In and Battery and 30 fps in Ultra, including after restart and in full screen. Returning to Automatic restored 60 fps. Process tree CPU during animation averaged 25.51%, 26.68% and 14.43% respectively over two samples per mode. This run shows the Ultra cap. It cannot distinguish the battery cost of the two adaptive modes.

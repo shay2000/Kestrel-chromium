@@ -4,7 +4,7 @@ Work on `main`. Use the [queue](docs/roadmap/NEXT.md), [roadmap](ROADMAP.md#what
 
 ## 1.2.5 Preview 1 candidate · 29 December 2026
 
-The [verified image](https://github.com/shay2000/Kestrel-chromium/actions/runs/52474969735) and [release notes](docs/releases/v1.2.5-chromium-preview.1.md) now point to `3587afa`. This supersedes the first candidate at `53572f9`. Complete the read-only rehearsal on the newly pinned image before publishing. Preserve existing releases.
+The [verified image](https://github.com/shay2000/Kestrel-chromium/actions/runs/52474969735) and [release notes](docs/releases/v1.2.5-chromium-preview.1.md) now point to `3587afa`. This supersedes the first candidate at `53572f9`. The [read-only rehearsal](https://github.com/shay2000/Kestrel-chromium/actions/runs/52475139733) passed upgrade, rollback and return. [Publication](https://github.com/shay2000/Kestrel-chromium/actions/runs/52475496922) is queued. Check the run before retrying. Verify the tag, notes and both assets against the manifest before updating public links.
 
 [Mac build](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426835543) passed on macOS 26.7.3, Xcode 26.6 and Swift 6.3.3 with 742 XCTest cases, five provider or runtime skips and zero failures plus 11 Swift Testing passes. [Full-screen tab comparison](https://github.com/shay2000/Kestrel-chromium/actions/runs/52426832162) showed faster switches with 200 tabs and slower warm switches at 50 and 100. Inspect the [measurements](OPTIMISATION_LOG.md) before changing tab presentation again.
 
